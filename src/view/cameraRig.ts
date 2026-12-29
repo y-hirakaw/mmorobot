@@ -5,6 +5,9 @@ import type { Player } from '../core/player';
 import { blocked, type World } from '../core/world';
 import { box, solid, toon, tube } from './shapes';
 
+/** 縦持ちで確保する横の画角（度） */
+const PORTRAIT_WIDTH = 52;
+
 export type ViewMode = 'chase' | 'cockpit';
 
 /** 背後と操縦席の2つの視点。揺れとFOVの変化もここで足す */
@@ -56,11 +59,12 @@ export class CameraRig {
     this.trauma = Math.max(0, this.trauma - real * 1.7);
     this.fovKick *= 1 - damp(4, dt);
 
-    // 縦長の画面では横が狭くなりすぎるので、縦の画角を広げる
-    const base = aspect < 1 ? 74 : 60;
+    // 縦長の画面では、横の画角が PORTRAIT_WIDTH 度になるまで縦を広げる
+    const tall = (Math.atan(Math.tan((PORTRAIT_WIDTH * Math.PI) / 360) / aspect) * 360) / Math.PI;
+    const base = clamp(tall, 60, 92);
     // ロック中は少し寄せて、部位を見分けやすくする
-    const zoom = locked ? 8 : 0;
-    const rush = this.calm ? 0 : clamp((speed - playerCfg.walkSpeed) / 40, 0, 1.4) * 9;
+    const zoom = locked && aspect >= 1 ? 8 : 0;
+    const rush = this.calm ? 0 : clamp((speed - playerCfg.walkSpeed) / 40, 0, 1.4) * (aspect < 1 ? 5 : 9);
     cam.fov += (base - zoom + rush + this.fovKick - cam.fov) * damp(9, dt);
     cam.aspect = aspect;
 
@@ -81,7 +85,7 @@ export class CameraRig {
       this.lag.lerp(new THREE.Vector3(p.vel.x, p.vel.y * 0.6, p.vel.z).multiplyScalar(this.calm ? 0.02 : 0.055), damp(6, dt));
       const side = aspect < 1 ? 2.2 : 5.4;
       const pivot = { x: p.pos.x - c * side, y: p.pos.y + 9.4 + this.dip, z: p.pos.z + s * side };
-      const want = aspect < 1 ? 18 : 15.5;
+      const want = aspect < 1 ? 19 : 15.5;
       // 壁にめり込むなら寄る
       let d = want;
       for (; d > 4; d -= 1) {

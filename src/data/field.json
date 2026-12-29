@@ -1,8 +1,14 @@
 {
-  "clearRadius": 20,
-  "enemies": [
-    { "type": "howitzer", "x": -8, "z": 88 },
-    { "type": "howitzer", "x": 130, "z": -40 },
-    { "type": "howitzer", "x": -120, "z": -95 }
+  "clearRadius": 16,
+  "groups": [
+    { "type": "watcher", "x": -8, "z": 78, "count": 1 },
+    { "type": "watcher", "x": 82, "z": 30, "count": 1 },
+    { "type": "watcher", "x": -88, "z": 25, "count": 1 },
+    { "type": "watcher", "x": -45, "z": -85, "count": 1 },
+    { "type": "crawler", "x": 65, "z": 135, "count": 6 },
+    { "type": "crawler", "x": -170, "z": -20, "count": 7 },
+    { "type": "howitzer", "x": 150, "z": -45, "count": 1 },
+    { "type": "howitzer", "x": -95, "z": 150, "count": 1 },
+    { "type": "colossus", "x": 20, "z": -185, "count": 1 }
   ]
 }

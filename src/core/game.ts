@@ -1,13 +1,13 @@
 import field from '../data/field.json';
 import playerCfg from '../data/player.json';
 import weapons from '../data/weapons.json';
-import { alert, alive, createEnemy, damagePart, enemyDef, PART_IDS, partPos, stepEnemy, type Enemy, type EnemyType, type PartId } from './enemy';
+import { alert, alive, createEnemy, damagePart, enemyDef, PART_IDS, partPos, partRadius, separate, stepEnemy, type Enemy, type EnemyType, type PartId } from './enemy';
 import type { GameEvent } from './events';
 import { emptyInput, type Input } from './input';
 import { dist, lerp, makeRng, toWorld, vec, type Vec3 } from './math';
 import { createPlayer, stepPlayer, type Player } from './player';
 import { leadPoint, sweepSphere, velocityTo, type Shot } from './shots';
-import { createLock, partInDirection, updateLock, type Lock } from './targeting';
+import { createLock, defaultPart, enemyInDirection, partInDirection, updateLock, type Lock } from './targeting';
 import { blocked, createWorld, type World } from './world';
 
 export interface Game {
@@ -23,15 +23,28 @@ export interface Game {
 
 export function createGame(seed = 1): Game {
   return {
-    world: createWorld(field.enemies.map((e) => ({ x: e.x, z: e.z, r: field.clearRadius }))),
+    world: createWorld(field.groups.map((e) => ({ x: e.x, z: e.z, r: field.clearRadius }))),
     player: createPlayer(),
-    enemies: field.enemies.map((e, i) => createEnemy(i, e.type as EnemyType, e.x, e.z)),
+    enemies: placeEnemies(),
     shots: [],
     lock: createLock(),
     wait: { rifle: 0, cannon: 0 },
     nextShot: 1,
     rng: makeRng(seed),
   };
+}
+
+/** 群れは中心の周りに輪になるように並べる */
+function placeEnemies(): Enemy[] {
+  const list: Enemy[] = [];
+  field.groups.forEach((g, group) => {
+    for (let i = 0; i < g.count; i++) {
+      const a = (i / g.count) * Math.PI * 2;
+      const r = g.count > 1 ? 5 + (i % 2) * 4 : 0;
+      list.push(createEnemy(list.length, g.type as EnemyType, g.x + Math.sin(a) * r, g.z + Math.cos(a) * r, group));
+    }
+  });
+  return list;
 }
 
 const eye = (p: Player): Vec3 => vec(p.pos.x, p.pos.y + playerCfg.eyeHeight, p.pos.z);
@@ -43,9 +56,20 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   const input = down ? emptyInput() : raw;
 
   // 照準
-  const target = updateLock(g.lock, p, g.enemies, input.lock, dt);
+  let target = updateLock(g.lock, p, g.enemies, g.world, input.lock, dt);
   if (target && (input.partX || input.partY)) {
-    g.lock.part = partInDirection(p, target, g.lock.part, input.partX, input.partY);
+    const next = partInDirection(p, target, g.lock.part, input.partX, input.partY);
+    if (next !== g.lock.part) {
+      g.lock.part = next;
+    } else if (Math.abs(input.partX) > Math.abs(input.partY)) {
+      // その向きに部位がなければ、隣の敵へ移る
+      const other = enemyInDirection(p, target, g.enemies, input.partX);
+      if (other) {
+        target = other;
+        g.lock.enemy = other.id;
+        g.lock.part = defaultPart(other);
+      }
+    }
   }
   let aim = null;
   if (target) {
@@ -78,7 +102,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
       : toWorld(eye(p), p.yaw, vec(0, Math.sin(p.pitch) * 150, Math.cos(p.pitch) * 150));
     g.shots.push({
       id: g.nextShot++, kind, pos: from, vel: velocityTo(from, to, w.speed, w.spread, g.rng),
-      life: w.life, damage: w.damage, homing: 0,
+      life: w.life, damage: w.damage, homing: 0, size: 1,
       aim: target ? { enemy: target.id, part: g.lock.part } : null,
     });
     events.push({ type: 'fire', weapon: kind });
@@ -91,10 +115,18 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
     if (ram) hurt(p, enemyDef(e).ram.damage, vec(Math.sin(e.yaw), 0, Math.cos(e.yaw)), events);
   }
 
+  separate(g.enemies);
+
   // 弾
   g.shots = g.shots.filter((s) => stepShot(g, s, dt, events));
-  if (events.some((e) => e.type === 'enemyDown') && p.down <= 0) {
-    p.hp = Math.min(playerCfg.hp, p.hp + playerCfg.hp * playerCfg.repairOnKill);
+  // events は途中で増えるので、数を先に決めずに回す
+  for (const e of events) {
+    if (e.type === 'enemyAlert') {
+      const { group } = g.enemies[e.enemy];
+      for (const k of g.enemies) if (k.group === group) alert(k, events);
+    } else if (e.type === 'enemyDown' && p.down <= 0) {
+      p.hp = Math.min(playerCfg.hp, p.hp + playerCfg.hp * enemyDef(g.enemies[e.enemy]).repair);
+    }
   }
   return events;
 }
@@ -119,7 +151,7 @@ function stepShot(g: Game, s: Shot, dt: number, events: GameEvent[]): boolean {
         if (!alive(e, part)) continue;
         // 狙った部位は当たりを広く、ほかは少し狭くして、狙いどおりに削れるようにする
         const aimed = s.aim?.enemy === e.id && s.aim.part === part;
-        const r = enemyDef(e).parts[part].radius * (aimed ? weapons.aimedHitScale : 0.8);
+        const r = partRadius(e, part) * (aimed ? weapons.aimedHitScale : 0.8);
         const t = sweepSphere(a, b, partPos(e, part), r);
         if (t !== null && (!hit || t < hit.t)) hit = { e, part, t };
       }
@@ -131,7 +163,7 @@ function stepShot(g: Game, s: Shot, dt: number, events: GameEvent[]): boolean {
       return false;
     }
   } else if (p.down <= 0) {
-    const t = sweepSphere(a, b, body, playerCfg.hitRadius);
+    const t = sweepSphere(a, b, body, playerCfg.hitRadius + (s.size - 1) * 0.5);
     if (t !== null && !blocked(g.world, a, at(t))) {
       events.push({ type: 'spark', pos: at(t), kind: s.kind });
       hurt(p, s.damage, dir, events);

@@ -12,6 +12,8 @@ export interface Shot {
   /** 自機の弾が狙っている敵と部位 */
   aim: { enemy: number; part: PartId } | null;
   homing: number;
+  /** 弾の大きさ（倍率）。当たりの広さにも効く */
+  size: number;
 }
 
 /** 動く相手へ当てるための、着弾点の先読み */

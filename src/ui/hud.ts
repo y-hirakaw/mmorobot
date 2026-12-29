@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import cfg from '../data/player.json';
-import { enemyDef, PART_IDS, partPos, type Enemy, type PartId } from '../core/enemy';
+import { enemyDef, isDeadly, PART_IDS, partLabel, partPos, partRadius, partRatio, type Enemy, type PartId } from '../core/enemy';
 import type { Game } from '../core/game';
-import type { Vec3 } from '../core/math';
+import { clamp, wrapAngle, type Vec3 } from '../core/math';
 
 // 敵を正面から見た図。敵の右腕は画面の左にくる
 const SHAPES: Record<PartId, string> = {
@@ -21,8 +21,10 @@ export class Hud {
   private readonly root = document.createElement('div');
   private readonly el: Record<string, HTMLElement> = {};
   private readonly shapes: Record<string, SVGPathElement> = {};
+  private cam!: THREE.Camera;
   private readonly v = new THREE.Vector3();
   private callTimer = 0;
+  private readonly marks: HTMLElement[] = [];
 
   constructor(app: HTMLElement) {
     this.root.className = 'hud';
@@ -32,14 +34,14 @@ export class Hud {
       <div class="cross" data-e="cross"></div>
       <div class="doll" data-e="doll">
         <svg viewBox="0 0 60 66" aria-label="敵の部位">${PART_IDS.map((p) => `<path data-p="${p}" d="${SHAPES[p]}"/>`).join('')}</svg>
-        <div><b data-e="name"></b><span data-e="range"></span></div>
+        <div><b data-e="name"></b><span data-e="range"></span><em data-e="deadly">一撃で大破</em></div>
       </div>
       <div class="call" data-e="call"></div>
       <div class="menu">
         <button data-a="lock">ロック</button><button data-a="view">視点</button><button data-a="sound">音 入</button>
       </div>
-      <p class="help keys">WASD 移動　Shift ブースト　Space 上昇<br>クリックか J 攻撃　Q E・矢印 部位を選ぶ<br>F ロック入切　V 視点切替</p>
-      <p class="help fingers">左半分をなぞって移動<br>右側をフリックで部位を選ぶ</p>
+      <p class="help keys">WASD 移動　Shift ブースト　Space 上昇<br>クリックか J 攻撃　Q E・矢印 部位と敵を選ぶ<br>F ロック入切　V 視点切替</p>
+      <p class="help fingers">左半分をなぞって移動<br>右側をフリックで部位と敵を選ぶ</p>
       <div class="status">
         <div class="speed"><b data-e="speed">0</b> km/h</div>
         <div class="bar hp"><i data-e="hp"></i></div>
@@ -100,9 +102,40 @@ export class Hud {
     return ok;
   }
 
+  /** 画面の外から向かってくる敵の方向を、画面の縁に出す */
+  private pointOut(g: Game) {
+    const p = g.player;
+    let n = 0;
+    for (const k of g.enemies) {
+      if (k.mode !== 'fight' || p.down > 0) continue;
+      const c = partPos(k, 'core');
+      this.v.set(c.x, c.y, c.z).project(this.cam);
+      if (this.v.z < 1 && Math.abs(this.v.x) < 1) continue;
+      // 真後ろまでの角度。右が +
+      const right = -wrapAngle(Math.atan2(k.pos.x - p.pos.x, k.pos.z - p.pos.z) - p.yaw);
+      let m = this.marks[n];
+      if (!m) {
+        m = document.createElement('i');
+        m.className = 'mark';
+        this.root.append(m);
+        this.marks.push(m);
+      }
+      n++;
+      const side = Math.sign(right) || 1;
+      const y = 0.4 + 0.35 * clamp((Math.abs(right) - 0.4) / (Math.PI - 0.4), 0, 1);
+      m.style.display = '';
+      m.classList.toggle('big', isDeadly(k));
+      m.style.translate = `${side > 0 ? innerWidth - 24 : 8}px ${y * innerHeight}px`;
+      m.style.scale = `${side} 1`;
+    }
+    for (let i = n; i < this.marks.length; i++) this.marks[i].style.display = 'none';
+  }
+
   update(g: Game, target: Enemy | null, cam: THREE.Camera, dt: number) {
     const p = g.player;
     const e = this.el;
+    this.cam = cam;
+    this.pointOut(g);
     e.speed.textContent = String(Math.round(Math.hypot(p.vel.x, p.vel.y, p.vel.z) * 3.6));
     e.energy.style.scale = `${p.energy / cfg.energy.max} 1`;
     e.energyBar.classList.toggle('hot', p.overheated);
@@ -128,23 +161,25 @@ export class Hud {
     const world = partPos(target, part);
     if (this.place(e.aim, world, cam)) {
       const d = cam.position.distanceTo(this.v.set(world.x, world.y, world.z));
-      const px = ((def.parts[part].radius * 2.6) / d) * innerHeight * cam.projectionMatrix.elements[5] * 0.5;
+      const px = ((partRadius(target, part) * 2.6) / d) * innerHeight * cam.projectionMatrix.elements[5] * 0.5;
       e.aim.style.setProperty('--s', `${Math.max(30, Math.min(220, px))}px`);
       // 札は敵の外側に出し、機体を隠さない
       const x = this.v.set(world.x, world.y, world.z).project(cam).x;
       const mid = partPos(target, 'core');
       e.aim.classList.toggle('left', x < this.v.set(mid.x, mid.y, mid.z).project(cam).x - 0.01);
-      e.aimName.textContent = def.parts[part].label;
-      e.aimHp.style.scale = `${target.parts[part] / def.parts[part].hp} 1`;
+      e.aimName.textContent = partLabel(target, part);
+      e.aimHp.style.scale = `${partRatio(target, part)} 1`;
     }
     e.name.textContent = def.name;
     e.range.textContent = `${Math.round(Math.hypot(target.pos.x - p.pos.x, target.pos.z - p.pos.z))} m`;
+    e.deadly.hidden = !isDeadly(target) || target.parts.armR <= 0;
     // 背中側から見ているときは図も裏返す
     const facing = (p.pos.x - target.pos.x) * Math.sin(target.yaw) + (p.pos.z - target.pos.z) * Math.cos(target.yaw);
     e.doll.classList.toggle('back', facing < 0);
     for (const id of PART_IDS) {
-      const r = target.parts[id] / def.parts[id].hp;
+      const r = partRatio(target, id);
       const n = this.shapes[id];
+      n.style.display = def.parts[id] ? '' : 'none';
       n.classList.toggle('sel', id === part);
       n.classList.toggle('gone', r <= 0);
       n.style.fill = r > 0.66 ? '#e6dfca' : r > 0.33 ? '#f2b04a' : '#ff5a36';

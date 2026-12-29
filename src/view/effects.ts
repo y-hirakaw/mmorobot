@@ -106,6 +106,6 @@ export class Effects {
       });
     }
     if (heavy) this.puffs(p, 5, 4, 1.3, '#857a66', 0.7);
-    this.light(p, heavy ? 3 : 0.35);
+    this.light(p, heavy ? 1.4 : 0.25);
   }
 }

@@ -91,5 +91,7 @@ export class Sound {
   alert() { this.tone(0.2, 0.28, 330, 660, 'square'); }
   hurt() { this.hiss(0.7, 0.4, 1500, 80); this.tone(0.6, 0.35, 170, 45, 'sawtooth'); }
   incoming() { this.hiss(0.5, 0.5, 1900, 120); this.tone(0.5, 0.35, 115, 40); }
+  charge() { this.tone(0.45, 1.2, 70, 420, 'sawtooth'); }
+  stomp(k: number) { this.tone(0.9 * k, 0.4, 60, 20); this.hiss(0.4 * k, 0.4, 700, 60); }
   missile() { this.hiss(0.25, 0.35, 1400, 4200, 'bandpass', 1.5); }
 }

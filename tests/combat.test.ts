@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import enemies from '../src/data/enemies.json';
 import playerCfg from '../src/data/player.json';
-import { createEnemy, damagePart, stepEnemy, type Enemy } from '../src/core/enemy';
+import { createEnemy, damagePart, stepEnemy, type Enemy, type EnemyType } from '../src/core/enemy';
 import type { GameEvent } from '../src/core/events';
 import { createGame, stepGame, type Game } from '../src/core/game';
 import { emptyInput, type Input } from '../src/core/input';
@@ -15,10 +15,10 @@ const def = enemies.howitzer;
 const open: World = { radius: 1000, blocks: [] };
 
 /** 障害物のない場所で1対1にする */
-function duel(z = 40): Game {
+function duel(z = 40, type: EnemyType = 'howitzer'): Game {
   const g = createGame();
   g.world = open;
-  g.enemies = [createEnemy(0, 'howitzer', 0, z)];
+  g.enemies = [createEnemy(0, type, 0, z)];
   return g;
 }
 function run(g: Game, seconds: number, input: Partial<Input> = {}) {
@@ -124,5 +124,73 @@ describe('勝敗', () => {
     g.enemies[0].mode = 'fight';
     run(g, 0.2);
     expect(g.enemies[0].mode).not.toBe('fight');
+  });
+});
+
+describe('敵の種類', () => {
+  const killTime = (type: EnemyType) => {
+    const g = duel(30, type);
+    let t = 0;
+    while (g.enemies[0].mode !== 'dead' && t < 200) {
+      g.player.hp = playerCfg.hp; // 時間だけを測る
+      g.player.down = 0;
+      run(g, 0.1, { fire: true });
+      t += 0.1;
+    }
+    return t;
+  };
+  it('倒すのにかかる時間が、種類ではっきり違う', () => {
+    const [crawler, watcher, howitzer, colossus] = (['crawler', 'watcher', 'howitzer', 'colossus'] as const).map(killTime);
+    expect(crawler).toBeLessThan(2.5);
+    expect(watcher).toBeLessThan(5);
+    expect(howitzer).toBeGreaterThan(watcher * 1.8);
+    expect(howitzer).toBeLessThan(18);
+    expect(colossus).toBeGreaterThan(howitzer * 4);
+  });
+  it('格上は棒立ちの相手を1発で大破させる', () => {
+    const g = duel(60, 'colossus');
+    const events = run(g, 8);
+    expect(events.filter((e) => e.type === 'playerHit' && e.damage >= playerCfg.hp).length).toBeGreaterThan(0);
+  });
+  it('格上に見つかっても、ブーストで離れれば振り切れる', () => {
+    const g = duel(80, 'colossus');
+    run(g, 0.1);
+    expect(g.enemies[0].mode).toBe('fight');
+    stepGame(g, { ...emptyInput(), lock: true }, 1 / 60);
+    const events = run(g, 4, { moveY: -1, boost: true });
+    expect(events.some((e) => e.type === 'enemyGiveUp')).toBe(true);
+    expect(events.some((e) => e.type === 'playerDown')).toBe(false);
+  });
+  it('群れは1体が気づくと全員が向かってきて、互いに重ならない', () => {
+    const g = createGame();
+    const pack = g.enemies.filter((e) => e.type === 'crawler' && e.group === g.enemies.find((k) => k.type === 'crawler')!.group);
+    expect(pack.length).toBeGreaterThan(3);
+    g.player.pos = vec(pack[0].pos.x, 0, pack[0].pos.z - 40);
+    run(g, 0.1);
+    expect(pack.every((e) => e.mode === 'fight')).toBe(true);
+    run(g, 3);
+    const gaps = pack.flatMap((a, i) => pack.slice(i + 1).map((b) => Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z)));
+    expect(Math.min(...gaps)).toBeGreaterThan(1.5);
+  });
+  it('横へフリックして部位がなければ、隣の敵へ移る', () => {
+    const g = duel(40, 'crawler');
+    g.enemies.push(createEnemy(1, 'crawler', -12, 40)); // 画面の右
+    run(g, 0.05);
+    g.lock.enemy = 0;
+    stepGame(g, { ...emptyInput(), partX: 1 }, 1 / 60);
+    expect(g.lock.enemy).toBe(1);
+  });
+  it('待機中の敵を見ている間に襲われたら、襲ってきた敵へロックが移る', () => {
+    const g = duel(90, 'watcher');
+    run(g, 0.1);
+    expect(g.lock.enemy).toBe(0);
+    g.enemies.push(createEnemy(1, 'crawler', 10, -10));
+    run(g, 0.3);
+    expect(g.lock.enemy).toBe(1);
+  });
+  it('開始地点で待っていても襲われない', () => {
+    const g = createGame();
+    run(g, 40);
+    expect(g.player.hp).toBe(playerCfg.hp);
   });
 });

@@ -124,7 +124,7 @@ export function buildMech(spec: MechSpec): Mech {
   core.add(solid([
     box(frame, tw * 0.6, th * 0.5, td * 0.7, 0, th * 0.2, 0),
     box(dark, tw * 0.9, th * 0.75, td * 0.8, 0, th * 0.62, 0),
-    axle(frame, 0.42, spec.shoulderWidth * 2, 0, th * 0.78, 0),
+    ...(spec.armR === 'none' && spec.armL === 'none' ? [] : [axle(frame, 0.42, spec.shoulderWidth * 2, 0, th * 0.78, 0)]),
   ], materials.core));
   plate('core', core, 0, th * 0.68, td * 0.42, [
     box(main, tw, th * 0.72, td * 0.55, 0, 0, 0, 0.72, 0.6, -0.25),
@@ -136,7 +136,7 @@ export function buildMech(spec: MechSpec): Mech {
   // 背中
   const nozzles: THREE.Object3D[] = [];
   const back: THREE.BufferGeometry[] = [box(frame, tw * 0.8, th * 0.7, 0.8, 0, th * 0.66, -td * 0.55)];
-  for (const s of [-1, 1]) {
+  for (const s of spec.back === 'none' ? [] : [-1, 1]) {
     if (spec.back === 'boosters') {
       back.push(box(main, 0.85, 1.7, 1.1, s * 0.85, th * 0.75, -td * 0.85, 0.8));
       back.push(tube(dark, 0.42, 0.7, s * 0.85, th * 0.34, -td * 0.98, 0.28));
@@ -149,28 +149,33 @@ export function buildMech(spec: MechSpec): Mech {
     core.add(n);
     nozzles.push(n);
   }
-  if (spec.back !== 'boosters') back.push(box(dark, 0.09, 3.6, 0.09, 0.4, th + 1.6, -td * 0.6));
+  if (spec.back === 'fins') back.push(box(dark, 0.09, 3.6, 0.09, 0.4, th + 1.6, -td * 0.6));
   core.add(solid(back, materials.core));
 
   // 頭
   const head = new THREE.Group();
   const H = spec.headSize;
   head.position.set(0, th * 1.02, 0.15);
-  head.add(solid([
+  if (H > 0) head.add(solid([
     box(dark, H * 0.55, H * 0.4, H * 0.6, 0, 0.05, 0),
     box(frame, H * 0.95, H * 0.7, H * 1.1, 0, H * 0.45, 0, 0.8),
   ], materials.head));
-  plate('head', head, 0, H * 0.78, -0.05, [
+  if (H > 0) plate('head', head, 0, H * 0.78, -0.05, [
     box(main, H * 1.2, H * 0.5, H * 1.35, 0, 0, 0, 0.65, 0.7, -0.08),
     box(sub, 0.12, H * 0.7, H * 0.6, 0, H * 0.4, -0.05, 1, 0.4, -0.2),
   ]);
-  lamp(head, H * 0.75, H * 0.16, 0.1, 0, H * 0.42, H * 0.56);
+  if (H > 0) lamp(head, H * 0.75, H * 0.16, 0.1, 0, H * 0.42, H * 0.56);
+  else lamp(core, tw * 0.3, tw * 0.13, 0.3, 0, th * 0.86, td * 0.52);
   upper.add(head);
 
   // 腕
   const makeArm = (id: 'armR' | 'armL', side: number, weapon: string) => {
     const arm = new THREE.Group();
     arm.position.set(side * spec.shoulderWidth, th * 0.8, 0);
+    if (weapon === 'none') {
+      upper.add(arm);
+      return { arm, muzzle: arm as THREE.Object3D };
+    }
     const S = spec.shoulderSize;
     const A = spec.armWidth;
     const up = spec.armLength * 0.45;

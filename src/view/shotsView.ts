@@ -29,7 +29,7 @@ export class ShotsView {
         m = this.pool[s.kind].pop() ?? new THREE.Mesh(this.geo, this.mats[s.kind]);
         m.name = s.kind;
         const [w, l] = LOOK[s.kind].size;
-        m.scale.set(w, w, l);
+        m.scale.set(w * s.size, w * s.size, l * s.size);
         // 自機の弾は、画面に見えている銃口から実際の弾道へ寄せていく
         const from = s.kind === 'rifle' || s.kind === 'cannon' ? muzzles[s.kind] : null;
         m.userData.off = from ? from.clone().sub(s.pos as THREE.Vector3) : new THREE.Vector3();
@@ -44,7 +44,7 @@ export class ShotsView {
         this.fx.smoke.emit({ ...s.pos, size: 0.7, grow: 2.2, life: 0.7, color: '#cfc3a5', alpha: 0.6 });
         this.fx.sparks.emit({ ...s.pos, size: 1.2, grow: 0.3, life: 0.07, color: '#ffb060' });
       } else if (s.kind === 'shell') {
-        this.fx.sparks.emit({ ...s.pos, size: 2.6, grow: 0.3, life: 0.12, color: '#ff3b3b' });
+        this.fx.sparks.emit({ ...s.pos, size: 2.6 * s.size, grow: 0.3, life: 0.12, color: '#ff3b3b' });
       }
     }
     for (const [id, m] of this.live) {

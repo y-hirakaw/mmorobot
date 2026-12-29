@@ -1,9 +1,8 @@
 import './style.css';
 import * as THREE from 'three';
-import enemyData from './data/enemies.json';
 import mechs from './data/mechs.json';
 import playerCfg from './data/player.json';
-import { alive } from './core/enemy';
+import { alive, enemyDef, isDeadly, partLabel } from './core/enemy';
 import type { GameEvent } from './core/events';
 import { createGame, stepGame } from './core/game';
 import { floorAt } from './core/world';
@@ -186,13 +185,12 @@ function handle(e: GameEvent) {
       sound.shed();
       break;
     case 'partBreak': {
-      const def = enemyData[game.enemies[e.enemy].type];
       const effect = { armR: '砲撃が止まった', armL: 'ミサイルが止まった', head: '照準が乱れた', legs: '動きが鈍った', core: '' }[e.part];
       enemies[e.enemy].break(e.part, e.dir);
       sound.breakOff();
       rig.shake(0.75);
       rig.punch(5);
-      hud.call(`${def.parts[e.part].label} 破壊`, effect);
+      hud.call(`${partLabel(game.enemies[e.enemy], e.part)} 破壊`, effect);
       freeze = 0.09;
       slow = 0.42;
       break;
@@ -200,21 +198,34 @@ function handle(e: GameEvent) {
     case 'enemyDown':
       enemies[e.enemy].explode();
       sound.explode();
-      rig.shake(1);
-      hud.call('撃破', '機体を一部修復した');
-      freeze = 0.12;
-      slow = 0.6;
+      // 小さい敵は続けて倒すので、演出を短くして流れを止めない
+      if (enemyDef(game.enemies[e.enemy]).scale < 0.9) {
+        rig.shake(0.4);
+        freeze = Math.max(freeze, 0.035);
+      } else {
+        rig.shake(1);
+        hud.call('撃破', '機体を修復した');
+        freeze = 0.12;
+        slow = 0.6;
+      }
       break;
     case 'enemySpawn':
       enemies[e.enemy].reset();
       break;
     case 'enemyAlert':
       sound.alert();
+      if (isDeadly(game.enemies[e.enemy])) hud.call('格上に見つかった', '一撃で大破する。離れれば振り切れる');
+      break;
+    case 'enemyGiveUp':
+      if (player.down <= 0 && !game.enemies.some((k) => k.mode === 'fight')) hud.call('振り切った');
+      break;
+    case 'enemyCharge':
+      if (isDeadly(game.enemies[e.enemy])) sound.charge();
       break;
     case 'enemyFire':
       if (e.kind === 'shell') {
         sound.incoming();
-        fx.burst(e.pos, { x: 0, y: 0, z: 0 }, 0.3);
+        fx.burst(e.pos, { x: 0, y: 0, z: 0 }, enemyDef(game.enemies[e.enemy]).scale > 0.9 ? 0.3 : 0.08);
       } else {
         sound.missile();
         fx.puffs(e.pos, 4, 3, 1.2, '#cfc3a5', 0.7);
@@ -277,7 +288,15 @@ function frame(now: number) {
 
   for (const v of enemies) {
     const aimed = v.enemy.id === game.lock.enemy ? game.lock.part : null;
-    if (v.update(dt, time, aimed, player.pos)) fx.ring(v.enemy.pos, 3, 4, 1.6);
+    if (!v.update(dt, time, aimed, player.pos)) continue;
+    const { scale } = enemyDef(v.enemy);
+    if (scale > 0.9) fx.ring(v.enemy.pos, 3 * scale, 4 * scale, 1.6);
+    // 大きい敵は、姿が霧に隠れていても足音と揺れで分かる
+    const k = near(v.enemy.pos);
+    if (scale > 2 && k > 0) {
+      sound.stomp(k);
+      rig.shake(0.3 * k);
+    }
   }
 
   rig.update(player, game.world, dt, real, time, game.lock.enemy !== null);
@@ -292,4 +311,4 @@ function frame(now: number) {
 renderer.setAnimationLoop(frame);
 
 // 開発中だけ、確認用にコンソールから触れるようにする
-if (import.meta.env.DEV) Object.assign(window, { game });
+if (import.meta.env.DEV) Object.assign(window, { game, renderer });

@@ -10,6 +10,8 @@ export interface Motion {
   grounded: boolean;
   boosting: boolean;
   pitch: number;
+  /** 歩調。大きい機体ほど小さくして、重く見せる */
+  tempo?: number;
 }
 
 /** 歩行、滑走、空中の姿勢を速度から決める。戻り値は足が地面についた瞬間 true */
@@ -28,7 +30,7 @@ export function animateMech(m: Mech, s: Motion, dt: number): boolean {
   m.lower.rotation.y += wrapAngle(clamp(dir, -1.1, 1.1) - m.lower.rotation.y) * damp(10, dt);
 
   const before = m.phase;
-  if (!glide) m.phase += dt * sign * (3.2 + 5.2 * amount) * (amount > 0.05 ? 1 : 0);
+  if (!glide) m.phase += dt * sign * (3.2 + 5.2 * amount) * (s.tempo ?? 1) * (amount > 0.05 ? 1 : 0);
   const stepped = !glide && amount > 0.2 && Math.floor(before / Math.PI) !== Math.floor(m.phase / Math.PI);
 
   // 着地や発砲で沈むバネ

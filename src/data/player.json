@@ -1,6 +1,5 @@
 {
   "hp": 1000,
-  "repairOnKill": 0.4,
   "downTime": 2.6,
   "bodyHeight": 4.8,
   "hitRadius": 2.6,

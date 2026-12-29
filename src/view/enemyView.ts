@@ -1,12 +1,21 @@
 import * as THREE from 'three';
 import mechs from '../data/mechs.json';
-import { alive, enemyDef, PART_IDS, type Enemy, type PartId } from '../core/enemy';
+import { alive, enemyDef, PART_IDS, partRatio, type Enemy, type PartId } from '../core/enemy';
 import { damp, type Vec3 } from '../core/math';
 import { dispose, type Debris } from './debris';
 import type { Effects } from './effects';
-import { buildMech, type Mech } from './mechModel';
+import { buildMech, type Mech, type MechSpec } from './mechModel';
 import { animateMech } from './mechMotion';
 import { box, solid, toon } from './shapes';
+
+const specs: Record<string, MechSpec> = mechs;
+/** 霧で見えなくなる距離。これより遠い敵は描かない */
+const FAR = 235;
+const hasMesh = (o: THREE.Object3D) => {
+  let found = false;
+  o.traverse((c) => (found ||= c instanceof THREE.Mesh));
+  return found;
+};
 
 const WHITE = new THREE.Color('#ffffff');
 const SCORCH = new THREE.Color('#5a4a40');
@@ -18,6 +27,9 @@ const tmp = new THREE.Vector3();
 /** 敵1体の見た目。傷み、脱落、断面をここで表す */
 export class EnemyView {
   mech!: Mech;
+  private get scale() {
+    return enemyDef(this.enemy).scale;
+  }
   private readonly flash = Object.fromEntries(PART_IDS.map((p) => [p, 0])) as Record<PartId, number>;
   private stumps: { obj: THREE.Object3D; next: number }[] = [];
   private sag = 0;
@@ -31,7 +43,8 @@ export class EnemyView {
       this.scene.remove(this.mech.root);
       dispose(this.mech.root);
     }
-    this.mech = buildMech(mechs[this.enemy.type]);
+    this.mech = buildMech(specs[this.enemy.type]);
+    this.mech.root.scale.setScalar(this.scale);
     this.mech.root.rotation.order = 'YXZ';
     this.stumps = [];
     this.sag = 0;
@@ -86,7 +99,7 @@ export class EnemyView {
     const out = { x: Math.cos(yaw) * side, z: -Math.sin(yaw) * side };
     const obj = part === 'legs' ? m.legL.thigh : m.parts[part];
     obj.getWorldPosition(tmp);
-    this.fx.burst({ ...tmp }, dir, 1.15);
+    this.fx.burst({ ...tmp }, dir, 1.15 * Math.sqrt(this.scale));
     if (part === 'legs') {
       this.debris.throw(obj, { x: out.x * 9 + dir.x * 6, y: 9, z: out.z * 9 + dir.z * 6 }, 5, 7);
       this.stump(m.parts.legs, m.spec.hipWidth, 0, 0, 1);
@@ -106,16 +119,16 @@ export class EnemyView {
     const m = this.mech;
     m.parts.core.getWorldPosition(tmp);
     const c = { x: tmp.x, y: tmp.y + 1.5, z: tmp.z };
-    this.fx.burst(c, { x: 0, y: 1, z: 0 }, 2.1);
-    this.fx.ring({ x: c.x, y: this.enemy.pos.y, z: c.z }, 34, 26, 3.4);
+    this.fx.burst(c, { x: 0, y: 1, z: 0 }, this.scale < 0.8 ? 0.55 : 2.1 * Math.min(this.scale, 1.8));
+    this.fx.ring({ x: c.x, y: this.enemy.pos.y, z: c.z }, Math.round(34 * this.scale), 26 * this.scale, 3.4);
     const pieces: THREE.Object3D[] = [];
-    for (const id of PART_IDS) for (const p of m.plates[id]) if (p.parent && this.attached(p)) pieces.push(p);
+    for (const id of PART_IDS) for (const p of m.plates[id]) if (this.attached(p)) pieces.push(p);
     for (const o of [m.parts.head, m.parts.armR, m.parts.armL, m.legL.thigh, m.legR.thigh, m.parts.core]) {
-      if (this.attached(o)) pieces.push(o);
+      if (this.attached(o) && hasMesh(o)) pieces.push(o);
     }
     for (const o of pieces) {
       const torso = o === m.parts.core;
-      this.debris.throw(o, { x: this.r(torso ? 3 : 17), y: torso ? 7 : 10 + Math.random() * 16, z: this.r(torso ? 3 : 17) }, torso ? 1.6 : 8, torso ? 20 : 4 + Math.random() * 5, 26);
+      this.debris.throw(o, { x: this.r(torso ? 3 : 17), y: torso ? 7 : 10 + Math.random() * 16, z: this.r(torso ? 3 : 17) }, torso ? 1.6 : 8, (torso ? 20 : 4 + Math.random() * 5) * Math.min(1, this.scale), this.scale < 0.8 ? 14 : 26);
     }
     this.stumps = [];
     m.root.visible = false;
@@ -136,13 +149,16 @@ export class EnemyView {
     m.root.position.set(e.pos.x, e.pos.y, e.pos.z);
     m.root.rotation.y = e.yaw;
     const d = Math.hypot(playerPos.x - e.pos.x, playerPos.z - e.pos.z);
-    const legs = alive(e, 'legs');
+    m.root.visible = d < FAR;
+    if (!m.root.visible) return false;
+    const legs = !enemyDef(e).parts.legs || alive(e, 'legs');
     const stepped = animateMech(m, {
       forward: e.vel.x * s + e.vel.z * c,
       right: -e.vel.x * c + e.vel.z * s,
       walkSpeed: enemyDef(e).speed,
       grounded: true,
       boosting: false,
+      tempo: 1 / Math.sqrt(this.scale),
       pitch: e.mode === 'fight' ? Math.atan2(playerPos.y, d) : 0,
     }, dt);
     if (this.sag > 0) {
@@ -155,13 +171,12 @@ export class EnemyView {
     // 溜めている間は砲腕が明るくなる
     for (const id of PART_IDS) {
       this.flash[id] *= 1 - damp(14, dt);
-      const def = enemyDef(e).parts[id];
-      const wear = 1 - e.parts[id] / def.hp;
+      const wear = enemyDef(e).parts[id] ? 1 - partRatio(e, id) : 0;
       const mat = m.materials[id];
       mat.color.copy(WHITE).lerp(SCORCH, wear * 0.75);
       mat.emissive.copy(AIM);
       let glow = id === aimed ? 0.16 + Math.sin(time * 9) * 0.08 : 0;
-      if (id === 'armR' && e.charge > 0) glow = 0.25 + 0.75 * (1 - e.charge / enemyDef(e).shell.charge);
+      if (id === 'armR' && e.charge > 0) glow = 0.25 + 0.75 * (1 - e.charge / enemyDef(e).shell!.charge);
       mat.emissiveIntensity = glow;
       if (this.flash[id] > 0.02) {
         mat.emissive.lerp(WHITE, this.flash[id]);

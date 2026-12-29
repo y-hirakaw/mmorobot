@@ -12,5 +12,26 @@
     "torso": [3.0, 2.3, 2.3], "shoulderWidth": 2.65, "shoulderSize": 1.8,
     "armLength": 3.1, "armWidth": 0.95, "headSize": 0.95,
     "armR": "howitzer", "armL": "missile", "back": "fins"
+  },
+  "watcher": {
+    "colors": { "main": "#7a8468", "sub": "#c49a35", "frame": "#33362f", "dark": "#1d1f1b", "glow": "#ffb03d" },
+    "legLength": 4.6, "legWidth": 0.8, "footLength": 2.6, "hipWidth": 1.0,
+    "torso": [2.5, 1.9, 2.8], "shoulderWidth": 1.9, "shoulderSize": 1.1,
+    "armLength": 2.6, "armWidth": 0.7, "headSize": 0,
+    "armR": "rifle", "armL": "none", "back": "none"
+  },
+  "crawler": {
+    "colors": { "main": "#8a4f3c", "sub": "#2f3334", "frame": "#3a3330", "dark": "#1c1918", "glow": "#ff6a3d" },
+    "legLength": 3.4, "legWidth": 0.8, "footLength": 2.2, "hipWidth": 1.3,
+    "torso": [3.4, 1.7, 3.6], "shoulderWidth": 1.2, "shoulderSize": 1,
+    "armLength": 2, "armWidth": 0.6, "headSize": 0,
+    "armR": "none", "armL": "none", "back": "none"
+  },
+  "colossus": {
+    "colors": { "main": "#3a3440", "sub": "#a3202c", "frame": "#211f26", "dark": "#121116", "glow": "#ff2038" },
+    "legLength": 4.1, "legWidth": 1.45, "footLength": 3.2, "hipWidth": 1.4,
+    "torso": [3.5, 2.5, 2.7], "shoulderWidth": 2.75, "shoulderSize": 2.2,
+    "armLength": 3.1, "armWidth": 1.1, "headSize": 0.9,
+    "armR": "howitzer", "armL": "missile", "back": "fins"
   }
 }

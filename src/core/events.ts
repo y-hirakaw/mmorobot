@@ -15,6 +15,8 @@ export type GameEvent =
   | { type: 'enemyDown'; enemy: number; pos: Vec3 }
   | { type: 'enemySpawn'; enemy: number }
   | { type: 'enemyAlert'; enemy: number }
+  | { type: 'enemyGiveUp'; enemy: number }
+  | { type: 'enemyCharge'; enemy: number }
   | { type: 'enemyFire'; enemy: number; kind: 'shell' | 'missile'; pos: Vec3 }
   | { type: 'enemyRam'; enemy: number }
   | { type: 'playerHit'; damage: number; dir: Vec3 }
