@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { makeRng } from '../core/math';
 import { mapDef, type Block, type MapId, type World } from '../core/world';
 import { dispose } from './debris';
-import { GLOW, MAIN_ONLY, PARTICLE_DEPTH_HEAD, PARTICLE_DEPTH_TEST, particleDepth } from './layers';
+import { asActor, GLOW, MAIN_ONLY, PARTICLE_DEPTH_HEAD, PARTICLE_DEPTH_TEST, particleDepth } from './layers';
 import { box, solid, toon } from './shapes';
 
 const HAZE = '#b7a878';
@@ -142,6 +142,7 @@ function dressTown(place: THREE.Group, world: World, rng: () => number) {
     geos.push(box('#3b423e', 0.35, 7, 0.35, x, 3.5, z));
     lit.push(box('#ffe3a8', 1, 0.4, 1, x, 7, z));
   }
+  const people: THREE.BufferGeometry[] = [];
   const cloth = ['#c8573a', '#3f7f86', '#d9a441', '#e6dfca', '#6b5a7a'];
   for (let i = 0; i < 46; i++) {
     const a = rng() * Math.PI * 2;
@@ -150,9 +151,10 @@ function dressTown(place: THREE.Group, world: World, rng: () => number) {
     const z = Math.cos(a) * d;
     if (world.blocks.some((b) => Math.abs(x - b.x) < b.hx + 0.6 && Math.abs(z - b.z) < b.hz + 0.6)) continue;
     const c = cloth[Math.floor(rng() * cloth.length)];
-    geos.push(box('#3a3a3c', 0.4, 0.8, 0.3, x, 0.4, z), box(c, 0.55, 0.7, 0.35, x, 1.1, z, 0.8), box('#c99b78', 0.28, 0.3, 0.28, x, 1.62, z));
+    people.push(box('#3a3a3c', 0.4, 0.8, 0.3, x, 0.4, z), box(c, 0.55, 0.7, 0.35, x, 1.1, z, 0.8), box('#c99b78', 0.28, 0.3, 0.28, x, 1.62, z));
   }
   place.add(solid(geos, toon()));
+  if (people.length) place.add(asActor(solid(people, toon())));
   if (lit.length) {
     const m = solid(lit, new THREE.MeshBasicMaterial({ vertexColors: true }));
     m.castShadow = m.receiveShadow = false;

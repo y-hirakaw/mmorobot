@@ -242,7 +242,6 @@ export function buildMech(spec: MechSpec): Mech {
     plate(id, arm, side * S * 0.25, 0.25, 0, [
       armor(main, S, S * 0.95, S * 1.25, 0, 0, 0, 0.78, 0.82),
       box(sub, S * 0.35, S * 0.5, S * 0.7, side * S * 0.42, -0.05, 0, 0.8),
-      box(sub, S * 0.72, 0.06, S * 0.2, 0, S * 0.47, S * 0.22),
       ...[-1, 1].flatMap((f) => [0.12, 0.26].map((v) => box(dark, S * 0.5, 0.08, 0.1, 0, -S * v, f * S * 0.6))),
     ]);
     plate(id, arm, side * 0.2, -up + 0.1, fore * 0.35, [

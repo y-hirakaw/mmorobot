@@ -59,7 +59,7 @@ export class Painter {
       depthTest: false,
       depthWrite: false,
       uniforms: {
-        map: { value: null }, depth: { value: null }, back: { value: null }, backDepth: { value: null }, grains: { value: null }, layered: { value: false }, backReach: { value: 1 }, backAngle: { value: 0.001 }, cell: { value: 1 }, ss: { value: 1 }, reach: { value: 1 },
+        map: { value: null }, depth: { value: null }, back: { value: null }, backDepth: { value: null }, grains: { value: null }, layered: { value: false }, fog: { value: new THREE.Vector2(25, 230) }, backReach: { value: 1 }, backAngle: { value: 0.001 }, cell: { value: 1 }, ss: { value: 1 }, reach: { value: 1 },
         near: { value: 0.1 }, far: { value: 900 }, angle: { value: 0.004 }, shades: { value: 0 }, line: { value: 1 }, edge: { value: 1 },
       },
       vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
@@ -68,6 +68,7 @@ export class Painter {
         uniform float cell, near, far, angle, backAngle, shades, line, edge;
         uniform int ss, reach, backReach;
         uniform bool layered;
+        uniform vec2 fog;
 
         // 距離の逆数。平らな面の上では画面に沿って一直線に変わるので、曲がった所だけを輪郭として拾える
         float inv(sampler2D t, ivec2 p){
@@ -78,7 +79,8 @@ export class Painter {
           if (fine) return inv(backDepth, c);
           ivec2 p = c * ss;
           if (ss == 1) return inv(depth, p);
-          return (inv(depth, p) + inv(depth, p + ivec2(1, 0)) + inv(depth, p + ivec2(0, 1)) + inv(depth, p + ivec2(1, 1))) * 0.25;
+          // 平均すると縁のマスだけ奥行きが中途半端になり、線が途切れる。いちばん手前を使う
+          return max(max(inv(depth, p), inv(depth, p + ivec2(1, 0))), max(inv(depth, p + ivec2(0, 1)), inv(depth, p + ivec2(1, 1))));
         }
         /** 輪郭線と、角の明るい縁を足す。seen は煙などに隠れていない割合 */
         vec3 trace(vec3 col, ivec2 c, bool fine, int r, float ang, float seen, out float d){
@@ -114,6 +116,23 @@ export class Painter {
           ivec2 p = c * 2;
           return (texelFetch(map, p, 0) + texelFetch(map, p + ivec2(1, 0), 0) + texelFetch(map, p + ivec2(0, 1), 0) + texelFetch(map, p + ivec2(1, 1), 0)) * 0.25;
         }
+        /** 動く物の外側1マスに引く、太さのそろった輪郭。a に濃さが入る */
+        vec4 outline(ivec2 c, float behind){
+          vec4 best = vec4(0.0);
+          float front = 0.0;
+          for (int i = 0; i < 4; i++) {
+            ivec2 n = c + (i == 0 ? ivec2(1, 0) : i == 1 ? ivec2(-1, 0) : i == 2 ? ivec2(0, 1) : ivec2(0, -1));
+            if (n.x < 0 || n.y < 0) continue;
+            vec4 s = pick(n);
+            float w = invAt(n, false);
+            // 建物の陰に入った側には引かない
+            if (s.a >= 0.5 && w > front && w > behind) {
+              front = w;
+              best = vec4(pow(max(s.rgb / s.a, 0.0), vec3(0.4545)) * 0.16 + vec3(0.03, 0.028, 0.045), pow(clamp(1.0 - (1.0 / w - fog.x) / (fog.y - fog.x), 0.0, 1.0), 1.5));
+            }
+          }
+          return best;
+        }
         vec3 toScreen(vec3 v){ return pow(max(v, 0.0), vec3(0.4545)); }
         void main(){
           ivec2 c = ivec2(floor(gl_FragCoord.xy / cell));
@@ -122,10 +141,14 @@ export class Painter {
           vec3 col;
           if (layered) {
             if (s.a >= 0.5) {
-              col = posterize(trace(toScreen(s.rgb / s.a), c, false, reach, angle, 1.0, d), c, 0.42);
+              // 外周は outline が受け持つので、内側の線は部品どうしの重なりだけに薄く引く
+              bool inside = pick(c + ivec2(1, 0)).a >= 0.5 && pick(c - ivec2(1, 0)).a >= 0.5 && pick(c + ivec2(0, 1)).a >= 0.5 && pick(c - ivec2(0, 1)).a >= 0.5;
+              col = posterize(trace(toScreen(s.rgb / s.a), c, false, reach, angle, inside ? 0.6 : 0.0, d), c, 0.42);
             } else {
               ivec2 p = ivec2(gl_FragCoord.xy);
               col = trace(toScreen(texelFetch(back, p, 0).rgb), p, true, backReach, backAngle, 1.0, d);
+              vec4 o = outline(c, 1.0 / d * 1.002);
+              col = mix(col, o.rgb, o.a);
             }
             vec4 g = texelFetch(grains, c, 0);
             if (g.a + g.r + g.g + g.b > 0.002) {
@@ -202,6 +225,8 @@ export class Painter {
     u.angle.value = (2 * Math.tan((camera.fov * Math.PI) / 360) * (dot ? 1 : u.reach.value)) / (dot ? h / 2 : h);
     u.layered.value = def.layered;
     if (def.layered) {
+      const { near, far } = scene.fog as THREE.Fog;
+      u.fog.value.set(near, far); // 輪郭も霧と同じ割合で薄くする
       u.back.value = this.smooth.texture;
       u.backDepth.value = this.smooth.depthTexture;
       u.grains.value = this.grains.texture;
