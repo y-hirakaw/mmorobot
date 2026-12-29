@@ -200,8 +200,8 @@ function handle(e: GameEvent) {
       sound.explode();
       // 小さい敵は続けて倒すので、演出を短くして流れを止めない
       if (enemyDef(game.enemies[e.enemy]).scale < 0.9) {
-        rig.shake(0.4);
-        freeze = Math.max(freeze, 0.035);
+        rig.shake(0.24);
+        freeze = Math.max(freeze, 0.025);
       } else {
         rig.shake(1);
         hud.call('撃破', '機体を修復した');
@@ -236,8 +236,8 @@ function handle(e: GameEvent) {
     case 'playerHit':
       sound.hurt();
       hud.hurt();
-      rig.shake(0.35 + e.damage / 260);
-      rig.punch(4);
+      rig.shake(0.18 + e.damage / 220);
+      rig.punch(Math.min(4, 0.6 + e.damage / 40));
       break;
     case 'playerDown':
       sound.explode();

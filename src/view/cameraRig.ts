@@ -8,6 +8,9 @@ import { box, solid, toon, tube } from './shapes';
 /** 縦持ちで確保する横の画角（度） */
 const PORTRAIT_WIDTH = 52;
 
+/** 小さな揺れが重なったときの上限 */
+const SHAKE_STACK_MAX = 0.42;
+
 export type ViewMode = 'chase' | 'cockpit';
 
 /** 背後と操縦席の2つの視点。揺れとFOVの変化もここで足す */
@@ -35,9 +38,11 @@ export class CameraRig {
     scene.add(this.camera);
   }
 
-  /** 0〜1。大きいほど強く揺れる */
+  /** 0〜1。大きいほど強く揺れる。続けて起きても足し算にはせず、強いほうに少しだけ上乗せする */
   shake(amount: number) {
-    if (!this.calm) this.trauma = clamp(this.trauma + amount, 0, 1);
+    if (this.calm) return;
+    const stacked = Math.min(this.trauma + amount * 0.2, SHAKE_STACK_MAX);
+    this.trauma = clamp(Math.max(this.trauma, amount, stacked), 0, 1);
   }
 
   /** 着地や被弾で視点を沈める */
