@@ -1,0 +1,9 @@
+{
+  "seed": 20261229,
+  "radius": 300,
+  "clearRadius": 38,
+  "clusters": 26,
+  "blocksPerCluster": [2, 5],
+  "blockHalfSize": [3, 9],
+  "blockHeight": [3, 26]
+}

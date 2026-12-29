@@ -1,0 +1,28 @@
+{
+  "radius": 2.2,
+  "eyeHeight": 7.2,
+  "walkSpeed": 16,
+  "walkResponse": 9,
+  "boostSpeed": 46,
+  "boostResponse": 4.5,
+  "brakeResponse": 7,
+  "airResponse": 2.2,
+  "dash": { "speed": 88, "time": 0.2, "cooldown": 0.42, "energy": 16 },
+  "riseAccel": 78,
+  "riseMaxSpeed": 21,
+  "gravity": 40,
+  "fallMaxSpeed": 48,
+  "energy": {
+    "max": 100,
+    "boostDrain": 13,
+    "riseDrain": 30,
+    "regenGround": 58,
+    "regenAir": 6,
+    "regenDelay": 0.35,
+    "overheatRecoverAt": 45
+  },
+  "stickTurnRate": 1.1,
+  "keyTurnRate": 2.3,
+  "pitchMin": -0.6,
+  "pitchMax": 0.7
+}

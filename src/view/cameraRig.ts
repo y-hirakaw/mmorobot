@@ -1,0 +1,141 @@
+import * as THREE from 'three';
+import playerCfg from '../data/player.json';
+import { clamp, damp, lerp } from '../core/math';
+import type { Player } from '../core/player';
+import { blocked, type World } from '../core/world';
+import { box, solid, toon, tube } from './shapes';
+
+export type ViewMode = 'chase' | 'cockpit';
+
+/** 背後と操縦席の2つの視点。揺れとFOVの変化もここで足す */
+export class CameraRig {
+  readonly camera = new THREE.PerspectiveCamera(62, 1, 0.1, 900);
+  mode: ViewMode = 'chase';
+  private readonly cockpit = new THREE.Group();
+  private readonly calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  private dip = 0;
+  private dipVel = 0;
+  private trauma = 0;
+  private fovKick = 0;
+  private roll = 0;
+  private readonly lag = new THREE.Vector3();
+  private dist = 14;
+  gunR!: THREE.Object3D;
+  gunL!: THREE.Object3D;
+
+  constructor(scene: THREE.Scene) {
+    this.buildCockpit();
+    this.camera.add(this.cockpit);
+    scene.add(this.camera);
+  }
+
+  /** 0〜1。大きいほど強く揺れる */
+  shake(amount: number) {
+    if (!this.calm) this.trauma = clamp(this.trauma + amount, 0, 1);
+  }
+
+  /** 着地や被弾で視点を沈める */
+  punch(amount: number) {
+    this.dipVel -= amount * (this.calm ? 0.3 : 1);
+  }
+
+  kickFov(deg: number) {
+    if (!this.calm) this.fovKick = Math.max(this.fovKick, deg);
+  }
+
+  update(p: Player, world: World, dt: number, time: number) {
+    const aspect = innerWidth / innerHeight;
+    const cam = this.camera;
+    const speed = Math.hypot(p.vel.x, p.vel.z);
+
+    this.dipVel += (-this.dip * 110 - this.dipVel * 12) * dt;
+    this.dip = clamp(this.dip + this.dipVel * dt, -2, 1);
+    this.trauma = Math.max(0, this.trauma - dt * 1.7);
+    this.fovKick *= 1 - damp(4, dt);
+
+    // 縦長の画面では横が狭くなりすぎるので、縦の画角を広げる
+    const base = aspect < 1 ? 74 : 60;
+    const rush = this.calm ? 0 : clamp((speed - playerCfg.walkSpeed) / 40, 0, 1.4) * 9;
+    cam.fov += (base + rush + this.fovKick - cam.fov) * damp(9, dt);
+    cam.aspect = aspect;
+
+    const s = Math.sin(p.yaw);
+    const c = Math.cos(p.yaw);
+    const sideSpeed = -p.vel.x * c + p.vel.z * s;
+    const lean = this.mode === 'cockpit' ? 0.05 : 0.03;
+    this.roll += (-clamp(sideSpeed / 50, -1.4, 1.4) * lean * (this.calm ? 0.2 : 1) - this.roll) * damp(7, dt);
+
+    const cosP = Math.cos(p.pitch);
+    const dir = new THREE.Vector3(s * cosP, Math.sin(p.pitch), c * cosP);
+    if (this.mode === 'cockpit') {
+      cam.position.set(p.pos.x + s * 0.8, p.pos.y + playerCfg.eyeHeight + this.dip, p.pos.z + c * 0.8);
+      const bob = p.grounded && !p.boosting ? clamp(speed / playerCfg.walkSpeed, 0, 1) : 0;
+      if (!this.calm) cam.position.y += Math.sin(time * 16) * 0.09 * bob;
+    } else {
+      // 速く動くほど少し遅れてついていく
+      this.lag.lerp(new THREE.Vector3(p.vel.x, p.vel.y * 0.6, p.vel.z).multiplyScalar(this.calm ? 0.02 : 0.055), damp(6, dt));
+      const side = aspect < 1 ? 1.2 : 3.2;
+      const pivot = { x: p.pos.x - c * side, y: p.pos.y + 8.4 + this.dip, z: p.pos.z + s * side };
+      const want = aspect < 1 ? 19 : 16.5;
+      // 壁にめり込むなら寄る
+      let d = want;
+      for (; d > 4; d -= 1) {
+        const e = { x: pivot.x - dir.x * d, y: Math.max(0.8, pivot.y - dir.y * d), z: pivot.z - dir.z * d };
+        if (!blocked(world, pivot, e)) break;
+      }
+      this.dist = d < this.dist ? d : lerp(this.dist, d, damp(4, dt));
+      cam.position.set(pivot.x - dir.x * this.dist, pivot.y - dir.y * this.dist, pivot.z - dir.z * this.dist).sub(this.lag);
+      cam.position.y = Math.max(0.8, cam.position.y);
+    }
+    const t2 = this.trauma ** 2;
+    const n = (k: number) => Math.sin(time * 61 * k + k * 9) * Math.sin(time * 37 * k + k);
+    cam.rotation.set(p.pitch + n(1) * t2 * 0.05 + this.dip * 0.02, p.yaw + Math.PI + n(1.3) * t2 * 0.05, this.roll + n(1.7) * t2 * 0.06, 'YXZ');
+    cam.updateProjectionMatrix();
+
+    this.cockpit.visible = this.mode === 'cockpit';
+    const h = Math.tan((cam.fov * Math.PI) / 360);
+    this.cockpit.scale.set(h * aspect, h, 1);
+    // 枠は体の揺れに少し遅れる
+    this.cockpit.position.set(-this.roll * 0.35, this.dip * 0.05 + n(2) * t2 * 0.02, 0);
+    const k = Math.min(1, aspect);
+    this.gunR.scale.set(k / (h * aspect), k / h, 1);
+    this.gunL.scale.copy(this.gunR.scale);
+  }
+
+  /** 画面端が ±1 になる座標（奥行き1）で枠を組む */
+  private buildCockpit() {
+    const mat = toon({ fog: false });
+    const frame = '#2b302f';
+    const trim = '#454b46';
+    const strut = (x1: number, y1: number, x2: number, y2: number, w: number, color = frame) => {
+      const len = Math.hypot(x2 - x1, y2 - y1);
+      const g = box(color, w, len, 0.12);
+      g.rotateZ(-Math.atan2(x2 - x1, y2 - y1));
+      g.translate((x1 + x2) / 2, (y1 + y2) / 2, -1);
+      return g;
+    };
+    const f = solid([
+      strut(-1.12, -1.1, -0.82, 1.2, 0.13),
+      strut(1.12, -1.1, 0.82, 1.2, 0.13),
+      strut(-1.02, -1.1, -0.74, 1.2, 0.025, trim),
+      strut(1.02, -1.1, 0.74, 1.2, 0.025, trim),
+      box(frame, 2.4, 0.2, 0.12, 0, 1.03, -1),
+      box(trim, 1.7, 0.03, 0.12, 0, 0.92, -1),
+      box(frame, 2.4, 0.26, 0.3, 0, -1.04, -1, 0.86),
+      box(trim, 0.7, 0.07, 0.2, 0, -0.9, -0.98, 0.8),
+    ], mat);
+    f.castShadow = f.receiveShadow = false;
+    this.cockpit.add(f);
+    const gun = (side: number, geos: THREE.BufferGeometry[]) => {
+      const g = new THREE.Group();
+      const m = solid(geos, mat);
+      m.castShadow = m.receiveShadow = false;
+      g.add(m);
+      g.position.set(side * 0.6, -0.72, -1.3);
+      this.cockpit.add(g);
+      return m as THREE.Object3D;
+    };
+    this.gunR = gun(1, [box('#1f2324', 0.12, 0.15, 0.6, 0, 0, 0), tube('#4c5350', 0.032, 0.7, 0, 0.02, -0.6), box('#d9622b', 0.125, 0.04, 0.2, 0, 0.05, -0.05)]);
+    this.gunL = gun(-1, [box('#1f2324', 0.2, 0.2, 0.5, 0, 0, 0), tube('#4c5350', 0.08, 0.5, 0, 0, -0.45), box('#e6dfca', 0.21, 0.06, 0.25, 0, 0.08, 0)]);
+  }
+}
