@@ -112,5 +112,34 @@
     "missile": { "interval": 6, "count": 8, "gap": 0.12, "speed": 52, "homing": 1.2, "damage": 85, "life": 3.6, "muzzle": [2.9, 5.4, 3.0] },
     "ram": { "range": 13, "cooldown": 2, "damage": 400 },
     "respawn": 60
+  },
+  "jammer": {
+    "name": "妨害機",
+    "scale": 0.95,
+    "radius": 2.5,
+    "jam": { "radius": 72, "edge": 14 },
+    "parts": {
+      "core": { "label": "胴体", "hp": 800, "offset": [0, 5.4, 0], "radius": 1.8 },
+      "head": { "label": "アンテナ", "hp": 300, "offset": [0, 9.2, -0.2], "radius": 1.5 },
+      "armR": { "label": "銃腕", "hp": 260, "offset": [-2.2, 5.3, 1.4], "radius": 1.3 }
+    },
+    "aimOrder": ["head", "core"],
+    "breakCoreDamage": 0.3,
+    "aggroRange": 55,
+    "giveUpRange": 115,
+    "leash": 110,
+    "fireRange": 85,
+    "wander": 10,
+    "repair": 0.25,
+    "range": 34,
+    "speed": 9,
+    "speedNoLegs": 4,
+    "turnRate": 1.8,
+    "turnRateNoLegs": 0.8,
+    "spread": 0.03,
+    "spreadNoHead": 0.03,
+    "shell": { "interval": 1.6, "charge": 0.4, "speed": 90, "damage": 55, "size": 0.5, "life": 1.6, "muzzle": [-2.2, 5.0, 4.6] },
+    "ram": { "range": 7, "cooldown": 1.8, "damage": 40 },
+    "respawn": 30
   }
 }

@@ -9,6 +9,7 @@ const FLICK = 34;
 /** キーボード、マウス、タッチを1つの Input にまとめる */
 export class Controls {
   onView = () => {};
+  onDrone = () => {};
   onFirstInput = () => {};
   /** ロック中は、なぞる操作を視点ではなく部位の切り替えに使う */
   locked = false;
@@ -151,6 +152,7 @@ export class Controls {
       this.keys.add(e.code);
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.input.dash = true;
       if (e.code === 'KeyV') this.onView();
+      if (e.code === 'KeyC') this.onDrone();
       if (e.code === 'KeyF') this.input.lock = true;
       const dir = { KeyQ: [-1, 0], KeyE: [1, 0], ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.code];
       if (dir && (this.locked || e.code === 'KeyQ' || e.code === 'KeyE')) [this.input.partX, this.input.partY] = dir;

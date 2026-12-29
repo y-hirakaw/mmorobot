@@ -1,0 +1,9 @@
+{
+  "height": 92,
+  "fov": 58,
+  "lead": 14,
+  "follow": 3.5,
+  "fps": 15,
+  "resolution": 128,
+  "resolutionLarge": 224
+}

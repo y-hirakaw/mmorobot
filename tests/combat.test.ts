@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import enemies from '../src/data/enemies.json';
 import playerCfg from '../src/data/player.json';
-import { createEnemy, damagePart, stepEnemy, type Enemy, type EnemyType } from '../src/core/enemy';
+import { createEnemy, damagePart, jamAt, stepEnemy, type Enemy, type EnemyType } from '../src/core/enemy';
 import type { GameEvent } from '../src/core/events';
 import { createGame, stepGame, type Game } from '../src/core/game';
 import { emptyInput, type Input } from '../src/core/input';
@@ -192,5 +192,30 @@ describe('敵の種類', () => {
     const g = createGame();
     run(g, 40);
     expect(g.player.hp).toBe(playerCfg.hp);
+  });
+});
+
+describe('ジャミング', () => {
+  const { radius, edge } = enemies.jammer.jam;
+  it('妨害機に近づくほど強くなり、範囲の外では効かない', () => {
+    const e = createEnemy(0, 'jammer', 0, 0);
+    expect(jamAt([e], vec(radius + 1, 0, 0))).toBe(0);
+    expect(jamAt([e], vec(radius - edge / 2, 0, 0))).toBeCloseTo(0.5);
+    expect(jamAt([e], vec(10, 0, 0))).toBe(1);
+  });
+  it('アンテナを壊すか倒すと消える。ほかの部位では消えない', () => {
+    const e = createEnemy(0, 'jammer', 0, 0);
+    damagePart(e, 'armR', 9999, vec(), []);
+    expect(jamAt([e], vec())).toBe(1);
+    damagePart(e, 'head', 9999, vec(), []);
+    expect(jamAt([e], vec())).toBe(0);
+    const f = createEnemy(1, 'jammer', 0, 0);
+    damagePart(f, 'core', 9999, vec(), []);
+    expect(jamAt([f], vec())).toBe(0);
+  });
+  it('開始地点と群れの居場所は妨害されない', () => {
+    const { enemies: all } = createGame();
+    expect(jamAt(all, vec())).toBe(0);
+    for (const e of all) if (e.type === 'crawler') expect(jamAt(all, e.pos)).toBe(0);
   });
 });

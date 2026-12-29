@@ -13,6 +13,8 @@ export interface MechSpec {
   armLength: number;
   armWidth: number;
   headSize: number;
+  /** 頭の代わりに妨害用のアンテナを立てる */
+  antenna?: boolean;
   armR: string;
   armL: string;
   back: string;
@@ -166,6 +168,17 @@ export function buildMech(spec: MechSpec): Mech {
   ]);
   if (H > 0) lamp(head, H * 0.75, H * 0.16, 0.1, 0, H * 0.42, H * 0.56);
   else lamp(core, tw * 0.3, tw * 0.13, 0.3, 0, th * 0.86, td * 0.52);
+  if (spec.antenna) {
+    head.add(solid([
+      box(frame, 1.1, 0.7, 1.1, 0, 0.2, -0.4, 0.7),
+      box(dark, 0.3, 4.4, 0.3, 0, 2.4, -0.4, 0.6),
+      box(sub, 2.8, 0.16, 0.22, 0, 2.4, -0.4),
+      box(sub, 2.1, 0.16, 0.22, 0, 3.2, -0.4),
+      box(sub, 1.4, 0.16, 0.22, 0, 4.0, -0.4),
+    ], materials.head));
+    plate('head', head, 0, 1.5, 0.1, [box(main, 1.7, 1.4, 0.35, 0, 0, 0, 0.7)]);
+    lamp(head, 0.45, 0.45, 0.45, 0, 4.8, -0.4);
+  }
   upper.add(head);
 
   // 腕

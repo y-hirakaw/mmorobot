@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { makeRng } from '../core/math';
 import type { World } from '../core/world';
+import { MAIN_ONLY } from './particles';
 import { box, solid, toon } from './shapes';
 
 const HAZE = '#b7a878';
@@ -139,6 +140,7 @@ export function createStage(world: World): Stage {
   });
   const dustPoints = new THREE.Points(dustGeo, dustMat);
   dustPoints.frustumCulled = false;
+  dustPoints.layers.set(MAIN_ONLY);
   scene.add(dustPoints);
 
   const offset = new THREE.Vector3(0.55, 0.8, 0.62).normalize().multiplyScalar(90);

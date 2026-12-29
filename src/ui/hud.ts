@@ -24,6 +24,7 @@ export class Hud {
   private cam!: THREE.Camera;
   private readonly v = new THREE.Vector3();
   private callTimer = 0;
+  private readonly drone: HTMLElement;
   private readonly marks: HTMLElement[] = [];
 
   constructor(app: HTMLElement) {
@@ -36,11 +37,12 @@ export class Hud {
         <svg viewBox="0 0 60 66" aria-label="敵の部位">${PART_IDS.map((p) => `<path data-p="${p}" d="${SHAPES[p]}"/>`).join('')}</svg>
         <div><b data-e="name"></b><span data-e="range"></span><em data-e="deadly">一撃で大破</em></div>
       </div>
+      <button class="drone" data-a="drone" aria-label="ドローンの映像を拡大"><span data-e="droneText">ドローン</span></button>
       <div class="call" data-e="call"></div>
       <div class="menu">
         <button data-a="lock">ロック</button><button data-a="view">視点</button><button data-a="sound">音 入</button>
       </div>
-      <p class="help keys">WASD 移動　Shift ブースト　Space 上昇<br>クリックか J 攻撃　Q E・矢印 部位と敵を選ぶ<br>F ロック入切　V 視点切替</p>
+      <p class="help keys">WASD 移動　Shift ブースト　Space 上昇<br>クリックか J 攻撃　Q E・矢印 部位と敵を選ぶ<br>F ロック入切　V 視点切替　C ドローン拡大</p>
       <p class="help fingers">左半分をなぞって移動<br>右側をフリックで部位と敵を選ぶ</p>
       <div class="status">
         <div class="speed"><b data-e="speed">0</b> km/h</div>
@@ -63,6 +65,8 @@ export class Hud {
         f();
       });
     };
+    this.drone = this.root.querySelector('.drone')!;
+    on('drone', () => this.toggleDrone());
     on('view', () => this.onView());
     on('sound', () => this.onSound());
     on('lock', () => this.onLock());
@@ -70,6 +74,25 @@ export class Hud {
 
   setMuted(m: boolean) {
     this.root.querySelector('[data-a=sound]')!.textContent = m ? '音 切' : '音 入';
+  }
+
+  /** ドローンの映像を出す枠 */
+  get droneRect() {
+    return this.drone.getBoundingClientRect();
+  }
+
+  get droneLarge() {
+    return this.drone.classList.contains('large');
+  }
+
+  toggleDrone() {
+    this.drone.classList.toggle('large');
+  }
+
+  setJam(level: number) {
+    const text = level >= 1 ? 'ジャミング中' : level > 0 ? '電波が弱い' : 'ドローン';
+    if (this.el.droneText.textContent !== text) this.el.droneText.textContent = text;
+    this.drone.classList.toggle('jammed', level >= 1);
   }
 
   /** 画面中央の大きな文字 */
@@ -87,8 +110,10 @@ export class Hud {
     this.callTimer = 1.5;
   }
 
-  hurt() {
+  /** 小さい攻撃は薄く光らせる */
+  hurt(damage: number) {
     const h = this.el.hurt;
+    h.style.setProperty('--power', String(clamp(damage / 170, 0.22, 0.85)));
     h.classList.remove('show');
     void h.offsetWidth;
     h.classList.add('show');

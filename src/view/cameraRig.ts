@@ -3,6 +3,7 @@ import playerCfg from '../data/player.json';
 import { clamp, damp, lerp } from '../core/math';
 import type { Player } from '../core/player';
 import { blocked, type World } from '../core/world';
+import { MAIN_ONLY } from './particles';
 import { box, solid, toon, tube } from './shapes';
 
 /** 縦持ちで確保する横の画角（度） */
@@ -33,6 +34,7 @@ export class CameraRig {
   gunL!: THREE.Object3D;
 
   constructor(scene: THREE.Scene) {
+    this.camera.layers.enable(MAIN_ONLY);
     this.buildCockpit();
     this.camera.add(this.cockpit);
     scene.add(this.camera);

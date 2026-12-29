@@ -2,7 +2,7 @@ import './style.css';
 import * as THREE from 'three';
 import mechs from './data/mechs.json';
 import playerCfg from './data/player.json';
-import { alive, enemyDef, isDeadly, partLabel } from './core/enemy';
+import { alive, enemyDef, isDeadly, jamAt, partLabel } from './core/enemy';
 import type { GameEvent } from './core/events';
 import { createGame, stepGame } from './core/game';
 import { floorAt } from './core/world';
@@ -11,6 +11,7 @@ import { Hud } from './ui/hud';
 import { Sound } from './view/audio';
 import { CameraRig } from './view/cameraRig';
 import { Debris } from './view/debris';
+import { DroneView } from './view/droneView';
 import { Effects } from './view/effects';
 import { EnemyView } from './view/enemyView';
 import { buildMech } from './view/mechModel';
@@ -31,6 +32,8 @@ const stage = createStage(game.world);
 const rig = new CameraRig(stage.scene);
 const fx = new Effects(stage.scene);
 const sound = new Sound();
+const drone = new DroneView(stage.scene);
+let jam = 0;
 const debris = new Debris(stage.scene, fx, (p) => floorAt(game.world, p));
 const shotsView = new ShotsView(stage.scene, fx);
 const enemies = game.enemies.map((e) => new EnemyView(stage.scene, fx, debris, e));
@@ -51,6 +54,7 @@ const hud = new Hud(app);
 controls.onView = hud.onView = () => {
   rig.mode = rig.mode === 'chase' ? 'cockpit' : 'chase';
 };
+controls.onDrone = () => hud.toggleDrone();
 hud.onSound = () => hud.setMuted(sound.toggle());
 hud.onLock = () => controls.pressLock();
 hud.onPart = (part) => {
@@ -185,7 +189,8 @@ function handle(e: GameEvent) {
       sound.shed();
       break;
     case 'partBreak': {
-      const effect = { armR: '砲撃が止まった', armL: 'ミサイルが止まった', head: '照準が乱れた', legs: '動きが鈍った', core: '' }[e.part];
+      const jammer = enemyDef(game.enemies[e.enemy]).jam && e.part === 'head';
+      const effect = jammer ? 'ドローンの映像が戻った' : { armR: '砲撃が止まった', armL: 'ミサイルが止まった', head: '照準が乱れた', legs: '動きが鈍った', core: '' }[e.part];
       enemies[e.enemy].break(e.part, e.dir);
       sound.breakOff();
       rig.shake(0.75);
@@ -235,7 +240,7 @@ function handle(e: GameEvent) {
       break;
     case 'playerHit':
       sound.hurt();
-      hud.hurt();
+      hud.hurt(e.damage);
       rig.shake(0.18 + e.damage / 220);
       rig.punch(Math.min(4, 0.6 + e.damage / 40));
       break;
@@ -307,6 +312,12 @@ function frame(now: number) {
   stage.update(rig.camera.position, time);
   hud.update(game, game.enemies.find((e) => e.id === game.lock.enemy) ?? null, rig.camera, real);
   renderer.render(stage.scene, rig.camera);
+
+  const level = jamAt(game.enemies, player.pos);
+  if (level >= 1 !== jam >= 1) sound.jam(level >= 1);
+  jam = level;
+  hud.setJam(jam);
+  drone.render(renderer, game, hud.droneRect, hud.droneLarge, jam, real, time);
 }
 renderer.setAnimationLoop(frame);
 

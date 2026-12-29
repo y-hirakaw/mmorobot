@@ -93,5 +93,6 @@ export class Sound {
   incoming() { this.hiss(0.5, 0.5, 1900, 120); this.tone(0.5, 0.35, 115, 40); }
   charge() { this.tone(0.45, 1.2, 70, 420, 'sawtooth'); }
   stomp(k: number) { this.tone(0.9 * k, 0.4, 60, 20); this.hiss(0.4 * k, 0.4, 700, 60); }
+  jam(on: boolean) { this.hiss(0.3, 0.5, on ? 6000 : 900, on ? 700 : 5000, 'bandpass', 2); }
   missile() { this.hiss(0.25, 0.35, 1400, 4200, 'bandpass', 1.5); }
 }

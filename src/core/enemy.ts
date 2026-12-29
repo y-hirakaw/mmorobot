@@ -1,7 +1,7 @@
 import data from '../data/enemies.json';
 import player from '../data/player.json';
 import type { GameEvent } from './events';
-import { damp, distXZ, toWorld, turnToward, vec, type Vec3 } from './math';
+import { clamp, damp, distXZ, toWorld, turnToward, vec, type Vec3 } from './math';
 import { leadPoint, velocityTo, type Shot } from './shots';
 import { blocked, collide, floorAt, type World } from './world';
 
@@ -21,6 +21,8 @@ export interface EnemyDef {
   name: string;
   scale: number;
   radius: number;
+  /** ドローンの映像を妨害する範囲。edge は外縁で弱まる幅 */
+  jam?: { radius: number; edge: number };
   parts: { core: PartDef } & Partial<Record<PartId, PartDef>>;
   aimOrder: string[];
   breakCoreDamage: number;
@@ -259,6 +261,17 @@ export function stepEnemy(
   collide(world, e.pos, e.vel, def.radius * def.scale);
   e.pos.y = floorAt(world, e.pos);
   return { ram };
+}
+
+/** その場所での妨害の強さ（0〜1）。アンテナ（頭）を壊した敵は妨害しない */
+export function jamAt(enemies: Enemy[], pos: Vec3): number {
+  let level = 0;
+  for (const e of enemies) {
+    const { jam } = enemyDef(e);
+    if (!jam || e.mode === 'dead' || !alive(e, 'head')) continue;
+    level = Math.max(level, clamp((jam.radius - distXZ(e.pos, pos)) / jam.edge, 0, 1));
+  }
+  return level;
 }
 
 /** 敵どうしが重ならないように押し分ける */

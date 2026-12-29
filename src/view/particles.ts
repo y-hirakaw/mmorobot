@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 
+/** 粒の大きさは主画面に合わせて決めるので、ドローンの映像には写さない */
+export const MAIN_ONLY = 2;
+
 export interface Puff {
   x: number; y: number; z: number;
   vx?: number; vy?: number; vz?: number;
@@ -63,6 +66,7 @@ export class Particles {
     });
     this.points = new THREE.Points(geo, this.mat);
     this.points.frustumCulled = false;
+    this.points.layers.set(MAIN_ONLY);
     this.points.renderOrder = additive ? 3 : 2;
   }
 
