@@ -48,6 +48,11 @@ export class Debris {
     while (this.pieces.length > 70) this.remove(this.pieces.shift()!);
   }
 
+  clear() {
+    this.pieces.forEach((p) => this.remove(p));
+    this.pieces = [];
+  }
+
   private remove(p: Piece) {
     this.scene.remove(p.holder);
     dispose(p.holder);

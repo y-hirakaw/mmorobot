@@ -1,4 +1,4 @@
-import cfg from '../data/world.json';
+import maps from '../data/maps.json';
 import { clamp, makeRng, type Vec3 } from './math';
 
 /** 軸に沿った直方体の障害物。上に乗れる */
@@ -10,21 +10,71 @@ export interface Block {
   h: number;
 }
 
+export type MapId = keyof typeof maps;
+
+/** at は移動先での立ち位置 [x, z, 向き] */
+export interface Portal {
+  x: number;
+  z: number;
+  to: MapId;
+  at: number[];
+}
+
+export interface Site {
+  x: number;
+  z: number;
+  cost: number;
+}
+
+export interface MapDef {
+  name: string;
+  /** 街。敵がいない、撃てない、修理と付け替えができる */
+  safe?: boolean;
+  seed: number;
+  radius: number;
+  clusters: number;
+  blocksPerCluster: number[];
+  blockHalfSize: number[];
+  blockHeight: number[];
+  /** この場所の敵の強さと、部品の個体差への上乗せ */
+  power: { hp: number; damage: number; roll: number };
+  look: { haze: string; sky: string; ground: string };
+  groups: { type: string; x: number; z: number; count: number }[];
+  portals: Portal[];
+  /** 帰還ポイントを建てられる場所 */
+  site?: Site;
+  /** 街へ運ばれたときの立ち位置 */
+  arrive?: number[];
+}
+
+export const mapDef = (id: MapId): MapDef => (maps as unknown as Record<MapId, MapDef>)[id];
+export const PORTAL_RADIUS = 6;
+export const SITE_RADIUS = 11;
+
 export interface World {
   radius: number;
   blocks: Block[];
-  /** 拠点。中にいる間は敵に狙われず、積荷を下ろせる */
-  base?: { x: number; z: number; r: number };
+  safe?: boolean;
+  portals?: Portal[];
+  site?: Site;
 }
 
-/** clear で渡した場所の周りには障害物を置かない */
-export function createWorld(clear: { x: number; z: number; r: number }[] = []): World {
+export function createWorld(id: MapId): World {
+  const cfg = mapDef(id);
+  // 街は建物を詰めて、通りと広場だけ空ける
+  const clear = [
+    { x: 0, z: 0, r: cfg.safe ? 19 : 26 },
+    ...cfg.groups.map((g) => ({ x: g.x, z: g.z, r: 16 })),
+    ...cfg.portals.map((p) => ({ x: p.x, z: p.z, r: cfg.safe ? 13 : 30 })),
+    ...(cfg.site ? [{ x: cfg.site.x, z: cfg.site.z, r: 24 }] : []),
+  ];
   const rng = makeRng(cfg.seed);
   const range = ([a, b]: number[]) => a + rng() * (b - a);
   const blocks: Block[] = [];
+  const inner = cfg.safe ? 22 : 40;
   for (let i = 0; i < cfg.clusters; i++) {
     const angle = rng() * Math.PI * 2;
-    const r = cfg.clearRadius + 20 + Math.sqrt(rng()) * (cfg.radius - cfg.clearRadius - 30);
+    const r = inner + Math.sqrt(rng()) * (cfg.radius - inner - 14);
     const cx = Math.sin(angle) * r;
     const cz = Math.cos(angle) * r;
     const n = Math.round(range(cfg.blocksPerCluster));
@@ -37,11 +87,10 @@ export function createWorld(clear: { x: number; z: number; r: number }[] = []): 
         h: cfg.blockHeight[0] + rng() ** 2 * (cfg.blockHeight[1] - cfg.blockHeight[0]),
       };
       const size = Math.hypot(b.hx, b.hz);
-      const spots = [{ x: 0, z: 0, r: cfg.clearRadius }, ...clear];
-      if (spots.every((s) => Math.hypot(b.x - s.x, b.z - s.z) - size > s.r)) blocks.push(b);
+      if (clear.every((s) => Math.hypot(b.x - s.x, b.z - s.z) - size > s.r)) blocks.push(b);
     }
   }
-  return { radius: cfg.radius, blocks, base: { x: 0, z: 0, r: cfg.baseRadius } };
+  return { radius: cfg.radius, blocks, safe: cfg.safe, portals: cfg.portals, site: cfg.site };
 }
 
 const STEP = 0.8;

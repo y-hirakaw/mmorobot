@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import type { Loot } from '../core/loot';
-import type { World } from '../core/world';
+import { PORTAL_RADIUS, SITE_RADIUS, type World } from '../core/world';
+import { dispose } from './debris';
 import { box, solid, toon } from './shapes';
 
 export const LOOT_COLOR = { junk: '#c9b88a', part: '#ff9ef0', chip: '#4fe3ff' };
+
+export const PLACE_COLOR = { portal: '#ffd34d', site: '#5ff0c8', empty: '#c9c4b0' };
 
 /** 光の柱。上にいくほど薄くなる */
 function beam(color: string, radius: number, height: number, strength: number) {
@@ -20,7 +23,7 @@ function beam(color: string, radius: number, height: number, strength: number) {
   return new THREE.Mesh(g, m);
 }
 
-/** 落ちている物と、拠点の目印 */
+/** 落ちている物と、移動ポイントなどの目印 */
 export class LootView {
   private readonly live = new Map<number, { obj: THREE.Object3D; age: number }>();
   private readonly junk = solid([
@@ -28,32 +31,47 @@ export class LootView {
     box('#8c5a38', 0.4, 0.4, 0.9, 0.35, 0.3, 0.2),
     box('#a9a188', 0.5, 0.25, 0.5, -0.3, 0.4, -0.15),
   ], toon({ emissive: '#ffcf7a', emissiveIntensity: 0.22 }));
-  private readonly baseLight?: THREE.Mesh;
+  private marks: THREE.Group | null = null;
   private readonly part = new THREE.Group();
   private readonly chip = new THREE.Group();
 
-  constructor(private readonly scene: THREE.Scene, world: World) {
+  constructor(private readonly scene: THREE.Scene) {
     this.part.add(solid([box('#e6dfca', 1.5, 0.9, 1.1, 0, 0.4, 0, 0.8), box('#34393a', 0.6, 0.6, 2, 0, 0.4, 0.5)], toon({ emissive: LOOT_COLOR.part, emissiveIntensity: 0.35 })), beam(LOOT_COLOR.part, 0.7, 26, 0.75));
     this.chip.add(solid([box('#12343c', 1.1, 0.2, 1.1, 0, 0.9, 0), box('#4fe3ff', 0.6, 0.3, 0.6, 0, 0.95, 0)], toon({ emissive: LOOT_COLOR.chip, emissiveIntensity: 0.8 })), beam(LOOT_COLOR.chip, 1.1, 60, 1));
-    if (world.base) {
-      const { x, z, r } = world.base;
-      const pad = new THREE.Mesh(new THREE.RingGeometry(r - 0.9, r, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#7ff2d8', transparent: true, opacity: 0.75 }));
-      pad.position.set(x, 0.12, z);
-      const posts = [0, 1, 2, 3].map((i) => {
-        const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-        const px = Math.sin(a) * r;
-        const pz = Math.cos(a) * r;
-        return [box('#454b46', 1.1, 5, 1.1, x + px, 2.5, z + pz, 0.7), box('#7ff2d8', 0.9, 0.5, 0.9, x + px, 5.2, z + pz)];
-      });
-      this.baseLight = beam('#7ff2d8', 1.6, 110, 0.4);
-      this.baseLight.position.set(x, 0, z);
-      scene.add(pad, solid(posts.flat(), toon()), this.baseLight);
-    }
   }
 
-  update(list: Loot[], inBase: boolean, dt: number, time: number) {
-    // 柱は遠くから探すための目印なので、中にいる間は消す
-    if (this.baseLight) this.baseLight.visible = !inBase;
+  /** 移動ポイントと帰還ポイントの目印を、いまの場所のものに置き換える */
+  load(world: World, built: boolean) {
+    if (this.marks) {
+      this.scene.remove(this.marks);
+      dispose(this.marks);
+    }
+    this.marks = new THREE.Group();
+    for (const p of world.portals ?? []) this.pad(p.x, p.z, PORTAL_RADIUS, PLACE_COLOR.portal, true);
+    if (world.site) this.pad(world.site.x, world.site.z, SITE_RADIUS, built ? PLACE_COLOR.site : PLACE_COLOR.empty, built);
+    this.scene.add(this.marks);
+  }
+
+  private pad(x: number, z: number, r: number, color: string, tall: boolean) {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.8, r, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8 }));
+    ring.position.set(x, 0.12, z);
+    const posts = [0, 1, 2, 3].flatMap((i) => {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      const px = x + Math.sin(a) * r;
+      const pz = z + Math.cos(a) * r;
+      return [box('#454b46', 1, tall ? 5 : 1.6, 1, px, tall ? 2.5 : 0.8, pz, 0.7), box(color, 0.8, 0.4, 0.8, px, tall ? 5.2 : 1.8, pz)];
+    });
+    const light = beam(color, tall ? 1.5 : 0.6, tall ? 110 : 40, tall ? 0.45 : 0.3);
+    light.position.set(x, 0, z);
+    light.name = 'beam';
+    this.marks!.add(ring, solid(posts, toon()), light);
+  }
+
+  update(list: Loot[], player: { x: number; z: number }, dt: number, time: number) {
+    // 柱は遠くから探すための目印なので、近くでは消して視界をふさがない
+    for (const m of this.marks?.children ?? []) {
+      if (m.name === 'beam') m.visible = Math.hypot(m.position.x - player.x, m.position.z - player.z) > 16;
+    }
     const seen = new Set<number>();
     for (const l of list) {
       seen.add(l.id);

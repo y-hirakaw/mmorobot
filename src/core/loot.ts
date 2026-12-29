@@ -1,7 +1,7 @@
 import drops from '../data/drops.json';
 import type { Enemy, EnemyType, PartId } from './enemy';
 import type { GameEvent } from './events';
-import { rollPart, type ChipId, type Inventory, type ItemId, type Part } from './inventory';
+import { cargoWeight, rollPart, type ChipId, type Inventory, type ItemId, type Part } from './inventory';
 import { distXZ, type Vec3 } from './math';
 import type { Player } from './player';
 
@@ -16,11 +16,11 @@ interface DropTable {
 const tables = drops.enemies as unknown as Record<EnemyType, DropTable>;
 
 /** 部位を壊したとき。壊した部位がそのまま部品として落ちることがある */
-export function dropFromPart(e: Enemy, part: PartId, inv: Inventory, rng: () => number): LootContent[] {
+export function dropFromPart(e: Enemy, part: PartId, inv: Inventory, rng: () => number, bonus = 0): LootContent[] {
   const t = tables[e.type];
   const out: LootContent[] = [{ kind: 'junk', amount: Math.max(1, Math.round(t.junk * 0.3)) }];
   const item = t.parts[part];
-  if (item && rng() < t.partRate) out.push({ kind: 'part', part: rollPart(inv, item, rng) });
+  if (item && rng() < t.partRate) out.push({ kind: 'part', part: rollPart(inv, item, rng, bonus) });
   return out;
 }
 
@@ -32,19 +32,39 @@ export function dropFromKill(e: Enemy, rng: () => number): LootContent[] {
 }
 
 /** 近い物を引き寄せて拾う。残っている物を返す */
-export function stepLoot(list: Loot[], p: Player, inv: Inventory, dt: number, events: GameEvent[]): Loot[] {
+export function stepLoot(list: Loot[], p: Player, inv: Inventory, capacity: number, dt: number, events: GameEvent[]): Loot[] {
   return list.filter((l) => {
     l.life -= dt;
     if (p.down > 0) return l.life > 0;
     const d = distXZ(l.pos, p.pos);
     if (d < drops.pickRange) {
-      if (l.kind === 'junk') inv.cargo.junk += l.amount;
-      else if (l.kind === 'part') inv.cargo.parts.push(l.part);
-      else inv.cargo.chips.push(l.chip);
+      const { cargo } = inv;
+      const room = capacity - cargoWeight(cargo);
+      if (l.kind === 'junk') {
+        const take = Math.min(room, l.amount);
+        if (take <= 0) return l.life > 0;
+        cargo.junk += take;
+        l.amount -= take;
+        events.push({ type: 'pickup', loot: { ...l, amount: take } });
+        if (take === room) events.push({ type: 'cargoFull' });
+        return l.amount > 0 && l.life > 0;
+      }
+      if (l.kind === 'part') {
+        // 部品のほうが値打ちがあるので、足りない分はジャンクを捨てて場所を空ける
+        const over = drops.partWeight - room;
+        if (over > cargo.junk) return l.life > 0;
+        if (over > 0) cargo.junk -= over;
+        cargo.parts.push(l.part);
+      } else {
+        cargo.chips.push(l.chip);
+      }
       events.push({ type: 'pickup', loot: l });
+      if (l.kind === 'part' && cargoWeight(cargo) >= capacity) events.push({ type: 'cargoFull' });
       return false;
     }
-    if (d < drops.magnetRange) {
+    // 積めない物は引き寄せない
+    const full = l.kind === 'junk' ? cargoWeight(inv.cargo) >= capacity : false;
+    if (d < drops.magnetRange && !full) {
       const k = Math.min(1, (drops.magnetSpeed * dt) / d);
       l.pos.x += (p.pos.x - l.pos.x) * k;
       l.pos.z += (p.pos.z - l.pos.z) * k;

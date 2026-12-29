@@ -38,6 +38,11 @@ export class EnemyView {
     this.reset();
   }
 
+  dispose() {
+    this.scene.remove(this.mech.root);
+    dispose(this.mech.root);
+  }
+
   reset() {
     if (this.mech) {
       this.scene.remove(this.mech.root);

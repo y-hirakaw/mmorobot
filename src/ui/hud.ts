@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import cfg from '../data/player.json';
 import { enemyDef, isDeadly, PART_IDS, partLabel, partPos, partRadius, partRatio, type Enemy, type PartId } from '../core/enemy';
-import type { Game } from '../core/game';
+import { actions, droneOn, type Action, type Game } from '../core/game';
+import { cargoWeight } from '../core/inventory';
+import { mapDef } from '../core/world';
 import { clamp, wrapAngle, type Vec3 } from '../core/math';
 
 // 敵を正面から見た図。敵の右腕は画面の左にくる
@@ -18,6 +20,8 @@ export class Hud {
   onSound = () => {};
   onLock = () => {};
   onGarage = () => {};
+  onDrone = () => {};
+  onAction = (_a: Action) => {};
   onPart = (_p: PartId) => {};
   private readonly root = document.createElement('div');
   private readonly el: Record<string, HTMLElement> = {};
@@ -26,6 +30,7 @@ export class Hud {
   private readonly v = new THREE.Vector3();
   private callTimer = 0;
   private cargoHtml = '';
+  private actsKey = '';
   private readonly drone: HTMLElement;
   private readonly marks: HTMLElement[] = [];
 
@@ -40,13 +45,15 @@ export class Hud {
         <div><b data-e="name"></b><span data-e="range"></span><em data-e="deadly">一撃で大破</em></div>
       </div>
       <button class="drone" data-a="drone" aria-label="ドローンの映像を拡大"><span data-e="droneText">ドローン</span></button>
+      <div class="signs" data-e="signs"></div>
+      <div class="acts-bar" data-e="acts"></div>
       <button class="cargo" data-a="garage" data-e="cargo"></button>
       <div class="log" data-e="log" aria-live="polite"></div>
       <div class="call" data-e="call"></div>
       <div class="menu">
         <button data-a="lock">ロック</button><button data-a="view">視点</button><button data-a="sound">音 入</button>
       </div>
-      <p class="help keys">WASD 移動　Shift ブースト　Space 上昇<br>クリックか J 攻撃　Q E・矢印 部位と敵を選ぶ<br>F ロック入切　V 視点切替<br>C ドローン拡大　G 格納庫</p>
+      <p class="help keys">WASD 移動　Shift ブースト　Space 上昇<br>クリックか J 攻撃　Q E・矢印 部位と敵を選ぶ<br>F ロック入切　V 視点切替<br>C ドローン　G 格納庫　R 建設・帰還</p>
       <p class="help fingers">左半分をなぞって移動<br>右側をフリックで部位と敵を選ぶ</p>
       <div class="status">
         <div class="speed"><b data-e="speed">0</b> km/h</div>
@@ -70,7 +77,7 @@ export class Hud {
       });
     };
     this.drone = this.root.querySelector('.drone')!;
-    on('drone', () => this.toggleDrone());
+    on('drone', () => this.onDrone());
     on('view', () => this.onView());
     on('garage', () => this.onGarage());
     on('sound', () => this.onSound());
@@ -89,18 +96,57 @@ export class Hud {
 
   private showCargo(g: Game) {
     const { cargo } = g.inv;
-    const things = [`ジャンク ${cargo.junk}`];
-    if (cargo.parts.length) things.push(`部品 ${cargo.parts.length}`);
-    if (cargo.chips.length) things.push(`チップ ${cargo.chips.length}`);
-    const { base } = g.world;
-    const d = base ? Math.round(Math.hypot(g.player.pos.x - base.x, g.player.pos.z - base.z)) : 0;
-    const html = g.inBase
+    const w = cargoWeight(cargo);
+    const more = [cargo.parts.length ? `部品 ${cargo.parts.length}` : '', cargo.chips.length ? `チップ ${cargo.chips.length}` : ''].filter(Boolean).join('・');
+    const { name } = mapDef(g.map);
+    const html = g.world.safe
       ? `<b>格納庫を開く</b>ジャンク ${g.inv.junk}`
-      : `<b>積荷 ${things.join('・')}</b>拠点まで ${d} m`;
+      : `<b>積荷 ${w} / ${g.stats.capacity}</b>${more || name}`;
     if (this.cargoHtml === html) return;
     this.cargoHtml = html;
     this.el.cargo.innerHTML = html;
-    this.el.cargo.classList.toggle('ready', g.inBase);
+    this.el.cargo.classList.toggle('ready', !!g.world.safe);
+    this.el.cargo.classList.toggle('full', !g.world.safe && w >= g.stats.capacity);
+  }
+
+  /** その場でできることをボタンで出す */
+  private showActions(g: Game) {
+    const list = actions(g);
+    const label = (a: Action) =>
+      a.do === 'home' ? '街へ帰る' : a.do === 'warp' ? `${mapDef(a.map).name}へ飛ぶ` : `帰還ポイントを建てる　ジャンク ${a.cost}${a.ok ? '' : '（不足）'}`;
+    const key = list.map(label).join('|');
+    if (key === this.actsKey) return;
+    this.actsKey = key;
+    this.el.acts.replaceChildren(...list.map((a) => {
+      const b = document.createElement('button');
+      b.textContent = label(a);
+      b.disabled = a.do === 'build' && !a.ok;
+      b.addEventListener('click', () => {
+        b.blur();
+        this.onAction(a);
+      });
+      return b;
+    }));
+  }
+
+  /** 移動ポイントなどの行き先と距離を、光の柱の上に出す */
+  private showSigns(g: Game) {
+    const list = (g.world.portals ?? []).map((p) => ({ x: p.x, z: p.z, text: mapDef(p.to).name }));
+    const { site } = g.world;
+    if (site) list.push({ x: site.x, z: site.z, text: g.inv.sites.includes(g.map) ? '帰還ポイント' : '建設できる場所' });
+    while (this.el.signs.children.length < list.length) this.el.signs.append(document.createElement('span'));
+    [...this.el.signs.children].forEach((n, i) => {
+      const node = n as HTMLElement;
+      // 同じ方向にあっても文字が重ならないよう、段をずらす
+      node.style.marginTop = `${i * -20}px`;
+      const p = list[i];
+      const d = p ? Math.hypot(p.x - g.player.pos.x, p.z - g.player.pos.z) : 0;
+      if (!p || d < 9) {
+        node.style.display = 'none';
+        return;
+      }
+      if (this.place(node, { x: p.x, y: 13 + d * 0.05, z: p.z }, this.cam)) node.textContent = `${p.text} ${Math.round(d)} m`;
+    });
   }
 
   setMuted(m: boolean) {
@@ -120,10 +166,17 @@ export class Hud {
     this.drone.classList.toggle('large');
   }
 
-  setJam(level: number) {
-    const text = level >= 1 ? 'ジャミング中' : level > 0 ? '電波が弱い' : 'ドローン';
+  /** 飛んでいないときは、枠を発進ボタンとして使う */
+  setDrone(g: Game, level: number) {
+    const on = droneOn(g);
+    const { left, stock } = g.drone;
+    const time = g.stats.wired ? '有線' : `${Math.ceil(left)}秒`;
+    const text = !on ? (stock > 0 ? `ドローン発進 ×${stock}` : '街でドローン補充') : level >= 1 ? 'ジャミング中' : level > 0 ? '電波が弱い' : `ドローン ${time}`;
+    this.drone.hidden = !!g.world.safe;
+    this.drone.classList.toggle('off', !on);
+    if (!on) this.drone.classList.remove('large');
     if (this.el.droneText.textContent !== text) this.el.droneText.textContent = text;
-    this.drone.classList.toggle('jammed', level >= 1);
+    this.drone.classList.toggle('jammed', on && level >= 1);
   }
 
   /** 画面中央の大きな文字 */
@@ -193,6 +246,8 @@ export class Hud {
     this.cam = cam;
     this.pointOut(g);
     this.showCargo(g);
+    this.showActions(g);
+    this.showSigns(g);
     e.speed.textContent = String(Math.round(Math.hypot(p.vel.x, p.vel.y, p.vel.z) * 3.6));
     e.energy.style.scale = `${p.energy / cfg.energy.max} 1`;
     e.energyBar.classList.toggle('hot', p.overheated);

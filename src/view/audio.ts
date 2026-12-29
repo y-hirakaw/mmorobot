@@ -100,6 +100,8 @@ export class Sound {
       this.tone(0.25, 0.9, kind === 'chip' ? 1560 : 780, kind === 'chip' ? 3100 : 1560, 'sine');
     }
   }
+  travel() { this.hiss(0.4, 0.9, 400, 4200, 'bandpass', 1.2); this.tone(0.25, 0.9, 180, 720, 'sine'); }
+  deny() { this.tone(0.2, 0.18, 220, 150, 'square'); }
   bank() { this.tone(0.3, 0.35, 392, 784, 'triangle'); }
   blast(k: number) { this.hiss(0.7 * k, 0.8, 2200, 50); this.tone(0.6 * k, 0.6, 90, 24); }
   jam(on: boolean) { this.hiss(0.3, 0.5, on ? 6000 : 900, on ? 700 : 5000, 'bandpass', 2); }

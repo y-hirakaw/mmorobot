@@ -44,7 +44,14 @@ export interface EnemyDef {
   respawn: number;
 }
 
+export interface Power {
+  hp: number;
+  damage: number;
+}
+
 export interface Enemy {
+  /** 場所による強さ。自機の成長には合わせない */
+  power: Power;
   /** 同じ番号の敵は、1体が気づくと全員が気づく */
   group: number;
   /** 見つかる前にうろつく行き先 */
@@ -73,10 +80,10 @@ const defs: Record<EnemyType, EnemyDef> = data;
 export const enemyDef = (e: { type: EnemyType }): EnemyDef => defs[e.type];
 export const alive = (e: Enemy, part: PartId) => e.parts[part] > 0;
 
-export function createEnemy(id: number, type: EnemyType, x: number, z: number, group = id): Enemy {
+export function createEnemy(id: number, type: EnemyType, x: number, z: number, group = id, power: Power = { hp: 1, damage: 1 }): Enemy {
   const def = defs[type];
   return {
-    id, type, group,
+    id, type, group, power,
     goal: vec(x, 0, z),
     goalWait: 1 + (id % 5),
     home: vec(x, 0, z),
@@ -84,7 +91,7 @@ export function createEnemy(id: number, type: EnemyType, x: number, z: number, g
     vel: vec(),
     yaw: Math.atan2(-x, -z),
     mode: 'idle',
-    parts: Object.fromEntries(PART_IDS.map((p) => [p, def.parts[p]?.hp ?? 0])) as Enemy['parts'],
+    parts: Object.fromEntries(PART_IDS.map((p) => [p, (def.parts[p]?.hp ?? 0) * power.hp])) as Enemy['parts'],
     strafe: 1,
     strafeTime: 2,
     shellWait: 1.4,
@@ -104,10 +111,11 @@ const partDef = (e: Enemy, part: PartId): PartDef => enemyDef(e).parts[part] ?? 
 export const partPos = (e: Enemy, part: PartId): Vec3 => place(e, partDef(e, part).offset);
 export const partRadius = (e: Enemy, part: PartId) => partDef(e, part).radius * enemyDef(e).scale;
 /** 残りの割合。もともと無い部位は 0 */
-export const partRatio = (e: Enemy, part: PartId) => e.parts[part] / partDef(e, part).hp;
+export const partMax = (e: Enemy, part: PartId) => partDef(e, part).hp * e.power.hp;
+export const partRatio = (e: Enemy, part: PartId) => e.parts[part] / partMax(e, part);
 export const partLabel = (e: Enemy, part: PartId) => partDef(e, part).label;
 /** 1発で大破させてくる相手か */
-export const isDeadly = (e: Enemy, maxHp: number) => (enemyDef(e).shell?.damage ?? 0) >= maxHp;
+export const isDeadly = (e: Enemy, maxHp: number) => (enemyDef(e).shell?.damage ?? 0) * e.power.damage >= maxHp;
 
 export function alert(e: Enemy, events: GameEvent[]) {
   if (e.mode === 'idle' || e.mode === 'return') {
@@ -119,7 +127,7 @@ export function alert(e: Enemy, events: GameEvent[]) {
 /** 部位へダメージを与える。胴体が尽きたら倒れる */
 export function damagePart(e: Enemy, part: PartId, amount: number, dir: Vec3, events: GameEvent[]) {
   if (e.mode === 'dead' || !alive(e, part)) return;
-  const max = partDef(e, part).hp;
+  const max = partMax(e, part);
   const stage = (hp: number) => (hp <= max * 0.33 ? 2 : hp <= max * 0.66 ? 1 : 0);
   const before = stage(e.parts[part]);
   e.parts[part] = Math.max(0, e.parts[part] - amount);
@@ -137,7 +145,7 @@ export function damagePart(e: Enemy, part: PartId, amount: number, dir: Vec3, ev
   if (part === 'armR') e.charge = 0;
   if (part === 'armL') e.missilesLeft = 0;
   // 部位を落とすと胴体にも響く。狙って壊すほうが早く倒せる
-  damagePart(e, 'core', enemyDef(e).parts.core.hp * enemyDef(e).breakCoreDamage, dir, events);
+  damagePart(e, 'core', partMax(e, 'core') * enemyDef(e).breakCoreDamage, dir, events);
 }
 
 export interface EnemyTarget {
@@ -156,7 +164,7 @@ export function stepEnemy(
   if (e.mode === 'dead') {
     e.respawn -= dt;
     if (e.respawn <= 0) {
-      Object.assign(e, createEnemy(e.id, e.type, e.home.x, e.home.z, e.group));
+      Object.assign(e, createEnemy(e.id, e.type, e.home.x, e.home.z, e.group, e.power));
       events.push({ type: 'enemySpawn', enemy: e.id });
     }
     return { ram: false };
@@ -208,7 +216,7 @@ export function stepEnemy(
           const s = def.shell;
           const from = place(e, s.muzzle);
           const to = leadPoint(from, targetPos, t.vel, s.speed);
-          shoot({ kind: 'shell', pos: from, vel: velocityTo(from, to, s.speed, spread, rng), life: s.life, damage: s.damage, aim: null, homing: 0, size: s.size, arm: null, blast: 0 });
+          shoot({ kind: 'shell', pos: from, vel: velocityTo(from, to, s.speed, spread, rng), life: s.life, damage: s.damage * e.power.damage, aim: null, homing: 0, size: s.size, arm: null, blast: 0 });
           events.push({ type: 'enemyFire', enemy: e.id, kind: 'shell', pos: from });
           e.charge = 0;
           e.shellWait = s.interval * (0.85 + rng() * 0.3);
@@ -223,7 +231,7 @@ export function stepEnemy(
       if (e.missilesLeft === 0) e.missilesLeft = m.count;
       const from = place(e, m.muzzle);
       const up = vec(targetPos.x, targetPos.y + d * 0.45, targetPos.z);
-      shoot({ kind: 'missile', pos: from, vel: velocityTo(from, up, m.speed, 0.16, rng), life: m.life, damage: m.damage, aim: null, homing: alive(e, 'head') ? m.homing : m.homing * 0.35, size: 1, arm: null, blast: 0 });
+      shoot({ kind: 'missile', pos: from, vel: velocityTo(from, up, m.speed, 0.16, rng), life: m.life, damage: m.damage * e.power.damage, aim: null, homing: alive(e, 'head') ? m.homing : m.homing * 0.35, size: 1, arm: null, blast: 0 });
       events.push({ type: 'enemyFire', enemy: e.id, kind: 'missile', pos: from });
       e.missilesLeft--;
       e.missileWait = e.missilesLeft > 0 ? m.gap : m.interval;

@@ -327,3 +327,51 @@ button { font: inherit; color: inherit; border: 0; touch-action: none; -webkit-t
   .uses-touch .drone.large ~ .cargo { left: calc(58vh + 24px + env(safe-area-inset-left)); top: calc(66px + env(safe-area-inset-top)); }
   .uses-touch .help { left: calc(276px + env(safe-area-inset-left)); }
 }
+
+.drone[hidden] { display: none; }
+.drone.off { height: 48px; background: var(--shade); }
+.drone.off span { inset: 0; display: grid; place-items: center; background: none; line-height: 1.3; }
+.drone.off ~ .cargo { top: calc(122px + env(safe-area-inset-top)); }
+.drone[hidden] ~ .cargo { top: calc(66px + env(safe-area-inset-top)); }
+.cargo.full { background: var(--hot); color: #1c201b; }
+.signs span {
+  position: absolute;
+  left: 0;
+  top: 0;
+  margin-left: -80px;
+  width: 160px;
+  text-align: center;
+  font-size: 13px;
+  text-shadow: 0 1px 3px #000, 0 0 8px #0008;
+}
+.acts-bar {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  translate: -50% 0;
+  display: grid;
+  gap: 8px;
+  width: max-content;
+  max-width: 82vw;
+}
+.acts-bar button { min-height: 48px; padding: 8px 20px; background: #7ff2d8; color: #14201c; border-radius: 4px; font-size: 16px; font-weight: 700; cursor: pointer; }
+.acts-bar button:disabled { background: var(--shade); color: var(--ink); cursor: default; }
+.fade { position: absolute; inset: 0; background: #12160f; opacity: 0; pointer-events: none; }
+.fade.show { animation: fadein 0.8s; }
+@keyframes fadein { 0%, 25% { opacity: 1; } 100% { opacity: 0; } }
+
+@media (max-width: 760px) {
+  .drone.off { width: 156px; }
+  .drone.off ~ .cargo, .drone[hidden] ~ .cargo { width: 156px; }
+  .acts-bar { top: 60%; }
+}
+@media (max-height: 460px) {
+  .uses-touch .drone.off { width: 156px; height: 44px; }
+  .uses-touch .drone.off ~ .cargo { left: calc(176px + env(safe-area-inset-left)); top: calc(66px + env(safe-area-inset-top)); }
+  .uses-touch .drone[hidden] ~ .cargo { left: calc(12px + env(safe-area-inset-left)); width: 170px; }
+  .uses-touch .help { left: calc(12px + env(safe-area-inset-left)); top: calc(122px + env(safe-area-inset-top)); }
+}
+
+@media (max-height: 460px) {
+  .uses-touch .drone:not(.off):not([hidden]) ~ .help { left: calc(136px + env(safe-area-inset-left)); }
+}

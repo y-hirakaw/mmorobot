@@ -2,6 +2,7 @@ import type { Cargo } from './inventory';
 import type { Loot } from './loot';
 import type { Vec3 } from './math';
 import type { PartId } from './enemy';
+import type { MapId } from './world';
 
 /** ルール側で起きたこと。描画、音、HUDはこれを受けて演出する */
 export type GameEvent =
@@ -13,6 +14,10 @@ export type GameEvent =
   | { type: 'blast'; pos: Vec3; radius: number }
   | { type: 'loot'; loot: Loot }
   | { type: 'pickup'; loot: Loot }
+  | { type: 'cargoFull' }
+  | { type: 'built'; map: MapId }
+  /** 別の場所へ移った。必ずそのコマの最後に起きる */
+  | { type: 'travel'; map: MapId }
   | { type: 'bank'; cargo: Cargo }
   | { type: 'cargoLost'; cargo: Cargo }
   | { type: 'spark'; pos: Vec3; kind: ShotKind }

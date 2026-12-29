@@ -3,6 +3,7 @@ import drops from '../data/drops.json';
 import itemData from '../data/items.json';
 import playerCfg from '../data/player.json';
 import type { ShotKind } from './events';
+import { mapDef, type MapId } from './world';
 
 export type Slot = 'armR' | 'armL' | 'legs' | 'head';
 export const SLOTS: Slot[] = ['armR', 'armL', 'legs', 'head'];
@@ -28,7 +29,7 @@ export interface ItemDef {
   desc: string;
   sell: number;
   weapon?: Weapon;
-  legs?: { hp: number; speed: number };
+  legs?: { hp: number; speed: number; capacity: number };
   head?: { lock: number; droneHeight: number; wired: boolean };
   /** 機体の見た目の上書き */
   look: Record<string, unknown>;
@@ -70,8 +71,14 @@ export interface Inventory {
   equip: Record<Slot, number>;
   /** まだ拠点へ持ち帰っていない物 */
   cargo: Cargo;
+  /** 帰還ポイントを建てた場所 */
+  sites: MapId[];
+  /** いまいる場所と、そこへ入ったときの立ち位置 [x, z, 向き] */
+  place: { map: MapId; at: number[] };
   nextUid: number;
 }
+
+export const townPlace = (): Inventory['place'] => ({ map: 'town', at: mapDef('town').arrive! });
 
 const emptyCargo = (): Cargo => ({ junk: 0, parts: [], chips: [] });
 
@@ -83,15 +90,17 @@ export function createInventory(): Inventory {
     chips: [],
     equip: { armR: 1, armL: 2, legs: 3, head: 4 },
     cargo: emptyCargo(),
+    sites: [],
+    place: townPlace(),
     nextUid: 5,
   };
 }
 
-export function rollPart(inv: Inventory, item: ItemId, rng: () => number): Part {
+export function rollPart(inv: Inventory, item: ItemId, rng: () => number, bonus = 0): Part {
   let r = rng();
   let sockets = 0;
   while (sockets < drops.socketRates.length - 1 && r >= drops.socketRates[sockets]) r -= drops.socketRates[sockets++];
-  return { uid: inv.nextUid++, item, roll: Math.round(rng() ** 1.6 * drops.rollMax * 100) / 100, level: 0, sockets, chips: [] };
+  return { uid: inv.nextUid++, item, roll: Math.round((bonus + rng() ** 1.6 * drops.rollMax) * 100) / 100, level: 0, sockets, chips: [] };
 }
 
 export const equipped = (inv: Inventory, slot: Slot) => inv.parts.find((p) => p.uid === inv.equip[slot])!;
@@ -103,8 +112,10 @@ export interface Stats {
   armL: Weapon;
   maxHp: number;
   speed: number;
+  capacity: number;
   lock: number;
   droneHeight: number;
+  wired: boolean;
   jamProof: boolean;
   chain: { radius: number; damage: number } | null;
   partDamage: number;
@@ -130,8 +141,10 @@ export function deriveStats(inv: Inventory): Stats {
     armL: weapon('armL'),
     maxHp: Math.round((playerCfg.hp + l.hp) * power(legs)),
     speed: l.speed,
+    capacity: l.capacity,
     lock: h.lock * (1 + (power(head) - 1) * 0.4),
     droneHeight: h.droneHeight,
+    wired: h.wired,
     jamProof: h.wired || chips.some((c) => c.antiJam),
     chain: chains.length ? { radius: Math.max(...chains.map((c) => c.radius)), damage: chains.reduce((v, c) => v + c.damage, 0) } : null,
     partDamage: chips.reduce((v, c) => v * (c.partDamage ?? 1), 1),
@@ -181,6 +194,9 @@ export function removeChip(inv: Inventory, p: Part, index: number): boolean {
   return true;
 }
 
+/** 積荷の重さ。ジャンクは1つ1、部品は1つ partWeight、チップは0 */
+export const cargoWeight = (c: Cargo) => c.junk + c.parts.length * drops.partWeight;
+
 export const cargoCount = (c: Cargo) => c.junk + c.parts.length + c.chips.length;
 
 /** 積荷を拠点の倉庫へ移す */
@@ -216,6 +232,9 @@ export function deserialize(text: string | null): Inventory | null {
     if (d.v !== VERSION) return null;
     const { inv } = d;
     const base = createInventory();
+    // 場所の仕組みができる前の保存も読めるようにする
+    inv.sites = (inv.sites ?? []).filter((m) => mapDef(m)?.site);
+    if (!inv.place || !mapDef(inv.place.map) || inv.place.at?.length !== 3) inv.place = townPlace();
     const okChip = (c: ChipId) => c in chipData;
     const okPart = (p: Part) => p.item in itemData && Number.isFinite(p.roll) && Number.isFinite(p.level);
     for (const c of [inv, inv.cargo]) {

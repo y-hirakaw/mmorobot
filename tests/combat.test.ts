@@ -6,6 +6,7 @@ import type { GameEvent } from '../src/core/events';
 import { createGame, stepGame, type Game } from '../src/core/game';
 import { emptyInput, type Input } from '../src/core/input';
 import { vec } from '../src/core/math';
+import { createInventory } from '../src/core/inventory';
 import { createPlayer } from '../src/core/player';
 import { leadPoint, sweepSphere } from '../src/core/shots';
 import { partInDirection } from '../src/core/targeting';
@@ -14,10 +15,14 @@ import type { World } from '../src/core/world';
 const def = enemies.howitzer;
 const open: World = { radius: 1000, blocks: [] };
 
+/** 荒野から始める */
+const waste = () => createGame(1, { ...createInventory(), place: { map: 'waste', at: [0, 4, 0] } });
+
 /** 障害物のない場所で1対1にする */
 function duel(z = 40, type: EnemyType = 'howitzer'): Game {
-  const g = createGame();
+  const g = waste();
   g.world = open;
+  g.player.pos = vec();
   g.enemies = [createEnemy(0, type, 0, z)];
   return g;
 }
@@ -104,11 +109,12 @@ describe('照準', () => {
 });
 
 describe('勝敗', () => {
-  it('棒立ちだと大破し、開始地点から再開する', () => {
+  it('棒立ちだと大破し、街から再開する', () => {
     const g = duel();
     const events = run(g, 60);
     expect(events.some((e) => e.type === 'playerDown')).toBe(true);
     expect(events.some((e) => e.type === 'playerSpawn')).toBe(true);
+    expect(g.map).toBe('town');
   });
   it('倒すと一定時間で元の場所に復活する', () => {
     const g = duel();
@@ -162,7 +168,7 @@ describe('敵の種類', () => {
     expect(events.some((e) => e.type === 'playerDown')).toBe(false);
   });
   it('群れは1体が気づくと全員が向かってきて、互いに重ならない', () => {
-    const g = createGame();
+    const g = waste();
     const pack = g.enemies.filter((e) => e.type === 'crawler' && e.group === g.enemies.find((k) => k.type === 'crawler')!.group);
     expect(pack.length).toBeGreaterThan(3);
     g.player.pos = vec(pack[0].pos.x, 0, pack[0].pos.z - 40);
@@ -189,7 +195,7 @@ describe('敵の種類', () => {
     expect(g.lock.enemy).toBe(1);
   });
   it('開始地点で待っていても襲われない', () => {
-    const g = createGame();
+    const g = waste();
     run(g, 40);
     expect(g.player.hp).toBe(playerCfg.hp);
   });
@@ -214,7 +220,7 @@ describe('ジャミング', () => {
     expect(jamAt([f], vec())).toBe(0);
   });
   it('開始地点と群れの居場所は妨害されない', () => {
-    const { enemies: all } = createGame();
+    const { enemies: all } = waste();
     expect(jamAt(all, vec())).toBe(0);
     for (const e of all) if (e.type === 'crawler') expect(jamAt(all, e.pos)).toBe(0);
   });

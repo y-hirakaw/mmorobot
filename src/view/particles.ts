@@ -70,6 +70,10 @@ export class Particles {
     this.points.renderOrder = additive ? 3 : 2;
   }
 
+  clear() {
+    for (const d of this.data) d.age = d.life;
+  }
+
   emit(p: Puff): void {
     const i = this.next;
     this.next = (i + 1) % this.max;

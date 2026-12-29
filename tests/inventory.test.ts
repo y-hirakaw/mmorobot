@@ -7,11 +7,11 @@ import type { GameEvent } from '../src/core/events';
 import { applyLoadout, createGame, stepGame, type Game } from '../src/core/game';
 import { emptyInput, type Input } from '../src/core/input';
 import {
-  chipDef, createInventory, deriveStats, deserialize, equip, insertChip, itemDef, loseCargo, removeChip, rollPart, sell, serialize, upgrade,
+  cargoWeight, chipDef, createInventory, deriveStats, deserialize, equip, insertChip, itemDef, loseCargo, removeChip, rollPart, sell, serialize, upgrade,
   type ChipId, type ItemId,
 } from '../src/core/inventory';
-import { dropFromKill, dropFromPart } from '../src/core/loot';
-import { makeRng } from '../src/core/math';
+import { dropFromKill, dropFromPart, type LootContent } from '../src/core/loot';
+import { makeRng, vec } from '../src/core/math';
 
 function run(g: Game, seconds: number, input: Partial<Input> = {}) {
   const events: GameEvent[] = [];
@@ -27,7 +27,7 @@ const give = (g: Game, item: ItemId, chips: ChipId[] = []) => {
 };
 /** 障害物も拠点もない場所 */
 const arena = (...list: [EnemyType, number, number][]) => {
-  const g = createGame();
+  const g = createGame(1, { ...createInventory(), place: { map: 'waste', at: [0, 0, 0] } });
   g.world = { radius: 1000, blocks: [] };
   g.enemies = list.map(([t, x, z], i) => createEnemy(i, t, x, z));
   return g;
@@ -70,7 +70,7 @@ describe('ドロップ', () => {
     for (let i = 0; i < 20000; i++) n += dropFromKill(e, rng).filter((l) => l.kind === 'chip').length;
     expect(Math.abs(n / 20000 - drops.chipRate)).toBeLessThan(0.004);
   });
-  it('倒すと落ち、近づくと積荷に入り、拠点に戻ると倉庫に移る', () => {
+  it('倒すと落ち、近づくと積荷に入り、街に戻ると倉庫に移る', () => {
     const g = arena(['watcher', 0, 30]);
     const events = run(g, 4, { fire: true });
     expect(events.some((e) => e.type === 'enemyDown')).toBe(true);
@@ -78,7 +78,7 @@ describe('ドロップ', () => {
     run(g, 3, { moveY: 1 });
     expect(g.inv.cargo.junk).toBeGreaterThan(0);
     expect(g.inv.junk).toBe(0);
-    g.world.base = { x: g.player.pos.x, z: g.player.pos.z, r: 20 };
+    g.world.safe = true;
     const got = g.inv.cargo.junk;
     expect(run(g, 0.1).some((e) => e.type === 'bank')).toBe(true);
     expect(g.inv.junk).toBeGreaterThanOrEqual(got);
@@ -93,6 +93,26 @@ describe('ドロップ', () => {
     expect(lost.junk).toBeGreaterThan(0);
     expect(inv.junk).toBe(50);
     expect(inv.parts).toHaveLength(4);
+  });
+});
+
+describe('積載', () => {
+  const drop = (g: Game, l: LootContent) => g.loot.push({ ...l, id: 99 + g.loot.length, pos: vec(), life: 50 });
+  it('上限までしか拾えず、残りは地面に残る', () => {
+    const g = arena();
+    drop(g, { kind: 'junk', amount: g.stats.capacity + 30 });
+    const events = run(g, 0.2);
+    expect(g.inv.cargo.junk).toBe(g.stats.capacity);
+    expect(g.loot[0]).toMatchObject({ amount: 30 });
+    expect(events.filter((e) => e.type === 'cargoFull')).toHaveLength(1);
+  });
+  it('いっぱいのときに部品を拾うと、ジャンクを捨てて場所を空ける', () => {
+    const g = arena();
+    g.inv.cargo.junk = g.stats.capacity;
+    drop(g, { kind: 'part', part: rollPart(g.inv, 'smg', makeRng(1)) });
+    run(g, 0.1);
+    expect(g.inv.cargo.parts).toHaveLength(1);
+    expect(cargoWeight(g.inv.cargo)).toBe(g.stats.capacity);
   });
 });
 
@@ -162,14 +182,6 @@ describe('装備の効果', () => {
     give(g, 'colossusLegs');
     expect(g.player.maxHp).toBeGreaterThan(enemies.colossus.shell.damage);
   });
-  it('拠点の中では狙われず、修理される', () => {
-    const g = arena(['howitzer', 0, 40]);
-    g.world.base = { x: 0, z: 0, r: 17 };
-    g.player.hp = 100;
-    run(g, 6);
-    expect(g.player.hp).toBe(g.player.maxHp);
-    expect(g.enemies[0].mode).toBe('idle');
-  });
 });
 
 describe('保存', () => {
@@ -178,6 +190,15 @@ describe('保存', () => {
     inv.junk = 12;
     inv.cargo.parts.push(rollPart(inv, 'smg', makeRng(2)));
     expect(deserialize(serialize(inv))).toEqual(inv);
+  });
+  it('場所の仕組みができる前の保存も、持ち物を残して街から始まる', () => {
+    const old = createInventory() as Partial<ReturnType<typeof createInventory>>;
+    old.junk = 33;
+    delete old.sites;
+    delete old.place;
+    const back = deserialize(JSON.stringify({ v: 1, inv: old }))!;
+    expect(back.junk).toBe(33);
+    expect(back.place.map).toBe('town');
   });
   it('壊れた内容は読まず、無くなった部品だけのときは標準の装備で補う', () => {
     expect(deserialize('{')).toBeNull();

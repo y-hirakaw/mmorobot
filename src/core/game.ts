@@ -1,17 +1,17 @@
+import drone from '../data/drone.json';
 import drops from '../data/drops.json';
-import field from '../data/field.json';
 import playerCfg from '../data/player.json';
 import weapons from '../data/weapons.json';
 import { alert, alive, createEnemy, damagePart, enemyDef, PART_IDS, partPos, partRadius, separate, stepEnemy, type Enemy, type EnemyType, type PartId } from './enemy';
 import type { GameEvent } from './events';
-import { bank, cargoCount, createInventory, deriveStats, loseCargo, type Inventory, type Stats } from './inventory';
+import { bank, cargoCount, createInventory, deriveStats, loseCargo, townPlace, type Inventory, type Stats } from './inventory';
 import { emptyInput, type Input } from './input';
 import { dropFromKill, dropFromPart, stepLoot, type Loot, type LootContent } from './loot';
 import { clamp, dist, lerp, makeRng, toWorld, vec, type Vec3 } from './math';
 import { createPlayer, stepPlayer, type Player } from './player';
 import { leadPoint, sweepSphere, velocityTo, type Shot } from './shots';
 import { createLock, defaultPart, enemyInDirection, partInDirection, updateLock, type Lock } from './targeting';
-import { blocked, createWorld, floorAt, type World } from './world';
+import { blocked, createWorld, floorAt, mapDef, PORTAL_RADIUS, SITE_RADIUS, type MapId, type World } from './world';
 
 export interface Game {
   world: World;
@@ -25,31 +25,100 @@ export interface Game {
   stats: Stats;
   loot: Loot[];
   nextLoot: number;
-  inBase: boolean;
-  /** 最後に撃ってからの秒数。拠点の中から撃つと狙い返される */
-  sinceFire: number;
+  map: MapId;
+  /** このコマの最後に移る先 */
+  leaving: Inventory['place'] | null;
+  /** 移動ポイントから一度離れるまで、続けて移動しないようにする */
+  portalReady: boolean;
+  drone: { left: number; stock: number };
   rng: () => number;
 }
 
 export function createGame(seed = 1, inv = createInventory()): Game {
   const stats = deriveStats(inv);
-  return {
+  const g: Game = {
     inv,
     stats,
     loot: [],
     nextLoot: 1,
-    inBase: true,
-    sinceFire: 99,
-    world: createWorld(field.groups.map((e) => ({ x: e.x, z: e.z, r: field.clearRadius }))),
+    map: inv.place.map,
+    leaving: null,
+    portalReady: false,
+    drone: { left: 0, stock: drone.stock },
+    world: { radius: 0, blocks: [] },
     player: createPlayer(stats.maxHp, stats.speed),
-    enemies: placeEnemies(),
+    enemies: [],
     shots: [],
     lock: createLock(stats.lock),
     wait: { armR: 0, armL: 0 },
     nextShot: 1,
     rng: makeRng(seed),
   };
+  enter(g, inv.place);
+  return g;
 }
+
+/** 場所を切り替える。敵と落ちている物はその場所のものに入れ替わる */
+function enter(g: Game, place: Inventory['place']) {
+  const [x, z, yaw] = place.at;
+  g.inv.place = place;
+  g.map = place.map;
+  g.world = createWorld(place.map);
+  g.enemies = placeEnemies(place.map);
+  g.shots = [];
+  g.loot = [];
+  g.lock = { ...createLock(g.stats.lock), enabled: g.lock.enabled };
+  g.portalReady = false;
+  if (g.world.safe) g.drone = { left: 0, stock: drone.stock };
+  const p = g.player;
+  p.pos = vec(x, 0, z);
+  p.vel = vec();
+  p.yaw = yaw;
+  p.pitch = 0;
+}
+
+export type Action =
+  | { do: 'build'; cost: number; ok: boolean }
+  | { do: 'home' }
+  | { do: 'warp'; map: MapId };
+
+/** いまの立ち位置でできること。画面のボタンになる */
+export function actions(g: Game): Action[] {
+  if (g.player.down > 0) return [];
+  if (g.world.safe) return g.inv.sites.map((map) => ({ do: 'warp', map }));
+  const { site } = g.world;
+  if (!site || Math.hypot(g.player.pos.x - site.x, g.player.pos.z - site.z) > SITE_RADIUS) return [];
+  if (g.inv.sites.includes(g.map)) return [{ do: 'home' }];
+  return [{ do: 'build', cost: site.cost, ok: g.inv.cargo.junk + g.inv.junk >= site.cost }];
+}
+
+export function act(g: Game, a: Action): GameEvent[] {
+  const now = actions(g).find((k) => k.do === a.do && (k.do !== 'warp' || a.do !== 'warp' || k.map === a.map));
+  if (!now) return [];
+  if (now.do === 'home') g.leaving = townPlace();
+  if (now.do === 'warp') {
+    const site = mapDef(now.map).site!;
+    g.leaving = { map: now.map, at: [site.x, site.z, 0] };
+  }
+  if (now.do === 'build' && now.ok) {
+    // 手元の積荷から先に使う
+    const own = Math.min(g.inv.cargo.junk, now.cost);
+    g.inv.cargo.junk -= own;
+    g.inv.junk -= now.cost - own;
+    g.inv.sites.push(g.map);
+    return [{ type: 'built', map: g.map }];
+  }
+  return [];
+}
+
+/** 無線ドローンを1機飛ばす。有線は飛ばさなくても常に使える */
+export function launchDrone(g: Game): boolean {
+  if (g.stats.wired || g.drone.left > 0 || g.drone.stock <= 0 || g.world.safe) return false;
+  g.drone.stock--;
+  g.drone.left = drone.flight;
+  return true;
+}
+export const droneOn = (g: Game) => !g.world.safe && (g.stats.wired || g.drone.left > 0);
 
 /** 装備を変えたあとに呼び、数値へ反映する */
 export function applyLoadout(g: Game) {
@@ -87,13 +156,14 @@ function explode(g: Game, pos: Vec3, radius: number, damage: number, except: num
 }
 
 /** 群れは中心の周りに輪になるように並べる */
-function placeEnemies(): Enemy[] {
+function placeEnemies(map: MapId): Enemy[] {
+  const { groups, power } = mapDef(map);
   const list: Enemy[] = [];
-  field.groups.forEach((g, group) => {
+  groups.forEach((g, group) => {
     for (let i = 0; i < g.count; i++) {
       const a = (i / g.count) * Math.PI * 2;
       const r = g.count > 1 ? 5 + (i % 2) * 4 : 0;
-      list.push(createEnemy(list.length, g.type as EnemyType, g.x + Math.sin(a) * r, g.z + Math.cos(a) * r, group));
+      list.push(createEnemy(list.length, g.type as EnemyType, g.x + Math.sin(a) * r, g.z + Math.cos(a) * r, group, power));
     }
   });
   return list;
@@ -105,7 +175,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   const events: GameEvent[] = [];
   const p = g.player;
   const down = p.down > 0;
-  const input = down ? emptyInput() : raw;
+  const input = down ? emptyInput() : g.world.safe ? { ...raw, fire: false } : raw;
 
   // 照準
   let target = updateLock(g.lock, p, g.enemies, g.world, input.lock, dt);
@@ -134,21 +204,18 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   if (down) {
     p.down -= dt;
     if (p.down <= 0) {
-      const lookBack = p.yaw;
-      Object.assign(p, createPlayer(g.stats.maxHp, g.stats.speed), { yaw: lookBack });
-      g.lock = createLock(g.stats.lock);
+      Object.assign(p, createPlayer(g.stats.maxHp, g.stats.speed));
+      g.leaving = townPlace();
       events.push({ type: 'playerSpawn' });
     }
   }
 
-  // 拠点。入ると修理され、積荷が倉庫に移る
-  const { base } = g.world;
-  g.inBase = !!base && !down && Math.hypot(p.pos.x - base.x, p.pos.z - base.z) < base.r;
-  g.sinceFire = input.fire ? 0 : g.sinceFire + dt;
-  if (g.inBase) {
+  // 街では修理され、積荷が倉庫に移る
+  if (g.world.safe) {
     p.hp = Math.min(p.maxHp, p.hp + playerCfg.baseRepair * dt);
     if (cargoCount(g.inv.cargo) > 0) events.push({ type: 'bank', cargo: bank(g.inv) });
   }
+  g.drone.left = Math.max(0, g.drone.left - dt);
 
   // 自機の射撃
   for (const arm of ['armR', 'armL'] as const) {
@@ -170,17 +237,17 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   }
 
   // 敵
-  const seen = { pos: p.pos, vel: p.vel, height: playerCfg.bodyHeight, active: p.down <= 0 && (!g.inBase || g.sinceFire < playerCfg.baseCalm) };
+  const seen = { pos: p.pos, vel: p.vel, height: playerCfg.bodyHeight, active: p.down <= 0 };
   for (const e of g.enemies) {
     const { ram } = stepEnemy(e, seen, dt, g.world, g.rng, (s) => g.shots.push({ ...s, id: g.nextShot++ }), events);
-    if (ram) hurt(p, enemyDef(e).ram.damage, vec(Math.sin(e.yaw), 0, Math.cos(e.yaw)), events);
+    if (ram) hurt(p, enemyDef(e).ram.damage * e.power.damage, vec(Math.sin(e.yaw), 0, Math.cos(e.yaw)), events);
   }
 
   separate(g.enemies);
 
   // 弾
   g.shots = g.shots.filter((s) => stepShot(g, s, dt, events));
-  g.loot = stepLoot(g.loot, p, g.inv, dt, events);
+  g.loot = stepLoot(g.loot, p, g.inv, g.stats.capacity, dt, events);
 
   // events は途中で増えるので、数を先に決めずに回す
   for (const e of events) {
@@ -188,7 +255,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
       const { group } = g.enemies[e.enemy];
       for (const k of g.enemies) if (k.group === group) alert(k, events);
     } else if (e.type === 'partBreak') {
-      scatter(g, e.pos, dropFromPart(g.enemies[e.enemy], e.part, g.inv, g.rng), events);
+      scatter(g, e.pos, dropFromPart(g.enemies[e.enemy], e.part, g.inv, g.rng, mapDef(g.map).power.roll), events);
     } else if (e.type === 'enemyDown') {
       const enemy = g.enemies[e.enemy];
       if (p.down <= 0) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * enemyDef(enemy).repair);
@@ -197,6 +264,16 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
     } else if (e.type === 'playerDown' && cargoCount(g.inv.cargo) > 0) {
       events.push({ type: 'cargoLost', cargo: loseCargo(g.inv, g.rng) });
     }
+  }
+
+  // 移動ポイントに入ると、つながった場所へ移る
+  const gate = g.world.portals?.find((k) => Math.hypot(p.pos.x - k.x, p.pos.z - k.z) < PORTAL_RADIUS);
+  if (!gate) g.portalReady = true;
+  else if (g.portalReady && p.down <= 0) g.leaving = { map: gate.to, at: gate.at };
+  if (g.leaving) {
+    enter(g, g.leaving);
+    g.leaving = null;
+    events.push({ type: 'travel', map: g.map });
   }
   return events;
 }

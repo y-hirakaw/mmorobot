@@ -4,9 +4,9 @@ import mechs from './data/mechs.json';
 import playerCfg from './data/player.json';
 import { alive, enemyDef, isDeadly, jamAt, partLabel } from './core/enemy';
 import type { GameEvent } from './core/events';
-import { applyLoadout, createGame, stepGame } from './core/game';
+import { act, actions, applyLoadout, createGame, droneOn, launchDrone, stepGame, type Action } from './core/game';
 import { chipDef, createInventory, deserialize, equipped, itemDef, serialize, SLOTS } from './core/inventory';
-import { floorAt } from './core/world';
+import { floorAt, mapDef } from './core/world';
 import { Controls } from './input/controls';
 import { Garage } from './ui/garage';
 import { Hud } from './ui/hud';
@@ -47,7 +47,7 @@ function save() {
 
 const game = createGame(Date.now(), load() ?? createInventory());
 const player = game.player;
-const stage = createStage(game.world);
+const stage = createStage();
 const rig = new CameraRig(stage.scene);
 const fx = new Effects(stage.scene);
 const sound = new Sound();
@@ -55,8 +55,21 @@ const drone = new DroneView(stage.scene);
 let jam = 0;
 const debris = new Debris(stage.scene, fx, (p) => floorAt(game.world, p));
 const shotsView = new ShotsView(stage.scene, fx);
-const enemies = game.enemies.map((e) => new EnemyView(stage.scene, fx, debris, e));
-const lootView = new LootView(stage.scene, game.world);
+let enemies: EnemyView[] = [];
+const lootView = new LootView(stage.scene);
+
+/** いまいる場所の地形、敵、目印を並べる */
+function loadPlace() {
+  enemies.forEach((v) => v.dispose());
+  debris.clear();
+  fx.smoke.clear();
+  fx.sparks.clear();
+  drone.clear();
+  stage.load(game.map, game.world);
+  lootView.load(game.world, game.inv.sites.includes(game.map));
+  enemies = game.enemies.map((e) => new EnemyView(stage.scene, fx, debris, e));
+}
+loadPlace();
 
 /** 装備に合わせて自機を組む */
 function assemble() {
@@ -81,7 +94,19 @@ const hud = new Hud(app);
 controls.onView = hud.onView = () => {
   rig.mode = rig.mode === 'chase' ? 'cockpit' : 'chase';
 };
-controls.onDrone = () => hud.toggleDrone();
+controls.onDrone = hud.onDrone = () => {
+  if (droneOn(game)) hud.toggleDrone();
+  else if (launchDrone(game)) sound.dash();
+  else sound.deny();
+};
+hud.onAction = (a: Action) => act(game, a).forEach(handle);
+controls.onAction = () => {
+  const [first] = actions(game);
+  if (first) act(game, first).forEach(handle);
+};
+const fade = document.createElement('div');
+fade.className = 'fade';
+app.append(fade);
 hud.onSound = () => hud.setMuted(sound.toggle());
 hud.onLock = () => controls.pressLock();
 hud.onPart = (part) => {
@@ -92,7 +117,7 @@ hud.onPart = (part) => {
   }
 };
 const garage = new Garage(app, game.inv);
-controls.onGarage = hud.onGarage = () => garage.toggle(game.inBase);
+controls.onGarage = hud.onGarage = () => garage.toggle(!!game.world.safe);
 garage.onToggle = (open) => {
   controls.release();
   controls.paused = open;
@@ -229,7 +254,6 @@ function handle(e: GameEvent) {
     }
     case 'spark':
       fx.impact(e.pos, e.kind);
-      if (e.kind !== 'rifle') drone.blip(e.pos, e.kind === 'shell' ? 1.2 : 0.7);
       if (e.kind === 'shell') {
         sound.heavyHit();
         rig.shake(0.5 * near(e.pos));
@@ -237,7 +261,6 @@ function handle(e: GameEvent) {
       break;
     case 'blast':
       fx.burst(e.pos, { x: 0, y: 1, z: 0 }, Math.min(1.5, e.radius / 11));
-      drone.blip(e.pos, e.radius / 8);
       sound.blast(near(e.pos));
       rig.shake(0.3 * near(e.pos));
       break;
@@ -253,6 +276,26 @@ function handle(e: GameEvent) {
       save();
       break;
     }
+    case 'cargoFull':
+      sound.deny();
+      hud.call('積荷がいっぱい', '街へ帰って倉庫に入れよう');
+      break;
+    case 'built':
+      sound.breakOff();
+      fx.ring(player.pos, 40, 22, 3);
+      lootView.load(game.world, true);
+      hud.call('帰還ポイントを建てた', '街といつでも行き来できる');
+      save();
+      break;
+    case 'travel':
+      loadPlace();
+      sound.travel();
+      fade.classList.remove('show');
+      void fade.offsetWidth;
+      fade.classList.add('show');
+      hud.call(mapDef(e.map).name);
+      save();
+      break;
     case 'bank':
       sound.bank();
       hud.note(`倉庫へ ジャンク ${e.cargo.junk}${e.cargo.parts.length ? `・部品 ${e.cargo.parts.length}` : ''}${e.cargo.chips.length ? `・チップ ${e.cargo.chips.length}` : ''}`, 'part');
@@ -267,24 +310,22 @@ function handle(e: GameEvent) {
       sound.shed();
       break;
     case 'partBreak': {
-      const jammer = enemyDef(game.enemies[e.enemy]).jam && e.part === 'head';
+      const jammer = enemyDef(enemies[e.enemy].enemy).jam && e.part === 'head';
       const effect = jammer ? 'ドローンの映像が戻った' : { armR: '砲撃が止まった', armL: 'ミサイルが止まった', head: '照準が乱れた', legs: '動きが鈍った', core: '' }[e.part];
       enemies[e.enemy].break(e.part, e.dir);
-      drone.blip(e.pos, 1.6);
       sound.breakOff();
       rig.shake(0.75);
       rig.punch(5);
-      hud.call(`${partLabel(game.enemies[e.enemy], e.part)} 破壊`, effect);
+      hud.call(`${partLabel(enemies[e.enemy].enemy, e.part)} 破壊`, effect);
       freeze = 0.09;
       slow = 0.42;
       break;
     }
     case 'enemyDown':
       enemies[e.enemy].explode();
-      drone.blip(e.pos, 1 + enemyDef(game.enemies[e.enemy]).scale);
       sound.explode();
       // 小さい敵は続けて倒すので、演出を短くして流れを止めない
-      if (enemyDef(game.enemies[e.enemy]).scale < 0.9) {
+      if (enemyDef(enemies[e.enemy].enemy).scale < 0.9) {
         rig.shake(0.24);
         freeze = Math.max(freeze, 0.025);
       } else {
@@ -299,18 +340,18 @@ function handle(e: GameEvent) {
       break;
     case 'enemyAlert':
       sound.alert();
-      if (isDeadly(game.enemies[e.enemy], player.maxHp)) hud.call('格上に見つかった', '一撃で大破する。離れれば振り切れる');
+      if (isDeadly(enemies[e.enemy].enemy, player.maxHp)) hud.call('格上に見つかった', '一撃で大破する。離れれば振り切れる');
       break;
     case 'enemyGiveUp':
       if (player.down <= 0 && !game.enemies.some((k) => k.mode === 'fight')) hud.call('振り切った');
       break;
     case 'enemyCharge':
-      if (isDeadly(game.enemies[e.enemy], player.maxHp)) sound.charge();
+      if (isDeadly(enemies[e.enemy].enemy, player.maxHp)) sound.charge();
       break;
     case 'enemyFire':
       if (e.kind === 'shell') {
         sound.incoming();
-        fx.burst(e.pos, { x: 0, y: 0, z: 0 }, enemyDef(game.enemies[e.enemy]).scale > 0.9 ? 0.3 : 0.08);
+        fx.burst(e.pos, { x: 0, y: 0, z: 0 }, enemyDef(enemies[e.enemy].enemy).scale > 0.9 ? 0.3 : 0.08);
       } else {
         sound.missile();
         fx.puffs(e.pos, 4, 3, 1.2, '#cfc3a5', 0.7);
@@ -327,7 +368,7 @@ function handle(e: GameEvent) {
     case 'playerDown':
       sound.explode();
       fx.burst({ x: player.pos.x, y: player.pos.y + 5, z: player.pos.z }, { x: 0, y: 1, z: 0 }, 1.6);
-      hud.call('大破', '開始地点へ戻る');
+      hud.call('大破', '街へ運ばれる');
       slow = 0.8;
       break;
     case 'playerSpawn':
@@ -388,17 +429,17 @@ function frame(now: number) {
   findMuzzles();
   shotsView.update(game.shots, muzzle);
   debris.update(dt);
-  lootView.update(game.loot, game.inBase, dt, time);
+  lootView.update(game.loot, player.pos, dt, time);
   fx.update(dt, renderer.domElement.height);
   stage.update(rig.camera.position, time);
   hud.update(game, game.enemies.find((e) => e.id === game.lock.enemy) ?? null, rig.camera, real);
   renderer.render(stage.scene, rig.camera);
 
-  const level = game.stats.jamProof ? 0 : jamAt(game.enemies, player.pos);
+  const level = game.stats.jamProof || !droneOn(game) ? 0 : jamAt(game.enemies, player.pos);
   if (level >= 1 !== jam >= 1) sound.jam(level >= 1);
   jam = level;
-  hud.setJam(jam);
-  drone.render(renderer, game, hud.droneRect, hud.droneLarge, jam, real, time);
+  hud.setDrone(game, jam);
+  if (droneOn(game)) drone.render(renderer, game, hud.droneRect, hud.droneLarge, jam, real, time);
 }
 renderer.setAnimationLoop(frame);
 

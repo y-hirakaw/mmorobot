@@ -16,7 +16,7 @@ function facts(p: Part): [string, string][] {
     if (w.blast) list.push(['爆発', `${w.blast} m`]);
     return list;
   }
-  if (d.legs) return [['耐久', String(Math.round((1000 + d.legs.hp) * k))], ['速さ', `${Math.round(d.legs.speed * 100)}%`]];
+  if (d.legs) return [['耐久', String(Math.round((1000 + d.legs.hp) * k))], ['速さ', `${Math.round(d.legs.speed * 100)}%`], ['積載', String(d.legs.capacity)]];
   const h = d.head!;
   return [['ロック', `${Math.round(h.lock * (1 + (k - 1) * 0.4))} m`], ['ドローン', h.wired ? '有線' : '無線']];
 }
@@ -31,7 +31,7 @@ export class Garage {
   onReset = () => {};
   isOpen = false;
   private slot: Slot = 'armR';
-  private inBase = false;
+  private inTown = false;
   private confirmReset = false;
   private readonly root = document.createElement('section');
 
@@ -48,9 +48,9 @@ export class Garage {
     });
   }
 
-  toggle(inBase: boolean) {
+  toggle(inTown: boolean) {
     this.isOpen = !this.isOpen;
-    this.inBase = inBase;
+    this.inTown = inTown;
     this.confirmReset = false;
     this.root.hidden = !this.isOpen;
     if (this.isOpen) this.draw();
@@ -59,7 +59,7 @@ export class Garage {
 
   private act(what: string, uid: number, arg: string) {
     const { inv } = this;
-    if (what === 'close') return this.toggle(this.inBase);
+    if (what === 'close') return this.toggle(this.inTown);
     if (what === 'slot') {
       this.slot = arg as Slot;
       this.root.scrollTop = 0;
@@ -71,7 +71,7 @@ export class Garage {
       return this.draw();
     }
     const p = inv.parts.find((k) => k.uid === uid);
-    if (!p || !this.inBase) return;
+    if (!p || !this.inTown) return;
     const done =
       what === 'equip' ? equip(inv, p)
       : what === 'sell' ? sell(inv, p)
@@ -89,7 +89,7 @@ export class Garage {
     const { inv } = this;
     const on = isEquipped(inv, p);
     const d = itemDef(p.item);
-    const lock = this.inBase ? '' : 'disabled';
+    const lock = this.inTown ? '' : 'disabled';
     const cost = upgradeCost(p);
     const now = facts(equipped(inv, this.slot));
     const stat = facts(p).map(([k, v]) => {
@@ -128,9 +128,9 @@ export class Garage {
       <header>
         <h2>格納庫</h2>
         <span>ジャンク <b>${inv.junk}</b></span>
-        <button data-do="close">出撃に戻る</button>
+        <button data-do="close">閉じる</button>
       </header>
-      ${this.inBase ? '' : '<p class="note">付け替えは、拠点（緑の光の柱）の中でできます。拾った物も、拠点へ戻ると倉庫に入ります。</p>'}
+      ${this.inTown ? '' : '<p class="note">付け替えは街でできます。拾った物も、街へ戻ると倉庫に入ります。</p>'}
       <nav>${SLOTS.map((s) => `<button data-do="slot" data-arg="${s}" aria-pressed="${s === this.slot}">${SLOT_NAME[s]}<small>${itemDef(equipped(inv, s).item).name}</small></button>`).join('')}</nav>
       <div class="cards">${list.map((p) => this.card(p)).join('')}</div>
       <h3 class="sub">手持ちのICチップ</h3>

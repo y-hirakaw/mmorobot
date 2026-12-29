@@ -22,12 +22,11 @@ export class DroneView {
   private readonly self: THREE.Mesh;
   private readonly markGeo: THREE.BufferGeometry;
   private readonly at = new THREE.Vector3();
-  /** 軌跡、爆発、拾える物などの四角い印。1回の描画でまとめて出す */
+  /** 軌跡、拾える物、移動ポイントなどの四角い印。1回の描画でまとめて出す */
   private readonly dots: THREE.InstancedMesh;
   private dotCount = 0;
   private readonly trails = new Map<number, { x: number; z: number }[]>();
   private trailWait = 0;
-  private readonly blips: { x: number; z: number; size: number; age: number }[] = [];
   private height = 290;
   private yaw = 0;
   private wait = 0;
@@ -90,9 +89,11 @@ export class DroneView {
     return m;
   }
 
-  /** 爆発を映像に残す。高い所からでも見える大きさで広がる */
-  blip(p: { x: number; z: number }, size: number) {
-    this.blips.push({ x: p.x, z: p.z, size, age: 0 });
+  /** 場所を移ったとき、前の場所の印を消す */
+  clear() {
+    this.trails.clear();
+    this.marks.forEach((m) => (m.visible = false));
+    this.wait = 0;
   }
 
   private dot(x: number, z: number, size: number, color: string) {
@@ -126,8 +127,6 @@ export class DroneView {
     this.at.lerp(to, k);
     this.yaw += Math.atan2(Math.sin(p.yaw - this.yaw), Math.cos(p.yaw - this.yaw)) * damp(7, dt);
 
-    for (const b of this.blips) b.age += dt;
-    while (this.blips.length && this.blips[0].age > 0.6) this.blips.shift();
     this.trailWait -= dt;
     if (this.trailWait <= 0) {
       this.trailWait = cfg.trail.interval;
@@ -182,16 +181,13 @@ export class DroneView {
     // 高さが変わっても、画面上の大きさが変わらないようにする
     const unit = this.height * Math.tan((cfg.fov * Math.PI) / 360) * 0.05;
     this.dotCount = 0;
-    if (g.world.base) this.edgeDot(g.world.base, unit * 1.9, '#28e0b0');
+    for (const p of g.world.portals ?? []) this.edgeDot(p, unit * 1.7, '#ffe600');
+    if (g.world.site) this.edgeDot(g.world.site, unit * 1.7, g.inv.sites.includes(g.map) ? '#28e0b0' : '#1c8f74');
     for (const l of g.loot) if (l.kind !== 'junk') this.dot(l.pos.x, l.pos.z, unit * 1.5, l.kind === 'part' ? '#ff4fe0' : '#20c8ff');
     this.self.visible = p.down <= 0;
     this.self.position.set(p.pos.x, 16, p.pos.z);
     this.self.rotation.y = p.yaw;
     this.self.scale.setScalar(unit * 1.25);
-    for (const b of this.blips) {
-      const k = b.age / 0.6;
-      this.dot(b.x, b.z, unit * b.size * (1 + k * 2.2), k < 0.25 ? '#ffffff' : k < 0.6 ? '#ffb02e' : '#ff5a2b');
-    }
     g.enemies.forEach((e, i) => {
       const m = (this.marks[i] ??= this.mark('#ffffff') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>);
       m.visible = e.mode !== 'dead';

@@ -65,7 +65,7 @@ describe('地形', () => {
     expect(blocked(wall, { x: 0, y: 12, z: 0 }, { x: 0, y: 12, z: 40 })).toBe(false);
   });
   it('開始地点の周りに障害物がない', () => {
-    const { p } = run(1, { moveY: 1, boost: true }, createWorld());
+    const { p } = run(1, { moveY: 1, boost: true }, createWorld('waste'));
     expect(p.pos.z).toBeGreaterThan(20);
   });
 });

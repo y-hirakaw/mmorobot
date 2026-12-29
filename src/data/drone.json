@@ -1,4 +1,6 @@
 {
+  "flight": 75,
+  "stock": 3,
   "fov": 58,
   "lead": 28,
   "follow": 3.5,

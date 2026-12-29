@@ -18,6 +18,7 @@
 - `src/ui/` HUDと格納庫（DOM）
 
 部品を足すには `items.json` に1件書き、`drops.json` で落とす敵と部位につなぐ。見た目は `look` で機体の数値を上書きする。
+マップは `maps.json` に書く。移動ポイントは行きと帰りを対で置く（`tests/maps.test.ts` が確かめる）。
 持ち物は localStorage の `mmorobot.save` に入る。形を変えるときは `inventory.ts` の VERSION と読み込みを直す。
 
 座標は Y が上、単位はメートル。ヨー角 0 の正面は +Z、右手側は -X。
