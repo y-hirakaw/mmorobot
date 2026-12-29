@@ -9,6 +9,8 @@ import { box, solid, toon, tube } from './shapes';
 /** 縦持ちで確保する横の画角（度） */
 const PORTRAIT_WIDTH = 52;
 
+/** 揺れ全体の強さ */
+const SHAKE_GAIN = 1.05;
 /** 小さな揺れが重なったときの上限 */
 const SHAKE_STACK_MAX = 0.42;
 
@@ -106,7 +108,7 @@ export class CameraRig {
     // 揺れだけは、時間が止まっている間も続ける
     this.shakeTime += real;
     const st = this.shakeTime;
-    const t2 = this.trauma ** 2;
+    const t2 = this.trauma ** 2 * SHAKE_GAIN;
     const n = (k: number) => Math.sin(st * 61 * k + k * 9) * Math.sin(st * 37 * k + k);
     cam.rotation.set(p.pitch + n(1) * t2 * 0.05 + this.dip * 0.02, p.yaw + Math.PI + n(1.3) * t2 * 0.05, this.roll + n(1.7) * t2 * 0.06, 'YXZ');
     cam.updateProjectionMatrix();

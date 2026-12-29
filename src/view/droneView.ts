@@ -6,10 +6,14 @@ import { damp } from '../core/math';
 
 /** ドローンの映像にだけ写る目印の層 */
 const MARKS = 1;
+const MAX_DOTS = 160;
+const matrix = new THREE.Matrix4();
+const scaleV = new THREE.Vector3();
+const tint = new THREE.Color();
 
 /** 上空から見下ろした補助画面。粗い解像度と低いコマ数で描き、主画面の上に重ねる */
 export class DroneView {
-  private readonly cam = new THREE.PerspectiveCamera(cfg.fov, 1, 10, 400);
+  private readonly cam = new THREE.PerspectiveCamera(cfg.fov, 1, 10, 900);
   private readonly target: THREE.WebGLRenderTarget;
   private readonly screen = new THREE.Scene();
   private readonly flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -18,6 +22,13 @@ export class DroneView {
   private readonly self: THREE.Mesh;
   private readonly markGeo: THREE.BufferGeometry;
   private readonly at = new THREE.Vector3();
+  /** 軌跡、爆発、拾える物などの四角い印。1回の描画でまとめて出す */
+  private readonly dots: THREE.InstancedMesh;
+  private dotCount = 0;
+  private readonly trails = new Map<number, { x: number; z: number }[]>();
+  private trailWait = 0;
+  private readonly blips: { x: number; z: number; size: number; age: number }[] = [];
+  private height = cfg.height;
   private yaw = 0;
   private wait = 0;
   private size = 0;
@@ -60,6 +71,15 @@ export class DroneView {
     const shape = new THREE.Shape([new THREE.Vector2(0, 1.3), new THREE.Vector2(0.95, -0.9), new THREE.Vector2(0, -0.35), new THREE.Vector2(-0.95, -0.9)]);
     this.markGeo = new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2).rotateY(Math.PI);
     this.self = this.mark('#7ff2d8');
+    this.dots = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ fog: false, depthTest: false, side: THREE.DoubleSide }),
+      MAX_DOTS,
+    );
+    this.dots.frustumCulled = false;
+    this.dots.layers.set(MARKS);
+    this.dots.renderOrder = 19;
+    scene.add(this.dots);
   }
 
   private mark(color: string) {
@@ -70,14 +90,40 @@ export class DroneView {
     return m;
   }
 
+  /** 爆発を映像に残す。高い所からでも見える大きさで広がる */
+  blip(p: { x: number; z: number }, size: number) {
+    this.blips.push({ x: p.x, z: p.z, size, age: 0 });
+  }
+
+  private dot(x: number, z: number, size: number, color: string) {
+    if (this.dotCount >= MAX_DOTS) return;
+    matrix.makeRotationY(this.yaw).scale(scaleV.set(size, 1, size)).setPosition(x, 14, z);
+    this.dots.setMatrixAt(this.dotCount, matrix);
+    this.dots.setColorAt(this.dotCount, tint.set(color));
+    this.dotCount++;
+  }
+
   /** rect は補助画面を出す場所（CSSピクセル） */
   render(renderer: THREE.WebGLRenderer, g: Game, rect: DOMRect, large: boolean, jam: number, dt: number, time: number) {
     const p = g.player;
     const k = damp(cfg.follow, dt);
     const to = new THREE.Vector3(p.pos.x + Math.sin(p.yaw) * cfg.lead, 0, p.pos.z + Math.cos(p.yaw) * cfg.lead);
-    if (this.at.distanceTo(to) > 120) this.at.copy(to);
+    if (this.at.distanceTo(to) > 200) this.at.copy(to);
     this.at.lerp(to, k);
     this.yaw += Math.atan2(Math.sin(p.yaw - this.yaw), Math.cos(p.yaw - this.yaw)) * damp(7, dt);
+
+    for (const b of this.blips) b.age += dt;
+    while (this.blips.length && this.blips[0].age > 0.6) this.blips.shift();
+    this.trailWait -= dt;
+    if (this.trailWait <= 0) {
+      this.trailWait = cfg.trail.interval;
+      for (const e of g.enemies) {
+        const t = this.trails.get(e.id) ?? [];
+        t.unshift({ x: e.pos.x, z: e.pos.z });
+        t.length = Math.min(t.length, cfg.trail.count);
+        this.trails.set(e.id, e.mode === 'dead' ? [] : t);
+      }
+    }
 
     this.wait -= dt;
     // 完全に妨害されている間は、見えない映像を描かない
@@ -90,14 +136,14 @@ export class DroneView {
         this.mat.uniforms.res.value = res;
       }
       this.placeMarks(g);
-      this.cam.position.set(this.at.x, cfg.height, this.at.z);
+      this.cam.position.set(this.at.x, this.height, this.at.z);
       // 自機の正面が常に上になる
       this.cam.up.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
       this.cam.lookAt(this.at.x, 0, this.at.z);
       const fog = this.scene.fog as THREE.Fog;
       const { near, far } = fog;
-      fog.near = cfg.height * 1.1;
-      fog.far = cfg.height * 4;
+      fog.near = this.height * 1.1;
+      fog.far = this.height * 4;
       renderer.shadowMap.autoUpdate = false;
       renderer.setRenderTarget(this.target);
       renderer.render(this.scene, this.cam);
@@ -119,17 +165,34 @@ export class DroneView {
 
   private placeMarks(g: Game) {
     const p = g.player;
+    // 高さが変わっても、画面上の大きさが変わらないようにする
+    const unit = this.height * Math.tan((cfg.fov * Math.PI) / 360) * 0.05;
+    this.dotCount = 0;
     this.self.visible = p.down <= 0;
-    this.self.position.set(p.pos.x, p.pos.y + 12, p.pos.z);
+    this.self.position.set(p.pos.x, 16, p.pos.z);
     this.self.rotation.y = p.yaw;
-    this.self.scale.setScalar(4);
+    this.self.scale.setScalar(unit * 1.25);
+    for (const b of this.blips) {
+      const k = b.age / 0.6;
+      this.dot(b.x, b.z, unit * b.size * (1 + k * 2.2), k < 0.25 ? '#ffffff' : k < 0.6 ? '#ffb02e' : '#ff5a2b');
+    }
     g.enemies.forEach((e, i) => {
       const m = (this.marks[i] ??= this.mark('#ffffff') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>);
       m.visible = e.mode !== 'dead';
-      m.position.set(e.pos.x, e.pos.y + 12, e.pos.z);
+      if (!m.visible) return;
+      const size = unit * (0.62 + enemyDef(e).scale * 0.42);
+      const color = e.id === g.lock.enemy ? '#ffffff' : e.mode === 'fight' ? '#ff5a2b' : '#ffd34d';
+      m.position.set(e.pos.x, 16, e.pos.z);
       m.rotation.y = e.yaw;
-      m.scale.setScalar(2.4 + enemyDef(e).scale * 1.6);
-      m.material.color.set(e.id === g.lock.enemy ? '#ffffff' : e.mode === 'fight' ? '#ff5a2b' : '#ffd34d');
+      m.scale.setScalar(size);
+      m.material.color.set(color);
+      // 動いた跡を点で残し、止まっている敵と見分けられるようにする
+      (this.trails.get(e.id) ?? []).forEach((t, k) => {
+        if (Math.hypot(t.x - e.pos.x, t.z - e.pos.z) > size * 1.1) this.dot(t.x, t.z, size * (0.75 - k * 0.17), color);
+      });
     });
+    this.dots.count = this.dotCount;
+    this.dots.instanceMatrix.needsUpdate = true;
+    if (this.dots.instanceColor) this.dots.instanceColor.needsUpdate = true;
   }
 }

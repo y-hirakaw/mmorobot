@@ -1,9 +1,10 @@
 {
-  "height": 92,
+  "height": 290,
   "fov": 58,
-  "lead": 14,
+  "lead": 28,
   "follow": 3.5,
   "fps": 15,
-  "resolution": 128,
-  "resolutionLarge": 224
+  "resolution": 160,
+  "resolutionLarge": 288,
+  "trail": { "interval": 0.7, "count": 3 }
 }

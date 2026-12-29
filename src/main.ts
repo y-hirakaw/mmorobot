@@ -179,6 +179,7 @@ function handle(e: GameEvent) {
     }
     case 'spark':
       fx.impact(e.pos, e.kind);
+      if (e.kind !== 'rifle') drone.blip(e.pos, e.kind === 'shell' ? 1.2 : 0.7);
       if (e.kind === 'shell') {
         sound.heavyHit();
         rig.shake(0.5 * near(e.pos));
@@ -192,6 +193,7 @@ function handle(e: GameEvent) {
       const jammer = enemyDef(game.enemies[e.enemy]).jam && e.part === 'head';
       const effect = jammer ? 'ドローンの映像が戻った' : { armR: '砲撃が止まった', armL: 'ミサイルが止まった', head: '照準が乱れた', legs: '動きが鈍った', core: '' }[e.part];
       enemies[e.enemy].break(e.part, e.dir);
+      drone.blip(e.pos, 1.6);
       sound.breakOff();
       rig.shake(0.75);
       rig.punch(5);
@@ -202,6 +204,7 @@ function handle(e: GameEvent) {
     }
     case 'enemyDown':
       enemies[e.enemy].explode();
+      drone.blip(e.pos, 1 + enemyDef(game.enemies[e.enemy]).scale);
       sound.explode();
       // 小さい敵は続けて倒すので、演出を短くして流れを止めない
       if (enemyDef(game.enemies[e.enemy]).scale < 0.9) {
