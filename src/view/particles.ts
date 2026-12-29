@@ -45,6 +45,8 @@ export class Particles {
           c = tint;
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
           gl_PointSize = size * scale * projectionMatrix[1][1] * 0.5 / max(0.1, -mv.z);
+          // 目の前を横切る粒は薄くして、画面をふさがないようにする
+          c.a *= smoothstep(0.5, 7.0, -mv.z);
           gl_Position = projectionMatrix * mv;
         }`,
       // 8x8 のマスに割った粗い円。煙は縁を欠けさせる

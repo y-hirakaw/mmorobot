@@ -3,18 +3,22 @@ import { clamp } from '../core/math';
 import { emptyInput, type Input } from '../core/input';
 
 const LOOK = 0.0042;
+/** 部位を切り替えるフリックの長さ（px） */
+const FLICK = 34;
 
 /** キーボード、マウス、タッチを1つの Input にまとめる */
 export class Controls {
   onView = () => {};
   onFirstInput = () => {};
+  /** ロック中は、なぞる操作を視点ではなく部位の切り替えに使う */
+  locked = false;
   private readonly keys = new Set<string>();
   private readonly input = emptyInput();
   private stick: { id: number; x: number; y: number } | null = null;
   private look: { id: number; x: number; y: number } | null = null;
   private stickX = 0;
   private stickY = 0;
-  private readonly held = { boost: false, rise: false };
+  private readonly held = { boost: false, rise: false, fire: false };
   private readonly base: HTMLElement;
   private readonly knob: HTMLElement;
   private readonly root: HTMLElement;
@@ -24,6 +28,7 @@ export class Controls {
     this.root.className = 'touch';
     this.root.innerHTML = `
       <div class="stick"><i></i></div>
+      <button class="pad fire" data-k="fire">攻撃</button>
       <button class="pad boost" data-k="boost">ブースト</button>
       <button class="pad rise" data-k="rise">上昇</button>`;
     app.append(this.root);
@@ -37,7 +42,7 @@ export class Controls {
 
   private release() {
     this.keys.clear();
-    this.held.boost = this.held.rise = false;
+    this.held.boost = this.held.rise = this.held.fire = false;
     this.stick = this.look = null;
     this.stickX = this.stickY = 0;
     this.base.classList.remove('on');
@@ -57,6 +62,7 @@ export class Controls {
         this.knob.style.translate = '0 0';
         this.base.classList.add('on');
       } else if (!this.look) {
+        if (e.pointerType === 'mouse' && e.button === 0) this.held.fire = true;
         this.look = { id: e.pointerId, x: e.clientX, y: e.clientY };
       }
     });
@@ -78,10 +84,7 @@ export class Controls {
         this.stickX = dx / r;
         this.stickY = -dy / r;
       } else if (this.look?.id === e.pointerId) {
-        this.input.lookX += (e.clientX - this.look.x) * LOOK;
-        this.input.lookY -= (e.clientY - this.look.y) * LOOK;
-        this.look.x = e.clientX;
-        this.look.y = e.clientY;
+        this.swipe(this.look, e);
       }
     });
     const up = (e: PointerEvent) => {
@@ -90,21 +93,45 @@ export class Controls {
         this.stickX = this.stickY = 0;
         this.base.classList.remove('on');
       }
-      if (this.look?.id === e.pointerId) this.look = null;
+      if (this.look?.id === e.pointerId) {
+        this.look = null;
+        if (e.pointerType === 'mouse') this.held.fire = false;
+      }
     };
     app.addEventListener('pointerup', up);
     app.addEventListener('pointercancel', up);
 
-    for (const k of ['boost', 'rise'] as const) this.hold(k);
+    for (const k of ['boost', 'rise', 'fire'] as const) this.hold(k);
   }
 
-  private hold(k: 'boost' | 'rise') {
+  private swipe(from: { x: number; y: number }, e: PointerEvent) {
+    const dx = e.clientX - from.x;
+    const dy = e.clientY - from.y;
+    if (this.locked) {
+      if (Math.hypot(dx, dy) < FLICK) return;
+      this.input.partX = dx;
+      this.input.partY = -dy;
+    } else {
+      this.input.lookX += dx * LOOK;
+      this.input.lookY -= dy * LOOK;
+    }
+    from.x = e.clientX;
+    from.y = e.clientY;
+  }
+
+  private hold(k: 'boost' | 'rise' | 'fire') {
     const b = this.root.querySelector<HTMLElement>(`[data-k=${k}]`)!;
     b.addEventListener('pointerdown', (e) => {
       b.setPointerCapture(e.pointerId);
       b.classList.add('on');
       this.held[k] = true;
       if (k === 'boost') this.input.dash = true;
+      from = { x: e.clientX, y: e.clientY };
+    });
+    // 攻撃ボタンを押したまま指を滑らせても、部位や視点を変えられる
+    let from = { x: 0, y: 0 };
+    b.addEventListener('pointermove', (e) => {
+      if (k === 'fire' && this.held.fire) this.swipe(from, e);
     });
     const off = () => {
       b.classList.remove('on');
@@ -124,8 +151,16 @@ export class Controls {
       this.keys.add(e.code);
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.input.dash = true;
       if (e.code === 'KeyV') this.onView();
+      if (e.code === 'KeyF') this.input.lock = true;
+      const dir = { KeyQ: [-1, 0], KeyE: [1, 0], ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.code];
+      if (dir && (this.locked || e.code === 'KeyQ' || e.code === 'KeyE')) [this.input.partX, this.input.partY] = dir;
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
+  }
+
+  /** 画面のボタンからロックを入切する */
+  pressLock() {
+    this.input.lock = true;
   }
 
   /** たまった操作を取り出す。毎フレーム1回だけ呼ぶ */
@@ -137,10 +172,12 @@ export class Controls {
     i.lookX += (on('ArrowRight') - on('ArrowLeft')) * cfg.keyTurnRate * dt;
     i.lookY += (on('ArrowUp') - on('ArrowDown')) * cfg.keyTurnRate * 0.6 * dt;
     i.boost = this.held.boost || on('ShiftLeft', 'ShiftRight') === 1;
+    i.fire = this.held.fire || on('KeyJ', 'Enter') === 1;
     i.rise = this.held.rise || on('Space') === 1;
     const out = { ...i };
     i.lookX = i.lookY = 0;
-    i.dash = false;
+    i.partX = i.partY = 0;
+    i.dash = i.lock = false;
     return out;
   }
 }

@@ -1,0 +1,6 @@
+{
+  "rifle": { "side": "R", "damage": 15, "interval": 0.105, "speed": 270, "spread": 0.011, "life": 0.9, "muzzle": [-2.3, 5.4, 5.5] },
+  "cannon": { "side": "L", "damage": 105, "interval": 1.5, "speed": 200, "spread": 0, "life": 1.2, "muzzle": [2.3, 5.4, 4.6] },
+  "aimedHitScale": 1.55,
+  "lock": { "range": 135, "breakRange": 175, "coneCos": 0.35, "retargetDelay": 0.9 }
+}

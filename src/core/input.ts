@@ -11,8 +11,15 @@ export interface Input {
   /** 押した瞬間だけ true */
   dash: boolean;
   rise: boolean;
+  fire: boolean;
+  /** 狙う部位を画面上のどちらへ移すか。押した瞬間だけ 0 以外 */
+  partX: number;
+  partY: number;
+  /** ロックの入切。押した瞬間だけ true */
+  lock: boolean;
 }
 
 export const emptyInput = (): Input => ({
   moveX: 0, moveY: 0, lookX: 0, lookY: 0, boost: false, dash: false, rise: false,
+  fire: false, partX: 0, partY: 0, lock: false,
 });

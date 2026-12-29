@@ -1,5 +1,24 @@
+import type { Vec3 } from './math';
+import type { PartId } from './enemy';
+
 /** ルール側で起きたこと。描画、音、HUDはこれを受けて演出する */
 export type GameEvent =
   | { type: 'dash'; dirX: number; dirZ: number }
   | { type: 'land'; impact: number }
-  | { type: 'overheat' };
+  | { type: 'overheat' }
+  | { type: 'fire'; weapon: 'rifle' | 'cannon' }
+  | { type: 'hit'; enemy: number; part: PartId; kind: 'rifle' | 'cannon'; pos: Vec3; dir: Vec3 }
+  | { type: 'spark'; pos: Vec3; kind: ShotKind }
+  /** 部位の傷みが進んだ。stage は 1 か 2 */
+  | { type: 'damageStage'; enemy: number; part: PartId; stage: number; dir: Vec3 }
+  | { type: 'partBreak'; enemy: number; part: PartId; pos: Vec3; dir: Vec3 }
+  | { type: 'enemyDown'; enemy: number; pos: Vec3 }
+  | { type: 'enemySpawn'; enemy: number }
+  | { type: 'enemyAlert'; enemy: number }
+  | { type: 'enemyFire'; enemy: number; kind: 'shell' | 'missile'; pos: Vec3 }
+  | { type: 'enemyRam'; enemy: number }
+  | { type: 'playerHit'; damage: number; dir: Vec3 }
+  | { type: 'playerDown' }
+  | { type: 'playerSpawn' };
+
+export type ShotKind = 'rifle' | 'cannon' | 'shell' | 'missile';

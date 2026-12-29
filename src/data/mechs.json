@@ -5,5 +5,12 @@
     "torso": [2.5, 2.1, 2.0], "shoulderWidth": 2.15, "shoulderSize": 1.45,
     "armLength": 2.9, "armWidth": 0.8, "headSize": 0.85,
     "armR": "rifle", "armL": "cannon", "back": "boosters"
+  },
+  "howitzer": {
+    "colors": { "main": "#53606b", "sub": "#8c2b45", "frame": "#2b2f36", "dark": "#181a1f", "glow": "#ff3d57" },
+    "legLength": 4.3, "legWidth": 1.15, "footLength": 2.9, "hipWidth": 1.25,
+    "torso": [3.0, 2.3, 2.3], "shoulderWidth": 2.65, "shoulderSize": 1.8,
+    "armLength": 3.1, "armWidth": 0.95, "headSize": 0.95,
+    "armR": "howitzer", "armL": "missile", "back": "fins"
   }
 }

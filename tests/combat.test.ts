@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+import enemies from '../src/data/enemies.json';
+import playerCfg from '../src/data/player.json';
+import { createEnemy, damagePart, stepEnemy, type Enemy } from '../src/core/enemy';
+import type { GameEvent } from '../src/core/events';
+import { createGame, stepGame, type Game } from '../src/core/game';
+import { emptyInput, type Input } from '../src/core/input';
+import { vec } from '../src/core/math';
+import { createPlayer } from '../src/core/player';
+import { leadPoint, sweepSphere } from '../src/core/shots';
+import { partInDirection } from '../src/core/targeting';
+import type { World } from '../src/core/world';
+
+const def = enemies.howitzer;
+const open: World = { radius: 1000, blocks: [] };
+
+/** 障害物のない場所で1対1にする */
+function duel(z = 40): Game {
+  const g = createGame();
+  g.world = open;
+  g.enemies = [createEnemy(0, 'howitzer', 0, z)];
+  return g;
+}
+function run(g: Game, seconds: number, input: Partial<Input> = {}) {
+  const events: GameEvent[] = [];
+  for (let i = 0; i < seconds * 60; i++) events.push(...stepGame(g, { ...emptyInput(), ...input }, 1 / 60));
+  return events;
+}
+
+describe('部位破壊', () => {
+  it('撃ち続けると、最初に狙う砲腕が数秒で落ちる', () => {
+    const g = duel();
+    let t = 0;
+    while (g.enemies[0].parts.armR > 0 && t < 10) {
+      run(g, 0.1, { fire: true });
+      t += 0.1;
+    }
+    expect(t).toBeGreaterThan(1.5);
+    expect(t).toBeLessThan(6);
+    expect(g.lock.part).not.toBe('armR');
+  });
+
+  it('壊れるときは傷みの段階を2回通り、破壊は1回だけ起きる', () => {
+    const e = createEnemy(0, 'howitzer', 0, 0);
+    const events: GameEvent[] = [];
+    for (let i = 0; i < 100; i++) damagePart(e, 'armR', 20, vec(0, 0, 1), events);
+    const mine = events.filter((x) => 'part' in x && x.part === 'armR');
+    expect(mine.map((x) => x.type)).toEqual(['damageStage', 'damageStage', 'partBreak']);
+    expect(e.parts.core).toBeLessThan(def.parts.core.hp);
+  });
+
+  const fight = (hurtPart: 'armR' | 'armL' | 'legs' | null) => {
+    const e: Enemy = createEnemy(0, 'howitzer', 0, 0);
+    if (hurtPart) damagePart(e, hurtPart, 9999, vec(0, 0, 1), []);
+    const kinds = new Set<string>();
+    const target = { pos: vec(0, 0, 60), vel: vec(), height: 5, active: true };
+    let top = 0;
+    let seed = 0.3;
+    for (let i = 0; i < 60 * 12; i++) {
+      stepEnemy(e, target, 1 / 60, open, () => (seed = (seed * 7.13) % 1), (s) => kinds.add(s.kind), []);
+      top = Math.max(top, Math.hypot(e.vel.x, e.vel.z));
+    }
+    return { kinds, top };
+  };
+  it('砲腕を壊すと砲撃が止まり、反対の腕を壊すとミサイルが止まる', () => {
+    expect(fight(null).kinds).toEqual(new Set(['shell', 'missile']));
+    expect(fight('armR').kinds).toEqual(new Set(['missile']));
+    expect(fight('armL').kinds).toEqual(new Set(['shell']));
+  });
+  it('脚を壊すと遅くなる', () => {
+    expect(fight('legs').top).toBeLessThan(fight(null).top * 0.5);
+  });
+});
+
+describe('照準', () => {
+  it('フリックした側に見えている部位へ移る', () => {
+    const p = createPlayer();
+    const e = createEnemy(0, 'howitzer', 0, 40); // こちらを向いている
+    expect(partInDirection(p, e, 'core', 0, 1)).toBe('head');
+    expect(partInDirection(p, e, 'core', 0, -1)).toBe('legs');
+    // 向かい合うと、敵の右腕は画面の左に見える
+    expect(partInDirection(p, e, 'core', -1, 0)).toBe('armR');
+    expect(partInDirection(p, e, 'armR', -1, 0)).toBe('armR');
+    e.yaw = 0; // 背中を向けた
+    expect(partInDirection(p, e, 'core', 1, 0)).toBe('armR');
+  });
+  it('ロックを切ると追わず、入れ直すと拾う', () => {
+    const g = duel();
+    run(g, 0.1);
+    expect(g.lock.enemy).toBe(0);
+    stepGame(g, { ...emptyInput(), lock: true }, 1 / 60);
+    run(g, 0.5);
+    expect(g.lock.enemy).toBeNull();
+    stepGame(g, { ...emptyInput(), lock: true }, 1 / 60);
+    expect(g.lock.enemy).toBe(0);
+  });
+  it('横に動く相手の先を狙う', () => {
+    expect(leadPoint(vec(), vec(0, 0, 100), vec(10, 0, 0), 100).x).toBeCloseTo(10, 0);
+  });
+  it('速い弾も球をすり抜けない', () => {
+    expect(sweepSphere(vec(0, 0, -50), vec(0, 0, 50), vec(), 1)).toBeCloseTo(0.49);
+    expect(sweepSphere(vec(3, 0, -50), vec(3, 0, 50), vec(), 1)).toBeNull();
+  });
+});
+
+describe('勝敗', () => {
+  it('棒立ちだと大破し、開始地点から再開する', () => {
+    const g = duel();
+    const events = run(g, 60);
+    expect(events.some((e) => e.type === 'playerDown')).toBe(true);
+    expect(events.some((e) => e.type === 'playerSpawn')).toBe(true);
+  });
+  it('倒すと一定時間で元の場所に復活する', () => {
+    const g = duel();
+    damagePart(g.enemies[0], 'core', 99999, vec(), []);
+    expect(g.enemies[0].mode).toBe('dead');
+    run(g, def.respawn + 0.2);
+    expect(g.enemies[0].mode).not.toBe('dead');
+    expect(g.enemies[0].parts.armR).toBe(def.parts.armR.hp);
+  });
+  it('ブーストすれば振り切れる', () => {
+    expect(playerCfg.boostSpeed).toBeGreaterThan(def.speed * 2);
+    const g = duel(200);
+    g.enemies[0].mode = 'fight';
+    run(g, 0.2);
+    expect(g.enemies[0].mode).not.toBe('fight');
+  });
+});

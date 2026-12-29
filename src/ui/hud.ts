@@ -1,35 +1,153 @@
+import * as THREE from 'three';
 import cfg from '../data/player.json';
-import type { Player } from '../core/player';
+import { enemyDef, PART_IDS, partPos, type Enemy, type PartId } from '../core/enemy';
+import type { Game } from '../core/game';
+import type { Vec3 } from '../core/math';
+
+// 敵を正面から見た図。敵の右腕は画面の左にくる
+const SHAPES: Record<PartId, string> = {
+  head: 'M25 3h10l3 9H22z',
+  core: 'M20 15h20l-3 21H23z',
+  armR: 'M7 15h11v13l-3 13H8z',
+  armL: 'M42 15h11l-1 26h-7l-3-13z',
+  legs: 'M22 39h16l5 24h-9l-4-15-4 15h-9z',
+};
 
 export class Hud {
   onView = () => {};
+  onSound = () => {};
+  onLock = () => {};
+  onPart = (_p: PartId) => {};
   private readonly root = document.createElement('div');
-  private readonly energy: HTMLElement;
-  private readonly speed: HTMLElement;
+  private readonly el: Record<string, HTMLElement> = {};
+  private readonly shapes: Record<string, SVGPathElement> = {};
+  private readonly v = new THREE.Vector3();
+  private callTimer = 0;
 
   constructor(app: HTMLElement) {
     this.root.className = 'hud';
     this.root.innerHTML = `
-      <div class="menu"><button data-a="view">視点</button></div>
-      <p class="help keys">WASD 移動　Shift ブースト　Space 上昇<br>矢印・ドラッグ 視点　V 視点切替</p>
-      <p class="help fingers">左半分をなぞって移動、右半分で視点</p>
+      <div class="hurt" data-e="hurt"></div>
+      <div class="aim" data-e="aim"><div class="tag"><span data-e="aimName"></span><div class="bar"><i data-e="aimHp"></i></div></div></div>
+      <div class="cross" data-e="cross"></div>
+      <div class="doll" data-e="doll">
+        <svg viewBox="0 0 60 66" aria-label="敵の部位">${PART_IDS.map((p) => `<path data-p="${p}" d="${SHAPES[p]}"/>`).join('')}</svg>
+        <div><b data-e="name"></b><span data-e="range"></span></div>
+      </div>
+      <div class="call" data-e="call"></div>
+      <div class="menu">
+        <button data-a="lock">ロック</button><button data-a="view">視点</button><button data-a="sound">音 入</button>
+      </div>
+      <p class="help keys">WASD 移動　Shift ブースト　Space 上昇<br>クリックか J 攻撃　Q E・矢印 部位を選ぶ<br>F ロック入切　V 視点切替</p>
+      <p class="help fingers">左半分をなぞって移動<br>右側をフリックで部位を選ぶ</p>
       <div class="status">
-        <div class="speed"><b>0</b> km/h</div>
-        <div class="bar energy"><i></i></div>
+        <div class="speed"><b data-e="speed">0</b> km/h</div>
+        <div class="bar hp"><i data-e="hp"></i></div>
+        <div class="bar energy" data-e="energyBar"><i data-e="energy"></i></div>
       </div>`;
     app.append(this.root);
-    this.energy = this.root.querySelector('.energy')!;
-    this.speed = this.root.querySelector('.speed b')!;
-    const view = this.root.querySelector<HTMLButtonElement>('[data-a=view]')!;
-    view.addEventListener('click', () => {
-      view.blur();
-      this.onView();
+    this.root.querySelectorAll<HTMLElement>('[data-e]').forEach((n) => (this.el[n.dataset.e!] = n));
+    this.root.querySelectorAll<SVGPathElement>('[data-p]').forEach((n) => {
+      this.shapes[n.dataset.p!] = n;
+      n.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        this.onPart(n.dataset.p as PartId);
+      });
     });
+    const on = (a: string, f: () => void) => {
+      const b = this.root.querySelector<HTMLButtonElement>(`[data-a=${a}]`)!;
+      b.addEventListener('click', () => {
+        b.blur(); // 残すと Space で押されてしまう
+        f();
+      });
+    };
+    on('view', () => this.onView());
+    on('sound', () => this.onSound());
+    on('lock', () => this.onLock());
   }
 
-  update(p: Player) {
-    this.speed.textContent = String(Math.round(Math.hypot(p.vel.x, p.vel.y, p.vel.z) * 3.6));
-    (this.energy.firstElementChild as HTMLElement).style.scale = `${p.energy / cfg.energy.max} 1`;
-    this.energy.classList.toggle('hot', p.overheated);
+  setMuted(m: boolean) {
+    this.root.querySelector('[data-a=sound]')!.textContent = m ? '音 切' : '音 入';
+  }
+
+  /** 画面中央の大きな文字 */
+  call(text: string, sub = '') {
+    const c = this.el.call;
+    c.textContent = text;
+    if (sub) {
+      const s = document.createElement('small');
+      s.textContent = sub;
+      c.append(s);
+    }
+    c.classList.remove('show');
+    void c.offsetWidth;
+    c.classList.add('show');
+    this.callTimer = 1.5;
+  }
+
+  hurt() {
+    const h = this.el.hurt;
+    h.classList.remove('show');
+    void h.offsetWidth;
+    h.classList.add('show');
+  }
+
+  private place(node: HTMLElement, p: Vec3, cam: THREE.Camera): boolean {
+    this.v.set(p.x, p.y, p.z).project(cam);
+    const ok = this.v.z < 1;
+    node.style.display = ok ? '' : 'none';
+    if (ok) node.style.translate = `${((this.v.x + 1) / 2) * innerWidth}px ${((1 - this.v.y) / 2) * innerHeight}px`;
+    return ok;
+  }
+
+  update(g: Game, target: Enemy | null, cam: THREE.Camera, dt: number) {
+    const p = g.player;
+    const e = this.el;
+    e.speed.textContent = String(Math.round(Math.hypot(p.vel.x, p.vel.y, p.vel.z) * 3.6));
+    e.energy.style.scale = `${p.energy / cfg.energy.max} 1`;
+    e.energyBar.classList.toggle('hot', p.overheated);
+    e.hp.style.scale = `${p.hp / cfg.hp} 1`;
+    this.root.querySelector('[data-a=lock]')!.classList.toggle('off', !g.lock.enabled);
+    if (this.callTimer > 0 && (this.callTimer -= dt) <= 0) e.call.classList.remove('show');
+
+    e.doll.classList.toggle('on', !!target);
+    if (!target) {
+      e.aim.style.display = 'none';
+      const s = Math.sin(p.yaw);
+      const c = Math.cos(p.yaw);
+      this.place(e.cross, {
+        x: p.pos.x + s * Math.cos(p.pitch) * 150,
+        y: p.pos.y + cfg.eyeHeight + Math.sin(p.pitch) * 150,
+        z: p.pos.z + c * Math.cos(p.pitch) * 150,
+      }, cam);
+      return;
+    }
+    e.cross.style.display = 'none';
+    const def = enemyDef(target);
+    const part = g.lock.part;
+    const world = partPos(target, part);
+    if (this.place(e.aim, world, cam)) {
+      const d = cam.position.distanceTo(this.v.set(world.x, world.y, world.z));
+      const px = ((def.parts[part].radius * 2.6) / d) * innerHeight * cam.projectionMatrix.elements[5] * 0.5;
+      e.aim.style.setProperty('--s', `${Math.max(30, Math.min(220, px))}px`);
+      // 札は敵の外側に出し、機体を隠さない
+      const x = this.v.set(world.x, world.y, world.z).project(cam).x;
+      const mid = partPos(target, 'core');
+      e.aim.classList.toggle('left', x < this.v.set(mid.x, mid.y, mid.z).project(cam).x - 0.01);
+      e.aimName.textContent = def.parts[part].label;
+      e.aimHp.style.scale = `${target.parts[part] / def.parts[part].hp} 1`;
+    }
+    e.name.textContent = def.name;
+    e.range.textContent = `${Math.round(Math.hypot(target.pos.x - p.pos.x, target.pos.z - p.pos.z))} m`;
+    // 背中側から見ているときは図も裏返す
+    const facing = (p.pos.x - target.pos.x) * Math.sin(target.yaw) + (p.pos.z - target.pos.z) * Math.cos(target.yaw);
+    e.doll.classList.toggle('back', facing < 0);
+    for (const id of PART_IDS) {
+      const r = target.parts[id] / def.parts[id].hp;
+      const n = this.shapes[id];
+      n.classList.toggle('sel', id === part);
+      n.classList.toggle('gone', r <= 0);
+      n.style.fill = r > 0.66 ? '#e6dfca' : r > 0.33 ? '#f2b04a' : '#ff5a36';
+    }
   }
 }

@@ -1,0 +1,188 @@
+import * as THREE from 'three';
+import mechs from '../data/mechs.json';
+import { alive, enemyDef, PART_IDS, type Enemy, type PartId } from '../core/enemy';
+import { damp, type Vec3 } from '../core/math';
+import { dispose, type Debris } from './debris';
+import type { Effects } from './effects';
+import { buildMech, type Mech } from './mechModel';
+import { animateMech } from './mechMotion';
+import { box, solid, toon } from './shapes';
+
+const WHITE = new THREE.Color('#ffffff');
+const SCORCH = new THREE.Color('#5a4a40');
+const AIM = new THREE.Color('#ff7a2b');
+const stumpMat = toon();
+const hotMat = new THREE.MeshBasicMaterial({ color: '#ff8a3a' });
+const tmp = new THREE.Vector3();
+
+/** 敵1体の見た目。傷み、脱落、断面をここで表す */
+export class EnemyView {
+  mech!: Mech;
+  private readonly flash = Object.fromEntries(PART_IDS.map((p) => [p, 0])) as Record<PartId, number>;
+  private stumps: { obj: THREE.Object3D; next: number }[] = [];
+  private sag = 0;
+
+  constructor(private readonly scene: THREE.Scene, private readonly fx: Effects, private readonly debris: Debris, readonly enemy: Enemy) {
+    this.reset();
+  }
+
+  reset() {
+    if (this.mech) {
+      this.scene.remove(this.mech.root);
+      dispose(this.mech.root);
+    }
+    this.mech = buildMech(mechs[this.enemy.type]);
+    this.mech.root.rotation.order = 'YXZ';
+    this.stumps = [];
+    this.sag = 0;
+    this.scene.add(this.mech.root);
+  }
+
+  hit(part: PartId, heavy: boolean) {
+    this.flash[part] = Math.max(this.flash[part], heavy ? 1 : 0.45);
+    if (heavy) this.mech.crouchVel += 3;
+  }
+
+  /** 傷みが進んだら外装を剥がす */
+  shed(part: PartId, stage: number, dir: Vec3) {
+    const all = this.mech.plates[part];
+    const n = all.length;
+    for (const m of all.slice(Math.ceil((n * (stage - 1)) / 2), Math.ceil((n * stage) / 2))) {
+      if (!m.parent) continue;
+      m.getWorldPosition(tmp);
+      this.fx.hit({ ...tmp }, dir, true);
+      this.debris.throw(m, { x: dir.x * 8 + this.r(9), y: 11 + Math.random() * 9, z: dir.z * 8 + this.r(9) }, 9, 0.7, 18);
+    }
+  }
+
+  private r(a: number) {
+    return (Math.random() - 0.5) * 2 * a;
+  }
+
+  /** むき出しの骨組みと配線。火花を散らし続ける */
+  private stump(parent: THREE.Object3D, x: number, y: number, z: number, side: number) {
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    g.add(solid([
+      box('#1a1614', 0.8, 0.8, 0.8, 0, 0, 0, 0.7),
+      box('#4a3c33', 0.9, 0.22, 0.25, side * 0.4, 0.15, 0.2),
+      box('#4a3c33', 0.6, 0.18, 0.2, side * 0.35, -0.2, -0.2),
+      box('#b5452a', 0.12, 1.0, 0.12, side * 0.55, -0.55, 0.12),
+      box('#c9a23a', 0.1, 0.75, 0.1, side * 0.45, -0.45, -0.18),
+    ], stumpMat));
+    const core = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.4, 0.45), hotMat);
+    core.position.x = side * 0.32;
+    g.add(core);
+    parent.add(g);
+    this.stumps.push({ obj: g, next: 0 });
+  }
+
+  break(part: PartId, dir: Vec3) {
+    const m = this.mech;
+    const yaw = this.enemy.yaw;
+    const [, th] = m.spec.torso;
+    const side = part === 'armR' ? -1 : 1;
+    // 機体の外側へ、弾の向きも乗せて飛ばす
+    const out = { x: Math.cos(yaw) * side, z: -Math.sin(yaw) * side };
+    const obj = part === 'legs' ? m.legL.thigh : m.parts[part];
+    obj.getWorldPosition(tmp);
+    this.fx.burst({ ...tmp }, dir, 1.15);
+    if (part === 'legs') {
+      this.debris.throw(obj, { x: out.x * 9 + dir.x * 6, y: 9, z: out.z * 9 + dir.z * 6 }, 5, 7);
+      this.stump(m.parts.legs, m.spec.hipWidth, 0, 0, 1);
+      this.sag = 1;
+    } else if (part === 'head') {
+      this.debris.throw(obj, { x: dir.x * 13 + this.r(4), y: 19, z: dir.z * 13 + this.r(4) }, 11, 5);
+      this.stump(m.upper, 0, th * 1.05, 0.1, 0);
+    } else {
+      this.debris.throw(obj, { x: out.x * 11 + dir.x * 8, y: 14, z: out.z * 11 + dir.z * 8 }, 6, 9);
+      this.stump(m.upper, side * m.spec.shoulderWidth * 0.75, th * 0.8, 0, side);
+    }
+    m.crouchVel += 9;
+  }
+
+  /** 胴体が尽きた。残っている部品もばらばらにする */
+  explode() {
+    const m = this.mech;
+    m.parts.core.getWorldPosition(tmp);
+    const c = { x: tmp.x, y: tmp.y + 1.5, z: tmp.z };
+    this.fx.burst(c, { x: 0, y: 1, z: 0 }, 2.1);
+    this.fx.ring({ x: c.x, y: this.enemy.pos.y, z: c.z }, 34, 26, 3.4);
+    const pieces: THREE.Object3D[] = [];
+    for (const id of PART_IDS) for (const p of m.plates[id]) if (p.parent && this.attached(p)) pieces.push(p);
+    for (const o of [m.parts.head, m.parts.armR, m.parts.armL, m.legL.thigh, m.legR.thigh, m.parts.core]) {
+      if (this.attached(o)) pieces.push(o);
+    }
+    for (const o of pieces) {
+      const torso = o === m.parts.core;
+      this.debris.throw(o, { x: this.r(torso ? 3 : 17), y: torso ? 7 : 10 + Math.random() * 16, z: this.r(torso ? 3 : 17) }, torso ? 1.6 : 8, torso ? 20 : 4 + Math.random() * 5, 26);
+    }
+    this.stumps = [];
+    m.root.visible = false;
+  }
+
+  private attached(o: THREE.Object3D) {
+    let p: THREE.Object3D | null = o;
+    while (p && p !== this.mech.root) p = p.parent;
+    return p === this.mech.root;
+  }
+
+  update(dt: number, time: number, aimed: PartId | null, playerPos: Vec3): boolean {
+    const e = this.enemy;
+    const m = this.mech;
+    if (e.mode === 'dead') return false;
+    const s = Math.sin(e.yaw);
+    const c = Math.cos(e.yaw);
+    m.root.position.set(e.pos.x, e.pos.y, e.pos.z);
+    m.root.rotation.y = e.yaw;
+    const d = Math.hypot(playerPos.x - e.pos.x, playerPos.z - e.pos.z);
+    const legs = alive(e, 'legs');
+    const stepped = animateMech(m, {
+      forward: e.vel.x * s + e.vel.z * c,
+      right: -e.vel.x * c + e.vel.z * s,
+      walkSpeed: enemyDef(e).speed,
+      grounded: true,
+      boosting: false,
+      pitch: e.mode === 'fight' ? Math.atan2(playerPos.y, d) : 0,
+    }, dt);
+    if (this.sag > 0) {
+      // 片脚で傾いて、引きずりながら動く
+      m.root.rotation.z = -0.2 + Math.sin(time * 3) * 0.03;
+      m.parts.legs.position.y -= 1.1;
+      m.upper.position.y -= 1.1;
+    }
+
+    // 溜めている間は砲腕が明るくなる
+    for (const id of PART_IDS) {
+      this.flash[id] *= 1 - damp(14, dt);
+      const def = enemyDef(e).parts[id];
+      const wear = 1 - e.parts[id] / def.hp;
+      const mat = m.materials[id];
+      mat.color.copy(WHITE).lerp(SCORCH, wear * 0.75);
+      mat.emissive.copy(AIM);
+      let glow = id === aimed ? 0.16 + Math.sin(time * 9) * 0.08 : 0;
+      if (id === 'armR' && e.charge > 0) glow = 0.25 + 0.75 * (1 - e.charge / enemyDef(e).shell.charge);
+      mat.emissiveIntensity = glow;
+      if (this.flash[id] > 0.02) {
+        mat.emissive.lerp(WHITE, this.flash[id]);
+        mat.emissiveIntensity = Math.max(glow, this.flash[id] * 0.9);
+      }
+      // 傷んだ部位は煙を出す
+      if (alive(e, id) && wear > 0.5 && Math.random() < dt * 9 * wear) {
+        m.parts[id].getWorldPosition(tmp);
+        this.fx.puffs(tmp, 1, 0.8, 0.8, '#4a4541', 1);
+      }
+    }
+    for (const st of this.stumps) {
+      st.next -= dt;
+      if (st.next > 0) continue;
+      st.next = 0.1 + Math.random() * 0.5;
+      st.obj.getWorldPosition(tmp);
+      this.fx.puffs(tmp, 1, 1, 0.9, '#2e2b29', 1.4);
+      for (let i = 0; i < 6; i++) {
+        this.fx.sparks.emit({ x: tmp.x, y: tmp.y, z: tmp.z, vx: this.r(8), vy: this.r(6) + 3, vz: this.r(8), size: 0.28, grow: 0.3, life: 0.4, color: '#9fe8ff', gravity: 30 });
+      }
+    }
+    return stepped && legs;
+  }
+}

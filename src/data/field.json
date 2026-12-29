@@ -1,0 +1,8 @@
+{
+  "clearRadius": 20,
+  "enemies": [
+    { "type": "howitzer", "x": -8, "z": 88 },
+    { "type": "howitzer", "x": 130, "z": -40 },
+    { "type": "howitzer", "x": -120, "z": -95 }
+  ]
+}

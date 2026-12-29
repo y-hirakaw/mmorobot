@@ -1,16 +1,22 @@
 import './style.css';
 import * as THREE from 'three';
-import playerCfg from './data/player.json';
+import enemyData from './data/enemies.json';
 import mechs from './data/mechs.json';
+import playerCfg from './data/player.json';
+import { alive } from './core/enemy';
 import type { GameEvent } from './core/events';
-import { createPlayer, stepPlayer } from './core/player';
-import { createWorld } from './core/world';
+import { createGame, stepGame } from './core/game';
+import { floorAt } from './core/world';
 import { Controls } from './input/controls';
 import { Hud } from './ui/hud';
+import { Sound } from './view/audio';
 import { CameraRig } from './view/cameraRig';
+import { Debris } from './view/debris';
+import { Effects } from './view/effects';
+import { EnemyView } from './view/enemyView';
 import { buildMech } from './view/mechModel';
 import { animateMech } from './view/mechMotion';
-import { Particles } from './view/particles';
+import { ShotsView } from './view/shotsView';
 import { createStage } from './view/stage';
 
 const app = document.getElementById('app')!;
@@ -20,24 +26,45 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 app.append(renderer.domElement);
 document.body.classList.toggle('uses-touch', matchMedia('(pointer: coarse)').matches);
 
-const world = createWorld();
-const player = createPlayer();
-const stage = createStage(world);
+const game = createGame(Date.now());
+const player = game.player;
+const stage = createStage(game.world);
 const rig = new CameraRig(stage.scene);
+const fx = new Effects(stage.scene);
+const sound = new Sound();
+const debris = new Debris(stage.scene, fx, (p) => floorAt(game.world, p));
+const shotsView = new ShotsView(stage.scene, fx);
+const enemies = game.enemies.map((e) => new EnemyView(stage.scene, fx, debris, e));
 const mech = buildMech(mechs.player);
-const smoke = new Particles(700, false);
-const sparks = new Particles(900, true);
-stage.scene.add(mech.root, smoke.points, sparks.points);
+mech.root.rotation.order = 'YXZ';
+stage.scene.add(mech.root);
+
+/** 自機からの近さ。遠くの音と揺れを弱める */
+const near = (p: { x: number; z: number }) => Math.max(0, 1 - Math.hypot(p.x - player.pos.x, p.z - player.pos.z) / 150);
+debris.onThud = (p, heavy) => {
+  sound.thud(heavy);
+  fx.ring(p, heavy ? 8 : 2, heavy ? 8 : 4, heavy ? 1.8 : 1);
+  if (heavy) rig.shake(0.15 * near(p));
+};
 
 const controls = new Controls(app);
 const hud = new Hud(app);
-const toggleView = () => {
+controls.onView = hud.onView = () => {
   rig.mode = rig.mode === 'chase' ? 'cockpit' : 'chase';
 };
-controls.onView = hud.onView = toggleView;
+hud.onSound = () => hud.setMuted(sound.toggle());
+hud.onLock = () => controls.pressLock();
+hud.onPart = (part) => {
+  const e = game.enemies.find((k) => k.id === game.lock.enemy);
+  if (e && alive(e, part)) {
+    game.lock.part = part;
+    sound.tick();
+  }
+};
+let helpTimer = 0;
 controls.onFirstInput = () => {
-  setTimeout(() => app.querySelectorAll('.help').forEach((h) => h.classList.add('gone')), 9000);
-  controls.onFirstInput = () => {};
+  sound.start();
+  helpTimer ||= window.setTimeout(() => app.querySelectorAll('.help').forEach((h) => h.classList.add('gone')), 10000);
 };
 
 function resize() {
@@ -47,19 +74,10 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-const rnd = (a: number) => (Math.random() - 0.5) * 2 * a;
-function dust(n: number, spread: number, size: number) {
-  for (let i = 0; i < n; i++) {
-    const a = Math.random() * Math.PI * 2;
-    smoke.emit({
-      x: player.pos.x + Math.sin(a) * 1.5, y: player.pos.y + 0.5, z: player.pos.z + Math.cos(a) * 1.5,
-      vx: Math.sin(a) * spread, vy: 1 + Math.random() * 3, vz: Math.cos(a) * spread,
-      size: size * (0.6 + Math.random()), grow: 2.4, life: 0.6 + Math.random() * 0.6, color: '#b39d6c', alpha: 0.5, drag: 3,
-    });
-  }
-}
-
+const muzzle = { rifle: new THREE.Vector3(), cannon: new THREE.Vector3() };
 const tmp = new THREE.Vector3();
+const rnd = (a: number) => (Math.random() - 0.5) * 2 * a;
+
 function thrusters() {
   const power = player.dashTime > 0 ? 3 : player.boosting ? 1 : 0;
   if (power === 0 && !player.rising) return;
@@ -68,7 +86,7 @@ function thrusters() {
     const down = player.rising ? -26 : -5;
     const back = power * -9;
     for (let i = 0; i < 1 + power; i++) {
-      sparks.emit({
+      fx.sparks.emit({
         x: tmp.x + rnd(0.2), y: tmp.y + rnd(0.2), z: tmp.z + rnd(0.2),
         vx: player.vel.x * 0.75 + Math.sin(player.yaw) * back + rnd(2),
         vy: player.vel.y + down + rnd(2),
@@ -77,7 +95,34 @@ function thrusters() {
       });
     }
   }
-  if (player.grounded && player.boosting && Math.random() < 0.6) dust(1, 4, 1.8);
+  if (player.grounded && player.boosting && Math.random() < 0.6) fx.ring(player.pos, 1, 4, 1.8);
+}
+
+/** 銃口の位置。操縦席では画面に見えている銃に合わせる */
+function findMuzzles() {
+  if (rig.mode === 'cockpit') {
+    rig.camera.updateMatrixWorld(true);
+    muzzle.rifle.set(0, 0.02, -1).applyMatrix4(rig.gunR.matrixWorld);
+    muzzle.cannon.set(0, 0, -0.75).applyMatrix4(rig.gunL.matrixWorld);
+  } else {
+    mech.muzzleR.getWorldPosition(muzzle.rifle);
+    mech.muzzleL.getWorldPosition(muzzle.cannon);
+  }
+}
+
+// 部位が外れた瞬間に時間を止め、そのあと少しだけゆっくりにする
+let freeze = 0;
+let slow = 0;
+function timeScale(dt: number): number {
+  if (freeze > 0) {
+    freeze -= dt;
+    return 0.03;
+  }
+  if (slow > 0) {
+    slow -= dt;
+    return 0.35;
+  }
+  return 1;
 }
 
 function handle(e: GameEvent) {
@@ -85,15 +130,111 @@ function handle(e: GameEvent) {
     case 'dash':
       rig.kickFov(13);
       rig.shake(0.22);
-      if (player.grounded) dust(12, 13, 2.2);
+      sound.dash();
+      if (player.grounded) fx.ring(player.pos, 12, 13, 2.2);
       break;
     case 'land':
       rig.punch(4 + e.impact * 17);
       rig.shake(e.impact * 0.75);
+      sound.land(e.impact);
       mech.crouchVel += 6 + e.impact * 15;
-      dust(8 + Math.round(e.impact * 24), 8 + e.impact * 16, 2.4);
+      fx.ring(player.pos, 8 + Math.round(e.impact * 24), 8 + e.impact * 16, 2.4);
       break;
     case 'overheat':
+      sound.alert();
+      break;
+    case 'fire': {
+      const heavy = e.weapon === 'cannon';
+      const v = muzzle[e.weapon];
+      if (rig.mode === 'chase') fx.muzzle(v, player.yaw, heavy);
+      else fx.light(v, heavy ? 5 : 1);
+      if (heavy) {
+        sound.cannon();
+        rig.shake(0.3);
+        rig.punch(2.5);
+        mech.recoilL = 1;
+        rig.recoilL = 1;
+      } else {
+        sound.rifle();
+        rig.shake(0.035);
+        mech.recoilR = 1;
+        rig.recoilR = 1;
+      }
+      break;
+    }
+    case 'hit': {
+      const heavy = e.kind === 'cannon';
+      fx.hit(e.pos, e.dir, heavy);
+      enemies[e.enemy].hit(e.part, heavy);
+      if (heavy) {
+        sound.heavyHit();
+        freeze = Math.max(freeze, 0.03);
+      } else {
+        sound.hit();
+      }
+      break;
+    }
+    case 'spark':
+      fx.impact(e.pos, e.kind);
+      if (e.kind === 'shell') {
+        sound.heavyHit();
+        rig.shake(0.5 * near(e.pos));
+      }
+      break;
+    case 'damageStage':
+      enemies[e.enemy].shed(e.part, e.stage, e.dir);
+      sound.shed();
+      break;
+    case 'partBreak': {
+      const def = enemyData[game.enemies[e.enemy].type];
+      const effect = { armR: '砲撃が止まった', armL: 'ミサイルが止まった', head: '照準が乱れた', legs: '動きが鈍った', core: '' }[e.part];
+      enemies[e.enemy].break(e.part, e.dir);
+      sound.breakOff();
+      rig.shake(0.75);
+      rig.punch(5);
+      hud.call(`${def.parts[e.part].label} 破壊`, effect);
+      freeze = 0.09;
+      slow = 0.42;
+      break;
+    }
+    case 'enemyDown':
+      enemies[e.enemy].explode();
+      sound.explode();
+      rig.shake(1);
+      hud.call('撃破', '機体を一部修復した');
+      freeze = 0.12;
+      slow = 0.6;
+      break;
+    case 'enemySpawn':
+      enemies[e.enemy].reset();
+      break;
+    case 'enemyAlert':
+      sound.alert();
+      break;
+    case 'enemyFire':
+      if (e.kind === 'shell') {
+        sound.incoming();
+        fx.burst(e.pos, { x: 0, y: 0, z: 0 }, 0.3);
+      } else {
+        sound.missile();
+        fx.puffs(e.pos, 4, 3, 1.2, '#cfc3a5', 0.7);
+      }
+      break;
+    case 'enemyRam':
+      break;
+    case 'playerHit':
+      sound.hurt();
+      hud.hurt();
+      rig.shake(0.35 + e.damage / 260);
+      rig.punch(4);
+      break;
+    case 'playerDown':
+      sound.explode();
+      fx.burst({ x: player.pos.x, y: player.pos.y + 5, z: player.pos.z }, { x: 0, y: 1, z: 0 }, 1.6);
+      hud.call('大破', '開始地点へ戻る');
+      slow = 0.8;
+      break;
+    case 'playerSpawn':
       break;
   }
 }
@@ -101,17 +242,20 @@ function handle(e: GameEvent) {
 let last = performance.now();
 let time = 0;
 function frame(now: number) {
-  const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+  const real = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
   last = now;
+  const dt = real * timeScale(real);
   time += dt;
 
-  const events: GameEvent[] = [];
-  stepPlayer(player, controls.read(dt), dt, world, events);
+  controls.locked = game.lock.enemy !== null;
+  const part = game.lock.part;
+  const input = controls.read(real);
+  const events = stepGame(game, input, dt);
+  if (part !== game.lock.part && (input.partX || input.partY)) sound.tick();
   events.forEach(handle);
 
-  mech.root.visible = rig.mode === 'chase';
+  mech.root.visible = rig.mode === 'chase' && player.down <= 0;
   mech.root.position.set(player.pos.x, player.pos.y, player.pos.z);
-  mech.root.rotation.order = 'YXZ';
   mech.root.rotation.y = player.yaw;
   const s = Math.sin(player.yaw);
   const c = Math.cos(player.yaw);
@@ -125,17 +269,27 @@ function frame(now: number) {
   }, dt);
   if (stepped) {
     rig.punch(0.9);
-    dust(2, 3, 1.4);
+    sound.step();
+    fx.ring(player.pos, 2, 3, 1.4);
   }
   mech.root.updateWorldMatrix(true, true);
-  thrusters();
+  if (player.down <= 0) thrusters();
 
-  rig.update(player, world, dt, time);
-  const h = renderer.domElement.height;
-  smoke.update(dt, h);
-  sparks.update(dt, h);
+  for (const v of enemies) {
+    const aimed = v.enemy.id === game.lock.enemy ? game.lock.part : null;
+    if (v.update(dt, time, aimed, player.pos)) fx.ring(v.enemy.pos, 3, 4, 1.6);
+  }
+
+  rig.update(player, game.world, dt, real, time, game.lock.enemy !== null);
+  findMuzzles();
+  shotsView.update(game.shots, muzzle);
+  debris.update(dt);
+  fx.update(dt, renderer.domElement.height);
   stage.update(rig.camera.position, time);
-  hud.update(player);
+  hud.update(game, game.enemies.find((e) => e.id === game.lock.enemy) ?? null, rig.camera, real);
   renderer.render(stage.scene, rig.camera);
 }
 renderer.setAnimationLoop(frame);
+
+// 開発中だけ、確認用にコンソールから触れるようにする
+if (import.meta.env.DEV) Object.assign(window, { game });

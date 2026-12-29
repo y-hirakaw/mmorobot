@@ -1,0 +1,92 @@
+import weapons from '../data/weapons.json';
+import { alive, enemyDef, PART_IDS, partPos, type Enemy, type PartId } from './enemy';
+import { distXZ } from './math';
+import type { Player } from './player';
+
+export interface Lock {
+  enabled: boolean;
+  enemy: number | null;
+  part: PartId;
+  wait: number;
+}
+
+export const createLock = (): Lock => ({ enabled: true, enemy: null, part: 'armR', wait: 0 });
+
+/** その敵で次に狙う部位。定義の順に、残っているものを選ぶ */
+export function defaultPart(e: Enemy): PartId {
+  return (enemyDef(e).aimOrder as PartId[]).find((p) => alive(e, p)) ?? 'core';
+}
+
+/** 正面に近く、距離も近い敵を選ぶ */
+export function pickEnemy(p: Player, enemies: Enemy[]): Enemy | null {
+  const { range, coneCos } = weapons.lock;
+  let best: Enemy | null = null;
+  let score = Infinity;
+  for (const e of enemies) {
+    const d = distXZ(p.pos, e.pos);
+    if (e.mode === 'dead' || d > range) continue;
+    const cos = ((e.pos.x - p.pos.x) * Math.sin(p.yaw) + (e.pos.z - p.pos.z) * Math.cos(p.yaw)) / (d || 1);
+    if (cos < coneCos && d > 25) continue;
+    const s = d * (1.6 - cos);
+    if (s < score) {
+      score = s;
+      best = e;
+    }
+  }
+  return best;
+}
+
+export function updateLock(lock: Lock, p: Player, enemies: Enemy[], toggle: boolean, dt: number): Enemy | null {
+  if (toggle) {
+    lock.enabled = !lock.enabled;
+    lock.enemy = null;
+    lock.wait = 0;
+  }
+  if (!lock.enabled) return null;
+  let e = enemies.find((k) => k.id === lock.enemy) ?? null;
+  if (e && (e.mode === 'dead' || distXZ(p.pos, e.pos) > weapons.lock.breakRange)) {
+    // 倒した直後に視点が飛ばないよう、少し間を置く
+    lock.enemy = null;
+    lock.wait = weapons.lock.retargetDelay;
+    e = null;
+  }
+  lock.wait = Math.max(0, lock.wait - dt);
+  if (!e && lock.wait === 0) {
+    e = pickEnemy(p, enemies);
+    if (e) {
+      lock.enemy = e.id;
+      lock.part = defaultPart(e);
+    }
+  }
+  if (e && !alive(e, lock.part)) lock.part = defaultPart(e);
+  return e;
+}
+
+/** 自機から見て、いまの部位から (dx, dy) の方向にある部位。右と上が + */
+export function partInDirection(p: Player, e: Enemy, from: PartId, dx: number, dy: number): PartId {
+  const s = Math.sin(p.yaw);
+  const c = Math.cos(p.yaw);
+  const seen = (id: PartId) => {
+    const w = partPos(e, id);
+    return { x: -(w.x - p.pos.x) * c + (w.z - p.pos.z) * s, y: w.y };
+  };
+  const o = seen(from);
+  const l = Math.hypot(dx, dy) || 1;
+  let best = from;
+  let score = Infinity;
+  for (const id of PART_IDS) {
+    if (id === from || !alive(e, id)) continue;
+    const q = seen(id);
+    const vx = q.x - o.x;
+    const vy = q.y - o.y;
+    const along = (vx * dx + vy * dy) / l;
+    const across = Math.abs(vx * dy - vy * dx) / l;
+    if (along < 0.25) continue;
+    const k = along + across * 1.8;
+    if (k < score) {
+      score = k;
+      best = id;
+    }
+  }
+  return best;
+}

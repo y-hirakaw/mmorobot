@@ -1,0 +1,29 @@
+{
+  "howitzer": {
+    "name": "砲腕の無人機",
+    "radius": 2.6,
+    "parts": {
+      "core": { "label": "胴体", "hp": 1700, "offset": [0, 5.7, 0], "radius": 1.6 },
+      "head": { "label": "頭部", "hp": 330, "offset": [0, 7.7, 0.2], "radius": 0.85 },
+      "armR": { "label": "砲腕", "hp": 560, "offset": [-2.8, 5.6, 1.6], "radius": 1.35 },
+      "armL": { "label": "ミサイル腕", "hp": 470, "offset": [2.8, 5.6, 1.0], "radius": 1.35 },
+      "legs": { "label": "脚部", "hp": 620, "offset": [0, 2.3, 0.2], "radius": 1.6 }
+    },
+    "aimOrder": ["armR", "armL", "core"],
+    "breakCoreDamage": 0.13,
+    "aggroRange": 72,
+    "giveUpRange": 185,
+    "leash": 230,
+    "range": 30,
+    "speed": 13,
+    "speedNoLegs": 4,
+    "turnRate": 1.9,
+    "turnRateNoLegs": 0.8,
+    "spread": 0.02,
+    "spreadNoHead": 0.16,
+    "shell": { "interval": 3.1, "charge": 0.75, "speed": 105, "damage": 150, "life": 2.2, "muzzle": [-2.9, 5.0, 6.6] },
+    "missile": { "interval": 5.2, "count": 4, "gap": 0.14, "speed": 50, "homing": 1.35, "damage": 42, "life": 3.4, "muzzle": [2.9, 5.4, 3.0] },
+    "ram": { "range": 8.5, "cooldown": 1.8, "damage": 70 },
+    "respawn": 6
+  }
+}

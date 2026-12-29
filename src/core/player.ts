@@ -5,6 +5,9 @@ import { clamp, damp, turnToward, vec, wrapAngle, type Vec3 } from './math';
 import { collide, floorAt, type World } from './world';
 
 export interface Player {
+  hp: number;
+  /** 0より大きい間は大破中 */
+  down: number;
   pos: Vec3;
   vel: Vec3;
   /** 視点と上半身の向き。上向きのピッチが + */
@@ -22,6 +25,8 @@ export interface Player {
 }
 
 export const createPlayer = (): Player => ({
+  hp: cfg.hp,
+  down: 0,
   pos: vec(),
   vel: vec(),
   yaw: 0,

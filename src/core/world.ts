@@ -15,7 +15,8 @@ export interface World {
   blocks: Block[];
 }
 
-export function createWorld(): World {
+/** clear で渡した場所の周りには障害物を置かない */
+export function createWorld(clear: { x: number; z: number; r: number }[] = []): World {
   const rng = makeRng(cfg.seed);
   const range = ([a, b]: number[]) => a + rng() * (b - a);
   const blocks: Block[] = [];
@@ -33,7 +34,9 @@ export function createWorld(): World {
         hz: range(cfg.blockHalfSize),
         h: cfg.blockHeight[0] + rng() ** 2 * (cfg.blockHeight[1] - cfg.blockHeight[0]),
       };
-      if (Math.hypot(b.x, b.z) - Math.max(b.hx, b.hz) > cfg.clearRadius) blocks.push(b);
+      const size = Math.hypot(b.hx, b.hz);
+      const spots = [{ x: 0, z: 0, r: cfg.clearRadius }, ...clear];
+      if (spots.every((s) => Math.hypot(b.x - s.x, b.z - s.z) - size > s.r)) blocks.push(b);
     }
   }
   return { radius: cfg.radius, blocks };

@@ -16,6 +16,9 @@ export class CameraRig {
   private dip = 0;
   private dipVel = 0;
   private trauma = 0;
+  private shakeTime = 0;
+  recoilR = 0;
+  recoilL = 0;
   private fovKick = 0;
   private roll = 0;
   private readonly lag = new THREE.Vector3();
@@ -43,20 +46,22 @@ export class CameraRig {
     if (!this.calm) this.fovKick = Math.max(this.fovKick, deg);
   }
 
-  update(p: Player, world: World, dt: number, time: number) {
+  update(p: Player, world: World, dt: number, real: number, time: number, locked = false) {
     const aspect = innerWidth / innerHeight;
     const cam = this.camera;
     const speed = Math.hypot(p.vel.x, p.vel.z);
 
     this.dipVel += (-this.dip * 110 - this.dipVel * 12) * dt;
     this.dip = clamp(this.dip + this.dipVel * dt, -2, 1);
-    this.trauma = Math.max(0, this.trauma - dt * 1.7);
+    this.trauma = Math.max(0, this.trauma - real * 1.7);
     this.fovKick *= 1 - damp(4, dt);
 
     // 縦長の画面では横が狭くなりすぎるので、縦の画角を広げる
     const base = aspect < 1 ? 74 : 60;
+    // ロック中は少し寄せて、部位を見分けやすくする
+    const zoom = locked ? 8 : 0;
     const rush = this.calm ? 0 : clamp((speed - playerCfg.walkSpeed) / 40, 0, 1.4) * 9;
-    cam.fov += (base + rush + this.fovKick - cam.fov) * damp(9, dt);
+    cam.fov += (base - zoom + rush + this.fovKick - cam.fov) * damp(9, dt);
     cam.aspect = aspect;
 
     const s = Math.sin(p.yaw);
@@ -74,9 +79,9 @@ export class CameraRig {
     } else {
       // 速く動くほど少し遅れてついていく
       this.lag.lerp(new THREE.Vector3(p.vel.x, p.vel.y * 0.6, p.vel.z).multiplyScalar(this.calm ? 0.02 : 0.055), damp(6, dt));
-      const side = aspect < 1 ? 1.2 : 3.2;
-      const pivot = { x: p.pos.x - c * side, y: p.pos.y + 8.4 + this.dip, z: p.pos.z + s * side };
-      const want = aspect < 1 ? 19 : 16.5;
+      const side = aspect < 1 ? 2.2 : 5.4;
+      const pivot = { x: p.pos.x - c * side, y: p.pos.y + 9.4 + this.dip, z: p.pos.z + s * side };
+      const want = aspect < 1 ? 18 : 15.5;
       // 壁にめり込むなら寄る
       let d = want;
       for (; d > 4; d -= 1) {
@@ -87,8 +92,11 @@ export class CameraRig {
       cam.position.set(pivot.x - dir.x * this.dist, pivot.y - dir.y * this.dist, pivot.z - dir.z * this.dist).sub(this.lag);
       cam.position.y = Math.max(0.8, cam.position.y);
     }
+    // 揺れだけは、時間が止まっている間も続ける
+    this.shakeTime += real;
+    const st = this.shakeTime;
     const t2 = this.trauma ** 2;
-    const n = (k: number) => Math.sin(time * 61 * k + k * 9) * Math.sin(time * 37 * k + k);
+    const n = (k: number) => Math.sin(st * 61 * k + k * 9) * Math.sin(st * 37 * k + k);
     cam.rotation.set(p.pitch + n(1) * t2 * 0.05 + this.dip * 0.02, p.yaw + Math.PI + n(1.3) * t2 * 0.05, this.roll + n(1.7) * t2 * 0.06, 'YXZ');
     cam.updateProjectionMatrix();
 
@@ -100,6 +108,10 @@ export class CameraRig {
     const k = Math.min(1, aspect);
     this.gunR.scale.set(k / (h * aspect), k / h, 1);
     this.gunL.scale.copy(this.gunR.scale);
+    this.recoilR *= 1 - damp(18, dt);
+    this.recoilL *= 1 - damp(6, dt);
+    this.gunR.position.z = this.recoilR * 0.07;
+    this.gunL.position.z = this.recoilL * 0.3;
   }
 
   /** 画面端が ±1 になる座標（奥行き1）で枠を組む */
