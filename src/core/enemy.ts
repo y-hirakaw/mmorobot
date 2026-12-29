@@ -1,5 +1,4 @@
 import data from '../data/enemies.json';
-import player from '../data/player.json';
 import type { GameEvent } from './events';
 import { clamp, damp, distXZ, toWorld, turnToward, vec, type Vec3 } from './math';
 import { leadPoint, velocityTo, type Shot } from './shots';
@@ -108,7 +107,7 @@ export const partRadius = (e: Enemy, part: PartId) => partDef(e, part).radius * 
 export const partRatio = (e: Enemy, part: PartId) => e.parts[part] / partDef(e, part).hp;
 export const partLabel = (e: Enemy, part: PartId) => partDef(e, part).label;
 /** 1発で大破させてくる相手か */
-export const isDeadly = (e: Enemy) => (enemyDef(e).shell?.damage ?? 0) >= player.hp;
+export const isDeadly = (e: Enemy, maxHp: number) => (enemyDef(e).shell?.damage ?? 0) >= maxHp;
 
 export function alert(e: Enemy, events: GameEvent[]) {
   if (e.mode === 'idle' || e.mode === 'return') {
@@ -209,7 +208,7 @@ export function stepEnemy(
           const s = def.shell;
           const from = place(e, s.muzzle);
           const to = leadPoint(from, targetPos, t.vel, s.speed);
-          shoot({ kind: 'shell', pos: from, vel: velocityTo(from, to, s.speed, spread, rng), life: s.life, damage: s.damage, aim: null, homing: 0, size: s.size });
+          shoot({ kind: 'shell', pos: from, vel: velocityTo(from, to, s.speed, spread, rng), life: s.life, damage: s.damage, aim: null, homing: 0, size: s.size, arm: null, blast: 0 });
           events.push({ type: 'enemyFire', enemy: e.id, kind: 'shell', pos: from });
           e.charge = 0;
           e.shellWait = s.interval * (0.85 + rng() * 0.3);
@@ -224,7 +223,7 @@ export function stepEnemy(
       if (e.missilesLeft === 0) e.missilesLeft = m.count;
       const from = place(e, m.muzzle);
       const up = vec(targetPos.x, targetPos.y + d * 0.45, targetPos.z);
-      shoot({ kind: 'missile', pos: from, vel: velocityTo(from, up, m.speed, 0.16, rng), life: m.life, damage: m.damage, aim: null, homing: alive(e, 'head') ? m.homing : m.homing * 0.35, size: 1 });
+      shoot({ kind: 'missile', pos: from, vel: velocityTo(from, up, m.speed, 0.16, rng), life: m.life, damage: m.damage, aim: null, homing: alive(e, 'head') ? m.homing : m.homing * 0.35, size: 1, arm: null, blast: 0 });
       events.push({ type: 'enemyFire', enemy: e.id, kind: 'missile', pos: from });
       e.missilesLeft--;
       e.missileWait = e.missilesLeft > 0 ? m.gap : m.interval;

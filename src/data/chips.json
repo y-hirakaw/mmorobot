@@ -1,0 +1,7 @@
+{
+  "watcher": { "name": "見張りのチップ", "desc": "両腕の連射間隔を12%縮める", "interval": 0.88 },
+  "crawler": { "name": "群れのチップ", "desc": "倒した敵が爆発し、近くの敵を巻き込む", "chain": { "radius": 14, "damage": 100 } },
+  "howitzer": { "name": "砲腕のチップ", "desc": "爆発する弾の範囲を4m広げる", "blast": 4 },
+  "jammer": { "name": "妨害機のチップ", "desc": "ジャミング中もドローンの映像が消えない", "antiJam": true },
+  "colossus": { "name": "巨砲のチップ", "desc": "胴体以外の部位へのダメージを40%増やす", "partDamage": 1.4 }
+}

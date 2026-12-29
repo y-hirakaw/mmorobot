@@ -1,6 +1,7 @@
 {
-  "rifle": { "side": "R", "damage": 15, "interval": 0.105, "speed": 270, "spread": 0.011, "life": 0.9, "muzzle": [-2.3, 5.4, 5.5] },
-  "cannon": { "side": "L", "damage": 105, "interval": 1.5, "speed": 200, "spread": 0, "life": 1.2, "muzzle": [2.3, 5.4, 4.6] },
+  "muzzle": { "armR": [-2.3, 5.4, 5.5], "armL": [2.3, 5.4, 4.6] },
   "aimedHitScale": 1.55,
-  "lock": { "range": 105, "breakRange": 165, "coneCos": 0.35, "retargetDelay": 0.8, "swarmDelay": 0.18, "swarmRange": 60 }
+  "blastRate": 0.6,
+  "heavyDamage": 60,
+  "lock": { "breakScale": 1.55, "coneCos": 0.35, "retargetDelay": 0.8, "swarmDelay": 0.18, "swarmRange": 60 }
 }

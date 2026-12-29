@@ -1,0 +1,18 @@
+{
+  "chipRate": 0.02,
+  "rollMax": 0.3,
+  "socketRates": [0.45, 0.4, 0.15],
+  "life": 90,
+  "pickRange": 5,
+  "magnetRange": 20,
+  "magnetSpeed": 34,
+  "lostRate": 0.5,
+  "level": { "max": 10, "bonus": 0.06, "cost": 12, "growth": 1.35 },
+  "enemies": {
+    "watcher": { "junk": 6, "partRate": 0.2, "parts": { "armR": "smg" } },
+    "crawler": { "junk": 2, "partRate": 0, "parts": {} },
+    "howitzer": { "junk": 20, "partRate": 0.35, "parts": { "armR": "howitzerArm", "armL": "missileArm", "legs": "heavyLegs", "head": "scope" } },
+    "jammer": { "junk": 12, "partRate": 0.4, "parts": { "head": "wiredHead", "armR": "smg" } },
+    "colossus": { "junk": 220, "partRate": 1, "parts": { "armR": "colossusArm", "armL": "missileArm", "legs": "colossusLegs", "head": "scope" } }
+  }
+}

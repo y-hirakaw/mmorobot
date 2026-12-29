@@ -15,7 +15,10 @@
 - `src/core/` ゲームのルール。Three.js と DOM を import しない。テスト対象
 - `src/view/` Three.js での描画。ルールの状態を読み、イベントを受けて演出する
 - `src/input/` キーボードとタッチを同じ `Input` にまとめる
-- `src/ui/` HUD（DOM）
+- `src/ui/` HUDと格納庫（DOM）
+
+部品を足すには `items.json` に1件書き、`drops.json` で落とす敵と部位につなぐ。見た目は `look` で機体の数値を上書きする。
+持ち物は localStorage の `mmorobot.save` に入る。形を変えるときは `inventory.ts` の VERSION と読み込みを直す。
 
 座標は Y が上、単位はメートル。ヨー角 0 の正面は +Z、右手側は -X。
 

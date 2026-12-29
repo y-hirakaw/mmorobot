@@ -1,6 +1,8 @@
 {
   "hp": 1000,
   "downTime": 2.6,
+  "baseRepair": 260,
+  "baseCalm": 3,
   "bodyHeight": 4.8,
   "hitRadius": 2.6,
   "radius": 2.2,

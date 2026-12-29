@@ -238,3 +238,92 @@ button { font: inherit; color: inherit; border: 0; touch-action: none; -webkit-t
 }
 
 .drone.large ~ .help { opacity: 0; }
+
+.cargo {
+  position: absolute;
+  top: calc(250px + env(safe-area-inset-top));
+  right: calc(12px + env(safe-area-inset-right));
+  width: 176px;
+  min-height: 44px;
+  padding: 6px 10px;
+  text-align: left;
+  background: var(--shade);
+  border-radius: 4px;
+  font-size: 13px;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.cargo b { display: block; }
+.cargo.ready { background: #7ff2d8; color: #14201c; }
+.drone.large ~ .cargo { top: calc(66px + min(420px, 62vh) + 10px + env(safe-area-inset-top)); }
+
+.log {
+  position: absolute;
+  left: 50%;
+  bottom: 31%;
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  font-size: 14px;
+  text-shadow: 0 1px 3px #000c;
+}
+.log i { font-style: normal; animation: note 2.6s both; padding: 1px 10px; background: rgb(28 32 27 / 0.45); border-radius: 3px; }
+.log .part { color: #ffc4f6; font-size: 17px; }
+.log .chip { color: #8ff0ff; font-size: 20px; }
+@keyframes note { 0% { opacity: 0; transform: translateY(8px); } 8%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
+.garage {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow-y: auto;
+  touch-action: pan-y;
+  padding: calc(14px + env(safe-area-inset-top)) max(16px, calc(50% - 460px)) calc(24px + env(safe-area-inset-bottom));
+  background: #262c28;
+  font-weight: 500;
+}
+.garage[hidden] { display: none; }
+.garage button { touch-action: manipulation; min-height: 44px; padding: 6px 14px; background: #3c463f; border-radius: 4px; cursor: pointer; }
+.garage button:disabled { opacity: 0.4; cursor: default; }
+.garage button:focus-visible { outline: 3px solid #7ff2d8; outline-offset: 2px; }
+.garage header { display: flex; align-items: center; gap: 14px; }
+.garage h2 { margin: 0; font-size: 24px; flex: 1; }
+.garage header b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.garage p { margin: 4px 0 8px; }
+.garage .note { margin: 12px 0 0; padding: 10px 12px; background: #7c4a20; border-radius: 4px; }
+.garage nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 14px 0; }
+.garage nav button { padding: 8px 6px; line-height: 1.3; font-weight: 700; }
+.garage nav small { display: block; font-size: 13px; font-weight: 500; opacity: 0.8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.garage nav [aria-pressed='true'] { background: #e6dfca; color: #1c201b; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 10px; }
+.garage article { padding: 12px 14px; background: #323a35; border-radius: 6px; }
+.garage article.on { background: #44504a; }
+.garage h3 { margin: 0; font-size: 17px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.garage h3 em { font-style: normal; color: #ffb98f; font-size: 14px; }
+.garage h3 b { margin-left: auto; font-size: 13px; color: #7ff2d8; }
+.garage dl { display: flex; gap: 18px; margin: 0 0 8px; }
+.garage dt { font-size: 13px; opacity: 0.75; }
+.garage dd { margin: 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.garage dd.up { color: #7ff2d8; }
+.garage dd.down { color: #ff9b7a; }
+.sockets, .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.socket { padding: 6px 12px; border: 1px dashed #8a948c; border-radius: 4px; font-size: 13px; line-height: 30px; }
+.garage .socket.full { border: 0; background: #1d5560; line-height: 1.3; }
+.socket small { margin-left: 8px; opacity: 0.75; font-size: 13px; }
+.garage .acts .go { background: var(--hot); color: #1c201b; font-weight: 700; }
+.garage .sub { margin: 22px 0 6px; }
+.garage ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.garage .none { opacity: 0.8; }
+.garage .reset { margin-top: 26px; background: none; text-decoration: underline; padding: 0; font-size: 13px; }
+
+@media (max-width: 760px) {
+  .cargo { left: calc(12px + env(safe-area-inset-left)); right: auto; top: calc(200px + env(safe-area-inset-top)); width: 124px; }
+  .drone.large ~ .cargo { top: calc(160px + min(300px, 76vw) + env(safe-area-inset-top)); }
+  .help { top: calc(286px + env(safe-area-inset-top)); }
+}
+@media (max-height: 460px) {
+  .uses-touch .cargo { left: calc(134px + env(safe-area-inset-left)); right: auto; top: calc(66px + env(safe-area-inset-top)); width: 134px; }
+  .uses-touch .drone.large ~ .cargo { left: calc(58vh + 24px + env(safe-area-inset-left)); top: calc(66px + env(safe-area-inset-top)); }
+  .uses-touch .help { left: calc(276px + env(safe-area-inset-left)); }
+}

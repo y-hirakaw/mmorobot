@@ -10,6 +10,9 @@ const FLICK = 34;
 export class Controls {
   onView = () => {};
   onDrone = () => {};
+  onGarage = () => {};
+  /** 格納庫を開いている間は操作を受け取らない */
+  paused = false;
   onFirstInput = () => {};
   /** ロック中は、なぞる操作を視点ではなく部位の切り替えに使う */
   locked = false;
@@ -41,7 +44,7 @@ export class Controls {
     document.addEventListener('visibilitychange', () => this.release());
   }
 
-  private release() {
+  release() {
     this.keys.clear();
     this.held.boost = this.held.rise = this.held.fire = false;
     this.stick = this.look = null;
@@ -145,6 +148,8 @@ export class Controls {
   private bindKeys() {
     addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.code === 'KeyG' || (this.paused && e.code === 'Escape')) return this.onGarage();
+      if (this.paused) return;
       this.onFirstInput();
       document.body.classList.remove('uses-touch');
       if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();

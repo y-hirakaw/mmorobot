@@ -10,9 +10,11 @@ export interface Lock {
   enemy: number | null;
   part: PartId;
   wait: number;
+  /** ロックできる距離。頭部で変わる */
+  range: number;
 }
 
-export const createLock = (): Lock => ({ enabled: true, enemy: null, part: 'armR', wait: 0 });
+export const createLock = (range: number): Lock => ({ enabled: true, enemy: null, part: 'armR', wait: 0, range });
 
 /** その敵で次に狙う部位。定義の順に、残っているものを選ぶ */
 export function defaultPart(e: Enemy): PartId {
@@ -23,8 +25,8 @@ const hidden = (p: Player, e: Enemy, world: World) =>
   blocked(world, { x: p.pos.x, y: p.pos.y + playerCfg.eyeHeight, z: p.pos.z }, partPos(e, 'core'));
 
 /** 正面に近く、距離も近い敵を選ぶ */
-export function pickEnemy(p: Player, enemies: Enemy[], world: World): Enemy | null {
-  const { range, coneCos } = weapons.lock;
+export function pickEnemy(p: Player, enemies: Enemy[], world: World, range: number): Enemy | null {
+  const { coneCos } = weapons.lock;
   let best: Enemy | null = null;
   let score = Infinity;
   for (const e of enemies) {
@@ -50,7 +52,7 @@ export function updateLock(lock: Lock, p: Player, enemies: Enemy[], world: World
   }
   if (!lock.enabled) return null;
   let e = enemies.find((k) => k.id === lock.enemy) ?? null;
-  if (e && (e.mode === 'dead' || distXZ(p.pos, e.pos) > weapons.lock.breakRange)) {
+  if (e && (e.mode === 'dead' || distXZ(p.pos, e.pos) > lock.range * weapons.lock.breakScale)) {
     // 倒した直後に視点が飛ばないよう、少し間を置く
     lock.enemy = null;
     const busy = enemies.some((k) => k.mode === 'fight' && distXZ(p.pos, k.pos) < weapons.lock.swarmRange);
@@ -64,7 +66,7 @@ export function updateLock(lock: Lock, p: Player, enemies: Enemy[], world: World
   }
   lock.wait = Math.max(0, lock.wait - dt);
   if (!e && lock.wait === 0) {
-    e = pickEnemy(p, enemies, world);
+    e = pickEnemy(p, enemies, world, lock.range);
     if (e) {
       lock.enemy = e.id;
       lock.part = defaultPart(e);
@@ -75,13 +77,13 @@ export function updateLock(lock: Lock, p: Player, enemies: Enemy[], world: World
 }
 
 /** いまの敵から見て、画面の右（+）か左（-）でいちばん近い敵 */
-export function enemyInDirection(p: Player, from: Enemy, enemies: Enemy[], dx: number): Enemy | null {
+export function enemyInDirection(p: Player, from: Enemy, enemies: Enemy[], dx: number, range: number): Enemy | null {
   const angle = (e: Enemy) => Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
   const base = angle(from);
   let best: Enemy | null = null;
   let score = 1.3;
   for (const e of enemies) {
-    if (e === from || e.mode === 'dead' || distXZ(p.pos, e.pos) > weapons.lock.range) continue;
+    if (e === from || e.mode === 'dead' || distXZ(p.pos, e.pos) > range) continue;
     const right = -wrapAngle(angle(e) - base) * Math.sign(dx);
     if (right > 0 && right < score) {
       score = right;

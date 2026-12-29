@@ -20,7 +20,7 @@ export class ShotsView {
 
   constructor(private readonly scene: THREE.Scene, private readonly fx: Effects) {}
 
-  update(shots: Shot[], muzzles: { rifle: THREE.Vector3; cannon: THREE.Vector3 }) {
+  update(shots: Shot[], muzzles: { armR: THREE.Vector3; armL: THREE.Vector3 }) {
     const seen = new Set<number>();
     for (const s of shots) {
       seen.add(s.id);
@@ -31,7 +31,7 @@ export class ShotsView {
         const [w, l] = LOOK[s.kind].size;
         m.scale.set(w * s.size, w * s.size, l * s.size);
         // 自機の弾は、画面に見えている銃口から実際の弾道へ寄せていく
-        const from = s.kind === 'rifle' || s.kind === 'cannon' ? muzzles[s.kind] : null;
+        const from = s.arm ? muzzles[s.arm] : null;
         m.userData.off = from ? from.clone().sub(s.pos as THREE.Vector3) : new THREE.Vector3();
         m.userData.born = s.life;
         this.scene.add(m);

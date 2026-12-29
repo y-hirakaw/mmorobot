@@ -203,7 +203,11 @@ export function buildMech(spec: MechSpec): Mech {
     const muzzle = new THREE.Object3D();
     const gx = side * 0.2;
     const gy = -up - 0.15;
-    if (weapon === 'rifle') {
+    if (weapon === 'smg') {
+      geos.push(box(dark, 0.7, 0.8, 1.9, gx, gy, fore + 0.6), box(sub, 0.75, 0.3, 0.9, gx, gy + 0.45, fore + 0.4));
+      for (const o of [-0.17, 0.17]) geos.push(tube(frame, 0.12, 1.5, gx + o, gy + 0.05, fore + 2.2));
+      muzzle.position.set(gx, gy, fore + 3);
+    } else if (weapon === 'rifle') {
       geos.push(box(dark, 0.55, 0.75, 2.6, gx, gy, fore + 0.9), tube(frame, 0.16, 2.2, gx, gy + 0.1, fore + 3.1));
       geos.push(box(sub, 0.4, 0.9, 0.5, gx, gy - 0.65, fore + 0.9));
       muzzle.position.set(gx, gy + 0.1, fore + 4.2);

@@ -13,6 +13,8 @@ export interface Block {
 export interface World {
   radius: number;
   blocks: Block[];
+  /** 拠点。中にいる間は敵に狙われず、積荷を下ろせる */
+  base?: { x: number; z: number; r: number };
 }
 
 /** clear で渡した場所の周りには障害物を置かない */
@@ -39,7 +41,7 @@ export function createWorld(clear: { x: number; z: number; r: number }[] = []): 
       if (spots.every((s) => Math.hypot(b.x - s.x, b.z - s.z) - size > s.r)) blocks.push(b);
     }
   }
-  return { radius: cfg.radius, blocks };
+  return { radius: cfg.radius, blocks, base: { x: 0, z: 0, r: cfg.baseRadius } };
 }
 
 const STEP = 0.8;

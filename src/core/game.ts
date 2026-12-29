@@ -1,14 +1,17 @@
+import drops from '../data/drops.json';
 import field from '../data/field.json';
 import playerCfg from '../data/player.json';
 import weapons from '../data/weapons.json';
 import { alert, alive, createEnemy, damagePart, enemyDef, PART_IDS, partPos, partRadius, separate, stepEnemy, type Enemy, type EnemyType, type PartId } from './enemy';
 import type { GameEvent } from './events';
+import { bank, cargoCount, createInventory, deriveStats, loseCargo, type Inventory, type Stats } from './inventory';
 import { emptyInput, type Input } from './input';
-import { dist, lerp, makeRng, toWorld, vec, type Vec3 } from './math';
+import { dropFromKill, dropFromPart, stepLoot, type Loot, type LootContent } from './loot';
+import { clamp, dist, lerp, makeRng, toWorld, vec, type Vec3 } from './math';
 import { createPlayer, stepPlayer, type Player } from './player';
 import { leadPoint, sweepSphere, velocityTo, type Shot } from './shots';
 import { createLock, defaultPart, enemyInDirection, partInDirection, updateLock, type Lock } from './targeting';
-import { blocked, createWorld, type World } from './world';
+import { blocked, createWorld, floorAt, type World } from './world';
 
 export interface Game {
   world: World;
@@ -16,22 +19,71 @@ export interface Game {
   enemies: Enemy[];
   shots: Shot[];
   lock: Lock;
-  wait: { rifle: number; cannon: number };
+  wait: { armR: number; armL: number };
   nextShot: number;
+  inv: Inventory;
+  stats: Stats;
+  loot: Loot[];
+  nextLoot: number;
+  inBase: boolean;
+  /** 最後に撃ってからの秒数。拠点の中から撃つと狙い返される */
+  sinceFire: number;
   rng: () => number;
 }
 
-export function createGame(seed = 1): Game {
+export function createGame(seed = 1, inv = createInventory()): Game {
+  const stats = deriveStats(inv);
   return {
+    inv,
+    stats,
+    loot: [],
+    nextLoot: 1,
+    inBase: true,
+    sinceFire: 99,
     world: createWorld(field.groups.map((e) => ({ x: e.x, z: e.z, r: field.clearRadius }))),
-    player: createPlayer(),
+    player: createPlayer(stats.maxHp, stats.speed),
     enemies: placeEnemies(),
     shots: [],
-    lock: createLock(),
-    wait: { rifle: 0, cannon: 0 },
+    lock: createLock(stats.lock),
+    wait: { armR: 0, armL: 0 },
     nextShot: 1,
     rng: makeRng(seed),
   };
+}
+
+/** 装備を変えたあとに呼び、数値へ反映する */
+export function applyLoadout(g: Game) {
+  g.stats = deriveStats(g.inv);
+  const { player: p, stats } = g;
+  p.hp = Math.min(stats.maxHp, (p.hp / p.maxHp) * stats.maxHp);
+  p.maxHp = stats.maxHp;
+  p.speed = stats.speed;
+  g.lock.range = stats.lock;
+}
+
+function scatter(g: Game, at: Vec3, list: LootContent[], events: GameEvent[]) {
+  for (const c of list) {
+    const a = g.rng() * Math.PI * 2;
+    const r = 1.5 + g.rng() * 4;
+    const pos = vec(at.x + Math.sin(a) * r, 0, at.z + Math.cos(a) * r);
+    pos.y = floorAt(g.world, vec(pos.x, at.y, pos.z));
+    const loot: Loot = { ...c, id: g.nextLoot++, pos, life: drops.life };
+    g.loot.push(loot);
+    events.push({ type: 'loot', loot });
+  }
+}
+
+/** 爆発。狙った敵を除き、胴体へ距離に応じたダメージを与える */
+function explode(g: Game, pos: Vec3, radius: number, damage: number, except: number | null, events: GameEvent[]) {
+  events.push({ type: 'blast', pos, radius });
+  for (const e of g.enemies) {
+    if (e.mode === 'dead' || e.id === except) continue;
+    const c = partPos(e, 'core');
+    const d = dist(pos, c) - partRadius(e, 'core');
+    if (d >= radius) continue;
+    alert(e, events);
+    damagePart(e, 'core', damage * lerp(1, 0.4, clamp(d / radius, 0, 1)), vec(0, 1, 0), events);
+  }
 }
 
 /** 群れは中心の周りに輪になるように並べる */
@@ -63,7 +115,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
       g.lock.part = next;
     } else if (Math.abs(input.partX) > Math.abs(input.partY)) {
       // その向きに部位がなければ、隣の敵へ移る
-      const other = enemyInDirection(p, target, g.enemies, input.partX);
+      const other = enemyInDirection(p, target, g.enemies, input.partX, g.lock.range);
       if (other) {
         target = other;
         g.lock.enemy = other.id;
@@ -83,33 +135,42 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
     p.down -= dt;
     if (p.down <= 0) {
       const lookBack = p.yaw;
-      Object.assign(p, createPlayer(), { yaw: lookBack });
-      g.lock = createLock();
+      Object.assign(p, createPlayer(g.stats.maxHp, g.stats.speed), { yaw: lookBack });
+      g.lock = createLock(g.stats.lock);
       events.push({ type: 'playerSpawn' });
     }
   }
 
+  // 拠点。入ると修理され、積荷が倉庫に移る
+  const { base } = g.world;
+  g.inBase = !!base && !down && Math.hypot(p.pos.x - base.x, p.pos.z - base.z) < base.r;
+  g.sinceFire = input.fire ? 0 : g.sinceFire + dt;
+  if (g.inBase) {
+    p.hp = Math.min(p.maxHp, p.hp + playerCfg.baseRepair * dt);
+    if (cargoCount(g.inv.cargo) > 0) events.push({ type: 'bank', cargo: bank(g.inv) });
+  }
+
   // 自機の射撃
-  for (const kind of ['rifle', 'cannon'] as const) {
-    const w = weapons[kind];
-    g.wait[kind] = Math.max(input.fire ? -dt : 0, g.wait[kind] - dt);
-    if (!input.fire || g.wait[kind] > 0) continue;
-    g.wait[kind] += w.interval;
-    const [mx, my, mz] = w.muzzle;
+  for (const arm of ['armR', 'armL'] as const) {
+    const w = g.stats[arm];
+    g.wait[arm] = Math.max(input.fire ? -dt : 0, g.wait[arm] - dt);
+    if (!input.fire || g.wait[arm] > 0) continue;
+    g.wait[arm] += w.interval;
+    const [mx, my, mz] = weapons.muzzle[arm];
     const from = toWorld(p.pos, p.yaw, vec(mx, my + Math.sin(p.pitch) * mz, mz * Math.cos(p.pitch)));
     const to = target
       ? leadPoint(from, partPos(target, g.lock.part), target.vel, w.speed)
       : toWorld(eye(p), p.yaw, vec(0, Math.sin(p.pitch) * 150, Math.cos(p.pitch) * 150));
     g.shots.push({
-      id: g.nextShot++, kind, pos: from, vel: velocityTo(from, to, w.speed, w.spread, g.rng),
-      life: w.life, damage: w.damage, homing: 0, size: 1,
+      id: g.nextShot++, kind: w.kind, arm, blast: w.blast, pos: from, vel: velocityTo(from, to, w.speed, w.spread, g.rng),
+      life: w.life, damage: w.damage, homing: w.homing, size: w.size,
       aim: target ? { enemy: target.id, part: g.lock.part } : null,
     });
-    events.push({ type: 'fire', weapon: kind });
+    events.push({ type: 'fire', arm, kind: w.kind });
   }
 
   // 敵
-  const seen = { pos: p.pos, vel: p.vel, height: playerCfg.bodyHeight, active: p.down <= 0 };
+  const seen = { pos: p.pos, vel: p.vel, height: playerCfg.bodyHeight, active: p.down <= 0 && (!g.inBase || g.sinceFire < playerCfg.baseCalm) };
   for (const e of g.enemies) {
     const { ram } = stepEnemy(e, seen, dt, g.world, g.rng, (s) => g.shots.push({ ...s, id: g.nextShot++ }), events);
     if (ram) hurt(p, enemyDef(e).ram.damage, vec(Math.sin(e.yaw), 0, Math.cos(e.yaw)), events);
@@ -119,13 +180,22 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
 
   // 弾
   g.shots = g.shots.filter((s) => stepShot(g, s, dt, events));
+  g.loot = stepLoot(g.loot, p, g.inv, dt, events);
+
   // events は途中で増えるので、数を先に決めずに回す
   for (const e of events) {
     if (e.type === 'enemyAlert') {
       const { group } = g.enemies[e.enemy];
       for (const k of g.enemies) if (k.group === group) alert(k, events);
-    } else if (e.type === 'enemyDown' && p.down <= 0) {
-      p.hp = Math.min(playerCfg.hp, p.hp + playerCfg.hp * enemyDef(g.enemies[e.enemy]).repair);
+    } else if (e.type === 'partBreak') {
+      scatter(g, e.pos, dropFromPart(g.enemies[e.enemy], e.part, g.inv, g.rng), events);
+    } else if (e.type === 'enemyDown') {
+      const enemy = g.enemies[e.enemy];
+      if (p.down <= 0) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * enemyDef(enemy).repair);
+      scatter(g, e.pos, dropFromKill(enemy, g.rng), events);
+      if (g.stats.chain) explode(g, e.pos, g.stats.chain.radius, g.stats.chain.damage, enemy.id, events);
+    } else if (e.type === 'playerDown' && cargoCount(g.inv.cargo) > 0) {
+      events.push({ type: 'cargoLost', cargo: loseCargo(g.inv, g.rng) });
     }
   }
   return events;
@@ -136,14 +206,19 @@ function stepShot(g: Game, s: Shot, dt: number, events: GameEvent[]): boolean {
   const p = g.player;
   const body = vec(p.pos.x, p.pos.y + playerCfg.bodyHeight, p.pos.z);
   s.life -= dt;
-  if (s.homing > 0 && p.down <= 0) steer(s, body, dt);
+  if (s.homing > 0 && s.arm) {
+    const e = g.enemies.find((k) => k.id === s.aim?.enemy);
+    if (s.aim && e && e.mode !== 'dead') steer(s, partPos(e, alive(e, s.aim.part) ? s.aim.part : 'core'), dt);
+  } else if (s.homing > 0 && p.down <= 0) {
+    steer(s, body, dt);
+  }
   const a = s.pos;
   const b = vec(a.x + s.vel.x * dt, a.y + s.vel.y * dt, a.z + s.vel.z * dt);
   const speed = Math.hypot(s.vel.x, s.vel.y, s.vel.z);
   const dir = vec(s.vel.x / speed, s.vel.y / speed, s.vel.z / speed);
   const at = (t: number) => vec(lerp(a.x, b.x, t), lerp(a.y, b.y, t), lerp(a.z, b.z, t));
 
-  if (s.kind === 'rifle' || s.kind === 'cannon') {
+  if (s.arm) {
     let hit: { e: Enemy; part: PartId; t: number } | null = null;
     for (const e of g.enemies) {
       if (e.mode === 'dead') continue;
@@ -157,9 +232,10 @@ function stepShot(g: Game, s: Shot, dt: number, events: GameEvent[]): boolean {
       }
     }
     if (hit && !blocked(g.world, a, at(hit.t))) {
-      events.push({ type: 'hit', enemy: hit.e.id, part: hit.part, kind: s.kind, pos: at(hit.t), dir });
+      events.push({ type: 'hit', enemy: hit.e.id, part: hit.part, heavy: s.damage >= weapons.heavyDamage, pos: at(hit.t), dir });
       alert(hit.e, events);
-      damagePart(hit.e, hit.part, s.damage, dir, events);
+      damagePart(hit.e, hit.part, s.damage * (hit.part === 'core' ? 1 : g.stats.partDamage), dir, events);
+      if (s.blast > 0) explode(g, at(hit.t), s.blast, s.damage * weapons.blastRate, hit.e.id, events);
       return false;
     }
   } else if (p.down <= 0) {
@@ -173,6 +249,7 @@ function stepShot(g: Game, s: Shot, dt: number, events: GameEvent[]): boolean {
   if (b.y <= 0 || blocked(g.world, a, b)) {
     const t = b.y <= 0 && a.y > 0 ? a.y / (a.y - b.y) : 0;
     events.push({ type: 'spark', pos: at(t), kind: s.kind });
+    if (s.blast > 0) explode(g, at(t), s.blast, s.damage * weapons.blastRate, null, events);
     return false;
   }
   s.pos = b;

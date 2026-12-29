@@ -17,6 +17,7 @@ export class Hud {
   onView = () => {};
   onSound = () => {};
   onLock = () => {};
+  onGarage = () => {};
   onPart = (_p: PartId) => {};
   private readonly root = document.createElement('div');
   private readonly el: Record<string, HTMLElement> = {};
@@ -24,6 +25,7 @@ export class Hud {
   private cam!: THREE.Camera;
   private readonly v = new THREE.Vector3();
   private callTimer = 0;
+  private cargoHtml = '';
   private readonly drone: HTMLElement;
   private readonly marks: HTMLElement[] = [];
 
@@ -38,11 +40,13 @@ export class Hud {
         <div><b data-e="name"></b><span data-e="range"></span><em data-e="deadly">一撃で大破</em></div>
       </div>
       <button class="drone" data-a="drone" aria-label="ドローンの映像を拡大"><span data-e="droneText">ドローン</span></button>
+      <button class="cargo" data-a="garage" data-e="cargo"></button>
+      <div class="log" data-e="log" aria-live="polite"></div>
       <div class="call" data-e="call"></div>
       <div class="menu">
         <button data-a="lock">ロック</button><button data-a="view">視点</button><button data-a="sound">音 入</button>
       </div>
-      <p class="help keys">WASD 移動　Shift ブースト　Space 上昇<br>クリックか J 攻撃　Q E・矢印 部位と敵を選ぶ<br>F ロック入切　V 視点切替　C ドローン拡大</p>
+      <p class="help keys">WASD 移動　Shift ブースト　Space 上昇<br>クリックか J 攻撃　Q E・矢印 部位と敵を選ぶ<br>F ロック入切　V 視点切替<br>C ドローン拡大　G 格納庫</p>
       <p class="help fingers">左半分をなぞって移動<br>右側をフリックで部位と敵を選ぶ</p>
       <div class="status">
         <div class="speed"><b data-e="speed">0</b> km/h</div>
@@ -68,8 +72,35 @@ export class Hud {
     this.drone = this.root.querySelector('.drone')!;
     on('drone', () => this.toggleDrone());
     on('view', () => this.onView());
+    on('garage', () => this.onGarage());
     on('sound', () => this.onSound());
     on('lock', () => this.onLock());
+  }
+
+  /** 拾った物などを短く知らせる */
+  note(text: string, kind = '') {
+    const n = document.createElement('i');
+    n.textContent = text;
+    n.className = kind;
+    this.el.log.append(n);
+    while (this.el.log.children.length > 4) this.el.log.firstElementChild!.remove();
+    setTimeout(() => n.remove(), 2600);
+  }
+
+  private showCargo(g: Game) {
+    const { cargo } = g.inv;
+    const things = [`ジャンク ${cargo.junk}`];
+    if (cargo.parts.length) things.push(`部品 ${cargo.parts.length}`);
+    if (cargo.chips.length) things.push(`チップ ${cargo.chips.length}`);
+    const { base } = g.world;
+    const d = base ? Math.round(Math.hypot(g.player.pos.x - base.x, g.player.pos.z - base.z)) : 0;
+    const html = g.inBase
+      ? `<b>格納庫を開く</b>ジャンク ${g.inv.junk}`
+      : `<b>積荷 ${things.join('・')}</b>拠点まで ${d} m`;
+    if (this.cargoHtml === html) return;
+    this.cargoHtml = html;
+    this.el.cargo.innerHTML = html;
+    this.el.cargo.classList.toggle('ready', g.inBase);
   }
 
   setMuted(m: boolean) {
@@ -149,7 +180,7 @@ export class Hud {
       const side = Math.sign(right) || 1;
       const y = 0.4 + 0.35 * clamp((Math.abs(right) - 0.4) / (Math.PI - 0.4), 0, 1);
       m.style.display = '';
-      m.classList.toggle('big', isDeadly(k));
+      m.classList.toggle('big', isDeadly(k, p.maxHp));
       m.style.translate = `${side > 0 ? innerWidth - 24 : 8}px ${y * innerHeight}px`;
       m.style.scale = `${side} 1`;
     }
@@ -161,10 +192,11 @@ export class Hud {
     const e = this.el;
     this.cam = cam;
     this.pointOut(g);
+    this.showCargo(g);
     e.speed.textContent = String(Math.round(Math.hypot(p.vel.x, p.vel.y, p.vel.z) * 3.6));
     e.energy.style.scale = `${p.energy / cfg.energy.max} 1`;
     e.energyBar.classList.toggle('hot', p.overheated);
-    e.hp.style.scale = `${p.hp / cfg.hp} 1`;
+    e.hp.style.scale = `${p.hp / p.maxHp} 1`;
     this.root.querySelector('[data-a=lock]')!.classList.toggle('off', !g.lock.enabled);
     if (this.callTimer > 0 && (this.callTimer -= dt) <= 0) e.call.classList.remove('show');
 
@@ -197,7 +229,7 @@ export class Hud {
     }
     e.name.textContent = def.name;
     e.range.textContent = `${Math.round(Math.hypot(target.pos.x - p.pos.x, target.pos.z - p.pos.z))} m`;
-    e.deadly.hidden = !isDeadly(target) || target.parts.armR <= 0;
+    e.deadly.hidden = !isDeadly(target, p.maxHp) || target.parts.armR <= 0;
     // 背中側から見ているときは図も裏返す
     const facing = (p.pos.x - target.pos.x) * Math.sin(target.yaw) + (p.pos.z - target.pos.z) * Math.cos(target.yaw);
     e.doll.classList.toggle('back', facing < 0);

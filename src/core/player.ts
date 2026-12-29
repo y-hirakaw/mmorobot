@@ -6,6 +6,9 @@ import { collide, floorAt, type World } from './world';
 
 export interface Player {
   hp: number;
+  maxHp: number;
+  /** 脚による速さの倍率 */
+  speed: number;
   /** 0より大きい間は大破中 */
   down: number;
   pos: Vec3;
@@ -24,8 +27,10 @@ export interface Player {
   dashDir: { x: number; z: number };
 }
 
-export const createPlayer = (): Player => ({
-  hp: cfg.hp,
+export const createPlayer = (maxHp = cfg.hp, speed = 1): Player => ({
+  hp: maxHp,
+  maxHp,
+  speed,
   down: 0,
   pos: vec(),
   vel: vec(),
@@ -93,7 +98,7 @@ export function stepPlayer(
     p.vel.z = p.dashDir.z * cfg.dash.speed;
     p.vel.y = Math.max(p.vel.y, 0);
   } else {
-    const speed = moving ? (p.boosting ? cfg.boostSpeed : cfg.walkSpeed) : 0;
+    const speed = moving ? (p.boosting ? cfg.boostSpeed : cfg.walkSpeed) * p.speed : 0;
     const rate = p.boosting
       ? cfg.boostResponse
       : p.grounded

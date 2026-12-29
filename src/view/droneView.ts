@@ -28,7 +28,7 @@ export class DroneView {
   private readonly trails = new Map<number, { x: number; z: number }[]>();
   private trailWait = 0;
   private readonly blips: { x: number; z: number; size: number; age: number }[] = [];
-  private height = cfg.height;
+  private height = 290;
   private yaw = 0;
   private wait = 0;
   private size = 0;
@@ -103,9 +103,23 @@ export class DroneView {
     this.dotCount++;
   }
 
+  /** 映像の外にある物は、縁に寄せて方向だけ示す */
+  private edgeDot(p: { x: number; z: number }, size: number, color: string) {
+    const lim = this.height * Math.tan((cfg.fov * Math.PI) / 360) * 0.94;
+    const s = Math.sin(this.yaw);
+    const c = Math.cos(this.yaw);
+    const dx = p.x - this.at.x;
+    const dz = p.z - this.at.z;
+    const side = dx * c - dz * s;
+    const front = dx * s + dz * c;
+    const k = Math.min(1, lim / Math.max(Math.abs(side), Math.abs(front), 1));
+    this.dot(this.at.x + (side * c + front * s) * k, this.at.z + (-side * s + front * c) * k, size, color);
+  }
+
   /** rect は補助画面を出す場所（CSSピクセル） */
   render(renderer: THREE.WebGLRenderer, g: Game, rect: DOMRect, large: boolean, jam: number, dt: number, time: number) {
     const p = g.player;
+    this.height += (g.stats.droneHeight - this.height) * damp(3, dt);
     const k = damp(cfg.follow, dt);
     const to = new THREE.Vector3(p.pos.x + Math.sin(p.yaw) * cfg.lead, 0, p.pos.z + Math.cos(p.yaw) * cfg.lead);
     if (this.at.distanceTo(to) > 200) this.at.copy(to);
@@ -168,6 +182,8 @@ export class DroneView {
     // 高さが変わっても、画面上の大きさが変わらないようにする
     const unit = this.height * Math.tan((cfg.fov * Math.PI) / 360) * 0.05;
     this.dotCount = 0;
+    if (g.world.base) this.edgeDot(g.world.base, unit * 1.9, '#28e0b0');
+    for (const l of g.loot) if (l.kind !== 'junk') this.dot(l.pos.x, l.pos.z, unit * 1.5, l.kind === 'part' ? '#ff4fe0' : '#20c8ff');
     this.self.visible = p.down <= 0;
     this.self.position.set(p.pos.x, 16, p.pos.z);
     this.self.rotation.y = p.yaw;

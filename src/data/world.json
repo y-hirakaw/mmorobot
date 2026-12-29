@@ -1,6 +1,7 @@
 {
   "seed": 20261229,
   "radius": 300,
+  "baseRadius": 17,
   "clearRadius": 38,
   "clusters": 26,
   "blocksPerCluster": [2, 5],
