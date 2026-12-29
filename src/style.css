@@ -1,0 +1,25 @@
+:root {
+  color-scheme: dark;
+  --ink: #f4efe0;
+  --hot: #ff6a2b;
+  --shade: rgb(28 32 27 / 0.62);
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #a9a584;
+  color: var(--ink);
+  font: 600 14px/1.4 'Hiragino Sans', 'Noto Sans JP', system-ui, sans-serif;
+  overscroll-behavior: none;
+}
+#app {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+canvas { display: block; }
