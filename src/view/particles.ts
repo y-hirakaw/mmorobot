@@ -1,7 +1,5 @@
 import * as THREE from 'three';
-
-/** 粒の大きさは主画面に合わせて決めるので、ドローンの映像には写さない */
-export const MAIN_ONLY = 2;
+import { MAIN_ONLY, PARTICLE_DEPTH_HEAD, PARTICLE_DEPTH_TEST, particleDepth } from './layers';
 
 export interface Puff {
   x: number; y: number; z: number;
@@ -28,7 +26,13 @@ export class Particles {
   private readonly mat: THREE.ShaderMaterial;
   private next = 0;
 
-  constructor(private readonly max: number, additive: boolean) {
+  /** 別の画面に描いて後から重ねるときは、アルファに「どれだけ覆ったか」を残す */
+  set layered(on: boolean) {
+    this.mat.blendSrcAlpha = on && !this.additive ? THREE.OneFactor : THREE.ZeroFactor;
+    this.mat.blendDstAlpha = on && this.additive ? THREE.OneFactor : THREE.OneMinusSrcAlphaFactor;
+  }
+
+  constructor(private readonly max: number, private readonly additive: boolean) {
     this.pos = new Float32Array(max * 3);
     this.col = new Float32Array(max * 4);
     this.size = new Float32Array(max);
@@ -46,7 +50,7 @@ export class Particles {
       // 描き先のアルファには、後ろの物が隠れずに見えている割合を残す。輪郭線を煙の上に出さないため
       blendSrcAlpha: THREE.ZeroFactor,
       blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
-      uniforms: { scale: { value: 1 } },
+      uniforms: { scale: { value: 1 }, sceneDepth: particleDepth.map, useDepth: particleDepth.on },
       vertexShader: `
         attribute vec4 tint; attribute float size; uniform float scale; varying vec4 c;
         void main(){
@@ -59,8 +63,10 @@ export class Particles {
         }`,
       // 8x8 のマスに割った粗い円。煙は縁を欠けさせる
       fragmentShader: `
+        ${PARTICLE_DEPTH_HEAD}
         varying vec4 c;
         void main(){
+          ${PARTICLE_DEPTH_TEST}
           vec2 p = (floor(gl_PointCoord * 8.0) + 0.5) / 8.0 - 0.5;
           float d = length(p);
           ${additive ? 'float a = d < 0.24 ? 1.0 : d < 0.5 ? 0.45 : 0.0;' : 'float a = d < 0.36 ? 1.0 : d < 0.5 ? 0.6 : 0.0;'}

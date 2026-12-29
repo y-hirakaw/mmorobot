@@ -16,6 +16,7 @@ import { Debris, dispose } from './view/debris';
 import { DroneView } from './view/droneView';
 import { Effects } from './view/effects';
 import { EnemyView } from './view/enemyView';
+import { asActor } from './view/layers';
 import { LootView } from './view/lootView';
 import { buildMech, type MechSpec } from './view/mechModel';
 import { animateMech } from './view/mechMotion';
@@ -78,7 +79,7 @@ function assemble() {
   const looks = SLOTS.map((k) => itemDef(equipped(game.inv, k).item).look);
   const m = buildMech(Object.assign({}, mechs.player, ...looks) as MechSpec);
   m.root.rotation.order = 'YXZ';
-  stage.scene.add(m.root);
+  stage.scene.add(asActor(m.root));
   return m;
 }
 let mech = assemble();
@@ -110,7 +111,7 @@ const fade = document.createElement('div');
 fade.className = 'fade';
 app.append(fade);
 hud.onSound = () => hud.setMuted(sound.toggle());
-const STYLE_KEY = 'mmorobot.style';
+const STYLE_KEY = 'mmorobot.style2';
 try {
   const saved = localStorage.getItem(STYLE_KEY) as StyleId;
   if (STYLE_IDS.includes(saved)) painter.style = saved;
@@ -452,6 +453,7 @@ function frame(now: number) {
   fx.update(dt, painter.height);
   stage.update(rig.camera.position, time, painter.height, player.pos);
   hud.update(game, game.enemies.find((e) => e.id === game.lock.enemy) ?? null, rig.camera, real);
+  fx.layered = painter.layered;
   painter.render(stage.scene, rig.camera);
 
   const level = game.stats.jamProof || !droneOn(game) ? 0 : jamAt(game.enemies, player.pos);

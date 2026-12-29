@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Loot } from '../core/loot';
 import { PORTAL_RADIUS, SITE_RADIUS, type World } from '../core/world';
 import { dispose } from './debris';
+import { ACTOR, GLOW } from './layers';
 import { box, solid, toon } from './shapes';
 
 export const LOOT_COLOR = { junk: '#c9b88a', part: '#ff9ef0', chip: '#4fe3ff' };
@@ -20,7 +21,10 @@ function beam(color: string, radius: number, height: number, strength: number) {
     vertexShader: 'varying float h; void main(){ h = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'varying float h; uniform vec3 color; uniform float strength; void main(){ gl_FragColor = vec4(color, (1.0 - h) * (1.0 - h) * strength); }',
   });
-  return new THREE.Mesh(g, m);
+  const mesh = new THREE.Mesh(g, m);
+  mesh.name = 'beam';
+  mesh.layers.set(GLOW);
+  return mesh;
 }
 
 /** 落ちている物と、移動ポイントなどの目印 */
@@ -63,7 +67,6 @@ export class LootView {
     });
     const light = beam(color, tall ? 1.5 : 0.6, tall ? 110 : 40, tall ? 0.45 : 0.3);
     light.position.set(x, 0, z);
-    light.name = 'beam';
     this.marks!.add(ring, solid(posts, toon()), light);
   }
 
@@ -78,6 +81,7 @@ export class LootView {
       let v = this.live.get(l.id);
       if (!v) {
         v = { obj: this[l.kind].clone(), age: 0 };
+        v.obj.traverse((c) => c.name !== 'beam' && c.layers.set(ACTOR));
         this.scene.add(v.obj);
         this.live.set(l.id, v);
       }

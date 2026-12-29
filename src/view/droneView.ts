@@ -3,9 +3,8 @@ import cfg from '../data/drone.json';
 import { enemyDef } from '../core/enemy';
 import type { Game } from '../core/game';
 import { damp } from '../core/math';
+import { ACTOR, GLOW, MARKS, maskOf } from './layers';
 
-/** ドローンの映像にだけ写る目印の層 */
-const MARKS = 1;
 const MAX_DOTS = 160;
 const matrix = new THREE.Matrix4();
 const scaleV = new THREE.Vector3();
@@ -34,7 +33,7 @@ export class DroneView {
 
   constructor(private readonly scene: THREE.Scene) {
     this.target = new THREE.WebGLRenderTarget(cfg.resolution, cfg.resolution, { magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter });
-    this.cam.layers.enable(MARKS);
+    this.cam.layers.mask = maskOf(0, MARKS, ACTOR, GLOW);
     this.mat = new THREE.ShaderMaterial({
       depthTest: false,
       uniforms: { map: { value: this.target.texture }, time: { value: 0 }, jam: { value: 0 }, res: { value: cfg.resolution } },

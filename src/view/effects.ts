@@ -12,7 +12,12 @@ export class Effects {
   private readonly flash = new THREE.PointLight('#ffc070', 0, 70, 1.6);
 
   constructor(scene: THREE.Scene) {
+    this.flash.layers.enableAll();
     scene.add(this.smoke.points, this.sparks.points, this.flash);
+  }
+
+  set layered(on: boolean) {
+    this.smoke.layered = this.sparks.layered = on;
   }
 
   update(dt: number, height: number) {

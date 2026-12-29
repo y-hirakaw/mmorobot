@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { makeRng } from '../core/math';
 import { mapDef, type Block, type MapId, type World } from '../core/world';
 import { dispose } from './debris';
-import { MAIN_ONLY } from './particles';
+import { GLOW, MAIN_ONLY, PARTICLE_DEPTH_HEAD, PARTICLE_DEPTH_TEST, particleDepth } from './layers';
 import { box, solid, toon } from './shapes';
 
 const HAZE = '#b7a878';
@@ -56,7 +56,7 @@ function buildPlace(world: World, seed: number): THREE.Group {
 const cutTo = { value: new THREE.Vector3() };
 
 /** カメラと自機の間に入った部分だけを消す材質 */
-function cutaway(m: THREE.MeshToonMaterial) {
+export function cutaway<T extends THREE.Material>(m: T): T {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.cutTo = cutTo;
     sh.vertexShader = sh.vertexShader
@@ -183,7 +183,11 @@ export function createStage(): Stage {
   sc.far = 200;
   sun.shadow.bias = -0.0015;
   sun.shadow.normalBias = 0.4;
-  scene.add(sun, sun.target, new THREE.HemisphereLight('#cfd3b0', '#6b5140', 1.5));
+  const ambient = new THREE.HemisphereLight('#cfd3b0', '#6b5140', 1.5);
+  // 層ごとに分けて描いても、同じ光が当たるようにする
+  sun.layers.enableAll();
+  ambient.layers.enableAll();
+  scene.add(sun, sun.target, ambient);
 
   // 空。地平線は霧と同じ色にして境目を消す
   const skyMat = new THREE.ShaderMaterial({
@@ -211,6 +215,7 @@ export function createStage(): Stage {
     });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(500, 24, 12), skyMat);
   sky.renderOrder = -10;
+  sky.layers.set(GLOW);
   scene.add(sky);
 
   // 地面。土のむら、砂利、舗装の跡を位置から計算して塗る。遠くでは細かい模様を消してちらつきを防ぐ
@@ -261,7 +266,7 @@ export function createStage(): Stage {
   const dustMat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { eye: { value: new THREE.Vector3() }, time: { value: 0 }, scale: { value: 1 } },
+    uniforms: { sceneDepth: particleDepth.map, useDepth: particleDepth.on, eye: { value: new THREE.Vector3() }, time: { value: 0 }, scale: { value: 1 } },
     vertexShader: `
       uniform vec3 eye; uniform float time, scale; varying float fade;
       void main(){
@@ -273,7 +278,7 @@ export function createStage(): Stage {
         gl_PointSize = scale * 0.1 / max(0.1, -mv.z);
         gl_Position = projectionMatrix * mv;
       }`,
-    fragmentShader: 'varying float fade; void main(){ gl_FragColor = vec4(1.0, 0.95, 0.78, fade * 0.75); }',
+    fragmentShader: `${PARTICLE_DEPTH_HEAD} varying float fade; void main(){ ${PARTICLE_DEPTH_TEST} gl_FragColor = vec4(1.0, 0.95, 0.78, fade * 0.75); }`,
   });
   const dustPoints = new THREE.Points(dustGeo, dustMat);
   dustPoints.frustumCulled = false;

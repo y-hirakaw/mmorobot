@@ -5,6 +5,7 @@ import { damp, type Vec3 } from '../core/math';
 import { dispose, type Debris } from './debris';
 import type { Effects } from './effects';
 import { buildMech, type Mech, type MechSpec } from './mechModel';
+import { asActor } from './layers';
 import { animateMech } from './mechMotion';
 import { box, solid, toon } from './shapes';
 
@@ -53,7 +54,7 @@ export class EnemyView {
     this.mech.root.rotation.order = 'YXZ';
     this.stumps = [];
     this.sag = 0;
-    this.scene.add(this.mech.root);
+    this.scene.add(asActor(this.mech.root));
   }
 
   hit(part: PartId, heavy: boolean) {
@@ -91,7 +92,7 @@ export class EnemyView {
     const core = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.4, 0.45), hotMat);
     core.position.x = side * 0.32;
     g.add(core);
-    parent.add(g);
+    parent.add(asActor(g));
     this.stumps.push({ obj: g, next: 0 });
   }
 

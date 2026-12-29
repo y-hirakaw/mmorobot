@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import playerCfg from '../data/player.json';
 import { clamp, damp } from '../core/math';
 import type { Player } from '../core/player';
-import { MAIN_ONLY } from './particles';
+import { ACTOR, GLOW, MAIN_ONLY, maskOf } from './layers';
 import { box, solid, toon, tube } from './shapes';
 
 /** 縦持ちで確保する横の画角（度） */
@@ -34,7 +34,7 @@ export class CameraRig {
   gunL!: THREE.Object3D;
 
   constructor(scene: THREE.Scene) {
-    this.camera.layers.enable(MAIN_ONLY);
+    this.camera.layers.mask = maskOf(0, MAIN_ONLY, ACTOR, GLOW);
     this.buildCockpit();
     this.camera.add(this.cockpit);
     scene.add(this.camera);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { ShotKind } from '../core/events';
 import type { Shot } from '../core/shots';
+import { ACTOR } from './layers';
 import type { Effects } from './effects';
 
 const LOOK: Record<ShotKind, { size: [number, number]; color: string }> = {
@@ -28,6 +29,7 @@ export class ShotsView {
       if (!m) {
         m = this.pool[s.kind].pop() ?? new THREE.Mesh(this.geo, this.mats[s.kind]);
         m.name = s.kind;
+        m.layers.set(ACTOR);
         const [w, l] = LOOK[s.kind].size;
         m.scale.set(w * s.size, w * s.size, l * s.size);
         // 自機の弾は、画面に見えている銃口から実際の弾道へ寄せていく
