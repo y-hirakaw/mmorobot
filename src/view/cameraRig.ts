@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import playerCfg from '../data/player.json';
-import { clamp, damp, lerp } from '../core/math';
+import { clamp, damp } from '../core/math';
 import type { Player } from '../core/player';
-import { blocked, type World } from '../core/world';
 import { MAIN_ONLY } from './particles';
 import { box, solid, toon, tube } from './shapes';
 
@@ -31,7 +30,6 @@ export class CameraRig {
   private fovKick = 0;
   private roll = 0;
   private readonly lag = new THREE.Vector3();
-  private dist = 14;
   gunR!: THREE.Object3D;
   gunL!: THREE.Object3D;
 
@@ -58,7 +56,7 @@ export class CameraRig {
     if (!this.calm) this.fovKick = Math.max(this.fovKick, deg);
   }
 
-  update(p: Player, world: World, dt: number, real: number, time: number, locked = false) {
+  update(p: Player, dt: number, real: number, time: number, locked = false) {
     const aspect = innerWidth / innerHeight;
     const cam = this.camera;
     const speed = Math.hypot(p.vel.x, p.vel.z);
@@ -95,14 +93,8 @@ export class CameraRig {
       const side = aspect < 1 ? 2.2 : 5.4;
       const pivot = { x: p.pos.x - c * side, y: p.pos.y + 9.4 + this.dip, z: p.pos.z + s * side };
       const want = aspect < 1 ? 19 : 15.5;
-      // 壁にめり込むなら寄る
-      let d = want;
-      for (; d > 4; d -= 1) {
-        const e = { x: pivot.x - dir.x * d, y: Math.max(0.8, pivot.y - dir.y * d), z: pivot.z - dir.z * d };
-        if (!blocked(world, pivot, e)) break;
-      }
-      this.dist = d < this.dist ? d : lerp(this.dist, d, damp(4, dt));
-      cam.position.set(pivot.x - dir.x * this.dist, pivot.y - dir.y * this.dist, pivot.z - dir.z * this.dist).sub(this.lag);
+      // 建物にさえぎられても距離は変えない。隠す側の建物を stage がくり抜く
+      cam.position.set(pivot.x - dir.x * want, pivot.y - dir.y * want, pivot.z - dir.z * want).sub(this.lag);
       cam.position.y = Math.max(0.8, cam.position.y);
     }
     // 揺れだけは、時間が止まっている間も続ける

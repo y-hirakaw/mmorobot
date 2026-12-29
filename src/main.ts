@@ -20,6 +20,7 @@ import { LootView } from './view/lootView';
 import { buildMech, type MechSpec } from './view/mechModel';
 import { animateMech } from './view/mechMotion';
 import { ShotsView } from './view/shotsView';
+import { Painter, STYLE_IDS, type StyleId } from './view/painter';
 import { createStage } from './view/stage';
 
 const app = document.getElementById('app')!;
@@ -51,6 +52,7 @@ const stage = createStage();
 const rig = new CameraRig(stage.scene);
 const fx = new Effects(stage.scene);
 const sound = new Sound();
+const painter = new Painter(renderer);
 const drone = new DroneView(stage.scene);
 let jam = 0;
 const debris = new Debris(stage.scene, fx, (p) => floorAt(game.world, p));
@@ -108,6 +110,23 @@ const fade = document.createElement('div');
 fade.className = 'fade';
 app.append(fade);
 hud.onSound = () => hud.setMuted(sound.toggle());
+const STYLE_KEY = 'mmorobot.style';
+try {
+  const saved = localStorage.getItem(STYLE_KEY) as StyleId;
+  if (STYLE_IDS.includes(saved)) painter.style = saved;
+} catch {
+  // 読めなければ最初の絵柄のまま
+}
+hud.setStyle(painter.label);
+controls.onStyle = hud.onStyle = () => {
+  painter.next();
+  hud.setStyle(painter.label);
+  try {
+    localStorage.setItem(STYLE_KEY, painter.style);
+  } catch {
+    // 覚えられなくても切り替えはできる
+  }
+};
 hud.onLock = () => controls.pressLock();
 hud.onPart = (part) => {
   const e = game.enemies.find((k) => k.id === game.lock.enemy);
@@ -425,15 +444,15 @@ function frame(now: number) {
     }
   }
 
-  rig.update(player, game.world, dt, real, time, game.lock.enemy !== null);
+  rig.update(player, dt, real, time, game.lock.enemy !== null);
   findMuzzles();
   shotsView.update(game.shots, muzzle);
   debris.update(dt);
   lootView.update(game.loot, player.pos, dt, time);
-  fx.update(dt, renderer.domElement.height);
-  stage.update(rig.camera.position, time);
+  fx.update(dt, painter.height);
+  stage.update(rig.camera.position, time, painter.height, player.pos);
   hud.update(game, game.enemies.find((e) => e.id === game.lock.enemy) ?? null, rig.camera, real);
-  renderer.render(stage.scene, rig.camera);
+  painter.render(stage.scene, rig.camera);
 
   const level = game.stats.jamProof || !droneOn(game) ? 0 : jamAt(game.enemies, player.pos);
   if (level >= 1 !== jam >= 1) sound.jam(level >= 1);
@@ -444,4 +463,4 @@ function frame(now: number) {
 renderer.setAnimationLoop(frame);
 
 // 開発中だけ、確認用にコンソールから触れるようにする
-if (import.meta.env.DEV) Object.assign(window, { game, renderer, garage });
+if (import.meta.env.DEV) Object.assign(window, { game, renderer, garage, painter });

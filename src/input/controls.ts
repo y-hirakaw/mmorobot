@@ -12,6 +12,7 @@ export class Controls {
   onDrone = () => {};
   onGarage = () => {};
   onAction = () => {};
+  onStyle = () => {};
   /** 格納庫を開いている間は操作を受け取らない */
   paused = false;
   onFirstInput = () => {};
@@ -159,6 +160,7 @@ export class Controls {
       if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.input.dash = true;
       if (e.code === 'KeyV') this.onView();
       if (e.code === 'KeyC') this.onDrone();
+      if (e.code === 'KeyB') this.onStyle();
       if (e.code === 'KeyR') this.onAction();
       if (e.code === 'KeyF') this.input.lock = true;
       const dir = { KeyQ: [-1, 0], KeyE: [1, 0], ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.code];

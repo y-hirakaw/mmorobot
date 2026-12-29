@@ -40,7 +40,12 @@ export class Particles {
     this.mat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.SrcAlphaFactor,
+      blendDst: additive ? THREE.OneFactor : THREE.OneMinusSrcAlphaFactor,
+      // 描き先のアルファには、後ろの物が隠れずに見えている割合を残す。輪郭線を煙の上に出さないため
+      blendSrcAlpha: THREE.ZeroFactor,
+      blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
       uniforms: { scale: { value: 1 } },
       vertexShader: `
         attribute vec4 tint; attribute float size; uniform float scale; varying vec4 c;

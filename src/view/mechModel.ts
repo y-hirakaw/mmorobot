@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { axle, box, solid, toon, tube } from './shapes';
+import { armor, axle, box, solid, toon, tube } from './shapes';
 
 export interface MechSpec {
   colors: { main: string; sub: string; frame: string; dark: string; glow: string };
@@ -85,6 +85,14 @@ export function buildMech(spec: MechSpec): Mech {
     box(frame, spec.hipWidth * 2, 0.7, 1.1, 0, 0, 0),
     box(sub, spec.hipWidth * 0.9, 0.9, 0.5, 0, -0.1, 0.65, 0.8),
   ], materials.legs));
+  // 腰の前後を覆う板
+  for (const f of [-1, 1]) {
+    const w = spec.hipWidth;
+    plate('legs', legs, 0, -0.25, f * 0.85, [-0.62, 0.62].flatMap((k) => [
+      armor(main, w * 0.95, 1.25, 0.34, w * k, 0, 0, 0.8),
+      box(sub, w * 0.5, 0.22, 0.4, w * k, -0.32, f * 0.02),
+    ]));
+  }
   const makeLeg = (side: number): Leg => {
     const thigh = new THREE.Group();
     thigh.position.x = side * spec.hipWidth;
@@ -93,7 +101,7 @@ export function buildMech(spec: MechSpec): Mech {
       axle(dark, W * 0.42, W * 1.15),
       box(frame, W * 0.6, half, W * 0.65, 0, -half / 2, 0),
     ], materials.legs));
-    plate('legs', thigh, side * W * 0.12, -half * 0.45, 0.1, [box(main, W, half * 0.85, W * 1.15, 0, 0, 0, 1.12, 1.1)]);
+    plate('legs', thigh, side * W * 0.12, -half * 0.45, 0.1, [armor(main, W, half * 0.85, W * 1.15, 0, 0, 0, 1.12, 1.1)]);
     const shin = new THREE.Group();
     shin.position.y = -half;
     shin.add(solid([
@@ -101,8 +109,10 @@ export function buildMech(spec: MechSpec): Mech {
       box(frame, W * 0.55, half * 0.9, W * 0.6, 0, -half * 0.45, 0),
     ], materials.legs));
     plate('legs', shin, 0, -half * 0.42, 0.16, [
-      box(main, W * 1.25, half * 0.85, W * 1.2, 0, 0, 0, 0.8, 0.8),
+      armor(main, W * 1.25, half * 0.85, W * 1.2, 0, 0, 0, 0.8, 0.8),
       box(sub, W * 0.7, half * 0.28, 0.25, 0, half * 0.42, W * 0.5, 0.7),
+      ...[0, 1, 2].map((i) => box(dark, W * 0.62, 0.07, 0.1, 0, -half * (0.02 + i * 0.1), W * 0.55)),
+      box(dark, 0.1, half * 0.5, W * 0.4, side * W * 0.62, 0, -0.05),
     ]);
     const foot = new THREE.Group();
     foot.position.y = -half * 0.86;
@@ -129,19 +139,22 @@ export function buildMech(spec: MechSpec): Mech {
     ...(spec.armR === 'none' && spec.armL === 'none' ? [] : [axle(frame, 0.42, spec.shoulderWidth * 2, 0, th * 0.78, 0)]),
   ], materials.core));
   plate('core', core, 0, th * 0.68, td * 0.42, [
-    box(main, tw, th * 0.72, td * 0.55, 0, 0, 0, 0.72, 0.6, -0.25),
+    armor(main, tw, th * 0.72, td * 0.55, 0, 0, 0, 0.72, 0.6, -0.25),
     box(sub, tw * 0.34, th * 0.3, 0.3, 0, -th * 0.12, td * 0.27, 0.8),
+    ...[-1, 1].flatMap((k) => [0, 1, 2].map((i) => box(dark, tw * 0.2, 0.08, 0.16, k * tw * 0.3, -th * (0.02 + i * 0.08), td * 0.26))),
   ]);
-  plate('core', core, tw * 0.42, th * 0.62, -0.1, [box(main, tw * 0.3, th * 0.8, td * 0.8, 0, 0, 0, 0.7, 0.8)]);
-  plate('core', core, -tw * 0.42, th * 0.62, -0.1, [box(main, tw * 0.3, th * 0.8, td * 0.8, 0, 0, 0, 0.7, 0.8)]);
+  plate('core', core, tw * 0.42, th * 0.62, -0.1, [armor(main, tw * 0.3, th * 0.8, td * 0.8, 0, 0, 0, 0.7, 0.8)]);
+  plate('core', core, -tw * 0.42, th * 0.62, -0.1, [armor(main, tw * 0.3, th * 0.8, td * 0.8, 0, 0, 0, 0.7, 0.8)]);
 
   // 背中
   const nozzles: THREE.Object3D[] = [];
   const back: THREE.BufferGeometry[] = [box(frame, tw * 0.8, th * 0.7, 0.8, 0, th * 0.66, -td * 0.55)];
   for (const s of spec.back === 'none' ? [] : [-1, 1]) {
     if (spec.back === 'boosters') {
-      back.push(box(main, 0.85, 1.7, 1.1, s * 0.85, th * 0.75, -td * 0.85, 0.8));
-      back.push(tube(dark, 0.42, 0.7, s * 0.85, th * 0.34, -td * 0.98, 0.28));
+      back.push(armor(main, 0.85, 1.7, 1.1, s * 0.85, th * 0.75, -td * 0.85, 0.8));
+      back.push(tube(dark, 0.46, 0.7, s * 0.85, th * 0.34, -td * 0.98, 0.3), tube(sub, 0.5, 0.16, s * 0.85, th * 0.34, -td * 1.1));
+      back.push(box(dark, 0.5, 0.08, 0.12, s * 0.85, th * 0.95, -td * 1.12), box(dark, 0.5, 0.08, 0.12, s * 0.85, th * 0.85, -td * 1.14));
+      back.push(box(frame, 0.16, 1.1, 0.16, s * 0.28, th * 0.75, -td * 0.98));
     } else {
       back.push(box(sub, 0.7, 2.4, 0.8, s * 1.0, th * 0.95, -td * 0.75, 0.5));
       back.push(tube(dark, 0.4, 0.6, s * 0.7, th * 0.3, -td * 0.8, 0.3));
@@ -163,7 +176,7 @@ export function buildMech(spec: MechSpec): Mech {
     box(frame, H * 0.95, H * 0.7, H * 1.1, 0, H * 0.45, 0, 0.8),
   ], materials.head));
   if (H > 0) plate('head', head, 0, H * 0.78, -0.05, [
-    box(main, H * 1.2, H * 0.5, H * 1.35, 0, 0, 0, 0.65, 0.7, -0.08),
+    armor(main, H * 1.2, H * 0.5, H * 1.35, 0, 0, 0, 0.65, 0.7, -0.08),
     box(sub, 0.12, H * 0.7, H * 0.6, 0, H * 0.4, -0.05, 1, 0.4, -0.2),
   ]);
   if (H > 0) lamp(head, H * 0.75, H * 0.16, 0.1, 0, H * 0.42, H * 0.56);
@@ -176,7 +189,7 @@ export function buildMech(spec: MechSpec): Mech {
       box(sub, 2.1, 0.16, 0.22, 0, 3.2, -0.4),
       box(sub, 1.4, 0.16, 0.22, 0, 4.0, -0.4),
     ], materials.head));
-    plate('head', head, 0, 1.5, 0.1, [box(main, 1.7, 1.4, 0.35, 0, 0, 0, 0.7)]);
+    plate('head', head, 0, 1.5, 0.1, [armor(main, 1.7, 1.4, 0.35, 0, 0, 0, 0.7)]);
     lamp(head, 0.45, 0.45, 0.45, 0, 4.8, -0.4);
   }
   upper.add(head);
@@ -208,27 +221,35 @@ export function buildMech(spec: MechSpec): Mech {
       for (const o of [-0.17, 0.17]) geos.push(tube(frame, 0.12, 1.5, gx + o, gy + 0.05, fore + 2.2));
       muzzle.position.set(gx, gy, fore + 3);
     } else if (weapon === 'rifle') {
-      geos.push(box(dark, 0.55, 0.75, 2.6, gx, gy, fore + 0.9), tube(frame, 0.16, 2.2, gx, gy + 0.1, fore + 3.1));
+      geos.push(armor(dark, 0.55, 0.75, 2.6, gx, gy, fore + 0.9), tube(frame, 0.16, 2.2, gx, gy + 0.1, fore + 3.1), tube(dark, 0.24, 0.5, gx, gy + 0.1, fore + 4));
+      geos.push(box(frame, 0.2, 0.25, 0.9, gx, gy + 0.5, fore + 0.8), box(sub, 0.58, 0.12, 0.3, gx, gy + 0.12, fore + 1.9));
       geos.push(box(sub, 0.4, 0.9, 0.5, gx, gy - 0.65, fore + 0.9));
       muzzle.position.set(gx, gy + 0.1, fore + 4.2);
     } else if (weapon === 'cannon') {
-      geos.push(box(dark, 1.0, 1.0, 1.9, gx, gy, fore + 0.5), tube(frame, 0.36, 2.0, gx, gy, fore + 2.3, 0.42));
+      geos.push(tube(dark, 0.52, 0.45, gx, gy, fore + 3.1), box(sub, 1.05, 0.14, 0.4, gx, gy + 0.3, fore + 0.9), armor(dark, 1.0, 1.0, 1.9, gx, gy, fore + 0.5), tube(frame, 0.36, 2.0, gx, gy, fore + 2.3, 0.42));
       muzzle.position.set(gx, gy, fore + 3.4);
     } else if (weapon === 'howitzer') {
-      geos.push(box(dark, 1.4, 1.5, 2.6, gx, gy, fore + 0.4), tube(frame, 0.5, 3.6, gx, gy, fore + 3.1, 0.42));
+      for (const o of [-0.45, 0.45]) geos.push(box(frame, 0.3, 0.3, 2.4, gx + o, gy + 0.75, fore + 1.6));
+      geos.push(armor(dark, 1.4, 1.5, 2.6, gx, gy, fore + 0.4), tube(frame, 0.5, 3.6, gx, gy, fore + 3.1, 0.42));
       geos.push(tube(sub, 0.68, 0.8, gx, gy, fore + 4.7));
       muzzle.position.set(gx, gy, fore + 5.2);
     } else {
-      geos.push(box(dark, 1.8, 1.7, 2.1, gx, gy, fore + 0.2));
+      geos.push(armor(dark, 1.8, 1.7, 2.1, gx, gy, fore + 0.2), box(sub, 1.5, 0.12, 0.35, gx, gy + 0.82, fore + 0.6));
       for (const a of [-0.45, 0.45]) for (const b of [-0.4, 0.4]) geos.push(tube(sub, 0.3, 0.3, gx + a, gy + b, fore + 1.3));
       muzzle.position.set(gx, gy, fore + 1.6);
     }
     arm.add(solid(geos, mat), muzzle);
     plate(id, arm, side * S * 0.25, 0.25, 0, [
-      box(main, S, S * 0.95, S * 1.25, 0, 0, 0, 0.78, 0.82),
+      armor(main, S, S * 0.95, S * 1.25, 0, 0, 0, 0.78, 0.82),
       box(sub, S * 0.35, S * 0.5, S * 0.7, side * S * 0.42, -0.05, 0, 0.8),
+      box(sub, S * 0.72, 0.06, S * 0.2, 0, S * 0.47, S * 0.22),
+      ...[-1, 1].flatMap((f) => [0.12, 0.26].map((v) => box(dark, S * 0.5, 0.08, 0.1, 0, -S * v, f * S * 0.6))),
     ]);
-    plate(id, arm, side * 0.2, -up + 0.1, fore * 0.35, [box(main, A * 1.25, A * 1.1, fore * 0.85, 0, 0, 0, 0.85)]);
+    plate(id, arm, side * 0.2, -up + 0.1, fore * 0.35, [
+      armor(main, A * 1.25, A * 1.1, fore * 0.85, 0, 0, 0, 0.85),
+      box(sub, A * 1.3, 0.14, 0.22, 0, 0.05, fore * 0.26),
+      box(dark, 0.06, A * 0.6, fore * 0.5, side * A * 0.6, 0, 0),
+    ]);
     upper.add(arm);
     return { arm, muzzle };
   };

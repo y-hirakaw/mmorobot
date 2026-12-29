@@ -51,7 +51,7 @@ export class Effects {
     this.sparks.emit({ ...p, size: heavy ? 5 : 1.7, grow: 0.3, life: heavy ? 0.12 : 0.06, color: '#ffdf9a' });
     if (heavy) {
       this.puffs(p, 5, 5, 1.8, '#4b4741');
-      this.light(p, 6);
+      this.light(p, 3.5);
     }
   }
 
@@ -84,7 +84,7 @@ export class Effects {
     }
     this.sparks.emit({ ...p, size: 11 * scale, grow: 0.5, life: 0.09, color: '#fff1cc' });
     this.puffs(p, Math.round(16 * scale), 9, 2.4, '#35322f', 1.5);
-    this.light(p, 14 * scale);
+    this.light(p, 7 * scale);
   }
 
   impact(p: Vec3, kind: ShotKind) {

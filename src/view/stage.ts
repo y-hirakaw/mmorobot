@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { makeRng } from '../core/math';
-import { mapDef, type MapId, type World } from '../core/world';
+import { mapDef, type Block, type MapId, type World } from '../core/world';
 import { dispose } from './debris';
 import { MAIN_ONLY } from './particles';
 import { box, solid, toon } from './shapes';
@@ -17,12 +17,9 @@ function buildPlace(world: World, seed: number): THREE.Group {
   for (const b of world.blocks) {
     const c = walls[Math.floor(rng() * walls.length)];
     geos.push(box(c, b.hx * 2, b.h, b.hz * 2, b.x, b.h / 2, b.z));
-    // 階ごとの帯と、屋上の縁
-    for (let y = 4; y < b.h - 1; y += 4) geos.push(box('#4a4c44', b.hx * 2 + 0.3, 0.7, b.hz * 2 + 0.3, b.x, y, b.z));
-    if (b.h > 10) {
-      geos.push(box('#b4552e', b.hx * 0.7, 0.6, 0.4, b.x, b.h - 1.6, b.z + b.hz + 0.1));
-      geos.push(box('#55564c', 1.2, 3 + rng() * 4, 1.2, b.x + b.hx * 0.5, b.h + 1.5, b.z - b.hz * 0.4));
-    }
+    geos.push(box('#4d4a40', b.hx * 2 + 0.7, 0.9, b.hz * 2 + 0.7, b.x, 0.45, b.z));
+    geos.push(box('#575549', b.hx * 2 + 0.4, 0.5, b.hz * 2 + 0.4, b.x, b.h - 0.1, b.z));
+    if (!world.safe) ruin(geos, b, c, rng);
   }
   if (world.safe) dressTown(place, world, rng);
   // 外周の向こうに見える塔。届かない
@@ -32,7 +29,7 @@ function buildPlace(world: World, seed: number): THREE.Group {
     const h = 50 + rng() * 90;
     geos.push(box('#6a6a58', 12 + rng() * 18, h, 12 + rng() * 18, Math.sin(a) * r, h / 2, Math.cos(a) * r, 0.6 + rng() * 0.3));
   }
-  place.add(solid(geos, toon()));
+  place.add(solid(geos, cutaway(toon())));
 
   // 小石と鉄くず
   const count = world.safe ? 60 : 900;
@@ -53,6 +50,64 @@ function buildPlace(world: World, seed: number): THREE.Group {
   rocks.frustumCulled = false;
   place.add(rocks);
   return place;
+}
+
+/** 自機の位置。建物をくり抜く先 */
+const cutTo = { value: new THREE.Vector3() };
+
+/** カメラと自機の間に入った部分だけを消す材質 */
+function cutaway(m: THREE.MeshToonMaterial) {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.cutTo = cutTo;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vAt;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vAt; uniform vec3 cutTo;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 way = cutTo - cameraPosition;
+        float along = dot(vAt - cameraPosition, way) / dot(way, way);
+        if (along < 0.86 && length(vAt - cameraPosition - way * along) < 7.5) discard;`);
+  };
+  return m;
+}
+
+/** 廃墟の細部。割れた窓、崩れた屋上、錆びた配管、傾いた看板 */
+function ruin(geos: THREE.BufferGeometry[], b: Block, wall: string, rng: () => number) {
+  for (let y = 3.2; y < b.h - 1.6; y += 3.6) {
+    geos.push(box('#4a4a42', b.hx * 2 + 0.24, 0.28, b.hz * 2 + 0.24, b.x, y - 1.5, b.z));
+    for (const [n, front] of [[b.hx, true], [b.hz, false]] as const) {
+      for (const side of [-1, 1]) {
+        for (let k = -n + 1.5; k < n - 0.9; k += 2.7) {
+          if (rng() < 0.22) continue;
+          const tall = rng() < 0.2 ? 2.4 : 1.7;
+          const dark = rng() < 0.12 ? '#8a6a3c' : '#2a2c2a';
+          geos.push(front
+            ? box(dark, 1.5, tall, 0.14, b.x + k, y, b.z + side * (b.hz + 0.02))
+            : box(dark, 0.14, tall, 1.5, b.x + side * (b.hx + 0.02), y, b.z + k));
+        }
+      }
+    }
+  }
+  // 屋上に残った壁
+  const n = 2 + Math.floor(rng() * 4);
+  for (let i = 0; i < n; i++) {
+    const w = 1 + rng() * b.hx * 0.7;
+    const h = 0.6 + rng() * 2.6;
+    const x = b.x + (rng() - 0.5) * (b.hx * 2 - w);
+    geos.push(box(wall, w, h, 0.8, x, b.h + h / 2, b.z + (rng() < 0.5 ? -1 : 1) * (b.hz - 0.4), 0.5 + rng() * 0.5, 1));
+  }
+  if (b.h > 9) {
+    const px = b.x + b.hx * (rng() - 0.5);
+    geos.push(box('#7d4528', 0.45, b.h * 0.8, 0.45, px, b.h * 0.42, b.z + b.hz + 0.3));
+    geos.push(box('#55564c', 0.25, 6, 0.25, b.x + b.hx * 0.5, b.h + 3, b.z - b.hz * 0.4));
+    if (rng() < 0.6) {
+      const sign = box('#b4552e', b.hx * 0.9, 1.8, 0.3);
+      sign.rotateZ((rng() - 0.5) * 0.5);
+      sign.translate(b.x, b.h * 0.62, b.z - b.hz - 0.4);
+      geos.push(sign);
+    }
+  }
 }
 
 /** 街。囲いの壁、明かりのついた窓、街灯、人。人の小ささで機体の大きさを見せる */
@@ -109,7 +164,8 @@ export interface Stage {
   scene: THREE.Scene;
   /** 場所ごとの建物と色に入れ替える */
   load(id: MapId, world: World): void;
-  update(focus: THREE.Vector3, time: number): void;
+  /** height は3Dを描く縦の画素数 */
+  update(focus: THREE.Vector3, time: number, height: number, player: { x: number; y: number; z: number }): void;
 }
 
 export function createStage(): Stage {
@@ -157,19 +213,41 @@ export function createStage(): Stage {
   sky.renderOrder = -10;
   scene.add(sky);
 
-  // 地面。マスごとに色を変え、速さが目で分かるようにする
-  const n = 90;
-  const size = 1100;
-  const ground = new THREE.PlaneGeometry(size, size, n, n).toNonIndexed();
-  ground.rotateX(-Math.PI / 2);
-  const gc = new Float32Array(ground.getAttribute('position').count * 3);
-  const tones = ['#8d7a55', '#83714e', '#97835b', '#7a6b4d', '#8a7d5c'].map((c) => new THREE.Color(c));
-  for (let i = 0; i < gc.length / 3; i += 3) {
-    const t = tones[Math.floor(rng() * tones.length)];
-    for (let k = 0; k < 3; k++) t.toArray(gc, (i + k) * 3);
-  }
-  ground.setAttribute('color', new THREE.BufferAttribute(gc, 3));
-  const floorMat = toon();
+  // 地面。土のむら、砂利、舗装の跡を位置から計算して塗る。遠くでは細かい模様を消してちらつきを防ぐ
+  const ground = new THREE.PlaneGeometry(1100, 1100).rotateX(-Math.PI / 2);
+  const floorMat = toon({ vertexColors: false });
+  floorMat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vGround;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = position.xz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec2 vGround;
+        float gHash(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+        float gNoise(vec2 p){
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(gHash(i), gHash(i + vec2(1, 0)), f.x), mix(gHash(i + vec2(0, 1)), gHash(i + vec2(1, 1)), f.x), f.y);
+        }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec2 g = vGround;
+        float px = length(fwidth(g));
+        float broad = gNoise(g * 0.045) * 0.6 + gNoise(g * 0.13 + 7.0) * 0.4;
+        vec3 soil = mix(vec3(0.196, 0.137, 0.076), vec3(0.36, 0.27, 0.148), smoothstep(0.2, 0.8, floor(broad * 7.0) / 7.0));
+        // 風が砂を寄せた筋
+        float dune = gNoise(vec2(g.x * 0.05 + g.y * 0.02, g.y * 0.42 - g.x * 0.12));
+        soil *= mix(1.0, 0.8, step(0.62, dune) * (1.0 - smoothstep(0.35, 1.2, px)));
+        // 舗装の跡
+        float slab = step(0.6, gNoise(g * 0.03 + 31.0));
+        vec2 tile = abs(fract(g / 9.0) - 0.5);
+        float seam = step(0.485, max(tile.x, tile.y));
+        soil = mix(soil, vec3(0.21, 0.195, 0.16) * (0.85 + 0.3 * gHash(floor(g / 9.0))), slab * 0.8);
+        soil *= 1.0 - seam * slab * 0.45 * (1.0 - smoothstep(0.15, 0.6, px));
+        // 砂利
+        float grit = gHash(floor(g * 1.6));
+        soil *= 1.0 + (step(0.93, grit) * 0.35 - step(grit, 0.06) * 0.3) * (1.0 - smoothstep(0.12, 0.4, px));
+        diffuseColor.rgb *= soil;`);
+  };
   const floor = new THREE.Mesh(ground, floorMat);
   floor.receiveShadow = true;
   scene.add(floor);
@@ -220,7 +298,8 @@ export function createStage(): Stage {
       skyMat.uniforms.high.value.set(look.sky);
       floorMat.color.set(look.ground);
     },
-    update(focus, time) {
+    update(focus, time, height, player) {
+      cutTo.value.set(player.x, player.y + 4.5, player.z);
       // 影の範囲を格子に合わせて動かし、縁のちらつきを抑える
       const g = 96 / 1024 * 8;
       sun.target.position.set(Math.round(focus.x / g) * g, 0, Math.round(focus.z / g) * g);
@@ -228,7 +307,7 @@ export function createStage(): Stage {
       sky.position.copy(focus);
       dustMat.uniforms.eye.value.copy(focus);
       dustMat.uniforms.time.value = time;
-      dustMat.uniforms.scale.value = innerHeight * devicePixelRatio;
+      dustMat.uniforms.scale.value = height;
     },
   };
 }

@@ -12,7 +12,7 @@
     "name": "錆の荒野", "seed": 20261229, "radius": 300,
     "clusters": 26, "blocksPerCluster": [2, 5], "blockHalfSize": [3, 9], "blockHeight": [3, 26],
     "power": { "hp": 1, "damage": 1, "roll": 0 },
-    "look": { "haze": "#b7a878", "sky": "#5d7470", "ground": "#ffffff" },
+    "look": { "haze": "#bdb089", "sky": "#4a6c78", "ground": "#ffffff" },
     "groups": [
       { "type": "watcher", "x": -8, "z": 78, "count": 1 },
       { "type": "jammer", "x": 132, "z": 22, "count": 1 },

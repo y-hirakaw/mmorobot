@@ -1,0 +1,6 @@
+{
+  "dot": { "label": "ドット 細", "cells": 250, "shades": 20, "line": 0.85, "edge": 1 },
+  "dotRough": { "label": "ドット 粗", "cells": 150, "shades": 14, "line": 0.9, "edge": 1 },
+  "ink": { "label": "線画", "cells": 0, "shades": 0, "line": 0.95, "edge": 0.6 },
+  "plain": { "label": "加工なし", "cells": 0, "shades": 0, "line": 0, "edge": 0 }
+}
