@@ -6,7 +6,8 @@
     "look": { "haze": "#a8b7a6", "sky": "#46656a", "ground": "#c9d2bd" },
     "groups": [],
     "portals": [{ "x": 0, "z": 62, "to": "waste", "at": [0, 4, 0] }],
-    "arrive": [0, -6, 0]
+    "arrive": [0, -6, 0],
+    "berth": { "at": [[-10, 11], [10, 11], [-14, 1], [14, 1], [-11, -11]], "reach": 8, "size": 2.6 }
   },
   "waste": {
     "name": "錆の荒野", "seed": 20261229, "radius": 300,

@@ -80,6 +80,8 @@ export type GameEvent =
   | { type: 'shock'; enemy: number; part: PartId; pos: Vec3 }
   /** 氷の壁が弾を止めた */
   | { type: 'wallHit'; pos: Vec3 }
+  /** 街で乗り手が交代した */
+  | { type: 'swap'; slot: number }
   | { type: 'castFail' }
   | { type: 'levelUp'; level: number };
 

@@ -1,6 +1,7 @@
 import { createBook, type ArtBook, type PilotType } from './arts';
+import { mapDef } from './world';
 import { cleanName, freshName } from './names';
-import { createInventory, equipped, itemDef, SLOTS, townPlace, type Body, type Cargo, type Inventory, type Part, type Picks, type Slot } from './inventory';
+import { createInventory, equipped, itemDef, SLOTS, type Body, type Cargo, type Inventory, type Part, type Picks, type Slot } from './inventory';
 
 /**
  * 乗り手ごとに持つ物。倉庫、お金、帰還ポイント、案内は全員で共有する（Inventory の直下）。
@@ -20,6 +21,17 @@ export interface Pilot {
 export const PILOT_SLOTS = 5;
 export const emptyBench = (): (Pilot | null)[] => Array.from({ length: PILOT_SLOTS }, () => null);
 
+/** 街で待つ場所。1人に1つずつ決まっている */
+const berthAt = (slot: number) => mapDef('town').berth!.at[slot];
+export interface Berth { slot: number; pilot: Pilot; x: number; z: number; yaw: number; /** いま出ている人。場所は空いている */ out: boolean }
+/** 乗り手ごとの待つ場所。広場の真ん中を向く */
+export const berths = (inv: Inventory): Berth[] =>
+  Array.from({ length: PILOT_SLOTS }, (_, slot) => slot).flatMap((slot) => {
+    const pilot = pilotAt(inv, slot);
+    const [x, z] = berthAt(slot);
+    return pilot ? [{ slot, pilot, x, z, yaw: Math.atan2(-x, -z), out: slot === inv.slot }] : [];
+  });
+
 const worn = (inv: Inventory) => SLOTS.flatMap((s) => equipped(inv, s) ?? []);
 export const pilotAt = (inv: Inventory, slot: number): Pilot | null =>
   slot === inv.slot ? { type: inv.type, name: inv.name, arts: inv.arts, body: inv.body, parts: worn(inv), equip: inv.equip, cargo: inv.cargo } : inv.bench[slot] ?? null;
@@ -29,7 +41,7 @@ function seat(inv: Inventory, slot: number, p: Pilot) {
   const mine = new Set(worn(inv));
   inv.parts = [...inv.parts.filter((k) => !mine.has(k)), ...p.parts];
   inv.bench[slot] = null;
-  Object.assign(inv, { slot, type: p.type, name: p.name, arts: p.arts, body: p.body, equip: p.equip, cargo: p.cargo, place: townPlace() });
+  Object.assign(inv, { slot, type: p.type, name: p.name, arts: p.arts, body: p.body, equip: p.equip, cargo: p.cargo, place: { map: 'town', at: [...berthAt(slot), 0] } });
 }
 
 /** 街で乗り手を替える */

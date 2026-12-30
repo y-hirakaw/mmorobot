@@ -1,3 +1,5 @@
+import { pilotType } from '../core/arts';
+import { berths } from '../core/pilots';
 import * as THREE from 'three';
 import cfg from '../data/player.json';
 import { enemyDef, isDeadly, PART_IDS, partLabel, partPos, partRadius, partRatio, type Enemy, type PartId } from '../core/enemy';
@@ -154,7 +156,7 @@ export class Hud {
   private showActions(g: Game) {
     const list = actions(g);
     const label = (a: Action) =>
-      a.do === 'carry' ? `${itemDef(a.item).name}を手で持つ${a.big ? '' : '（収納がいっぱい）'}` : a.do === 'putDown' ? `${itemDef(a.item).name}を下ろす` : a.do === 'home' ? '街へ帰る' : a.do === 'warp' ? `${mapDef(a.map).name}へ飛ぶ` : `帰還ポイントを建てる　${money(a.cost)}${a.ok ? '' : '（不足）'}`;
+      a.do === 'carry' ? `${itemDef(a.item).name}を手で持つ${a.big ? '' : '（収納がいっぱい）'}` : a.do === 'putDown' ? `${itemDef(a.item).name}を下ろす` : a.do === 'home' ? '街へ帰る' : a.do === 'swap' ? `${a.name}と交代する` : a.do === 'warp' ? `${mapDef(a.map).name}へ飛ぶ` : `帰還ポイントを建てる　${money(a.cost)}${a.ok ? '' : '（不足）'}`;
     const key = list.map(label).join('|');
     if (key === this.actsKey) return;
     this.actsKey = key;
@@ -172,7 +174,9 @@ export class Hud {
 
   /** 移動ポイントなどの行き先と距離を、光の柱の上に出す */
   private showSigns(g: Game) {
-    const list = (g.world.portals ?? []).map((p) => ({ x: p.x, z: p.z, text: mapDef(p.to).name }));
+    const list: { x: number; z: number; text: string; more?: string }[] = (g.world.portals ?? []).map((p) => ({ x: p.x, z: p.z, text: mapDef(p.to).name }));
+    // 街で待っている乗り手は、機体の上に名前を出す
+    if (g.world.safe) for (const b of berths(g.inv)) if (!b.out) list.push({ x: b.x, z: b.z, text: b.pilot.name, more: `　${pilotType(b.pilot.type).name} Lv ${b.pilot.arts.level}` });
     const { site } = g.world;
     if (site) list.push({ x: site.x, z: site.z, text: g.inv.sites.includes(g.map) ? '帰還ポイント' : '建設できる場所' });
     while (this.el.signs.children.length < list.length) this.el.signs.append(document.createElement('span'));
@@ -180,15 +184,15 @@ export class Hud {
     [...this.el.signs.children].forEach((n, i) => {
       const node = n as HTMLElement;
       // 同じ方向にあっても文字が重ならないよう、段をずらす
-      node.style.marginTop = `${i * -20}px`;
       const p = list[i];
+      node.style.marginTop = `${p?.more ? 0 : i * -20}px`;
       const d = p ? Math.hypot(p.x - g.player.pos.x, p.z - g.player.pos.z) : 0;
       // 戦っている間は、敵の情報と重なるので出さない
-      if (!p || d < 9 || busy) {
+      if (!p || (d < 9 && !p.more) || busy) {
         node.style.display = 'none';
         return;
       }
-      if (this.place(node, { x: p.x, y: 13 + d * 0.05, z: p.z }, this.cam)) node.textContent = `${p.text} ${Math.round(d)} m`;
+      if (this.place(node, { x: p.x, y: p.more ? 9.6 : 13 + d * 0.05, z: p.z }, this.cam)) node.textContent = p.more ? p.text + (d < 12 ? p.more : '') : `${p.text} ${Math.round(d)} m`;
     });
   }
 

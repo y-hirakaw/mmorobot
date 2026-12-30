@@ -45,6 +45,8 @@ export interface MapDef {
   site?: Site;
   /** 街へ運ばれたときの立ち位置 */
   arrive?: number[];
+  /** ほかの乗り手の機体が待つ場所。reach まで近づくと交代でき、size は機体の太さ */
+  berth?: { at: number[][]; reach: number; size: number };
 }
 
 export const mapDef = (id: MapId): MapDef => (maps as unknown as Record<MapId, MapDef>)[id];

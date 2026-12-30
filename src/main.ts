@@ -30,6 +30,8 @@ import { onMove } from './play/onMove';
 import { rnd, type Handlers, type Scene } from './play/scene';
 import { Sound } from './view/audio';
 import { CameraRig } from './view/cameraRig';
+import { BerthView } from './view/berthView';
+import lines from './data/lines.json';
 import { Debris, dispose } from './view/debris';
 import { DroneView } from './view/droneView';
 import { Effects } from './view/effects';
@@ -110,6 +112,7 @@ const halves = new Halves(stage.scene, fx);
 const fencer = new Fencer(stage.scene);
 const shotsView = new ShotsView(stage.scene, fx);
 const lootView = new LootView(stage.scene);
+const berthView = new BerthView(stage.scene);
 
 /** いまいる場所の地形、敵、目印を並べる */
 function loadPlace() {
@@ -123,6 +126,7 @@ function loadPlace() {
   artView.clear();
   clock.clear();
   stage.load(game.map, game.world);
+  berthView.load(game);
   lootView.load(game.world, game.inv.sites.includes(game.map));
   scene.enemies = game.enemies.map((e) => new EnemyView(stage.scene, fx, debris, e));
 }
@@ -158,6 +162,7 @@ const scene: Scene = {
   severed: new Set(),
   near: (p) => Math.max(0, 1 - Math.hypot(p.x - player.pos.x, p.z - player.pos.z) / 150),
   mote, save, refit, showCarry,
+  board: () => relieve(),
   showGuide: () => showGuide(),
   enter() {
     loadPlace();
@@ -225,16 +230,22 @@ garage.onLook = (p) => booth.show(buildStatue(p.body, outfitOf(p), false, p.type
 /** 乗り手が替わったので、街に立たせ直す */
 function board() {
   startAt(game, game.inv.place);
-  loadPlace();
+  scene.enter();
   refit();
   player.hp = player.maxHp;
   dress();
-  hud.call(game.inv.name);
+  sound.bank();
+  hud.call(game.inv.name, `「${lines[game.inv.slot]}」`);
   save();
 }
-garage.onSwap = () => {
+/** 交代。街で話しかけても、メニューから選んでも同じ */
+function relieve() {
   track('pilot_swap', { type: game.inv.type });
   board();
+}
+garage.onSwap = () => {
+  garage.close();
+  relieve();
 };
 garage.onCreate = (slot) => {
   garage.close();
@@ -285,6 +296,7 @@ function refit() {
 }
 garage.onChange = () => {
   refit();
+  berthView.load(game);
   dress();
   sound.bank();
   save();

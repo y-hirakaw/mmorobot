@@ -8,6 +8,7 @@ import { gainExp } from './arts';
 import { afterMove, beforeMove, cast, burst, createCasting, enchantHit, landed, type Casting } from './cast';
 import { deal, shotAttr } from './damage';
 import type { GameEvent } from './events';
+import { berths, swapPilot } from './pilots';
 import { bulky, cargoCount, createInventory, deriveStats, equipped, fits, itemDef, loseCargo, totalMass, townPlace, type Inventory, type ItemId, type Slot, type Stats } from './inventory';
 import { guideFoes, stepGuide } from './guide';
 import { createSwings, mayUse, startSwing, stepSwings, type Swing } from './melee';
@@ -102,12 +103,19 @@ export type Action =
   /** 収納に入らない部品を手で抱える、抱えた物を下ろす */
   | { do: 'carry'; loot: number; item: ItemId; big: boolean }
   | { do: 'putDown'; item: ItemId }
+  /** 街で待っている乗り手と交代する */
+  | { do: 'swap'; slot: number; name: string }
   | { do: 'warp'; map: MapId };
 
 /** いまの立ち位置でできること。画面のボタンになる */
 export function actions(g: Game): Action[] {
   if (g.player.down > 0) return [];
-  if (g.world.safe) return g.inv.sites.map((map) => ({ do: 'warp', map }));
+  if (g.world.safe) {
+    const { pos } = g.player;
+    const { reach } = mapDef('town').berth!;
+    const next = berths(g.inv).filter((b) => !b.out).map((b) => ({ b, d: Math.hypot(b.x - pos.x, b.z - pos.z) })).filter((k) => k.d < reach).sort((a, b) => a.d - b.d)[0]?.b;
+    return [...(next ? [{ do: 'swap' as const, slot: next.slot, name: next.pilot.name }] : []), ...g.inv.sites.map((map) => ({ do: 'warp' as const, map }))];
+  }
   const { site } = g.world;
   const { cargo } = g.inv;
   const out: Action[] = [];
@@ -125,6 +133,7 @@ export function actions(g: Game): Action[] {
 export function act(g: Game, a: Action): GameEvent[] {
   const now = actions(g).find((k) => k.do === a.do && (k.do !== 'warp' || a.do !== 'warp' || k.map === a.map));
   if (!now) return [];
+  if (now.do === 'swap') return swapPilot(g.inv, now.slot) ? [{ type: 'swap', slot: now.slot }] : [];
   if (now.do === 'home') g.leaving = townPlace();
   if (now.do === 'warp') {
     const site = mapDef(now.map).site!;
@@ -150,6 +159,18 @@ export function act(g: Game, a: Action): GameEvent[] {
     return [{ type: 'built', map: g.map }];
   }
   return [];
+}
+
+/** 街で待っている機体を、すり抜けない */
+function keepOff(g: Game) {
+  const { pos } = g.player;
+  const r = mapDef('town').berth!.size + playerCfg.radius;
+  for (const b of berths(g.inv)) {
+    const d = Math.hypot(pos.x - b.x, pos.z - b.z);
+    if (b.out || d >= r || d < 0.01 || pos.y > 8) continue;
+    pos.x = b.x + ((pos.x - b.x) / d) * r;
+    pos.z = b.z + ((pos.z - b.z) / d) * r;
+  }
 }
 
 /** 無線ドローンを1機飛ばす。有線は飛ばさなくても常に使える */
@@ -252,6 +273,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   if (supply && !useSupply(g, supply, events)) events.push({ type: 'castFail' });
   beforeMove(g, dt);
   stepPlayer(p, input, dt, g.world, events, aim);
+  if (g.world.safe) keepOff(g);
   afterMove(g, dt, events);
   if (down) {
     p.down -= dt;

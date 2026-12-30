@@ -13,7 +13,7 @@ import { HIP_AT, legAt, TORSO } from './stance';
 
 export type Outfit = Partial<Record<Slot, string>>;
 /** ゲームの中の大きさ。胴を敵と同じ寸法に合わせる */
-const SCALE = 1.12;
+export const SCALE = 1.12;
 export const LOOT = { loot: ENEMIES.howitzer.look.colors.main, lootMark: ENEMIES.howitzer.look.colors.sub };
 
 export const outfitOfPicks = (picks: Picks): Outfit =>

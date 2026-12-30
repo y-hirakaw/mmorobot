@@ -46,6 +46,8 @@ export interface Scene {
   showGuide: () => void;
   /** 土地を移ったあと、並べ直して暗転から戻す */
   enter: () => void;
+  /** 乗り手が替わったので、街に立たせ直す */
+  board: () => void;
 }
 export type Handlers = { [T in GameEvent['type']]: (e: Extract<GameEvent, { type: T }>) => void };
 export const rnd = (a: number) => (Math.random() - 0.5) * 2 * a;

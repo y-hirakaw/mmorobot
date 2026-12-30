@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { artLevel } from '../src/core/arts';
 import { createInventory, deriveStats, deserialize, equip, equipped, giveTrial, rollPart, serialize, startBody, startPicks, type ItemId } from '../src/core/inventory';
 import { makeRng } from '../src/core/math';
-import { addPilot, pilotAt, removePilot, renamePilot, swapPilot } from '../src/core/pilots';
+import { act, actions, createGame, stepGame } from '../src/core/game';
+import { emptyInput } from '../src/core/input';
+import { mapDef } from '../src/core/world';
+import { addPilot, berths, PILOT_SLOTS, pilotAt, removePilot, renamePilot, swapPilot } from '../src/core/pilots';
 import { leftovers, sellLeftovers, tidy } from '../src/core/storage';
 
 const two = () => {
@@ -108,5 +111,43 @@ describe('整理', () => {
     const list = inv.cargo.parts.map((p) => `${p.item}${p.roll}`);
     expect(list.indexOf('missileArm0.1') - list.indexOf('missileArm0.3')).toBe(1);
     expect(list.at(-1)).toBe('axe0');
+  });
+});
+
+describe('街での交代', () => {
+  const town = () => {
+    const inv = createInventory();
+    inv.created = true;
+    addPilot(inv, 1, 'thunder', startBody(), startPicks());
+    return createGame(1, inv);
+  };
+  it('待つ場所は人数分あり、建物とも互いとも重ならない', () => {
+    const { at, size } = mapDef('town').berth!;
+    expect(at).toHaveLength(PILOT_SLOTS);
+    const g = town();
+    at.forEach(([x, z], i) => {
+      for (const b of g.world.blocks) expect(Math.hypot(Math.max(0, Math.abs(x - b.x) - b.hx), Math.max(0, Math.abs(z - b.z) - b.hz))).toBeGreaterThan(size);
+      for (const [x2, z2] of at.slice(i + 1)) expect(Math.hypot(x - x2, z - z2)).toBeGreaterThan(size * 2 + 2);
+    });
+  });
+  it('待っている人のそばでだけ交代でき、その人の場所から出る', () => {
+    const g = town();
+    const [first] = berths(g.inv).filter((b) => !b.out);
+    expect(first.slot).toBe(0);
+    g.player.pos = { x: 0, y: 0, z: 40 };
+    expect(actions(g).some((a) => a.do === 'swap')).toBe(false);
+    g.player.pos = { x: first.x + 5, y: 0, z: first.z };
+    const a = actions(g).find((k) => k.do === 'swap')!;
+    expect(act(g, a)).toEqual([{ type: 'swap', slot: 0 }]);
+    expect(g.inv.slot).toBe(0);
+    expect(g.inv.place).toEqual({ map: 'town', at: [first.x, first.z, 0] });
+    expect(berths(g.inv).find((b) => b.slot === 1)!.out).toBe(false);
+  });
+  it('待っている機体はすり抜けない', () => {
+    const g = town();
+    const b = berths(g.inv).find((k) => !k.out)!;
+    g.player.pos = { x: b.x + 1, y: 0, z: b.z };
+    stepGame(g, emptyInput(), 1 / 60);
+    expect(Math.hypot(g.player.pos.x - b.x, g.player.pos.z - b.z)).toBeGreaterThan(mapDef('town').berth!.size);
   });
 });

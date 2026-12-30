@@ -14,6 +14,9 @@ const cargoText = (c: Cargo) =>
 export function onGoods(s: Scene) {
   const { game, player, fx, sound, hud, nums, lootView, clock } = s;
   return {
+    swap() {
+      s.board();
+    },
     levelUp(e) {
       sound.levelUp();
       hud.call(`${game.inv.name} Lv ${e.level}`, '能力値に3点振れる。スキルの1点は街で');
