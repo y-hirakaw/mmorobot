@@ -153,7 +153,7 @@ const hud = new Hud(app);
 /** 出来事の演出が触る物。演出は play/ の3つに分けてある */
 const firstMech = assemble();
 const scene: Scene = {
-  game, player, fx, rig, sound, hud, nums, debris, halves, fencer, artView, lootView, clock,
+  game, player, fx, rig, sound, hud, nums, debris, halves, fencer, artView, lootView, stage, clock,
   muzzle: { armR: new THREE.Vector3(), armL: new THREE.Vector3() },
   mech: firstMech,
   wounds: new Wounds(firstMech.root),

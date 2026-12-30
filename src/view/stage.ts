@@ -8,18 +8,24 @@ import { box, solid, toon } from './shapes';
 const HAZE = '#b7a878';
 
 /** 建物、遠くの塔、小石。場所を移るたびに作り直す */
-function buildPlace(world: World, seed: number): THREE.Group {
+function buildPlace(world: World, seed: number, ruins: Map<number, Range>): THREE.Group {
   const rng = makeRng(seed);
   const place = new THREE.Group();
   // 廃墟
   const walls = ['#6f6a58', '#7d745c', '#5f6257', '#86795b'];
   const geos: THREE.BufferGeometry[] = [];
+  let count = 0;
   for (const b of world.blocks) {
+    const from = geos.length;
     const c = walls[Math.floor(rng() * walls.length)];
     geos.push(box(c, b.hx * 2, b.h, b.hz * 2, b.x, b.h / 2, b.z));
     geos.push(box('#4d4a40', b.hx * 2 + 0.7, 0.9, b.hz * 2 + 0.7, b.x, 0.45, b.z));
     geos.push(box('#575549', b.hx * 2 + 0.4, 0.5, b.hz * 2 + 0.4, b.x, b.h - 0.1, b.z));
     if (!world.safe) ruin(geos, b, c, rng);
+    // 崩すときに動かせるよう、1つにまとめた形のどこがこの建物かを覚える
+    const n = geos.slice(from).reduce((v, g) => v + g.getAttribute('position').count, 0);
+    if (b.id !== undefined) ruins.set(b.id, { from: count, n });
+    count += n;
   }
   if (world.safe) dressTown(place, world, rng);
   // 外周の向こうに見える塔。届かない
@@ -29,16 +35,18 @@ function buildPlace(world: World, seed: number): THREE.Group {
     const h = 50 + rng() * 90;
     geos.push(box('#6a6a58', 12 + rng() * 18, h, 12 + rng() * 18, Math.sin(a) * r, h / 2, Math.cos(a) * r, 0.6 + rng() * 0.3));
   }
-  place.add(solid(geos, cutaway(toon())));
+  const walled = solid(geos, cutaway(toon()));
+  walled.name = 'walls';
+  place.add(walled);
 
   // 小石と鉄くず
-  const count = world.safe ? 60 : 900;
-  const rocks = new THREE.InstancedMesh(box('#ffffff', 1, 0.6, 0.8, 0, 0.2, 0, 0.6), toon(), count);
+  const stones = world.safe ? 60 : 900;
+  const rocks = new THREE.InstancedMesh(box('#ffffff', 1, 0.6, 0.8, 0, 0.2, 0, 0.6), toon(), stones);
   const mat = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
   const rockTones = ['#6b5b41', '#a08c62', '#55524a', '#8c5a38'].map((c) => new THREE.Color(c));
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < stones; i++) {
     const a = rng() * Math.PI * 2;
     const r = Math.sqrt(rng()) * world.radius;
     const s = 0.3 + rng() ** 3 * 2.2;
@@ -50,6 +58,77 @@ function buildPlace(world: World, seed: number): THREE.Group {
   rocks.frustumCulled = false;
   place.add(rocks);
   return place;
+}
+
+interface Range { from: number; n: number }
+interface Fall { range: Range; block: Block; t: number; was: Float32Array; to: Float32Array; delay: Float32Array }
+/** 崩れきるまでの秒数 */
+const FALL = 1.7;
+
+/** 建物を、面の一枚ずつがばらけて落ちるように崩す。あとには低い瓦礫の山が残る */
+class Ruins {
+  readonly ranges = new Map<number, Range>();
+  private falls: Fall[] = [];
+  pos: THREE.BufferAttribute | null = null;
+  color: THREE.BufferAttribute | null = null;
+
+  reset() {
+    this.ranges.clear();
+    this.falls = [];
+  }
+  /** 半分まで削れた。壁が煤けてひび割れたように暗くなる */
+  scar(b: Block) {
+    const r = this.ranges.get(b.id ?? -1);
+    if (!r || !this.color) return;
+    for (let i = r.from; i < r.from + r.n; i++) {
+      const k = Math.floor(i / 3) % 4 === 0 ? 0.5 : 0.78;
+      this.color.setXYZ(i, this.color.getX(i) * k, this.color.getY(i) * k, this.color.getZ(i) * k);
+    }
+    this.color.needsUpdate = true;
+  }
+  fall(b: Block) {
+    const range = this.ranges.get(b.id ?? -1);
+    if (!range || !this.pos) return;
+    this.ranges.delete(b.id!);
+    const was = (this.pos.array as Float32Array).slice(range.from * 3, (range.from + range.n) * 3);
+    const to = was.slice();
+    const delay = new Float32Array(range.n);
+    const pile = Math.min(3.2, 0.8 + b.h * 0.1);
+    for (let i = 0; i < range.n; i += 3) {
+      const [cx, cy, cz] = [0, 1, 2].map((k) => (was[i * 3 + k] + was[i * 3 + 3 + k] + was[i * 3 + 6 + k]) / 3);
+      const out = 0.75 + Math.random() * 0.55;
+      const [tx, tz] = [b.x + (cx - b.x) * out + (Math.random() - 0.5) * 4, b.z + (cz - b.z) * out + (Math.random() - 0.5) * 4];
+      const edge = Math.max(Math.abs(tx - b.x) / b.hx, Math.abs(tz - b.z) / b.hz);
+      const ty = Math.max(0.1, pile * (1 - edge * 0.8)) * Math.random();
+      const wait = 0.35 * (1 - cy / b.h) + Math.random() * 0.2;
+      for (let k = 0; k < 3; k++) {
+        const j = (i + k) * 3;
+        // 大きな面は、折れて小さくなりながら寝る
+        to[j] = tx + (was[j] - cx) * 0.5;
+        to[j + 1] = Math.max(0.05, ty + (was[j + 1] - cy) * 0.07);
+        to[j + 2] = tz + (was[j + 2] - cz) * 0.5;
+        delay[i + k] = Math.max(0, wait);
+      }
+    }
+    this.falls.push({ range, block: b, t: 0, was, to, delay });
+  }
+  update(dt: number) {
+    if (!this.falls.length || !this.pos) return;
+    const a = this.pos.array as Float32Array;
+    this.falls = this.falls.filter((f) => {
+      f.t += dt;
+      for (let i = 0; i < f.range.n; i++) {
+        const k = Math.max(0, Math.min(1, (f.t - f.delay[i]) / (FALL - 0.6)));
+        const o = (f.range.from + i) * 3;
+        const j = i * 3;
+        a[o] = f.was[j] + (f.to[j] - f.was[j]) * k;
+        a[o + 1] = f.was[j + 1] + (f.to[j + 1] - f.was[j + 1]) * k * k;
+        a[o + 2] = f.was[j + 2] + (f.to[j + 2] - f.was[j + 2]) * k;
+      }
+      return f.t < FALL;
+    });
+    this.pos.needsUpdate = true;
+  }
 }
 
 /** 自機の位置。建物をくり抜く先 */
@@ -166,6 +245,9 @@ export interface Stage {
   scene: THREE.Scene;
   /** 場所ごとの建物と色に入れ替える */
   load(id: MapId, world: World): void;
+  /** 建物が半分まで削れた、崩れた */
+  scar(b: Block): void;
+  fall(b: Block): void;
   /** height は3Dを描く縦の画素数 */
   update(focus: THREE.Vector3, time: number, height: number, player: { x: number; y: number; z: number }): void;
 }
@@ -289,6 +371,8 @@ export function createStage(): Stage {
 
   const offset = new THREE.Vector3(0.55, 0.8, 0.62).normalize().multiplyScalar(90);
   let place: THREE.Group | null = null;
+  const ruins = new Ruins();
+  let last = 0;
   return {
     scene,
     load(id, world) {
@@ -297,7 +381,11 @@ export function createStage(): Stage {
         dispose(place);
       }
       const { look, seed } = mapDef(id);
-      place = buildPlace(world, seed + 1);
+      ruins.reset();
+      place = buildPlace(world, seed + 1, ruins.ranges);
+      const { geometry } = place.getObjectByName('walls') as THREE.Mesh;
+      ruins.pos = geometry.getAttribute('position') as THREE.BufferAttribute;
+      ruins.color = geometry.getAttribute('color') as THREE.BufferAttribute;
       scene.add(place);
       (scene.background as THREE.Color).set(look.haze);
       (scene.fog as THREE.Fog).color.set(look.haze);
@@ -305,7 +393,11 @@ export function createStage(): Stage {
       skyMat.uniforms.high.value.set(look.sky);
       floorMat.color.set(look.ground);
     },
+    scar: (b) => ruins.scar(b),
+    fall: (b) => ruins.fall(b),
     update(focus, time, height, player) {
+      ruins.update(Math.max(0, Math.min(0.05, time - last)));
+      last = time;
       cutTo.value.set(player.x, player.y + 4.5, player.z);
       // 影の範囲を格子に合わせて動かし、縁のちらつきを抑える
       const g = 96 / 1024 * 8;

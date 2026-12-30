@@ -137,6 +137,32 @@ export function onFight(s: Scene) {
       rig.shake(0.35 * s.near(e.pos));
       clock.stop(0.045);
     },
+    blockHit(e) {
+      const { block: b } = e;
+      const most = b.most ??= b.hp! + e.amount;
+      if (!b.scarred && b.hp! < most / 2) {
+        b.scarred = true;
+        s.stage.scar(b);
+        fx.ring({ x: b.x, y: 0, z: b.z }, 18, 9, 3.4);
+      }
+      if (e.amount < 60) return;
+      fx.puffs(e.pos, 5, 4, 2, '#8d8674', 1.2);
+      debris.chips(e.pos, { x: 0, y: 0.4, z: 0 }, '#7d745c', 3, 0.9);
+    },
+    blockDown({ block: b }) {
+      s.stage.fall(b);
+      const at = { x: b.x, y: 0, z: b.z };
+      const near = s.near(at);
+      sound.collapse({ ...at, y: 4 }, Math.min(1, b.h / 22));
+      rig.shake((0.35 + 0.5 * Math.min(1, b.h / 22)) * near);
+      const wide = Math.max(b.hx, b.hz);
+      // 土煙が足元から吹き出し、しばらく立ちこめる
+      for (let i = 0; i < 5; i++) clock.after(i * 0.24, () => {
+        fx.ring(at, 16, wide * 2.4, 5.5, '#a39a80');
+        for (let k = 0; k < 5; k++) fx.puffs({ x: b.x + rnd(b.hx), y: 1 + Math.random() * b.h * (1 - i / 5), z: b.z + rnd(b.hz) }, 2, 4, 4.4, '#948b74', 2.4);
+      });
+      for (let i = 0; i < 7; i++) debris.chips({ x: b.x + rnd(b.hx), y: b.h * Math.random(), z: b.z + rnd(b.hz) }, { x: 0, y: 0, z: 0 }, i % 2 ? '#7d745c' : '#5f6257', 1, 2.6);
+    },
     wallHit(e) {
       fx.light(e.pos, 3);
       artView.temper('ice', 'tick', e.pos, 2);

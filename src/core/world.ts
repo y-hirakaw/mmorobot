@@ -1,4 +1,6 @@
 import maps from '../data/maps.json';
+import ruins from '../data/ruins.json';
+import type { GameEvent } from './events';
 import { clamp, makeRng, type Vec3 } from './math';
 
 /** 軸に沿った直方体の障害物。上に乗れる */
@@ -8,6 +10,12 @@ export interface Block {
   hx: number;
   hz: number;
   h: number;
+  /** 見た目と結びつける番号と、残りの耐久。耐久の無い建物は壊れない */
+  id?: number;
+  hp?: number;
+  /** 演出用。元の耐久と、傷んだ見た目にしたか */
+  most?: number;
+  scarred?: boolean;
 }
 
 export type MapId = keyof typeof maps;
@@ -92,6 +100,8 @@ export function createWorld(id: MapId): World {
       if (clear.every((s) => Math.hypot(b.x - s.x, b.z - s.z) - size > s.r)) blocks.push(b);
     }
   }
+  // 街の建物は壊れない
+  blocks.forEach((b, id) => Object.assign(b, { id }, cfg.safe ? {} : { hp: ruins.hp.base + ruins.hp.perSize * Math.sqrt(4 * b.hx * b.hz * b.h) }));
   return { radius: cfg.radius, blocks, safe: cfg.safe, portals: cfg.portals, site: cfg.site };
 }
 
@@ -145,8 +155,20 @@ export function collide(world: World, pos: Vec3, vel: Vec3, radius: number): voi
   }
 }
 
+/** 建物を傷つける。耐久が尽きると崩れ、通れるようになる */
+export function hitBlock(world: World, b: Block, amount: number, pos: Vec3, events: GameEvent[]) {
+  if (b.hp === undefined || b.hp <= 0 || amount <= 0) return;
+  b.hp -= amount;
+  if (b.hp > 0) return void events.push({ type: 'blockHit', block: b, pos, amount });
+  world.blocks = world.blocks.filter((k) => k !== b);
+  events.push({ type: 'blockDown', block: b });
+}
+
 /** a から b までの間に壁があるか */
-export function blocked(world: World, a: Vec3, b: Vec3): boolean {
+export const blocked = (world: World, a: Vec3, b: Vec3) => !!wallBetween(world, a, b);
+/** a から見て最初に当たる壁と、そこまでの割合 */
+export function wallBetween(world: World, a: Vec3, b: Vec3): { block: Block; t: number } | null {
+  let first: { block: Block; t: number } | null = null;
   for (const k of world.blocks) {
     let t0 = 0;
     let t1 = 1;
@@ -165,7 +187,7 @@ export function blocked(world: World, a: Vec3, b: Vec3): boolean {
         t1 = Math.min(t1, Math.max(p, q));
       }
     }
-    if (t0 <= t1) return true;
+    if (t0 <= t1 && (!first || t0 < first.t)) first = { block: k, t: t0 };
   }
-  return false;
+  return first;
 }

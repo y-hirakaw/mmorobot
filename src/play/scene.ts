@@ -11,6 +11,7 @@ import type { Debris } from '../view/debris';
 import type { Effects } from '../view/effects';
 import type { EnemyView } from '../view/enemyView';
 import type { Halves } from '../view/halves';
+import type { Stage } from '../view/stage';
 import type { LootView } from '../view/lootView';
 import type { buildPlayer } from '../view/machine';
 import type { Wounds } from '../view/wounds';
@@ -30,6 +31,7 @@ export interface Scene {
   fencer: Fencer;
   artView: ArtView;
   lootView: LootView;
+  stage: Stage;
   clock: Clock;
   muzzle: { armR: THREE.Vector3; armL: THREE.Vector3 };
   mech: ReturnType<typeof buildPlayer>;

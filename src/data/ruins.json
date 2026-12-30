@@ -1,0 +1,13 @@
+{
+  "hp": { "base": 260, "perSize": 24 },
+  "shell": 4,
+  "missile": 2.2,
+  "player": 0.6,
+  "ram": 7,
+  "trample": 1100,
+  "patience": 1.8,
+  "blindRange": 80,
+  "hurry": 1.3,
+  "grudge": 9,
+  "cell": 4
+}

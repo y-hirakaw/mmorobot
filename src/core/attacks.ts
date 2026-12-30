@@ -1,4 +1,5 @@
 import { alive, place, type Enemy, type EnemyDef, type EnemyTarget } from './enemy';
+import ruins from '../data/ruins.json';
 import type { GameEvent } from './events';
 import { vec, type Vec3 } from './math';
 import { leadPoint, velocityTo, type Shot } from './shots';
@@ -16,6 +17,8 @@ export interface Fight {
   /** 相手の胴の位置と、そこが見えているか */
   aim: Vec3;
   sees: boolean;
+  /** 建物を迂回する向き。まっすぐ行けるときは null */
+  way: { x: number; z: number } | null;
   /** 撃てる武器が残っているか */
   armed: boolean;
   /** 弾の散らばり */
@@ -38,6 +41,9 @@ export const STEERS = {
 } satisfies Record<string, Steer>;
 export type SteerId = keyof typeof STEERS;
 
+/** 隠れられてしばらくたつと、見えなくても撃ち込んで建物ごと崩しにかかる */
+const lost = (e: Enemy, d: number) => e.hidden > ruins.patience && d < ruins.blindRange;
+
 /** 溜めてから撃つ砲。右腕を落とすと止まる */
 function shell({ e, def, t, dt, d, aim, sees, spread, rng, shoot, events }: Fight) {
   const s = def.attacks.shell;
@@ -50,7 +56,7 @@ function shell({ e, def, t, dt, d, aim, sees, spread, rng, shoot, events }: Figh
     events.push({ type: 'enemyFire', enemy: e.id, kind: 'shell', pos: from });
     e.charge = 0;
     e.shellWait = s.interval * (0.85 + rng() * 0.3);
-  } else if ((e.shellWait -= dt) <= 0 && sees && d < def.attacks.range) {
+  } else if ((e.shellWait -= dt) <= 0 && (sees || lost(e, d)) && d < def.attacks.range) {
     events.push({ type: 'enemyCharge', enemy: e.id });
     e.charge = s.charge;
   }
@@ -59,7 +65,7 @@ function shell({ e, def, t, dt, d, aim, sees, spread, rng, shoot, events }: Figh
 /** 続けて撃つ誘導弾。左腕を落とすと止まる */
 function missile({ e, def, dt, d, aim, sees, rng, shoot, events }: Fight) {
   const m = def.attacks.missile;
-  if (!m || !alive(e, 'armL') || e.glitch.armL > 0 || (e.missileWait -= dt) > 0 || !((sees && d < def.attacks.range) || e.missilesLeft > 0)) return;
+  if (!m || !alive(e, 'armL') || e.glitch.armL > 0 || (e.missileWait -= dt) > 0 || !(((sees || lost(e, d)) && d < def.attacks.range) || e.missilesLeft > 0)) return;
   if (e.missilesLeft === 0) e.missilesLeft = m.count;
   const from = place(e, m.muzzle);
   const up = vec(aim.x, aim.y + d * 0.45, aim.z);
@@ -90,5 +96,7 @@ export function attack(f: Fight): boolean {
 export function steer(f: Fight, speed: number): { vx: number; vz: number } {
   const { near, side } = STEERS[f.armed ? f.def.move.armed : f.def.move.unarmed](f);
   const slow = f.e.charge > 0 ? 0.25 : 1;
+  // 建物にじゃまされていたら、回り込んで急ぐ
+  if (f.way && (!f.sees || !f.armed)) return { vx: f.way.x * speed * slow * ruins.hurry, vz: f.way.z * speed * slow * ruins.hurry };
   return { vx: (f.nx * near + f.nz * side) * speed * slow, vz: (f.nz * near - f.nx * side) * speed * slow };
 }

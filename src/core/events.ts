@@ -6,7 +6,7 @@ import type { Step } from './guide';
 import type { Loot } from './loot';
 import type { Vec3 } from './math';
 import type { PartId } from './enemy';
-import type { MapId } from './world';
+import type { Block, MapId } from './world';
 
 /** 斬って倒した。tilt は切り口の傾き（ラジアン。右上がりが +、縦に割ると π/2 に近い）、clean は無傷の相手を一撃で倒したとき */
 export interface Cut { dir: Vec3; tilt: number; clean: boolean }
@@ -82,6 +82,9 @@ export type GameEvent =
   | { type: 'wallHit'; pos: Vec3 }
   /** 街で乗り手が交代した */
   | { type: 'swap'; slot: number }
+  /** 建物が傷ついた、崩れた */
+  | { type: 'blockHit'; block: Block; pos: Vec3; amount: number }
+  | { type: 'blockDown'; block: Block }
   | { type: 'castFail' }
   | { type: 'levelUp'; level: number };
 

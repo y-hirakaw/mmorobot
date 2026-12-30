@@ -781,3 +781,4 @@ body.in-garage .supply-bar { visibility: hidden; }
   .garage .node { min-width: 74px; }
   .skill table th:first-child { white-space: normal; min-width: 6em; }
 }
+.settings .version { margin: 18px 0 0; font-size: 12px; opacity: 0.55; user-select: text; font-variant-numeric: tabular-nums; }

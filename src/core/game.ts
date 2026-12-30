@@ -8,6 +8,7 @@ import { gainExp } from './arts';
 import { afterMove, beforeMove, cast, burst, createCasting, enchantHit, landed, type Casting } from './cast';
 import { deal, shotAttr } from './damage';
 import type { GameEvent } from './events';
+import ruins from '../data/ruins.json';
 import { berths, swapPilot } from './pilots';
 import { bulky, cargoCount, createInventory, deriveStats, equipped, fits, itemDef, loseCargo, totalMass, townPlace, type Inventory, type ItemId, type Slot, type Stats } from './inventory';
 import { guideFoes, stepGuide } from './guide';
@@ -19,7 +20,7 @@ import { createPlayer, spend, stepPlayer, type Player } from './player';
 import { leadPoint, sweepSphere, velocityTo, type Shot } from './shots';
 import { createLock, defaultPart, enemyInDirection, partInDirection, updateLock, type Lock } from './targeting';
 import { SUPPLY_IDS, useSupply, type SupplyId } from './supplies';
-import { blocked, createWorld, floorAt, mapDef, PORTAL_RADIUS, SITE_RADIUS, type MapId, type World } from './world';
+import { blocked, createWorld, floorAt, mapDef, PORTAL_RADIUS, SITE_RADIUS, type MapId, type World, hitBlock, wallBetween } from './world';
 
 export interface Game {
   world: World;
@@ -210,6 +211,9 @@ function scatter(g: Game, at: Vec3, list: LootContent[], events: GameEvent[]) {
 /** 爆発。狙った敵を除き、胴体へ距離に応じたダメージを与える */
 function explode(g: Game, pos: Vec3, radius: number, damage: number, except: number | null, events: GameEvent[]) {
   events.push({ type: 'blast', pos, radius });
+  for (const b of g.world.blocks) {
+    if (Math.hypot(Math.max(0, Math.abs(pos.x - b.x) - b.hx), Math.max(0, Math.abs(pos.z - b.z) - b.hz)) < radius) hitBlock(g.world, b, damage * ruins.player, pos, events);
+  }
   for (const e of g.enemies) {
     if (e.mode === 'dead' || e.arrive > 0 || e.id === except) continue;
     const c = partPos(e, 'core');
@@ -341,6 +345,10 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
     if (e.type === 'enemyAlert') {
       const { group } = g.enemies[e.enemy];
       for (const k of g.enemies) if (k.group === group) alert(k, events);
+    } else if (e.type === 'blockDown') {
+      // 屋根に載っていた物も一緒に落ちる
+      const { block: b } = e;
+      for (const l of g.loot) if (Math.abs(l.pos.x - b.x) < b.hx && Math.abs(l.pos.z - b.z) < b.hz) l.pos.y = 0;
     } else if (e.type === 'enemyLand') {
       landed(g, e, events);
     } else if (e.type === 'partBreak') {
@@ -422,9 +430,11 @@ function stepShot(g: Game, s: Shot, dt: number, events: GameEvent[]): boolean {
       return false;
     }
   }
-  if (b.y <= 0 || blocked(g.world, a, b)) {
-    const t = b.y <= 0 && a.y > 0 ? a.y / (a.y - b.y) : 0;
+  const wall = wallBetween(g.world, a, b);
+  if (b.y <= 0 || wall) {
+    const t = wall ? wall.t : a.y > 0 ? a.y / (a.y - b.y) : 0;
     events.push({ type: 'spark', pos: at(t), kind: s.kind });
+    if (wall) hitBlock(g.world, wall.block, s.damage * (s.arm ? ruins.player : s.kind === 'missile' ? ruins.missile : ruins.shell), at(t), events);
     if (s.blast > 0) explode(g, at(t), s.blast, s.damage * weapons.blastRate, null, events);
     return false;
   }

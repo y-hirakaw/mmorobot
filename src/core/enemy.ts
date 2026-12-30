@@ -1,6 +1,7 @@
 import melee from '../data/melee.json';
 import arts from '../data/arts.json';
 import data from '../data/enemies';
+import ruins from '../data/ruins.json';
 import type { MechSpec } from './look';
 import { attack, steer, type Fight, type SteerId } from './attacks';
 import { holdEnemy } from './cast';
@@ -9,7 +10,8 @@ import type { GameEvent } from './events';
 import type { ChipId, ItemId } from './inventory';
 import { clamp, damp, distXZ, toWorld, turnToward, vec, type Vec3 } from './math';
 import type { Shot } from './shots';
-import { blocked, collide, floorAt, type World } from './world';
+import { wayTo } from './path';
+import { blocked, collide, floorAt, hitBlock, wallBetween, type World } from './world';
 
 export type PartId = 'core' | 'head' | 'armR' | 'armL' | 'legs';
 export type EnemyType = keyof typeof data;
@@ -122,6 +124,9 @@ export interface Enemy {
   stun: number;
   /** 上空から降りてくる残り秒数。着くまでは狙えず、動かない */
   arrive: number;
+  /** 相手が見えなくなってからの秒数と、撃たれて持ち場を忘れている残り秒数 */
+  hidden: number;
+  provoked: number;
   /** 現れたばかりで、気づいても音で知らせない残り秒数 */
   fresh: number;
 }
@@ -169,6 +174,8 @@ export function createEnemy(id: number, type: EnemyType, x: number, z: number, g
     stun: 0,
     arrive: 0,
     fresh: 0,
+    hidden: 0,
+    provoked: 0,
   };
 }
 
@@ -197,6 +204,7 @@ export function alert(e: Enemy, events: GameEvent[]) {
 export function damagePart(e: Enemy, part: PartId, amount: number, dir: Vec3, events: GameEvent[], show?: { attr: Attr; rate: number; why: string[]; pos?: Vec3; crit?: boolean }) {
   if (e.mode === 'dead' || e.arrive > 0 || !alive(e, part)) return;
   if (show) events.push({ type: 'damage', enemy: e.id, part, amount, attr: show.attr, rate: show.rate, why: show.why, crit: !!show.crit, pos: show.pos ?? partPos(e, part) });
+  e.provoked = ruins.grudge;
   const max = partMax(e, part);
   const stage = (hp: number) => (hp <= max * 0.33 ? 2 : hp <= max * 0.66 ? 1 : 0);
   const before = stage(e.parts[part]);
@@ -256,7 +264,9 @@ export function stepEnemy(
 
   const d = distXZ(e.pos, t.pos);
   if (e.mode === 'idle' && t.active && d < def.sense.aggroRange) alert(e, events);
-  if (e.mode === 'fight' && (!t.active || d > def.sense.giveUpRange || distXZ(e.pos, e.home) > def.sense.leash)) {
+  e.provoked = Math.max(0, e.provoked - dt);
+  // 撃たれている間は、持ち場を離れても追ってくる。離れた所から一方的に削れないようにする
+  if (e.mode === 'fight' && (!t.active || (e.provoked === 0 && (d > def.sense.giveUpRange || distXZ(e.pos, e.home) > def.sense.leash)))) {
     e.mode = 'return';
     events.push({ type: 'enemyGiveUp', enemy: e.id });
     e.charge = e.missilesLeft = 0;
@@ -277,22 +287,28 @@ export function stepEnemy(
     const nx = (t.pos.x - e.pos.x) / (d || 1);
     const nz = (t.pos.z - e.pos.z) / (d || 1);
     const chest = place(e, [0, 6, 0]);
-    e.yaw = turnToward(e.yaw, Math.atan2(nx, nz), turn * dt);
+    const aim = vec(t.pos.x, t.pos.y + t.height, t.pos.z);
+    const sees = !blocked(world, chest, aim);
+    e.hidden = sees ? 0 : e.hidden + dt;
+    const armed = (!!def.attacks.shell && alive(e, 'armR')) || (!!def.attacks.missile && alive(e, 'armL'));
+    // 大きな敵は迂回せず、建物を踏み潰して進む
+    const way = def.size === 'large' || (sees && armed) ? null : wayTo(world, e.pos, t.pos, def.radius * def.scale);
+    const face = way && !sees && e.hidden < ruins.patience ? way : { x: nx, z: nz };
+    e.yaw = turnToward(e.yaw, Math.atan2(face.x, face.z), turn * dt);
     e.strafeTime -= dt;
     if (e.strafeTime <= 0) {
       e.strafe = rng() < 0.5 ? -1 : 1;
       e.strafeTime = 1.6 + rng() * 2.4;
     }
-    const aim = vec(t.pos.x, t.pos.y + t.height, t.pos.z);
-    const { shell, missile, spread, spreadNoHead } = def.attacks;
+    const { spread, spreadNoHead } = def.attacks;
     const f: Fight = {
       e, def, t, dt: cold ? dt * arts.temper.slow : dt, d, nx, nz, aim, rng, shoot, events,
-      sees: !blocked(world, chest, aim),
-      armed: (!!shell && alive(e, 'armR')) || (!!missile && alive(e, 'armL')),
+      sees, armed, way,
       spread: !e.glitch.head && (!def.parts.head || alive(e, 'head')) ? spread : spreadNoHead,
     };
     ({ vx, vz } = steer(f, speed));
     ram = attack(f);
+    if (!ram) bash(e, def, t, d, sees, armed, world, events);
   } else {
     // 帰り道と、見つかる前のうろつき
     const to = e.mode === 'return' ? e.home : e.goal;
@@ -316,9 +332,24 @@ export function stepEnemy(
   e.vel.z += (vz - e.vel.z) * f;
   e.pos.x += e.vel.x * dt;
   e.pos.z += e.vel.z * dt;
+  if (def.size === 'large' && e.mode === 'fight') {
+    const r = def.radius * def.scale + 0.6;
+    for (const b of world.blocks) if (Math.hypot(Math.max(0, Math.abs(e.pos.x - b.x) - b.hx), Math.max(0, Math.abs(e.pos.z - b.z) - b.hz)) < r) hitBlock(world, b, ruins.trample * dt, vec(b.x, 3, b.z), events);
+  }
   collide(world, e.pos, e.vel, def.radius * def.scale);
   e.pos.y = floorAt(world, e.pos);
   return { ram };
+}
+
+/** 近づけないとき、じゃまな建物に体当たりして崩す。屋根の上に逃げた相手も、これで落ちてくる */
+function bash(e: Enemy, def: EnemyDef, t: EnemyTarget, d: number, sees: boolean, armed: boolean, world: World, events: GameEvent[]) {
+  const high = t.pos.y - e.pos.y > 5;
+  if (e.ramWait > 0 || (armed && sees) || !(high || e.hidden > ruins.patience) || d > ruins.blindRange) return;
+  const wall = wallBetween(world, vec(e.pos.x, 1.5, e.pos.z), vec(t.pos.x, 1.5, t.pos.z));
+  if (!wall || wall.t * d > def.radius * def.scale + 2.5) return;
+  e.ramWait = def.attacks.ram.cooldown;
+  events.push({ type: 'enemyRam', enemy: e.id });
+  hitBlock(world, wall.block, def.attacks.ram.damage * e.power.damage * ruins.ram, vec(e.pos.x + (t.pos.x - e.pos.x) * wall.t, 4 * def.scale, e.pos.z + (t.pos.z - e.pos.z) * wall.t), events);
 }
 
 /** その場所での妨害の強さ（0〜1）。アンテナ（頭）を壊した敵は妨害しない */

@@ -42,6 +42,7 @@
 見た目の細かさは、ドット1つの大きさから決める。標準の絵柄では、距離 d メートルでドット1つが約 0.005 × d メートル（10m先で5cm、30m先で14cm、60m先で29cm）。普段見る距離でドット1つに満たない凹凸は作らない。
 同じ型の敵は `enemyView.ts` で1体ずつ色と大きさと外れた外装を変える。歩きは `mechMotion.ts` の `scale` で歩幅を速度に合わせ、足を滑らせない。
 絵柄は `styles.json` と `view/painter.ts`。自機の形は `view/sculpt.ts` の loft（断面をつなぐ）、shell（縁を折った装甲）、slab（自由な輪郭の板）で作る。箱を並べて済ませない。敵の形はまだ `view/shapes.ts` の box、armor（面取りした装甲）、tube を組み合わせて作る。
+建物は `ruins.json` の耐久を持ち、撃たれたり体当たりされたりすると崩れる（`core/world.ts` の `hitBlock`、見た目は `view/stage.ts` の Ruins）。敵は `core/path.ts` の `wayTo` で建物を迂回し、隠れられると見えなくても撃ち込む。大きな敵は踏み潰して進む。一方的に攻撃できる場所を作らないためなので、敵を足すときも近づけない相手への手立てを持たせる。
 マップは `maps.json` に書く。移動ポイントは行きと帰りを対で置く（`tests/maps.test.ts` が確かめる）。
 持ち物は localStorage の `mmorobot.save` に入る。形を変えるときは `core/migrate.ts` の VERSION を上げて直し方を STEPS に足し、名前だけ変えるときは `renames.json` に書く。公開した版で作った保存は `tests/saves/` に残し、必ず読めることを確かめる。
 

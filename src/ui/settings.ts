@@ -4,6 +4,9 @@ import { canTrack, setTracking, tracking } from '../track';
 import { FEEDBACK } from './feedback';
 import type { ViewMode } from '../view/cameraRig';
 
+/** ビルドのときに vite.config.ts が埋める、コミットの番号と日時 */
+declare const __VERSION__: string;
+
 export interface Choices {
   style: StyleId;
   sound: boolean;
@@ -70,6 +73,7 @@ export class Settings {
       <div class="opts">${row('track', 'on', tracking(), '送る')}${row('track', 'off', !tracking(), '送らない')}</div>` : ''}
       <h3>データ</h3>
       <div class="opts">${row('reset', '', this.sure, this.sure ? 'もう一度押すと、すべて消えます' : '最初からやり直す', '装備、素材、お金、スキルが消え、元に戻せません')}</div>
+    <p class="version">版 ${__VERSION__}</p>
     </div>`;
   }
 }

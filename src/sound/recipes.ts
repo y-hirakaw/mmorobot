@@ -623,6 +623,20 @@ export const RECIPES = {
     add(w, sizzle(r, 1.6, 0.34), 0.42, 0.75);
     return level(drive(weigh(w, 0.65, 0.85), 1.4), 1);
   } },
+  collapse: { label: '建物が崩れる', group: '壊れる', takes: 3, echo: 0.9, make: (r) => {
+    const w = wave(4);
+    // 柱が折れ、床が重なって落ち、瓦礫になる
+    add(w, crush(r, 0.7, 60), 0, 0.9);
+    for (const [t, g] of [[0.12, 0.8], [0.42, 1], [0.7, 1.1], [1.05, 0.8]]) {
+      add(w, blast(0.016), t * vary(r, 0.12), 1.5 * g);
+      add(w, boom(82, 26, 0.2), t, 1.9 * g);
+      add(w, filter(decay(noise(0.5, r), 0.11), 'lp', 850), t, 1.7 * g);
+    }
+    add(w, rubble(r, 2.6, 0.9, 3), 0.1, 2);
+    add(w, rubble(r, 3.4, 1.1, 1.3), 0.35, 1.1);
+    add(w, shape(filter(brown(3.8, r), 'lp', 150), swell(0.35, 0.7, 0.7)), 0, 2.2);
+    return level(drive(weigh(w, 0.75, 0.6), 1.3), 0.95);
+  } },
   burst: { label: '溜めが弾ける', group: '術', takes: 3, echo: 1, make: (r) => {
     const w = add(wave(2.8), explosion(r, 1.5, 2.4));
     add(w, iron(r, { base: 42, top: 3000, tau: 0.26, sec: 1.4, n: 90, rough: 0.01 }), 0, 0.8);
