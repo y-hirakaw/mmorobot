@@ -12,6 +12,9 @@ import schemes from '../data/schemes.json';
 
 const tmp = new THREE.Vector3();
 
+/** これより小さいスキルのダメージでは、当たる音を鳴らさない */
+const ART_HIT = 70;
+
 /** 撃ち合いの手応え。当たり、部位の破壊、撃破、被弾 */
 export function onFight(s: Scene) {
   const { game, player, fx, rig, sound, hud, nums, debris, halves, artView, clock, muzzle } = s;
@@ -25,8 +28,8 @@ export function onFight(s: Scene) {
     sound.cleave(pos, big);
     rig.shake(big ? 0.7 : 0.35);
     // 小さい敵を続けて斬るときは、流れを止めない
-    clock.stop(big ? 0.13 : 0.08);
-    clock.slow(big ? 0.7 : tiny ? 0.12 : 0.4);
+    clock.stop(big ? 0.11 : 0.07);
+    clock.slow(big ? 0.32 : tiny ? 0 : 0.15);
     if (cut.clean && !tiny) hud.call('一刀両断', big ? '機体を修復した' : '');
     else if (big) hud.call('撃破', '機体を修復した');
     clock.after(0.95, () => {
@@ -190,6 +193,8 @@ export function onFight(s: Scene) {
     },
     damage(e) {
       nums.add(e);
+      // 武器に乗せた付与や火柱の細かな分は、鳴らすとうるさい
+      if (e.amount >= ART_HIT) sound.artHit(e.attr, e.amount, e.pos);
       if (e.crit) {
         // 当たった所で鋭く光る。文字の飾りではなく、当たりの手応えで伝える
         for (let i = 0; i < 9; i++) {

@@ -31,7 +31,6 @@ import { rnd, type Handlers, type Scene } from './play/scene';
 import { Sound } from './view/audio';
 import { CameraRig } from './view/cameraRig';
 import { BerthView } from './view/berthView';
-import lines from './data/lines.json';
 import { Debris, dispose } from './view/debris';
 import { DroneView } from './view/droneView';
 import { Effects } from './view/effects';
@@ -235,7 +234,7 @@ function board() {
   player.hp = player.maxHp;
   dress();
   sound.bank();
-  hud.call(game.inv.name, `「${lines[game.inv.slot]}」`);
+  hud.call(game.inv.name, `${pilotType(game.inv.type).name} Lv ${game.inv.arts.level}`);
   save();
 }
 /** 交代。街で話しかけても、メニューから選んでも同じ */

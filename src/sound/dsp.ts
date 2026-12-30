@@ -203,6 +203,24 @@ export function turbine(r: Rng, sec: number, hz: (t: number) => number, breath =
   return add(level(out, 0.6), air, 0, breath);
 }
 
+/**
+ * 腹に響く、うねる唸り。少しずつ高さのずれた太い波を重ね、明るさを動かす。
+ * 雑音だけでは「シュー」と軽くなる所に、芯を通す。hz は高さ、bright はこもり具合
+ */
+export function growl(r: Rng, sec: number, hz: (t: number) => number, bright: (t: number) => number, rough = 0.5): Wave {
+  const out = wave(sec);
+  const shake = filter(noise(sec, r), 'lp', 32);
+  for (const [k, a] of [[0.5, 0.9], [0.996, 1], [1.007, 1], [1.498, 0.45], [2.013, 0.35]]) {
+    let p = r();
+    for (let i = 0; i < out.length; i++) {
+      p += (hz(i / RATE) * k * (1 + rough * 0.5 * shake[i])) / RATE;
+      const x = p % 1;
+      out[i] += (x * 2 - 1 + 0.6 * Math.sin(TAU * x)) * a * (1 + rough * 6 * shake[i]);
+    }
+  }
+  return level(filter(filter(out, 'lp', bright, 1.1), 'lp', bright, 0.7), 1);
+}
+
 /** 1 の間隔で、音のない所から滑らかに立ち上げて下ろす */
 export const swell = (up: number, hold: number, down: number) => (t: number) =>
   t < up ? (t / up) ** 2 : t < up + hold ? 1 : Math.exp(-(t - up - hold) / down);

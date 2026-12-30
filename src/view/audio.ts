@@ -271,20 +271,27 @@ export class Sound {
   breakOff(at?: Vec3) { this.play('breakOff', { gain: 1, at }); }
   explode(at?: Vec3, big = true) { this.play(big ? 'explode' : 'pop', { gain: big ? 1.2 : 0.95, at, late: true }); }
   thud(heavy: boolean, at?: Vec3) { this.play('thud', { gain: heavy ? 0.7 : 0.25, rate: heavy ? 0.85 : 1.12, at }); }
+  /** スキルを使った。どれも機体の芯が唸る音を下に敷き、その上に技ごとの音を重ねる */
   art(id: ArtId, at: Vec3) {
-    if (id === 'pull') this.play('pull', { gain: 0.9, at });
-    else if (id === 'lift') this.play('lift', { gain: 1, at });
-    else if (id === 'press') this.play('press', { gain: 1, at });
-    else if (id === 'rush') this.play('dash', { gain: 0.9, rate: 1.2 });
-    else if (id === 'drop') this.play('ignite', { gain: 0.9, rate: 0.8 });
-    else if (id === 'shards') this.play('lift', { gain: 0.45, rate: 1.4 });
-    else if (id === 'bolt' || id === 'chain' || id === 'surge') this.play('zap', { gain: 0.5, rate: 1.3 });
-    else if (id === 'bind') this.play('zap', { gain: 1, rate: 0.6, at });
-    else if (['flare', 'pillar', 'freeze', 'wall', 'cross'].includes(id)) return;
-    else if (id === 'blaze') this.play('dash', { gain: 0.9, rate: 1.1 });
-    else if (id === 'fireEnchant') this.play('flame', { gain: 0.6, rate: 1.4 });
-    else if (id === 'iceEnchant') this.play('frost', { gain: 0.7, rate: 1.2 });
-    else this.play('liftOn', { gain: 0.8, rate: id === 'ward' ? 0.8 : 1.3 });
+    const rate: Partial<Record<ArtId, number>> = { press: 0.8, drop: 0.78, pull: 0.86, lift: 0.92, bolt: 1.12, chain: 1.12, rush: 1.15, feather: 1.18 };
+    this.play('engage', { gain: 0.75, rate: rate[id] ?? 1 });
+    if (id === 'pull' || id === 'lift' || id === 'press') this.play(id, { gain: 1, at });
+    else if (id === 'rush' || id === 'blaze') this.play('dash', { gain: 0.8, rate: 1.05 });
+    else if (id === 'drop') this.play('ignite', { gain: 0.9, rate: 0.75 });
+    else if (id === 'shards') this.play('lift', { gain: 0.55, rate: 1.25 });
+    else if (id === 'bind') this.play('zap', { gain: 1.1, rate: 0.72, at });
+    else if (id === 'chain' || id === 'surge') this.play('zap', { gain: 0.6 });
+    else if (id === 'fireEnchant') this.play('flame', { gain: 0.6, rate: 1.2 });
+    else if (id === 'iceEnchant') this.play('frost', { gain: 0.65, rate: 1.1 });
+    else if (id === 'ward') this.play('pull', { gain: 0.55, rate: 1.25 });
+    else if (id === 'feather') this.play('liftOn', { gain: 0.8, rate: 1.15 });
+  }
+  /** スキルや付与が当たった。量が多いほど大きく、低く鳴る */
+  artHit(attr: string, amount: number, at: Vec3) {
+    const id = ({ gravity: 'crushHit', thunder: 'jolt', fire: 'scorch', ice: 'iceHit' } as Record<string, SoundId>)[attr];
+    if (!id) return;
+    const k = Math.min(1, amount / 500);
+    this.play(id, { gain: 0.3 + 0.75 * k, rate: 1.16 - 0.24 * k, at });
   }
   /** 稲妻 */
   arc(how: 'sky' | 'hop' | 'surge', at: Vec3) {
@@ -303,7 +310,7 @@ export class Sound {
     if (beam) this.play('zap', { gain: gain * 0.8, rate: 0.75 });
     else this.play('chopHit', { gain, rate: 1.2 });
   }
-  reflect() { this.tone(0.22, 0.18, 1900, 900, 'triangle'); }
+  reflect() { this.play('crushHit', { gain: 0.4, rate: 1.35 }); }
   levelUp() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => this.tone(0.24, 0.5, f, f, 'triangle'), i * 90)); }
   /** 浮揚器が落ちる、うなりが下がる音 */
   liftOff() { this.play('liftOff', { gain: 0.9 }); }
@@ -323,10 +330,10 @@ export class Sound {
     else if (heavy && ground) this.play('thud', { gain: 0.9, rate: 0.8 });
   }
   /** 斬って倒し、機体が2つに分かれた */
-  cleave(at: Vec3, big: boolean) { this.play('cleave', { gain: big ? 1.25 : 0.85, rate: big ? 1 : 1.25, at }); }
+  cleave(at: Vec3, big: boolean) { this.play('cleave', { gain: big ? 1.25 : 0.85, rate: big ? 0.94 : 1.06, at }); }
   slash(at: Vec3) {
     this.play('slash', { gain: 0.7, at });
-    this.play('clash', { gain: 0.75, rate: 1.06, at });
+    this.play('clash', { gain: 0.6, rate: 0.92, at });
   }
   land(p: number) { this.play('step', { gain: 0.6 + p * 0.6, rate: 0.8 }); if (p > 0.45) this.play('slam', { gain: p * 0.45, rate: 1.3 }); }
   tick() { this.play('pick', { gain: 0.35, rate: 1.3 }); }
