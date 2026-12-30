@@ -1,4 +1,5 @@
 import { STYLE_IDS, STYLE_INFO, type StyleId } from '../view/painter';
+import { canTrack, setTracking, tracking } from '../track';
 import { FEEDBACK } from './feedback';
 import type { ViewMode } from '../view/cameraRig';
 
@@ -32,6 +33,7 @@ export class Settings {
       this.sure = k === 'reset';
       if (k === 'style') this.onChange({ style: v as StyleId });
       if (k === 'sound') this.onChange({ sound: v === 'on' });
+      if (k === 'track') setTracking(v === 'on');
       if (k === 'view') this.onChange({ view: v as ViewMode });
       this.draw();
     });
@@ -58,7 +60,10 @@ export class Settings {
       <h3>音</h3>
       <div class="opts">${row('sound', 'on', c.sound, '出す')}${row('sound', 'off', !c.sound, '消す')}</div>
       <h3>感想を送る</h3>
-      <div class="opts links"><a href="${FEEDBACK.x}" target="_blank" rel="noopener">Xに書く</a><a href="${FEEDBACK.github}" target="_blank" rel="noopener">GitHubに書く</a></div>
+      <div class="opts links"><a data-feedback="x" href="${FEEDBACK.x}" target="_blank" rel="noopener">Xに書く</a><a data-feedback="github" href="${FEEDBACK.github}" target="_blank" rel="noopener">GitHubに書く</a></div>
+      ${canTrack() ? `<h3>遊ばれ方の統計</h3>
+      <p class="fine">どこまで進んだか、どれくらい遊んだかを、Google アナリティクスに送ります。Cookie を使います。名前や連絡先は送らず、広告にも使いません。</p>
+      <div class="opts">${row('track', 'on', tracking(), '送る')}${row('track', 'off', !tracking(), '送らない')}</div>` : ''}
       <h3>データ</h3>
       <div class="opts">${row('reset', '', this.sure, this.sure ? 'もう一度押すと、すべて消えます' : '最初からやり直す', '装備、素材、お金、術が消え、元に戻せません')}</div>
     </div>`;

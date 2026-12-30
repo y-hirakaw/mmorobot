@@ -33,3 +33,22 @@ npm run build:lineup  # dist-lineup/single.html にまとめる
 ## 告知用の動画を撮る
 
 `npm run dev` を動かしたまま `python3 tools/clip/record.py 出力先` を実行すると、`robo-gari.mp4` ができます（Python の playwright と ffmpeg が必要）。場面は `tools/clip/scenes.js` に書きます。
+
+## 遊ばれ方の統計
+
+Google アナリティクス（GA4）を使います。測定ID（`G-` で始まる番号）を `src/data/track.json` の `gaId` に書くと、公開先のページでだけ動きます。空なら何も送りません。測定IDは公開される番号で、秘密ではありません。
+
+| イベント | いつ |
+| --- | --- |
+| `start_quick` / `start_make` | 最初の画面で、すぐ出撃する／機体を選ぶ を押した |
+| `sortie` / `continue` | 初めて荒野に立った／前の続きから開いた |
+| `guide_move` `guide_tear` `guide_pick` `guide_lift` `guide_slam` `guide_home` `guide_equip` | 案内のその段ができた |
+| `guide_skip` | 案内を消した |
+| `first_kill` / `first_cut` | 初めて倒した／斬って倒した（開くたびに1回） |
+| `visit_…` | その場所へ移った（開くたびに1回） |
+| `play_1min` `play_3min` `play_10min` `play_30min` | 遊んだ時間が、その分に着いた。装備と絵柄も付ける |
+| `down` | 大破した |
+| `feedback_x` / `feedback_github` | 感想のリンクを押した |
+| `no_webgl` / `js_error` | 3Dが使えなかった／不具合が起きた |
+
+告知ごとに分けて数えたいときは、URLの後ろに `?utm_source=x&utm_medium=social&utm_campaign=名前` を付けます。

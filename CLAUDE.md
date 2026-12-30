@@ -31,6 +31,7 @@
 素材（敵ごとの通常ドロップ）は `materials.json` と `core/materials.ts`。土地の等級は `maps.json` の `power.grade`。収納の許容量は脚などの `capacity`、入らない部品は `cargo.hand` に1つだけ抱える（`actions` の carry）。`drops.json` の `bulky` トン以上は、収納が空でも入らない。
 重さは `core/weight.ts` と `weight.json`。重さ ÷ 浮揚力を負荷と呼び、負荷ごとの倍率を表で決める。装備を足すときは `weight`（トン）も書く。
 初めての人への案内は `core/guide.ts`（段の進み方）と `ui/guideView.ts`（文）。練習相手は `guide.json`。感想の送り先は `ui/feedback.ts`。
+遊ばれ方の計測は `src/track.ts`（GA4。送り先は `track.json`、公開先のページでだけ動く）。イベントを足したら README の表にも書く。
 立ち姿は `view/stance.ts`。足を置く場所と腰の高さを書くと、脚の角度は計算で決まる。格納庫とゲームの中で同じ値を使う。
 武器の持ち方（構えと休め）は `view/hold.ts`。こぶしの位置とひじの向きを書くと、腕の角度は計算で決まる。
 見た目の細かさは、ドット1つの大きさから決める。標準の絵柄では、距離 d メートルでドット1つが約 0.005 × d メートル（10m先で5cm、30m先で14cm、60m先で29cm）。普段見る距離でドット1つに満たない凹凸は作らない。

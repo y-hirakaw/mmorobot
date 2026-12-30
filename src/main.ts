@@ -1,4 +1,5 @@
 import './style.css';
+import { track, trackOnce, trackPlay } from './track';
 import * as THREE from 'three';
 import playerCfg from './data/player.json';
 import { alive, enemyDef, isDeadly, jamAt, partLabel } from './core/enemy';
@@ -50,6 +51,7 @@ const renderer = (() => {
     return new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
   } catch (e) {
     // 3Dを描けない環境で、真っさらな画面のままにしない
+    track('no_webgl');
     app.innerHTML = '<div class="no-gl"><h1>ロボ狩り</h1><p>このブラウザでは3Dの画面を表示できませんでした。</p><p>Chrome や Safari の新しい版で開くか、ブラウザの設定で「ハードウェア アクセラレーション」を有効にしてから、もう一度開いてください。XなどのアプリのなかでURLを開いているときは、ふだんのブラウザで開き直すと動くことがあります。</p></div>';
     throw e;
   }
@@ -76,7 +78,10 @@ function save() {
 }
 
 const saved = load();
-if (saved) giveTrial(saved);
+if (saved) {
+  giveTrial(saved);
+  if (saved.created) trackOnce('continue');
+}
 const game = createGame(Date.now(), saved ?? createInventory());
 const player = game.player;
 const stage = createStage();
@@ -261,6 +266,7 @@ let title: Title | null = null;
 const guide = new GuideView(app);
 const showGuide = () => guide.show(stepOf(game.inv), game.inv.guide ?? 0, STEPS.length);
 guide.onSkip = () => {
+  track('guide_skip', { step: stepOf(game.inv) ?? 'end' });
   game.inv.guide = DONE;
   showGuide();
   save();
@@ -278,6 +284,7 @@ function sortie() {
   save();
   pause(false);
   document.body.classList.remove('in-garage');
+  trackOnce('sortie');
   sound.start();
   sound.bank();
   hud.call(mapDef(game.map).name);
@@ -296,10 +303,12 @@ if (!game.inv.created) {
       title = null;
     };
     title.onMake = () => {
+      track('start_make');
       close();
       make();
     };
     title.onQuick = () => {
+      track('start_quick');
       close();
       game.inv.created = true;
       sortie();
@@ -573,6 +582,8 @@ function handle(e: GameEvent) {
       break;
     }
     case 'guide':
+      // できた段の名前で送る。どの段でやめた人が多いかを見る
+      track(`guide_${STEPS[(e.step ? STEPS.indexOf(e.step) : STEPS.length) - 1]}`);
       showGuide();
       sound.guide(!e.step);
       if (!e.step) hud.call('これで一人前', '腕を担いだら、また狩りに出よう。設定から感想を送れます');
@@ -743,6 +754,7 @@ function handle(e: GameEvent) {
       save();
       break;
     case 'travel':
+      trackOnce(`visit_${e.map}`);
       loadPlace();
       nums.clear();
       sound.travel();
@@ -781,6 +793,8 @@ function handle(e: GameEvent) {
       break;
     }
     case 'enemyDown':
+      trackOnce('first_kill');
+      if (e.cut) trackOnce('first_cut');
       if (e.cut) {
         cutDown(e.enemy, e.pos, e.cut);
         break;
@@ -835,6 +849,7 @@ function handle(e: GameEvent) {
       rig.punch(Math.min(4, 0.6 + e.damage / 40));
       break;
     case 'playerDown':
+      track('down', { map: game.map });
       sound.explode();
       fx.burst({ x: player.pos.x, y: player.pos.y + 5, z: player.pos.z }, { x: 0, y: 1, z: 0 }, 1.6);
       hud.call('大破', '街へ運ばれる');
@@ -873,6 +888,7 @@ function frame(now: number) {
     return;
   }
   const dt = settings.isOpen ? 0 : real * timeScale(real);
+  if (!settings.isOpen) trackPlay(real, () => ({ map: game.map, right: equipped(game.inv, 'armR')?.item ?? '', left: equipped(game.inv, 'armL')?.item ?? '', style: painter.style }));
   time += dt;
 
   controls.locked = game.lock.enemy !== null;

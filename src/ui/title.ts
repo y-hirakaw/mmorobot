@@ -1,3 +1,4 @@
+import { canTrack } from '../track';
 import { FEEDBACK } from './feedback';
 
 /** 初めて開いたときの画面。すぐ遊ぶか、機体から作るかを選ぶ */
@@ -18,7 +19,7 @@ export class Title {
       <p>敵の腕をもいで、自分の武器にして帰る。</p>
       <button class="go" data-t="quick">すぐ出撃する</button>
       <button data-t="make">機体を選んでから始める</button>
-      <p class="fine">3分で一通り遊べます。音が出ます。続きはこのブラウザに自動で保存されます。<br><a href="${FEEDBACK.x}" target="_blank" rel="noopener">Xで感想を送る</a></p>`;
+      <p class="fine">3分で一通り遊べます。音が出ます。続きはこのブラウザに自動で保存されます。${canTrack() ? '遊ばれ方の統計に Google アナリティクスを使います（設定で停止可）。' : ''}<br><a data-feedback="x" href="${FEEDBACK.x}" target="_blank" rel="noopener">Xで感想を送る</a></p>`;
     this.root.append(this.window, box);
     app.append(this.root);
     for (const t of ['pointerdown', 'pointermove', 'pointerup'] as const) this.root.addEventListener(t, (e) => e.stopPropagation());
