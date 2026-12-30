@@ -19,7 +19,7 @@ describe('昔の保存', () => {
     const total = (m: object) => Object.values(m).reduce((a: number, b) => a + (b as number), 0);
     expect(total(now.mats)).toBe(total(was.mats));
     expect(total(now.cargo.mats)).toBe(total(was.cargo.mats));
-    expect(now.equip).toEqual(was.equip);
+    expect(now.equip).toMatchObject(was.equip);
     expect(now.sites).toHaveLength(was.sites.length);
     expect(Object.keys(now.arts.learned).filter((a) => (ART_IDS as string[]).includes(a))).toHaveLength(Object.keys(was.arts.learned).length);
     expect(now.guide).toBe(was.guide);

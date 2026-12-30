@@ -1,6 +1,7 @@
 {
   "hp": 1000,
   "downTime": 2.6,
+  "magic": { "base": 100, "perLevel": 4 },
   "shed": { "shoulder": 0.8, "waist": 0.6, "chest": 0.4, "back": 0.2 },
   "baseRepair": 260,
   "bodyHeight": 4.8,

@@ -325,7 +325,11 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
       scatter(g, e.pos, dropFromPart(g.enemies[e.enemy], e.part, g.inv, g.rng, mapDef(g.map).power.roll), events);
     } else if (e.type === 'enemyDown') {
       const enemy = g.enemies[e.enemy];
-      if (gainExp(g.inv.arts, enemyDef(enemy).exp * enemy.power.hp)) events.push({ type: 'levelUp', level: g.inv.arts.level });
+      if (gainExp(g.inv.arts, enemyDef(enemy).exp * enemy.power.hp)) {
+        // 魔導力が上がるので、その場で効くように計算し直す
+        g.stats = deriveStats(g.inv);
+        events.push({ type: 'levelUp', level: g.inv.arts.level });
+      }
       if (p.down <= 0) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * enemyDef(enemy).repair);
       scatter(g, e.pos, dropFromKill(enemy, g.inv, g.rng), events);
       if (enemy.stored * enemy.burst >= 1) burst(g, enemy, vec(e.pos.x, e.pos.y, e.pos.z), enemy.stored * enemy.burst, events);

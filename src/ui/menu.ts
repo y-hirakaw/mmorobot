@@ -1,5 +1,5 @@
 import {
-  chipDef, deriveStats, equipped, insertChip, isEquipped, itemDef, power, removeChip, room, sell, sellMats, sellSpares, setBody, spares, unequip, isOptional, sellPrice, SLOTS, upgrade, upgradeCost,
+  canWear, chipDef, deriveStats, equipped, insertChip, isEquipped, itemDef, power, removeChip, room, sell, sellMats, sellSpares, setBody, spares, unequip, isOptional, sellPrice, SLOTS, upgrade, upgradeCost,
   type Body, type ChipId, type Inventory, type Part, type Slot,
 } from '../core/inventory';
 import { currency, matName, matPrice, matValue, money } from '../core/materials';
@@ -9,7 +9,7 @@ import { allParts, buySupply, cells, countOf, holder, leftoverPrice, leftovers, 
 import { SUPPLY_IDS, supplyDef, supplyLine, type SupplyId } from '../core/supplies';
 import { loadEffect } from '../core/weight';
 import { attrName, ATTRS, shotAttr, STATES, stateDef } from '../core/damage';
-import { bonusLines, chipLines } from '../core/describe';
+import { bonusLines, chipLines, focusLines } from '../core/describe';
 import { NAME_MAX } from '../core/names';
 import { esc } from './escape';
 import type { Icons } from '../view/icons';
@@ -29,7 +29,7 @@ const PLACE_NAME: Record<Place, string> = { bag: '所持品', store: '倉庫' };
 /** 空きのマスを含めて、少なくともこれだけ並べる */
 const FEWEST = 12;
 const MOST = 30;
-export const SLOT_NAME: Record<Slot, string> = { armR: '右腕', armL: '左腕', head: '頭', shoulder: '肩', chest: '胴', waist: '腰', back: '背中', legs: 'すね' };
+export const SLOT_NAME: Record<Slot, string> = { armR: '右腕', armL: '左腕', head: '頭', shoulder: '肩', chest: '胴', waist: '腰', back: '背中', legs: 'すね', focus: '触媒' };
 
 /** 積める量を、部品の数に直す。素材は小さいので、部品1個ぶんの場所にたくさん入る */
 export const roomText = (capacity: number) => `${Math.floor(capacity / drops.partWeight)}個`;
@@ -61,9 +61,24 @@ function ability(p: Part): [string, string][] {
   if (a?.capacity) extra.push(['積載', `+${roomText(a.capacity)}`]);
   if (a?.interval) extra.push(['撃つ間隔', `${Math.round((a.interval - 1) * 100)}%`]);
   if (a?.cannon) extra.push(['左腕の威力', `+${Math.round((a.cannon - 1) * 100)}%`]);
+  if (a?.haste) extra.push(['スキルの待ち', `${Math.round((a.haste - 1) * 100)}%`]);
+  if (d.focus) extra.push(['魔導力', `+${Math.round(d.focus.magic * k)}`]);
   const h = d.head;
   if (!h) return extra;
   return [['ロック', `${Math.round(h.lock * (1 + (k - 1) * 0.4))} m`], ['ドローン', h.wired ? '有線' : '無線'], ...(h.energy ? [['エネルギー', `${h.energy}`] as [string, string]] : []), ...extra];
+}
+
+/** 触媒の効き目と、付けられるタイプ */
+const focusText = (p: Part) => {
+  const f = itemDef(p.item).focus;
+  return f ? `<p class="only" style="--c:${pilotType(f.pilot).color}">${pilotType(f.pilot).name}専用</p><ul class="lines">${focusLines(p.item).map((t) => `<li>${t}</li>`).join('')}</ul>` : '';
+};
+/** 強化すると何がどれだけ変わるか */
+function raise(p: Part): string {
+  const now = ability(p);
+  const next = ability({ ...p, level: p.level + 1 });
+  const list = next.flatMap(([k, v], i) => (v !== now[i][1] ? [`${k} ${now[i][1]}→${v}`] : []));
+  return list.slice(0, 2).join('、');
 }
 
 const title = (p: Part) =>
@@ -315,7 +330,7 @@ export class Menu {
     const stat = facts(p).map(([k, v]) => {
       const old = now.find(([n]) => n === k)?.[1] ?? '';
       // 撃つ間隔と重さは小さいほどよい
-      const diff = (parseFloat(v) - (parseFloat(old) || 0)) * (k === '撃つ間隔' || k === '重さ' ? -1 : 1);
+      const diff = (parseFloat(v) - (parseFloat(old) || 0)) * (k === '撃つ間隔' || k === '重さ' || k === 'スキルの待ち' ? -1 : 1);
       return `<div><dt>${k}</dt><dd class="${on || !diff ? '' : diff > 0 ? 'up' : 'down'}">${v}</dd></div>`;
     }).join('');
     const sockets = Array.from({ length: p.sockets }, (_, i) =>
@@ -329,12 +344,13 @@ export class Menu {
     return `<article class="${on ? 'on' : ''}">
       <img alt="" src="${this.icons.item(p.item)}"><h3>${title(p)}${on ? '<b>装備中</b>' : `<b class="at">${PLACE_NAME[where.get(p)!]}</b>`}</h3>
       <p>${d.desc}</p>
+      ${focusText(p)}
       <dl>${stat}</dl>
       ${sockets ? `<div class="sockets">${sockets}</div>` : ''}
       <div class="acts">
         ${on && isOptional(d.slot) ? `<button data-do="off" data-uid="${p.uid}" ${lock}>外す</button>` : ''}
-        ${on ? '' : `<button class="go" data-do="equip" data-uid="${p.uid}" ${lock}>装備する</button>`}
-        ${p.level < drops.level.max ? `<button data-do="up" data-uid="${p.uid}" ${lock || (inv.money < cost ? 'disabled' : '')}>強化 ${cost.toLocaleString('ja-JP')} ${currency}</button>` : ''}
+        ${on ? '' : `<button class="go" data-do="equip" data-uid="${p.uid}" ${lock || (canWear(inv.type, p.item) ? '' : 'disabled')}>装備する</button>`}
+        ${p.level < drops.level.max && raise(p) ? `<button data-do="up" data-uid="${p.uid}" ${lock || (inv.money < cost ? 'disabled' : '')}>強化 ${cost.toLocaleString('ja-JP')} ${currency}<small>${raise(p)}</small></button>` : ''}
         ${on || d.sell === 0 ? '' : `<button data-do="sell" data-uid="${p.uid}" ${lock}>売る +${sellPrice(p)}</button>`}
       </div>
       ${foot}
@@ -355,8 +371,8 @@ export class Menu {
         <span><b>${inv.money.toLocaleString('ja-JP')}</b> ${currency}</span>
       </header>
       ${this.inTown ? '' : `<p class="note">${page === 'bag' ? '売る、装備する、倉庫に入れるのは、街に戻るとできます。' : page === 'pilots' ? '乗り手を替えられるのは街だけです。' : '変えられるのは街だけです。'}</p>`}
-      ${page === 'bag' ? this.bag() : page === 'gear' ? this.gear() : page === 'pilots' ? this.pilots() : page === 'arts' ? artsPanel(inv.arts, inv.type, lock) : `<p>素体は見た目だけを決めます。性能は変わりません。</p>${bodyPicker(inv.body, lock)}`}
-      ${this.showsMech ? `<footer>${loadMeter(s.mass, s.lift)}<span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * loadEffect('speed', s.mass / s.lift) * 100)}%</b></span><span>積載 部品 <b>${roomText(s.capacity)}</b></span></footer>` : ''}`;
+      ${page === 'bag' ? this.bag() : page === 'gear' ? this.gear() : page === 'pilots' ? this.pilots() : page === 'arts' ? artsPanel(inv.arts, inv.type, lock, s) : `<p>素体は見た目だけを決めます。性能は変わりません。</p>${bodyPicker(inv.body, lock)}`}
+      ${this.showsMech ? `<footer>${loadMeter(s.mass, s.lift)}<span>魔導力 <b>${s.magic}</b></span><span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * loadEffect('speed', s.mass / s.lift) * 100)}%</b></span><span>積載 部品 <b>${roomText(s.capacity)}</b></span></footer>` : ''}`;
     if (top) this.panel.scrollTop = 0;
   }
 
@@ -424,10 +440,10 @@ export class Menu {
       const d = itemDef(c.part.item);
       const worn = equipped(inv, d.slot);
       const now = worn ? facts(worn) : [];
-      body = `<p>${SLOT_NAME[d.slot]}に付ける。${d.desc}</p><table><tr><th></th><th>これ</th><th>いま</th></tr>${facts(c.part).map(([k, v]) => `<tr><th>${k}</th><td>${v}</td><td>${now.find(([n]) => n === k)?.[1] ?? '-'}</td></tr>`).join('')}</table>
+      body = `<p>${SLOT_NAME[d.slot]}に付ける。${d.desc}</p>${focusText(c.part)}<table><tr><th></th><th>これ</th><th>いま</th></tr>${facts(c.part).map(([k, v]) => `<tr><th>${k}</th><td>${v}</td><td>${now.find(([n]) => n === k)?.[1] ?? '-'}</td></tr>`).join('')}</table>
         ${c.part.sockets ? `<p>チップの枠 ${c.part.chips.length} / ${c.part.sockets}</p>` : ''}`;
       const big = at === 'store' && (d.weight >= drops.bulky || room(inv.cargo, cap) < drops.partWeight);
-      acts = `<button class="go" data-do="equip" data-uid="${c.part.uid}">装備する</button>
+      acts = `<button class="go" data-do="equip" data-uid="${c.part.uid}" ${canWear(inv.type, c.part.item) ? '' : 'disabled'}>装備する</button>
         <button data-do="move" ${big ? 'disabled' : ''}>${to}へ${big ? '（入らない）' : ''}</button>
         ${d.sell ? `<button data-do="sell" data-uid="${c.part.uid}">売る +${sellPrice(c.part)}</button>` : ''}`;
     } else {
@@ -470,7 +486,7 @@ export class Menu {
   private shelf(list: Part[], where: Map<Part, Place>): string {
     const { inv } = this;
     const total = bonusLines(deriveStats(inv).bonus);
-    return `${list.length ? '' : '<p class="none">ここに付ける装備はまだありません。敵がまれに落とします。</p>'}
+    return `${list.length ? '' : `<p class="none">ここに付ける装備はまだありません。敵がまれに落とします。${this.slot === 'focus' ? '触媒はタイプごとに専用で、スキルの効き方を変えます。' : ''}</p>`}
       <div class="cards">${this.stacks(list, where)}</div>
       <h3 class="sub">いま効いている効果</h3>
       ${total.length ? `<ul class="lines total">${total.map((t) => `<li>${t}</li>`).join('')}</ul>` : '<p class="none">まだありません。両腕などの空き枠にチップを差すと増えます。</p>'}

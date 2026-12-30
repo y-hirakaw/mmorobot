@@ -1,5 +1,6 @@
 import { artDef, type ArtId } from '../core/arts';
 import { whyNot } from '../core/cast';
+import { figures } from '../core/tune';
 import type { Game } from '../core/game';
 import { SCHOOL } from '../view/artView';
 
@@ -38,7 +39,7 @@ export class ArtButtons {
         }
       }
       if (!id) return;
-      k.veil.style.scale = `1 ${Math.min(1, (g.casting.wait[id] ?? 0) / artDef(id).cooldown)}`;
+      k.veil.style.scale = `1 ${Math.min(1, (g.casting.wait[id] ?? 0) / figures(g.stats, id, 1).cooldown)}`;
       k.b.classList.toggle('dry', whyNot(g, id) === 'energy');
     });
   }

@@ -2,7 +2,7 @@ import cfg from '../data/arts.json';
 import meleeCfg from '../data/melee.json';
 import playerCfg from '../data/player.json';
 import weightCfg from '../data/weight.json';
-import { artDef, artLevel, artPower, artRadius, type ArtId } from './arts';
+import { artDef, artLevel, type ArtId } from './arts';
 import { deal, type Attr } from './damage';
 import { alert, alive, enemyDef, PART_IDS, partPos, type Enemy, type PartId } from './enemy';
 import type { GameEvent } from './events';
@@ -10,6 +10,7 @@ import type { Game } from './game';
 import { beside, slash } from './melee';
 import { clamp, damp, dist, distXZ, vec, type Vec3 } from './math';
 import { spend } from './player';
+import { figures, tuneOf } from './tune';
 
 /** 術の途中経過。時間は残り秒数 */
 export interface Casting {
@@ -34,7 +35,7 @@ function strike(g: Game, e: Enemy, part: PartId, damage: number, events: GameEve
 }
 
 /** 部位を狂わせる。撃つ直前の腕なら暴発し、胴体なら少しの間動きが止まる */
-function glitch(g: Game, e: Enemy, part: PartId, time: number, power: number, events: GameEvent[]) {
+function glitch(g: Game, e: Enemy, part: PartId, time: number, hit: (v: number) => number, events: GameEvent[]) {
   if (e.mode === 'dead' || !(alive(e, part) || part === 'legs')) return;
   const k = Math.max(cfg.glitch.least, grip(e));
   const misfire = (part === 'armR' && e.charge > 0) || (part === 'armL' && e.missilesLeft > 0);
@@ -43,7 +44,12 @@ function glitch(g: Game, e: Enemy, part: PartId, time: number, power: number, ev
   if (part === 'armL') e.missilesLeft = 0;
   if (part === 'core') e.stun = Math.max(e.stun, cfg.glitch.stun * k);
   events.push({ type: 'glitch', enemy: e.id, part, pos: partPos(e, part), misfire });
-  if (misfire) strike(g, e, part, cfg.glitch.misfire * power, events, UP, 'thunder');
+  if (!misfire) return;
+  strike(g, e, part, hit(cfg.glitch.misfire), events, UP, 'thunder');
+  const blast = tuneOf(g.stats, 'bolt', 'blast');
+  if (!blast) return;
+  events.push({ type: 'blast', pos: partPos(e, part), radius: blast });
+  for (const o of within(g, e.pos, blast)) if (o !== e) strike(g, o, 'core', hit(cfg.glitch.misfire), events, UP, 'thunder');
 }
 /** 飛び移った先で狂わせる部位。撃つ腕を優先する */
 const weakSpot = (e: Enemy) => (['armR', 'armL', 'head', 'legs'] as PartId[]).find((p) => alive(e, p)) ?? 'core';
@@ -65,20 +71,19 @@ export function cast(g: Game, id: ArtId, events: GameEvent[]): boolean {
   const s = Math.sin(p.yaw);
   const z = Math.cos(p.yaw);
   const at = target ? vec(target.pos.x, 0, target.pos.z) : vec(p.pos.x + s * cfg.reach, 0, p.pos.z + z * cfg.reach);
-  const radius = artRadius(id, level);
-  const power = artPower(level);
+  const { hit, time, count, radius, cooldown } = figures(g.stats, id, level);
   const own = id === 'drop' || id === 'ward' || id === 'feather' || id === 'shards' || id === 'rush';
-  c.wait[id] = artDef(id).cooldown;
+  c.wait[id] = cooldown;
   events.push({ type: 'cast', art: id, pos: own ? { ...p.pos } : at, radius });
 
   if (id === 'pull') {
     c.pulls.push({ pos: at, left: cfg.list.pull.time, level });
-    for (const e of within(g, at, radius)) strike(g, e, 'core', cfg.list.pull.damage * power, events);
+    for (const e of within(g, at, radius)) strike(g, e, 'core', hit(cfg.list.pull.damage), events);
   } else if (id === 'lift') {
     for (const e of within(g, at, radius)) {
       alert(e, events);
-      e.float = cfg.list.lift.time * (1 + (power - 1) * 0.5) * grip(e);
-      e.fall = cfg.list.lift.damage * power;
+      e.float = time(cfg.list.lift.time, true) * grip(e);
+      e.fall = hit(cfg.list.lift.damage);
       e.burst = cfg.list.lift.burst;
       e.extend = cfg.list.lift.extend * grip(e);
       if (e.air <= 0) e.stored = 0;
@@ -86,17 +91,17 @@ export function cast(g: Game, id: ArtId, events: GameEvent[]): boolean {
   } else if (id === 'press') {
     for (const e of within(g, at, radius)) {
       const high = e.air > 0.5;
-      e.stun = e.pin = Math.max(e.stun, cfg.list.press.time * power * grip(e));
+      e.stun = e.pin = Math.max(e.stun, time(cfg.list.press.time) * grip(e));
       if (high) {
         // 浮遊からの連携。叩きつける分は、着地したときに入る
         e.float = 0;
         e.airVel = -70;
         e.burst = cfg.list.press.burst;
         // 空中で倒れると叩きつけが見えないので、ダメージは着地にまとめる
-        e.fall += (cfg.list.press.crash + cfg.list.press.damage) * power;
+        e.fall += hit(cfg.list.press.crash + cfg.list.press.damage);
         alert(e, events);
       } else {
-        strike(g, e, 'core', cfg.list.press.damage * power, events);
+        strike(g, e, 'core', hit(cfg.list.press.damage), events);
       }
     }
   } else if (id === 'drop') {
@@ -114,13 +119,13 @@ export function cast(g: Game, id: ArtId, events: GameEvent[]): boolean {
     c.rush = { enemy: target?.id ?? null, part: target ? g.lock.part : 'core', level };
   } else if (id === 'shards') {
     const a = cfg.list.shards;
-    for (let i = 0; i < a.count; i++) {
-      const w = p.yaw + ((i + 0.5) / a.count) * Math.PI * 2;
+    for (let i = 0; i < count(a.count); i++) {
+      const w = p.yaw + ((i + 0.5) / count(a.count)) * Math.PI * 2;
       const from = vec(p.pos.x + Math.sin(w) * 3.4, p.pos.y + 4 + (i % 3), p.pos.z + Math.cos(w) * 3.4);
       const v = target ? vec(Math.sin(w), 0.9, Math.cos(w)) : vec(s + Math.sin(w) * 0.15, 0.05, z + Math.cos(w) * 0.15);
       const l = Math.hypot(v.x, v.y, v.z) / a.speed;
       g.shots.push({
-        id: g.nextShot++, kind: 'shard', arm: 'art', pos: from, vel: vec(v.x / l, v.y / l, v.z / l), life: 2.4, damage: a.damage * power,
+        id: g.nextShot++, kind: 'shard', arm: 'art', pos: from, vel: vec(v.x / l, v.y / l, v.z / l), life: 2.4, damage: hit(a.damage),
         homing: target ? a.homing : 0, blast: 0, size: 1, aim: target ? { enemy: target.id, part: g.lock.part } : null,
       });
     }
@@ -131,29 +136,29 @@ export function cast(g: Game, id: ArtId, events: GameEvent[]): boolean {
     const to = e ? partPos(e, part) : at;
     events.push({ type: 'arc', how: 'sky', from: vec(to.x + 6, to.y + 70, to.z + 10), to });
     if (e) {
-      glitch(g, e, part, a.time * (1 + (power - 1) * 0.5), power, events);
-      strike(g, e, part, a.damage * power, events, UP, 'thunder');
+      glitch(g, e, part, time(a.time, true), hit, events);
+      strike(g, e, part, hit(a.damage), events, UP, 'thunder');
     }
   } else if (id === 'chain') {
     const a = cfg.list.chain;
-    const hit = new Set<Enemy>();
+    const done = new Set<Enemy>();
     let from = vec(p.pos.x, p.pos.y + 6, p.pos.z);
     let e = target ?? within(g, at, radius)[0];
-    for (let i = 0; e && i < a.count; i++) {
+    for (let i = 0; e && i < count(a.count); i++) {
       const part = i === 0 && target && alive(e, g.lock.part) ? g.lock.part : weakSpot(e);
       const to = partPos(e, part);
       events.push({ type: 'arc', how: 'hop', from, to });
-      hit.add(e);
-      glitch(g, e, part, a.time * power, power, events);
-      strike(g, e, part, a.damage * power * a.fade ** i, events, UP, 'thunder');
+      done.add(e);
+      glitch(g, e, part, time(a.time), hit, events);
+      strike(g, e, part, hit(a.damage) * a.fade ** i, events, UP, 'thunder');
       from = to;
-      e = within(g, to, radius).filter((k) => !hit.has(k)).sort((x, y) => distXZ(x.pos, to) - distXZ(y.pos, to))[0];
+      e = within(g, to, radius).filter((k) => !done.has(k)).sort((x, y) => distXZ(x.pos, to) - distXZ(y.pos, to))[0];
     }
   } else if (id === 'bind') {
     const a = cfg.list.bind;
     for (const e of within(g, at, radius)) {
-      glitch(g, e, 'legs', a.time * (1 + (power - 1) * 0.5), power, events);
-      strike(g, e, alive(e, 'legs') ? 'legs' : 'core', a.damage * power, events, UP, 'thunder');
+      glitch(g, e, 'legs', time(a.time, true), hit, events);
+      strike(g, e, alive(e, 'legs') ? 'legs' : 'core', hit(a.damage), events, UP, 'thunder');
     }
   } else if (id === 'surge') {
     const a = cfg.list.surge;
@@ -166,15 +171,15 @@ export function cast(g: Game, id: ArtId, events: GameEvent[]): boolean {
         const to = partPos(e, spot);
         any = true;
         events.push({ type: 'arc', how: 'surge', from: vec(to.x, to.y + 9, to.z), to });
-        strike(g, e, spot, a.damage * power, events, UP, 'thunder');
+        strike(g, e, spot, hit(a.damage), events, UP, 'thunder');
         e.glitch[part] = 0;
       }
     }
-    if (!any && target) strike(g, target, alive(target, g.lock.part) ? g.lock.part : 'core', a.dry * power, events, UP, 'thunder');
+    if (!any && target) strike(g, target, alive(target, g.lock.part) ? g.lock.part : 'core', hit(a.dry), events, UP, 'thunder');
   } else if (id === 'ward') {
-    c.ward = cfg.list.ward.time * power;
+    c.ward = time(cfg.list.ward.time);
   } else if (id === 'feather') {
-    c.feather = cfg.list.feather.time * power;
+    c.feather = time(cfg.list.feather.time);
   }
   spend(p, artDef(id).energy, events);
   return true;
@@ -215,9 +220,9 @@ export function afterMove(g: Game, dt: number, events: GameEvent[]) {
   if (c.drop && c.drop.rise <= 0 && p.grounded) {
     const a = cfg.list.drop;
     const { level, top } = c.drop;
-    const r = artRadius('drop', level);
+    const { radius: r, hit } = figures(g.stats, 'drop', level);
     const high = clamp(0.7 + (top - p.pos.y) / a.heightBonus, 0.7, 2.2);
-    const damage = a.damage * artPower(level) * high * (p.mass / weightCfg.usual);
+    const damage = hit(a.damage) * high * (p.mass / weightCfg.usual);
     c.drop = null;
     events.push({ type: 'quake', pos: { ...p.pos }, radius: r, power: high });
     for (const e of within(g, p.pos, r)) {
@@ -226,7 +231,7 @@ export function afterMove(g: Game, dt: number, events: GameEvent[]) {
     }
   }
   if (c.rush) {
-    const r = artRadius('rush', c.rush.level);
+    const { radius: r, hit } = figures(g.stats, 'rush', c.rush.level);
     const near = g.enemies.filter((e) => e.mode !== 'dead' && (c.rush!.enemy === null || e.id === c.rush!.enemy) && distXZ(e.pos, p.pos) < r + enemyDef(e).radius * enemyDef(e).scale);
     const e = near[0];
     if (e) {
@@ -234,7 +239,7 @@ export function afterMove(g: Game, dt: number, events: GameEvent[]) {
       const pos = partPos(e, part);
       const dir = vec(p.dashDir.x, 0, p.dashDir.z);
       events.push({ type: 'slash', by: 'rush', enemy: e.id, pos, dir });
-      slash(g, e, part, cfg.list.rush.damage * artPower(c.rush.level), dir, cfg.list.rush.tilt, events);
+      slash(g, e, part, hit(cfg.list.rush.damage), dir, cfg.list.rush.tilt, events);
       if (!alive(e, 'core')) {
         // 倒したら追い越さず、手前で踏みとどまる。崩れるところが見える
         p.dashTime = 0;
@@ -248,7 +253,7 @@ export function afterMove(g: Game, dt: number, events: GameEvent[]) {
   }
   for (const f of c.pulls) {
     f.left -= dt;
-    for (const e of within(g, f.pos, artRadius('pull', f.level))) {
+    for (const e of within(g, f.pos, figures(g.stats, 'pull', f.level).radius)) {
       const d = distXZ(e.pos, f.pos);
       e.stun = Math.max(e.stun, 0.12);
       if (d < 0.5) continue;
@@ -265,7 +270,7 @@ export function afterMove(g: Game, dt: number, events: GameEvent[]) {
 function turnShots(g: Game, events: GameEvent[]) {
   const p = g.player;
   const body = vec(p.pos.x, p.pos.y + playerCfg.bodyHeight, p.pos.z);
-  const r = artRadius('ward', artLevel(g.inv.arts, 'ward') || 1);
+  const r = figures(g.stats, 'ward', artLevel(g.inv.arts, 'ward') || 1).radius;
   for (const s of g.shots) {
     if (s.arm || dist(s.pos, body) > r) continue;
     const foe = g.enemies.filter((e) => e.mode !== 'dead').sort((a, b) => distXZ(a.pos, s.pos) - distXZ(b.pos, s.pos))[0];

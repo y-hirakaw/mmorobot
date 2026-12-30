@@ -8,7 +8,7 @@ import weightCfg from '../data/weight.json';
 import starterData from '../data/starter.json';
 import type { Bonus, BonusKey } from './damage';
 import type { ShotKind } from './events';
-import { createBook, fixBook, PILOT_TYPES, type ArtBook, type PilotType } from './arts';
+import { createBook, fixBook, PILOT_TYPES, type ArtBook, type ArtId, type PilotType } from './arts';
 import { cleanName, nameIdea } from './names';
 import { emptyBench, PILOT_SLOTS, type Pilot } from './pilots';
 import { addMat, isMat, matIds, matPrice, matTotal, type MatId, type Mats } from './materials';
@@ -16,10 +16,10 @@ import { addSupply, SUPPLY_IDS, supplyWeight, type Supplies } from './supplies';
 import { rename, upgrade as migrate, VERSION } from './migrate';
 import { mapDef, type MapId } from './world';
 
-export type Slot = 'armR' | 'armL' | 'head' | 'shoulder' | 'chest' | 'waist' | 'back' | 'legs';
-export const SLOTS: Slot[] = ['armR', 'armL', 'head', 'shoulder', 'chest', 'waist', 'back', 'legs'];
+export type Slot = 'armR' | 'armL' | 'head' | 'shoulder' | 'chest' | 'waist' | 'back' | 'legs' | 'focus';
+export const SLOTS: Slot[] = ['armR', 'armL', 'head', 'shoulder', 'chest', 'waist', 'back', 'legs', 'focus'];
 /** 何も付けなくてもよい場所 */
-export const isOptional = (s: Slot) => s === 'shoulder' || s === 'chest' || s === 'waist' || s === 'back';
+export const isOptional = (s: Slot) => s === 'shoulder' || s === 'chest' || s === 'waist' || s === 'back' || s === 'focus';
 
 /** 素体。見た目だけを決め、性能は変えない */
 export interface Body {
@@ -62,6 +62,10 @@ export interface Weapon {
   melee?: { reach: number; lunge: number; arc: number; windup: number; recover: number; combo: Blow[]; pair?: Blow[] };
 }
 
+/** スキルの数値の変え方。count と blast（m）は足し算、ほかは割合（0.2 なら +20%） */
+export type Tune = Partial<Record<'damage' | 'time' | 'radius' | 'cooldown' | 'count' | 'blast', number>>;
+export type Tunes = Partial<Record<ArtId | 'all', Tune>>;
+
 export interface ItemDef {
   name: string;
   slot: Slot;
@@ -73,8 +77,10 @@ export interface ItemDef {
   legs?: { hp: number; speed: number; capacity: number; lift: number };
   /** energy はエネルギーの上限に足す量 */
   head?: { lock: number; droneHeight: number; wired: boolean; energy?: number };
-  /** 場所を問わず足される効果。speed は足し算、interval と cannon は掛け算 */
-  armor?: { hp?: number; speed?: number; capacity?: number; interval?: number; cannon?: number };
+  /** 場所を問わず足される効果。speed は足し算、interval、cannon、haste（スキルの待ち時間）は掛け算 */
+  armor?: { hp?: number; speed?: number; capacity?: number; interval?: number; cannon?: number; haste?: number };
+  /** 触媒。決まったタイプだけが付けられ、スキルを変える。magic は魔導力に足す量 */
+  focus?: { pilot: PilotType; magic: number; tune: Tunes };
   /** 付けたときの形。view/gear.ts の名前。無ければ見た目は変わらない */
   gear?: string;
 }
@@ -153,7 +159,7 @@ const emptyCargo = (): Cargo => ({ mats: {}, parts: [], chips: [], supplies: {},
 /** 場所ごとに選んだ装備。空けておくなら null */
 export type Picks = Record<Slot, ItemId | null>;
 /** 機体を作る画面で最初に見せておく組み合わせ */
-export const startPicks = (): Picks => ({ armR: 'smg', armL: 'cannon', head: 'wiredHead', shoulder: 'wings', chest: 'mantle', waist: 'tails', back: 'boosters', legs: 'heelJets' });
+export const startPicks = (): Picks => ({ armR: 'smg', armL: 'cannon', head: 'wiredHead', shoulder: 'wings', chest: 'mantle', waist: 'tails', back: 'boosters', legs: 'heelJets', focus: null });
 /** ゲームを始めるときに選べる装備。敵から奪う大物は入れない */
 export const starters = (s: Slot) => (starterData as ItemId[]).filter((i) => itemDef(i).slot === s);
 /** 必ず持っている、付け替え用の標準品 */
@@ -208,6 +214,11 @@ export const power = (p: Part) => (1 + p.roll) * (1 + p.level * drops.level.bonu
 export interface Stats {
   armR: Weapon;
   armL: Weapon;
+  /** 乗り手の魔導力。スキルの威力は、これの何%かで決まる。武器の威力は装備だけで決まり、これには左右されない */
+  magic: number;
+  /** 触媒と装備による、スキルの変え方。haste は待ち時間に掛ける */
+  tune: Tunes;
+  haste: number;
   maxHp: number;
   speed: number;
   capacity: number;
@@ -236,6 +247,8 @@ export function deriveStats(inv: Inventory): Stats {
   const worn = SLOTS.flatMap((s) => equipped(inv, s) ?? []);
   const chips = worn.flatMap((p) => p.chips).map(chipDef);
   const armor = worn.flatMap((p) => itemDef(p.item).armor ?? []);
+  const focuses = worn.flatMap((p) => itemDef(p.item).focus ?? []);
+  const magic = Math.round(playerCfg.magic.base + playerCfg.magic.perLevel * (inv.arts.level - 1) + worn.reduce((v, p) => v + (itemDef(p.item).focus?.magic ?? 0) * power(p), 0));
   const armorHp = worn.reduce((v, p) => v + (itemDef(p.item).armor?.hp ?? 0) * power(p), 0);
   const interval = [...chips, ...armor].reduce((v, c) => v * (c.interval ?? 1), 1);
   const blast = chips.reduce((v, c) => v + (c.blast ?? 0), 0);
@@ -253,6 +266,9 @@ export function deriveStats(inv: Inventory): Stats {
   return {
     armR: weapon('armR'),
     armL: weapon('armL'),
+    magic,
+    tune: focuses[0]?.tune ?? {},
+    haste: armor.reduce((v, c) => v * (c.haste ?? 1), 1),
     maxHp: Math.round((playerCfg.hp + l.hp) * power(legs) + armorHp),
     speed: armor.reduce((v, c) => v + (c.speed ?? 0), l.speed),
     capacity: armor.reduce((v, c) => v + (c.capacity ?? 0), l.capacity),
@@ -270,8 +286,11 @@ export function deriveStats(inv: Inventory): Stats {
 
 // 格納庫での操作。できないときは何も変えずに false を返す
 
+/** このタイプが付けられる物か。触媒だけは相手を選ぶ */
+export const canWear = (type: PilotType, item: ItemId) => [undefined, type].includes(itemDef(item).focus?.pilot);
+
 export function equip(inv: Inventory, p: Part): boolean {
-  if (!inv.parts.includes(p)) return false;
+  if (!inv.parts.includes(p) || !canWear(inv.type, p.item)) return false;
   inv.equip[itemDef(p.item).slot] = p.uid;
   return true;
 }
@@ -396,7 +415,7 @@ function fixPilot(p: Pick<Pilot, 'type' | 'name' | 'arts' | 'body' | 'parts' | '
   for (const k of BODY_KEYS) if (!(p.body[k] in BODY_OPTIONS[k])) Object.assign(p.body, { [k]: startBody()[k] });
   for (const s of SLOTS) {
     const now = p.parts.find((k) => k.uid === p.equip[s]);
-    if (now && itemDef(now.item).slot === s) continue;
+    if (now && itemDef(now.item).slot === s && canWear(p.type, now.item)) continue;
     p.equip[s] = 0;
     const item = STANDARD.find((i) => itemDef(i).slot === s);
     if (!item) continue;

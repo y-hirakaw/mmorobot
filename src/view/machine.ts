@@ -31,7 +31,7 @@ function build(body: Body, outfit: Outfit, type?: PilotType) {
     else r.see();
   }
   if (type) ORGANS[type](r, S);
-  return { r, S, ...link(r, S, body.legs, { ...schemes[body.scheme], ...LOOT, ...(type ? { glow: pilotType(type).color } : {}) }) };
+  return { r, S, ...link(r, S, body.legs, { ...schemes[body.scheme], ...LOOT, ...(type ? { glow: pilotType(type).glow } : {}) }) };
 }
 
 const gaitOf = (S: Shape, legs: Body['legs']): Gait => ({

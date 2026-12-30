@@ -108,7 +108,8 @@ describe('増えた装備の場所', () => {
     expect(inv.money).toBe(5);
   });
   it('最初に選べる装備は、どの場所にもあり、奪う大物は入らない', () => {
-    for (const s of SLOTS) expect(starters(s).length, s).toBeGreaterThan(0);
+    for (const s of SLOTS) if (s !== 'focus') expect(starters(s).length, s).toBeGreaterThan(0);
+    expect(starters('focus')).toEqual([]); // 触媒は狩りで見つける
     const all = SLOTS.flatMap(starters);
     for (const i of ['missileArm', 'howitzerArm', 'colossusArm', 'colossusLegs'] as const) expect(all).not.toContain(i);
     for (const s of SLOTS) if (startPicks()[s]) expect(starters(s)).toContain(startPicks()[s]);

@@ -10,11 +10,11 @@
   "range": 70,
   "exp": { "first": 50, "growth": 1.28 },
   "types": {
-    "gravity": { "name": "重力", "color": "#c78bff", "ready": true, "desc": "敵を集め、浮かせ、叩き落とす。群れも大物も、まとめて崩す", "start": { "pull": 1, "lift": 1, "press": 1, "rush": 1 } },
-    "thunder": { "name": "雷", "color": "#ffe14d", "ready": true, "desc": "狙った部位に不具合を起こし、狂っているうちに大電流を流す", "start": { "bolt": 1, "bind": 2, "surge": 1, "rush": 1 } },
-    "thermal": { "name": "炎と氷", "color": "#ff8a5c", "ready": false, "desc": "熱してから冷やし、装甲を割る", "start": {} },
-    "bulwark": { "name": "攻防一体", "color": "#7fd0ff", "ready": false, "desc": "受けた攻撃を溜め、重い一撃で返す", "start": {} },
-    "tuner": { "name": "器用貧乏", "color": "#8ff08a", "ready": false, "desc": "自分の武器を強め、敵を弱める", "start": {} }
+    "gravity": { "name": "重力", "color": "#c78bff", "glow": "#c78bff", "ready": true, "desc": "敵を集め、浮かせ、叩き落とす。群れも大物も、まとめて崩す", "start": { "pull": 1, "lift": 1, "press": 1, "rush": 1 } },
+    "thunder": { "name": "雷", "color": "#ffe14d", "glow": "#fff4a6", "ready": true, "desc": "狙った部位に不具合を起こし、狂っているうちに大電流を流す", "start": { "bolt": 1, "bind": 2, "surge": 1, "rush": 1 } },
+    "thermal": { "name": "炎と氷", "color": "#ff8a5c", "glow": "#ff8a5c", "ready": false, "desc": "熱してから冷やし、装甲を割る", "start": {} },
+    "bulwark": { "name": "攻防一体", "color": "#7fd0ff", "glow": "#7fd0ff", "ready": false, "desc": "受けた攻撃を溜め、重い一撃で返す", "start": {} },
+    "tuner": { "name": "器用貧乏", "color": "#8ff08a", "glow": "#8ff08a", "ready": false, "desc": "自分の武器を強め、敵を弱める", "start": {} }
   },
   "glitch": { "legSlow": 0.12, "turnSlow": 0.4, "stun": 0.7, "misfire": 190, "least": 0.45 },
   "list": {

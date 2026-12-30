@@ -1,9 +1,10 @@
 import artCfg from '../data/arts.json';
 import dmg from '../data/damage.json';
-import { artPower, artRadius, type ArtId } from './arts';
-import { attrName, ATTRS, stateDef, STATES, type Attr, type Bonus, type BonusKey, type State } from './damage';
+import { artDef, type ArtId } from './arts';
+import { figures, PLAIN, tuneOf, type Skilled } from './tune';
+import { attrName, ATTRS, stateDef, STATES, type Bonus, type BonusKey, type State } from './damage';
 import { enemyDef, type Enemy } from './enemy';
-import { chipDef, type ChipId } from './inventory';
+import { chipDef, itemDef, type ChipId, type ItemId, type Tune } from './inventory';
 
 /** 効き目の説明。数値はデータから書き出すので、調整しても説明とずれない */
 const pct = (v: number) => `${v > 0 ? '+' : ''}${Math.round(v * 100)}%`;
@@ -28,27 +29,48 @@ export function chipLines(id: ChipId): string[] {
   return out;
 }
 
-/** 術の効き目。段階で変わる値は、その段階の数字で書く */
-export function artLines(id: ArtId, level: number): string[] {
-  const k = artPower(level);
-  const r = `範囲 ${n(artRadius(id, level))}m`;
-  const d = (v: number, a: Attr = 'gravity') => `${attrName(a)}ダメージ ${Math.round(v * k)}`;
+/** スキルの効き目。rows はレベルで変わる物を、レベルごとに並べて比べられる形で返す */
+export interface ArtFacts {
+  rows: { name: string; at: (level: number) => string }[];
+  notes: string[];
+}
+const sec = (v: number) => `${n(v)}秒`;
+export function artFacts(id: ArtId, s: Skilled = PLAIN): ArtFacts {
   const l = artCfg.list;
-  const float = pct(stateDef('float').base);
+  const f = (lv: number) => figures(s, id, lv);
+  const area = { name: '範囲', at: (lv: number) => `${n(f(lv).radius)}m` };
+  /** 魔導力の何%か */
+  const dmg = (v: number, name = `${attrName('gravity')}ダメージ`) => ({ name, at: (lv: number) => `${Math.round(f(lv).rate(v))}%` });
+  const long = (name: string, v: number, soft = false) => ({ name, at: (lv: number) => sec(f(lv).time(v, soft)) });
+  const thunder = `${attrName('thunder')}ダメージ`;
+  const during = (k: State) => `${stateDef(k).name}中の敵は、受けるダメージが ${pct(stateDef(k).base)}`;
   switch (id) {
-    case 'pull': return [r, d(l.pull.damage)];
-    case 'lift': return [r, `浮遊 ${n(l.lift.time * (1 + (k - 1) * 0.5))}秒（撃ち込むと最大 +${l.lift.extend}秒）`, `浮遊中の敵へのダメージ ${float}`, `落下で${d(l.lift.damage)}`, `浮遊中に与えたダメージの ${l.lift.burst * 100}% が、落ちたときや倒したときに弾ける。周り${l.lift.splashRadius}mにもその ${l.lift.splash * 100}%`];
-    case 'press': return [r, d(l.press.damage), `重圧 ${n(l.press.time * k)}秒`, `重圧中の敵へのダメージ ${pct(stateDef('pinned').base)}`, `浮遊中の敵には${d(l.press.damage + l.press.crash)}。溜めた分は ${l.press.burst * 100}% になる`];
-    case 'drop': return [r, d(l.drop.damage), '機体の重さと落ちる高さで増える'];
-    case 'rush': return [`届く距離 ${l.rush.reach}m`, d(l.rush.damage, 'slash')];
-    case 'shards': return [`${attrName('bullet')}ダメージ ${Math.round(l.shards.damage * k)} × ${l.shards.count}発`];
-    case 'ward': return [r, `続く時間 ${n(l.ward.time * k)}秒`];
-    case 'bolt': return [d(l.bolt.damage, 'thunder'), `不具合 ${n(l.bolt.time * (1 + (k - 1) * 0.5))}秒（頭は狙いが乱れ、腕は撃てず、脚は止まる）`, `暴発で${d(artCfg.glitch.misfire, 'thunder')}`];
-    case 'chain': return [`最大${l.chain.count}体。${n(artRadius(id, level))}m以内へ飛び移る`, `${d(l.chain.damage, 'thunder')}（1体ごとに${Math.round((1 - l.chain.fade) * 100)}%減る）`, `不具合 ${n(l.chain.time * k)}秒`];
-    case 'bind': return [r, `脚の不具合 ${n(l.bind.time * (1 + (k - 1) * 0.5))}秒`, d(l.bind.damage, 'thunder')];
-    case 'surge': return [r, `不具合の部位1つごとに${d(l.surge.damage, 'thunder')}`, '流したあと、不具合は消える'];
-    case 'feather': return [`続く時間 ${n(l.feather.time * k)}秒`, `速さ ${pct(l.feather.speed - 1)}`, `浮揚力 ${pct(l.feather.lift - 1)}`, `エネルギー消費 ${pct(l.feather.thrift - 1)}`];
+    case 'pull': return { rows: [dmg(l.pull.damage), area], notes: [] };
+    case 'lift': return { rows: [dmg(l.lift.damage, '落下のダメージ'), long('浮く時間', l.lift.time, true), area], notes: [during('float'), `撃ち込むと最大 +${l.lift.extend}秒浮く`, `浮いている間に与えた分の${l.lift.burst * 100}%が落ちたときに弾け、周り${l.lift.splashRadius}mにもその${l.lift.splash * 100}%`] };
+    case 'press': return { rows: [dmg(l.press.damage), dmg(l.press.damage + l.press.crash, '浮いた敵には'), long('押さえる時間', l.press.time), area], notes: [during('pinned'), `浮いた敵に使うと、溜めた分が ${l.press.burst * 100}% 弾ける`] };
+    case 'drop': return { rows: [dmg(l.drop.damage), area], notes: ['機体が重いほど、高くから落ちるほど増える'] };
+    case 'rush': return { rows: [dmg(l.rush.damage, `${attrName('slash')}ダメージ`)], notes: [`${l.rush.reach}m先まで届く`] };
+    case 'shards': return { rows: [dmg(l.shards.damage, `${attrName('bullet')}ダメージ（1発）`), { name: '数', at: (lv) => `${f(lv).count(l.shards.count)}発` }], notes: [] };
+    case 'ward': return { rows: [long('続く時間', l.ward.time), area], notes: ['つかんだ弾は、元の威力のまま敵へ返る'] };
+    case 'bolt': return { rows: [dmg(l.bolt.damage, thunder), dmg(artCfg.glitch.misfire, '暴発のダメージ'), long('不具合', l.bolt.time, true)], notes: ['頭は狙いが乱れ、腕は撃てず、脚は止まる', '撃つ直前の腕に当てると暴発する', ...(tuneOf(s, 'bolt', 'blast') ? [`暴発が周り${tuneOf(s, 'bolt', 'blast')}mにも広がる`] : []), during('glitch')] };
+    case 'chain': return { rows: [dmg(l.chain.damage, thunder), { name: '飛び移る数', at: (lv) => `${f(lv).count(l.chain.count)}体` }, long('不具合', l.chain.time)], notes: [`1体飛び移るごとに${Math.round((1 - l.chain.fade) * 100)}%減る`] };
+    case 'bind': return { rows: [dmg(l.bind.damage, thunder), long('脚の不具合', l.bind.time, true), area], notes: [] };
+    case 'surge': return { rows: [dmg(l.surge.damage, '不具合1か所ごと'), area], notes: ['流したあと、不具合は消える', `不具合がない敵には${l.surge.dry}%しか効かない`] };
+    case 'feather': return { rows: [long('続く時間', l.feather.time)], notes: [`速さ ${pct(l.feather.speed - 1)}`, `浮揚力 ${pct(l.feather.lift - 1)}`, `エネルギー消費 ${pct(l.feather.thrift - 1)}`] };
   }
+}
+export function artLines(id: ArtId, level: number, s: Skilled = PLAIN): string[] {
+  const { rows, notes } = artFacts(id, s);
+  return [...rows.map((k) => `${k.name} ${k.at(level)}`), ...notes];
+}
+
+/** 触媒の効き目 */
+export function focusLines(item: ItemId): string[] {
+  const { tune } = itemDef(item).focus ?? {};
+  const word: Record<keyof Tune, (v: number) => string> = {
+    damage: (v) => `ダメージ ${pct(v)}`, time: (v) => `時間 ${pct(v)}`, radius: (v) => `範囲 ${pct(v)}`, cooldown: (v) => `待ち時間 ${pct(v)}`, count: (v) => `数 +${v}`, blast: (v) => `暴発が周り${v}mに広がる`,
+  };
+  return Object.entries(tune ?? {}).map(([id, t]) => `${id === 'all' ? 'すべてのスキル' : artDef(id as ArtId).name}　${(Object.entries(t) as [keyof Tune, number][]).map(([k, v]) => word[k](v)).join('、')}`);
 }
 
 /** 敵の弱点 */

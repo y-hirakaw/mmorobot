@@ -28,5 +28,12 @@
   "pods": {"name": "腰の弾倉", "slot": "waist", "weight": 1.2, "desc": "予備の弾と小物入れ", "sell": 550, "armor": {"interval": 0.96, "capacity": 20}, "gear": "pods"},
   "boosters": {"name": "主噴射器", "slot": "back", "weight": 2, "desc": "背中の大きな噴射器", "sell": 400, "armor": {"speed": 0.03}, "gear": "boosters"},
   "rack": {"name": "荷台", "slot": "back", "weight": 2, "desc": "戦利品をくくり付ける枠。たくさん積める", "sell": 700, "armor": {"capacity": 90}, "gear": "rack"},
-  "feeder": {"name": "給弾機", "slot": "back", "weight": 3, "desc": "背負った弾倉から左腕へ弾を送り、砲の威力を上げる", "sell": 850, "armor": {"cannon": 1.18}, "gear": "feeder"}
+  "feeder": {"name": "給弾機", "slot": "back", "weight": 3, "desc": "背負った弾倉から左腕へ弾を送り、砲の威力を上げる", "sell": 850, "armor": {"cannon": 1.18}, "gear": "feeder"},
+  "cooler": {"name": "排熱器", "slot": "back", "weight": 2.5, "desc": "スキルの熱を逃がす放熱板。どのタイプでも使える", "sell": 900, "armor": {"haste": 0.85}, "gear": "cooler"},
+  "ringHeavy": {"name": "錘の輪", "slot": "focus", "weight": 1, "desc": "重い錘を吊るした輪。叩き落とす力が増す", "sell": 1000, "focus": {"pilot": "gravity", "magic": 12, "tune": {"press": {"damage": 0.35}, "drop": {"damage": 0.35}}}, "gear": "heavy"},
+  "ringWide": {"name": "広がる輪", "slot": "focus", "weight": 0.6, "desc": "外にもう1つ輪が浮く。群れをまとめて巻き込める", "sell": 1000, "focus": {"pilot": "gravity", "magic": 8, "tune": {"all": {"radius": 0.25}}}, "gear": "wide"},
+  "ringEcho": {"name": "残響の輪", "slot": "focus", "weight": 0.8, "desc": "斜めに交わる2つの輪。浮かせた敵が、なかなか落ちてこない", "sell": 1100, "focus": {"pilot": "gravity", "magic": 12, "tune": {"lift": {"time": 0.4, "damage": 0.5}, "pull": {"cooldown": -0.25}}}, "gear": "echo"},
+  "hornFork": {"name": "枝分かれの放電板", "slot": "focus", "weight": 0.6, "desc": "左右に2枚ずつ増える放電板。稲妻がより多くの敵へ飛び移る", "sell": 1000, "focus": {"pilot": "thunder", "magic": 8, "tune": {"chain": {"count": 3, "damage": 0.2}}}, "gear": "fork"},
+  "hornLong": {"name": "避雷の放電板", "slot": "focus", "weight": 0.5, "desc": "空へ長く伸びた放電板。落雷を続けて呼べる", "sell": 1000, "focus": {"pilot": "thunder", "magic": 12, "tune": {"bolt": {"cooldown": -0.3, "damage": 0.15}}}, "gear": "long"},
+  "hornStore": {"name": "蓄電の放電板", "slot": "focus", "weight": 1.2, "desc": "根元に蓄電筒を並べた放電板。暴発が周りの敵も巻き込む", "sell": 1100, "focus": {"pilot": "thunder", "magic": 12, "tune": {"bolt": {"blast": 12}, "surge": {"damage": 0.25}}}, "gear": "store"}
 }

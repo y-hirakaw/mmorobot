@@ -579,10 +579,11 @@ function frame(now: number) {
   }
   mech.root.updateWorldMatrix(true, true);
   if (player.down <= 0) thrusters();
-  // 雷の乗り手は、角と角の間でときどき放電する
+  // 雷の乗り手は、板と板の間でときどき放電する
   if (game.inv.type === 'thunder' && rig.mode === 'chase' && player.down <= 0 && Math.random() < dt * 1.6) {
-    const tip = (a: 'armL' | 'armR', q: number) => mech.parts[a].localToWorld(tmp.set(0.7 * q, 2.3, -0.96)).clone();
-    artView.arc(tip('armL', 1), tip('armR', -1), 0.07, 0.12);
+    const tip = (x: number, y: number, z: number) => mech.parts.core.localToWorld(tmp.set(x, y, z)).clone();
+    const q = Math.random() < 0.5 ? 1 : -1;
+    artView.arc(tip(0.6 * q, 2.2, -1.9), Math.random() < 0.4 ? tip(-0.6 * q, 2.2, -1.9) : tip(1.15 * q, 1.58, -2), 0.06, 0.12);
   }
   motes();
   battered = Math.max(battered, 1 - player.hp / player.maxHp);

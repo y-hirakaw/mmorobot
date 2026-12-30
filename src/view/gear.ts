@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import { cable, disc, flip, join, loft, move, nozzle, pair, rod, shell, slab, along, type V } from './sculpt';
 import type { Slot } from '../core/inventory';
+import { ring, vane } from './organs';
 import type { Rig, Shape, Side } from './frame';
 
 /** 重ねた細い板。甲冑の袖や草摺の作り */
@@ -120,6 +121,13 @@ export const GEAR: Record<Slot, Record<string, (r: Rig, S: Shape) => void>> = {
     },
   },
   back: {
+    cooler: (r, S) => {
+      const q = S.W;
+      // 左右に開いた放熱板の束
+      const fin = (i: number) => slab(i % 2 ? 'metal' : 'sub', [[-0.24, -0.62], [0.2, -0.5], [0.34, 0.52], [-0.12, 0.72], [-0.3, 0.3]], 0.05);
+      r.add('chest', move(shell('main', [{ y: -0.5, w: 0.62 * q, f: 0.24, e: 5 }, { y: 0.3, w: 0.78 * q, f: 0.28, e: 5 }, { y: 0.52, w: 0.6 * q, f: 0.2, e: 5 }], 16), 0, 0.6, -0.78), ...[0, 1, 2, 3].flatMap((i) => pair(move(fin(i), (0.36 + i * 0.13) * q, 0.72 + i * 0.05, -1.16, 0, Math.PI / 2 - 0.35 - i * 0.12, 0.06))), ...pair(cable('accent', [0.24 * q, 0.3, -0.9], [0.6 * q, 0.4, -1.1], [0, -0.22, -0.1], 0.045)));
+      r.glow('chest', [0, 0.72, -1.08], [0.34 * q, 0.07, 0.04]);
+    },
     boosters: (r, S) => {
       r.drop('backPack');
       r.nozzles.length = 0;
@@ -145,6 +153,32 @@ export const GEAR: Record<Slot, Record<string, (r: Rig, S: Shape) => void>> = {
       r.add('chest', ...f.flatMap(([a, b]) => pair(rod('metal', a, b, 0.035))), ...[-0.1, 1.0].flatMap((y) => [rod('metal', [-0.5 * q, y, -0.72], [0.5 * q, y, -0.72], 0.03), rod('metal', [-0.5 * q, y, -1.34], [0.5 * q, y, -1.34], 0.03)]));
       const crate = (c: 'main' | 'sub' | 'accent' | 'frame', w: number, h: number, d: number) => join([loft(c, [{ y: -h / 2, w: w * 0.95, f: (d / 2) * 0.95, e: 9 }, { y: -h * 0.42, w, f: d / 2, e: 9 }, { y: -0.02, w, f: d / 2, e: 9, c: 'dark' }, { y: 0.02, w, f: d / 2, e: 9 }, { y: h * 0.42, w, f: d / 2, e: 9 }, { y: h / 2, w: w * 0.95, f: (d / 2) * 0.95, e: 9 }], 20)]);
       r.add('chest', move(crate('sub', 0.52 * q, 0.6, 0.56), -0.24 * q, 0.24, -1.03), move(crate('accent', 0.4 * q, 0.44, 0.5), 0.27 * q, 0.16, -1.03), move(crate('main', 0.44 * q, 0.34, 0.5), 0.24 * q, 0.58, -1.03), move(crate('frame', 0.86 * q, 0.5, 0.52), 0, 1.3, -1.06), move(loft('sub', [{ y: -0.6 * q, w: 0.34, f: 0.17, e: 2 }, { y: 0.6 * q, w: 0.34, f: 0.17, e: 2 }]), 0, 1.76, -1.06, 0, 0, Math.PI / 2), ...[-0.34, 0.34].map((x) => move(disc('dark', 0.18, 0.06), x * q, 1.76, -1.06)));
+    },
+  },
+  // 触媒。タイプの器官に重ねて付ける
+  focus: {
+    heavy: (r) => {
+      ring(r, 1.05, 8, 0.1, 0, 'metal');
+      // 輪から吊るした錘
+      for (const a of [-2.3, -0.8, 0.8, 2.3]) {
+        const x = Math.sin(a) * 1.5;
+        const y = 1.35 + Math.cos(a) * 1.5;
+        r.add('chest', rod('metal', [x, y, -1.95], [x * 1.08, y - 0.5, -2.05], 0.03), move(shell('frame', [{ y: -0.32, w: 0.42, f: 0.21, e: 4 }, { y: 0.12, w: 0.34, f: 0.17, e: 4 }, { y: 0.2, w: 0.18, f: 0.09, e: 4, c: 'metal' }], 14), x * 1.08, y - 0.62, -2.05));
+      }
+    },
+    wide: (r) => ring(r, 2.15, 21, 0.07, 7, 'metal'),
+    echo: (r) => {
+      ring(r, 1.5, 15, 0.08, 5, 'metal', 1.05);
+    },
+    fork: (r) => {
+      vane(r, [0.4, 0.55, -0.78], [1.62, 0.95, -1.95], 0.2);
+      vane(r, [0.42, 0.35, -0.76], [1.6, 0.25, -1.7], 0.16);
+    },
+    long: (r) => vane(r, [0.3, 1.1, -0.95], [0.5, 3.35, -2.3], 0.24, 'metal'),
+    store: (r) => {
+      const can = join([loft('frame', [{ y: -0.42, w: 0.34, f: 0.17, e: 2 }, { y: 0.34, w: 0.34, f: 0.17, e: 2 }, { y: 0.37, w: 0.26, f: 0.13, e: 2, c: 'metal' }, { y: 0.46, w: 0.24, f: 0.12, e: 2, c: 'dark' }], 14), move(disc('metal', 0.19, 0.06, 'y'), 0, -0.2, 0), move(disc('metal', 0.19, 0.06, 'y'), 0, 0.16, 0)]);
+      r.add('chest', ...pair(move(can.clone(), 0.3, 0.5, -1.14, -0.25, 0, -0.1)), ...pair(move(can.clone(), 0.68, 0.62, -1.02, -0.3, 0, -0.3)));
+      for (const q of [-1, 1]) r.streak('chest', [0.3 * q, 0.42, -1.33], [0.31 * q, 0.62, -1.37], 0.06);
     },
   },
   legs: {

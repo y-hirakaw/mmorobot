@@ -1,4 +1,4 @@
-import { equipped, fits, isEquipped, itemDef, power, room, sell, sellPrice, SLOTS, type Cargo, type ChipId, type Inventory, type Part } from './inventory';
+import { canWear, equipped, fits, isEquipped, itemDef, power, room, sell, sellPrice, SLOTS, type Cargo, type ChipId, type Inventory, type Part } from './inventory';
 import { addMat, matIds, type MatId } from './materials';
 import { addSupply, supplyDef, supplyIds, type SupplyId } from './supplies';
 import drops from '../data/drops.json';
@@ -85,7 +85,7 @@ export const allParts = (inv: Inventory): { part: Part; at: Place }[] => [
 /** 所持品からでも倉庫からでも装備する。外した物は、付けた物があった側へ戻す */
 export function wear(inv: Inventory, p: Part, capacity: number): boolean {
   const found = allParts(inv).find((k) => k.part === p);
-  if (!found) return false;
+  if (!found || !canWear(inv.type, p.item)) return false;
   const { slot } = itemDef(p.item);
   const old = equipped(inv, slot);
   if (found.at === 'bag') {

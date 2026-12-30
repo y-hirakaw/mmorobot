@@ -81,7 +81,7 @@ export class Icons {
     const { slot } = itemDef(id);
     // 長い武器は斜めに、背中の物は裏から見せる
     const arm = slot === 'armR' || slot === 'armL';
-    return this.get(`item:${id}`, () => gearModel(id), 0.32, arm ? 1.05 : slot === 'back' ? 2.6 : 0.6, arm);
+    return this.get(`item:${id}`, () => gearModel(id), 0.32, arm ? 1.05 : slot === 'back' || slot === 'focus' ? 2.6 : 0.6, arm);
   }
 
   private get(key: string, make: () => THREE.Object3D, high: number, turn = 0.6, tilt = false): string {

@@ -745,3 +745,10 @@ body.in-garage .supply-bar { visibility: hidden; }
 .outfitter .panel { display: flex; flex-direction: column; }
 .outfitter .panel > * { flex: none; }
 .outfitter .panel > footer { margin-top: auto; }
+.grow { width: 100%; margin: 6px 0; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.grow th { font-weight: 500; opacity: 0.8; }
+.grow th:first-child { text-align: left; padding-right: 6px; }
+.grow th:not(:first-child), .grow td { padding: 3px 2px; text-align: center; }
+.grow td { opacity: 0.7; }
+.grow .now { opacity: 1; background: var(--c); color: #1c201b; font-weight: 800; }
+.garage .only { width: max-content; margin: 0 0 6px; padding: 1px 10px; border: 2px solid var(--c); border-radius: 3px; font-size: 13px; font-weight: 700; }

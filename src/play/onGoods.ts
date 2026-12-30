@@ -16,7 +16,7 @@ export function onGoods(s: Scene) {
   return {
     levelUp(e) {
       sound.levelUp();
-      hud.call(`${game.inv.name} Lv ${e.level}`, 'スキルポイントを1つ得た。街で振れる');
+      hud.call(`${game.inv.name} Lv ${e.level}`, '魔導力が上がり、スキルポイントを1つ得た');
       s.save();
     },
     guide(e) {

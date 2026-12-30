@@ -149,7 +149,7 @@ export class Outfitter {
       <header><h2>${opt.title}</h2>${this.onCancel ? '<button data-do="cancel">やめる</button>' : ''}<button data-do="aim" aria-pressed="${this.aim}">${this.aim ? '下ろす' : '構える'}</button><button data-do="random">おまかせ</button></header>
       ${opt.lead ? `<p>${opt.lead}</p>` : ''}
       ${tabs(tab, opt.finish === 'start' ? STEPS : ['body', 'gear'])}
-      ${tab !== 'gear' ? '' : `<nav>${SLOTS.map((k) => `<button data-do="slot" data-arg="${k}" aria-pressed="${k === slot}">${SLOT_NAME[k]}<small>${this.nameOf(k)}</small></button>`).join('')}</nav>`}
+      ${tab !== 'gear' ? '' : `<nav>${SLOTS.filter((k) => opt.pool(k).length).map((k) => `<button data-do="slot" data-arg="${k}" aria-pressed="${k === slot}">${SLOT_NAME[k]}<small>${this.nameOf(k)}</small></button>`).join('')}</nav>`}
       ${tab === 'name' ? this.naming() : tab === 'type' ? this.types() : tab === 'body' ? bodyPicker(this.body) : `<div class="wear">${this.choices(slot).map(card).join('')}</div>`}
       <footer>${tab === 'type' || tab === 'name' ? '' : `${loadMeter(s.mass, s.lift)}<span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * loadEffect('speed', s.mass / s.lift) * 100)}%</b></span><span>積載 部品 <b>${roomText(s.capacity)}</b></span>`}${last}</footer>`;
   }

@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ART_IDS, PILOT_TYPES, createBook, fixBook, freePoints, gainExp, learn, nextExp, resetArts, rootOf, toggleArt, unlocked } from '../src/core/arts';
+import { ART_IDS, artsOf, PILOT_TYPES, createBook, fixBook, freePoints, gainExp, learn, nextExp, resetArts, rootOf, toggleArt, unlocked } from '../src/core/arts';
 import { createEnemy, type Enemy, type EnemyType } from '../src/core/enemy';
 import type { GameEvent } from '../src/core/events';
 import { createGame, stepGame, type Game } from '../src/core/game';
 import { emptyInput, type Input } from '../src/core/input';
-import { createInventory, deserialize } from '../src/core/inventory';
+import { createInventory, deriveStats, deserialize, equip, type ItemId } from '../src/core/inventory';
+import { artFacts, focusLines } from '../src/core/describe';
+import { figures } from '../src/core/tune';
+import items from '../src/data/items.json';
 import cfg from '../src/data/arts.json';
 
 let g: Game;
@@ -240,5 +243,60 @@ describe('雷のスキル', () => {
     const none = run([]);
     expect(run(['armR'])).toBeGreaterThan(none * 4);
     expect(run(['armR', 'armL', 'legs'])).toBeGreaterThan(run(['armR']) * 2);
+  });
+});
+
+describe('魔導力と触媒', () => {
+  const wear = (item: ItemId, type: 'gravity' | 'thunder' = 'thunder') => {
+    const inv = createInventory(undefined, undefined, type);
+    const p = { uid: inv.nextUid++, item, roll: 0, level: 0, sockets: 0, chips: [] };
+    inv.parts.push(p);
+    return { inv, ok: equip(inv, p) };
+  };
+  it('説明の%は、魔導力に対して実際に入るダメージと一致する', () => {
+    field([['colossus', 0, 40]]);
+    wait(0.1);
+    g.rng = () => 0.99; // クリティカルを出さない
+    g.stats = { ...g.stats, magic: 130, bonus: {} };
+    g.lock.part = 'legs';
+    g.inv.arts.learned.bolt = 3;
+    const e = g.enemies[0];
+    const before = e.parts.legs;
+    use('bolt');
+    const shown = parseFloat(artFacts('bolt').rows[0].at(3)) / 100;
+    // 不具合を起こした部位には、その分の倍率も乗る
+    expect(before - e.parts.legs).toBeCloseTo(130 * shown * 1.2, 0);
+  });
+  it('レベルが上がると魔導力が上がる。武器の威力は装備だけで決まる', () => {
+    const inv = createInventory();
+    const a = deriveStats(inv);
+    inv.arts.level = 11;
+    const b = deriveStats(inv);
+    expect(b.magic).toBe(140);
+    expect(b.armR.damage).toBe(a.armR.damage);
+  });
+  it('触媒は、合うタイプだけが付けられ、スキルを変える', () => {
+    expect(wear('hornFork', 'gravity').ok).toBe(false);
+    const { inv, ok } = wear('hornFork');
+    expect(ok).toBe(true);
+    const s = deriveStats(inv);
+    expect(figures(s, 'chain', 1).count(5)).toBe(8);
+    expect(figures(s, 'chain', 1).rate(100)).toBeCloseTo(120);
+    expect(figures(s, 'bolt', 1).rate(100)).toBe(100);
+    expect(s.magic).toBeGreaterThan(100);
+  });
+  it('排熱器はどのタイプでも付けられ、待ち時間が縮む', () => {
+    for (const t of ['gravity', 'thunder'] as const) {
+      const { inv, ok } = wear('cooler', t);
+      expect(ok).toBe(true);
+      expect(figures(deriveStats(inv), 'rush', 1).cooldown).toBeLessThan(cfg.list.rush.cooldown);
+    }
+  });
+  it('書いたスキルの名前は実在し、専用のタイプが使える物だけを変える', () => {
+    for (const [id, d] of Object.entries(items) as [ItemId, { focus?: { pilot: 'gravity' | 'thunder'; tune: object } }][]) {
+      if (!d.focus) continue;
+      expect(focusLines(id).length, id).toBeGreaterThan(0);
+      for (const k of Object.keys(d.focus.tune)) if (k !== 'all') expect(artsOf(d.focus.pilot) as string[], id).toContain(k);
+    }
   });
 });
