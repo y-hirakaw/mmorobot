@@ -65,7 +65,7 @@ export interface Weapon {
   magic?: number;
   attr?: Attr;
   /** 近接武器。reach は刃の届く距離、lunge は踏み込める距離、arc は巻き込む角度（度）、windup は振り始めから届くまで、recover は振ったあとにもう片方の腕を使えるまで（秒）。pair は、両手とも近接武器のときの振り方 */
-  melee?: { reach: number; lunge: number; arc: number; windup: number; recover: number; combo: Blow[]; pair?: Blow[] };
+  melee?: { reach: number; lunge: number; arc: number; windup: number; recover: number; combo: Blow[]; pair?: Blow[]; /** 残像を引く、刃の根元と先。省くと腕ごとの標準（右は剣、左は斧） */ span?: [number, number] };
 }
 
 /** スキルの数値の変え方。count と blast（m）は足し算、ほかは割合（0.2 なら +20%） */

@@ -87,7 +87,7 @@ export function onMove(s: Scene) {
     },
     swing(e) {
       const heavy = e.arm === 'armL';
-      fencer.ready({ move: e.move as Stroke['move'], side: heavy ? 'L' : 'R', color: game.casting.enchant?.attr ?? (heavy ? 'heavy' : 'steel'), span: heavy ? [2.6, 5.4] : [1, 6.2], wind: e.time });
+      fencer.ready({ move: e.move as Stroke['move'], side: heavy ? 'L' : 'R', color: game.casting.enchant?.attr ?? (heavy ? 'heavy' : 'steel'), span: game.stats[e.arm].melee?.span ?? (heavy ? [2.6, 5.4] : [1, 6.2]), wind: e.time });
       if (e.move === 'leap') {
         // 地面を蹴って跳ぶ
         if (player.grounded) fx.ring(player.pos, 20, 14, 2.8);
