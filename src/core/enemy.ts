@@ -19,6 +19,8 @@ export const PART_IDS: PartId[] = ['core', 'head', 'armR', 'armL', 'legs'];
 
 interface PartDef {
   label: string;
+  /** 壊したときに出す言葉。省くと部位ごとの決まり文句 */
+  lost?: string;
   hp: number;
   offset: number[];
   radius: number;
@@ -55,7 +57,9 @@ export interface EnemyDef {
     ram: { range: number; cooldown: number; damage: number };
   };
   /** その敵だけの攻撃。core/foes の SPECIALS から id で選び、ほかの数値はそのまま渡る */
-  special?: { id: string } & Record<string, number | string>;
+  special?: { id: string; /** その攻撃を担う部位（空白区切り）。どれかが残っている間は、まだ戦える物とみなす */ arms?: string } & Record<string, number | string>;
+  /** 胴が高い所にある敵。脚が立っている間、地面からの近接は脚にしか届かない。脚を壊すと、胴がこの長さだけ下がる */
+  stilts?: number;
   /** 正面を守る盾。part が残っている間、正面 arc 度から来た攻撃は part が代わりに受け、rate 倍に減る */
   shield?: { part: PartId; arc: number; rate: number };
   /** ドローンの映像を妨害する範囲。edge は外縁で弱まる幅 */
@@ -89,6 +93,8 @@ export interface Enemy {
   /** 見つかる前にうろつく行き先 */
   goal: Vec3;
   goalWait: number;
+  /** 送り出してくれる母機の番号。母機が送り出すまで、倒れたまま出直さない */
+  nest?: number;
   id: number;
   type: EnemyType;
   home: Vec3;
@@ -190,8 +196,8 @@ export function createEnemy(id: number, type: EnemyType, x: number, z: number, g
 }
 
 export const place = (e: Enemy, a: number[]): Vec3 => {
-  const k = enemyDef(e).scale;
-  return toWorld(e.pos, e.yaw, vec(a[0] * k, a[1] * k, a[2] * k));
+  const { scale: k, stilts = 0 } = enemyDef(e);
+  return toWorld(e.pos, e.yaw, vec(a[0] * k, (a[1] - (alive(e, 'legs') ? 0 : stilts)) * k, a[2] * k));
 };
 const partDef = (e: Enemy, part: PartId): PartDef => enemyDef(e).parts[part] ?? enemyDef(e).parts.core;
 export const partPos = (e: Enemy, part: PartId): Vec3 => place(e, partDef(e, part).offset);
@@ -274,6 +280,8 @@ export function stepEnemy(
   }
   if (holdEnemy(e, floorAt(world, vec(e.pos.x, 0, e.pos.z)), dt, events)) {
     collide(world, e.pos, e.vel, def.radius * def.scale);
+    // 止められると、特別な攻撃も途切れる
+    e.mem.held = 1;
     return { ram: false };
   }
 
@@ -305,7 +313,7 @@ export function stepEnemy(
     const aim = vec(t.pos.x, t.pos.y + t.height, t.pos.z);
     const sees = !blocked(world, chest, aim);
     e.hidden = sees ? 0 : e.hidden + dt;
-    const armed = (!!def.attacks.shell && alive(e, 'armR')) || (!!def.attacks.missile && alive(e, 'armL'));
+    const armed = (!!def.attacks.shell && alive(e, 'armR')) || (!!def.attacks.missile && alive(e, 'armL')) || !!def.special?.arms?.split(' ').some((p) => alive(e, p as PartId));
     // 大きな敵は迂回せず、建物を踏み潰して進む
     const way = def.size === 'large' || (sees && armed) ? null : wayTo(world, e.pos, t.pos, def.radius * def.scale);
     const face = way && !sees && e.hidden < ruins.patience ? way : { x: nx, z: nz };
@@ -322,6 +330,7 @@ export function stepEnemy(
       hurt: reach.hurt ?? (() => {}),
       zone: reach.zone ?? (() => {}),
       revive: reach.revive ?? (() => false),
+      fallen: reach.fallen ?? (() => 0),
       cue: (cue, pos, to, size) => events.push({ type: 'foe', enemy: e.id, cue, pos, to, size }),
       spread: !e.glitch.head && (!def.parts.head || alive(e, 'head')) ? spread : spreadNoHead,
     };

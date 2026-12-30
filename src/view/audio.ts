@@ -262,6 +262,7 @@ export class Sound {
     else if (item === 'howitzerArm') this.play('howitzer', { gain: 0.85, rate: 1.18 });
     else if (item === 'colossusArm') this.play('howitzer', { gain: 1.15, rate: 0.86 });
     else if (item === 'cannon') this.play('cannon', { gain: 0.85 });
+    else if (item === 'rayArm') this.play('zap', { gain: 0.9, rate: 0.62 });
     else this.play('rifle', { gain: 0.55 });
   }
   hit(at: Vec3) { this.play('hit', { gain: 0.6, at }); }

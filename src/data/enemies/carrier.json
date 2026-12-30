@@ -1,0 +1,47 @@
+{
+  "name": "母工廠",
+  "weak": { "blast": 0.35, "fire": 0.3 },
+  "scale": 2,
+  "size": "large",
+  "radius": 3.6,
+  "parts": {
+    "core": { "label": "胴体", "hp": 10000, "offset": [0, 3.1, 0.4], "radius": 2.0 },
+    "head": { "label": "管制塔", "hp": 1300, "offset": [1.75, 6.3, 0.2], "radius": 0.8, "lost": "砲の狙いが乱れた" },
+    "armR": { "label": "砲塔", "hp": 1500, "offset": [-0.5, 5.0, 2.5], "radius": 0.95, "lost": "砲撃が止まった" },
+    "armL": { "label": "背の扉", "hp": 2300, "offset": [0, 5.9, -2.3], "radius": 1.25, "lost": "群れを送り出せなくなった" },
+    "legs": { "label": "履帯", "hp": 2800, "offset": [2.6, 0.9, 2.9], "radius": 1.1, "lost": "動きが鈍った" }
+  },
+  "aimOrder": ["armL", "armR", "core"],
+  "breakCoreDamage": 0.16,
+  "repair": 0.7,
+  "respawn": 60,
+  "exp": 270,
+  "sense": { "aggroRange": 75, "giveUpRange": 150, "leash": 180 },
+  "move": { "armed": "crawl", "unarmed": "crawl", "range": 38, "speed": 5, "speedNoLegs": 1.6, "turnRate": 0.5, "turnRateNoLegs": 0.2, "wander": 35 },
+  "attacks": {
+    "range": 72,
+    "spread": 0.03,
+    "spreadNoHead": 0.16,
+    "shell": { "interval": 1.4, "charge": 0.45, "speed": 95, "damage": 70, "size": 0.7, "life": 1.4, "muzzle": [-0.5, 5.1, 5.0] },
+    "ram": { "range": 10, "cooldown": 1.8, "damage": 160 }
+  },
+  "special": {
+    "id": "carrier", "label": "背の扉から群れを3体ずつ送り出す", "arms": "armL", "brood": "crawler",
+    "first": 3, "wait": 7, "open": 1.4, "wave": 3, "side": 4.3, "deck": 4.4, "back": -2.6, "gap": 2.4, "puff": 0.16, "rush": 2.6
+  },
+  "material": { "names": ["欠けた歯車", "研ぎ直した歯車", "工廠の親歯車"], "price": 210, "count": 4 },
+  "drops": {
+    "chips": ["carrier", "crawler", "powder"],
+    "partRate": 0.75,
+    "parts": { "armL": "workshop", "legs": "trackChest", "armR": "howitzerArm", "head": "wiredHead" },
+    "rareRate": 1,
+    "rare": ["rack", "pods", "harness", "feeder", "axe", "towerShield", "skirt", "ringHeavy", "hornStore", "ventFrost"]
+  },
+  "look": {
+    "shape": "carrier",
+    "colors": { "main": "#79694f", "sub": "#414948", "frame": "#38352f", "dark": "#191715", "glow": "#ff8a2a" },
+    "legLength": 1.6, "legWidth": 1.4, "footLength": 3, "hipWidth": 2.4,
+    "torso": [5, 3, 8.6], "shoulderWidth": 0.5, "shoulderSize": 1, "armLength": 3, "armWidth": 1, "headSize": 1,
+    "armR": "none", "armL": "none", "back": "none"
+  }
+}

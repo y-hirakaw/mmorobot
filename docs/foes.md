@@ -17,7 +17,11 @@
 - 攻撃：`shell`（溜めて撃つ。右腕）、`missile`（誘導弾。左腕）、`ram`（体当たり。必須）。それ以外は `special` に `{ "id": "…", "label": "一覧に出す名前", 数値… }`
 - `special` の中では `Fight` を使う。`f.hurt`（じかに当てる）、`f.zone`（地面に予告を出してから爆発。0.7秒より長く）、`f.shoot`（弾）、`f.revive`（同じ群れの倒れた仲間を出す）、`f.cue`（演出を起こす）、`f.e.mem`（覚えておく数）
 - `move.hover`（m）を書くと飛ぶ。`shield` を書くと、その部位が正面を守る
-- 体の形は `view/shapes.ts` の box、armor、tube、axle で作り、`Mech` を返す。`plates` に入れた外装は傷むと剥がれる。`markPlate` と `hurtable` の使い方は `mechModel.ts` にならう。歩き方が違うときは `walk` を付ける
+- `special.arms` に部位の名前（空白区切り）を書くと、その部位が残っている間は「まだ撃てる」とみなし、体当たりをしない。止められた（浮いた、凍ったなど）あとは `f.e.mem.held` が 1 になるので、溜めをやり直す
+- 部位の `lost` に、壊したときに出す言葉を書ける
+- `stilts` は胴の高い敵。脚が立っている間、地上の近接は脚にしか届かず、脚を壊すと胴がその長さだけ下がる
+- `maps.json` の `groups` に `brood: { "type", "count" }` を書くと、その敵が母機になり、同じ群れの連れが付く。連れはひとりでには出直さず、母機の special が `f.revive` で送り出す。`f.fallen` で、いま出せる数が分かる
+- 体の形は `view/shapes.ts` の box、armor、tube、axle で作り、`Mech` を返す。`plates` に入れた外装は傷むと剥がれる。`markPlate` と `hurtable` の使い方は `mechModel.ts` にならう。歩き方が違うときは `walk` を付ける。10mを超える大きな敵は `view/foes/titan.ts` を使うと、自機と同じ削り出しの形（sculpt）で組める
 - 装備の形は `view/sculpt.ts` の shell、slab、loft で作る。箱を並べて済ませない
 
 ## 守ること

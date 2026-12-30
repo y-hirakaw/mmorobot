@@ -252,7 +252,8 @@ export function onFight(s: Scene) {
     },
     partBreak(e) {
       const jammer = enemyDef(s.enemies[e.enemy].enemy).jam && e.part === 'head';
-      const effect = jammer ? 'ドローンの映像が戻った' : { armR: '砲撃が止まった', armL: 'ミサイルが止まった', head: '照準が乱れた', legs: '動きが鈍った', core: '' }[e.part];
+      const said = enemyDef(s.enemies[e.enemy].enemy).parts[e.part]?.lost;
+      const effect = said ?? (jammer ? 'ドローンの映像が戻った' : { armR: '砲撃が止まった', armL: 'ミサイルが止まった', head: '照準が乱れた', legs: '動きが鈍った', core: '' }[e.part]);
       s.enemies[e.enemy].break(e.part, e.dir);
       sound.breakOff(e.pos);
       rig.shake(0.75);

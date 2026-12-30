@@ -6,6 +6,8 @@ import { armor, solid, toon } from './shapes';
 
 /** 担いでも自機が隠れきらない大きさ */
 const MOST = 1.05;
+/** 担げる長さ（m）。これより長い脚は縮めて見せる */
+const LONG = 8;
 
 /** 敵のどの部位だった部品か。体に付いていなかった物は null */
 function sourceOf(item: ItemId): { type: EnemyType; part: PartId } | null {
@@ -29,6 +31,9 @@ export function buildCarried(item: ItemId): THREE.Group {
   // 重心を肩に載せる
   load.position.set(0, 0, 0);
   load.rotation.set(0, 0, 0);
+  load.updateMatrixWorld(true);
+  const long = Math.max(...new THREE.Box3().setFromObject(load).getSize(new THREE.Vector3()).toArray());
+  if (long > LONG) load.scale.multiplyScalar(LONG / long);
   load.updateMatrixWorld(true);
   const c = new THREE.Box3().setFromObject(load).getCenter(new THREE.Vector3());
   load.position.sub(c);

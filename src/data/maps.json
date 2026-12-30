@@ -45,7 +45,9 @@
       { "type": "jammer", "x": 0, "z": -10, "count": 1 },
       { "type": "crawler", "x": 130, "z": 70, "count": 8 },
       { "type": "howitzer", "x": -130, "z": 60, "count": 2 },
-      { "type": "colossus", "x": -40, "z": 165, "count": 1 }
+      { "type": "colossus", "x": -40, "z": 165, "count": 1 },
+      { "type": "strider", "x": 195, "z": -25, "count": 1 },
+      { "type": "carrier", "x": -200, "z": -20, "count": 1, "brood": { "type": "crawler", "count": 5 } }
     ],
     "portals": [
       { "x": 0, "z": -252, "to": "waste", "at": [-20, 248, 3.1416] },
@@ -64,7 +66,8 @@
       { "type": "colossus", "x": 110, "z": 60, "count": 1 },
       { "type": "colossus", "x": -120, "z": 70, "count": 1 },
       { "type": "jammer", "x": 20, "z": 110, "count": 2 },
-      { "type": "colossus", "x": 0, "z": 190, "count": 1 }
+      { "type": "colossus", "x": 0, "z": 190, "count": 1 },
+      { "type": "strider", "x": 185, "z": -60, "count": 1 }
     ],
     "portals": [{ "x": 0, "z": -232, "to": "valley", "at": [90, 216, 3.1416] }],
     "site": { "x": 0, "z": 0, "cost": 2600 }

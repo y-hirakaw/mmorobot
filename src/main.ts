@@ -634,7 +634,7 @@ function frame(now: number) {
     const aimed = v.enemy.id === game.lock.enemy ? game.lock.part : null;
     if (!v.update(dt, time, aimed, player.pos)) continue;
     const { scale, size } = enemyDef(v.enemy);
-    if (isBig(v.enemy)) fx.ring(v.enemy.pos, 3 * scale, 4 * scale, 1.6);
+    if (isBig(v.enemy)) fx.ring(v.mech.foot ?? v.enemy.pos, 3 * scale, 4 * scale, 1.6);
     // 大きい敵は、姿が霧に隠れていても足音と揺れで分かる
     const k = scene.near(v.enemy.pos);
     if (size === 'large' && k > 0) {

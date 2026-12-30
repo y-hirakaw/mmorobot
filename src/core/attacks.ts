@@ -33,13 +33,15 @@ export interface Fight {
   hurt: (damage: number, dir: Vec3, blast?: boolean) => void;
   /** 少しあとに爆発する場所を予告する。避けられるよう、time は 0.7 秒より長くする */
   zone: (pos: Vec3, radius: number, time: number, damage: number) => void;
-  /** 同じ群れの倒れている仲間を、その場所に出す。出せたら true */
+  /** 同じ群れの倒れている仲間を、その場所に出す。高い所なら飛び降りてくる。出せたら true */
   revive: (type: EnemyType, pos: Vec3) => boolean;
+  /** 同じ群れの、出せる仲間の数 */
+  fallen: (type: EnemyType) => number;
   /** play/foes の演出を起こす */
   cue: (cue: string, pos: Vec3, to?: Vec3, size?: number) => void;
 }
 /** 攻撃が外の世界へ及ぼすこと。試すときは一部だけ渡せばよい */
-export type Reach = Pick<Fight, 'hurt' | 'zone' | 'revive'>;
+export type Reach = Pick<Fight, 'hurt' | 'zone' | 'revive' | 'fallen'>;
 
 /** 詰める強さ（-1 で下がる、1 で寄る）と、横へ回る強さ */
 export type Steer = (f: Fight) => { near: number; side: number };

@@ -23,5 +23,15 @@
   "win": 1,
   "time": 2,
   "hurt": 0
+ },
+ "strider": {
+  "win": 1,
+  "time": 44.8,
+  "hurt": 140
+ },
+ "carrier": {
+  "win": 1,
+  "time": 34.5,
+  "hurt": 0
  }
 }

@@ -47,7 +47,8 @@ export interface MapDef {
   /** この場所の敵の強さと、部品の個体差への上乗せ */
   power: { hp: number; damage: number; roll: number };
   look: { haze: string; sky: string; ground: string };
-  groups: { type: string; x: number; z: number; count: number }[];
+  /** brood は、その敵（母機）が送り出す仲間。同じ群れになる */
+  groups: { type: string; x: number; z: number; count: number; brood?: { type: string; count: number } }[];
   portals: Portal[];
   /** 帰還ポイントを建てられる場所 */
   site?: Site;

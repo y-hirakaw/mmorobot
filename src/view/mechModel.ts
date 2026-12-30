@@ -51,6 +51,14 @@ export interface Mech {
   skirt?: THREE.Group;
   /** 2本脚でない体の動かし方。足が地面についた瞬間に true を返す */
   walk?: (m: Mech, s: Motion, dt: number) => boolean;
+  /** 脚が壊れたあとの姿勢も walk が決める */
+  kneels?: boolean;
+  /** 壊れた断面を付ける所。省くと2本脚の体に合わせた場所 */
+  stumps?: Partial<Record<PartId, [number, number, number]>>;
+  /** 爆発で飛ばす、ほかの手足 */
+  limbs?: THREE.Object3D[];
+  /** 最後に地面を踏んだ所。脚の広い体で、土煙を足元から上げる */
+  foot?: THREE.Vector3;
   /** 休めと構えを行き来する腕。無ければ肩を上下に振るだけ */
   arms?: Record<'L' | 'R', Arm>;
   aim: number;

@@ -1,0 +1,43 @@
+{
+  "name": "高脚楼",
+  "weak": { "thunder": 0.35, "slash": 0.3 },
+  "scale": 2,
+  "size": "large",
+  "radius": 3.5,
+  "stilts": 3.7,
+  "parts": {
+    "core": { "label": "胴体", "hp": 11300, "offset": [0, 7.5, 0], "radius": 1.6 },
+    "head": { "label": "照準眼", "hp": 1700, "offset": [0, 7.2, 4.2], "radius": 0.85, "lost": "光線の狙いが乱れた" },
+    "armR": { "label": "腹の光砲", "hp": 2900, "offset": [0, 5.6, 0.7], "radius": 1.0, "lost": "光線が止まった" },
+    "legs": { "label": "前脚", "hp": 3600, "offset": [4.2, 4.3, 4.2], "radius": 1.3, "lost": "膝をついた。胴に刃が届く" }
+  },
+  "aimOrder": ["armR", "legs", "core"],
+  "breakCoreDamage": 0.18,
+  "repair": 0.8,
+  "respawn": 60,
+  "exp": 330,
+  "sense": { "aggroRange": 80, "giveUpRange": 160, "leash": 200 },
+  "move": { "armed": "stride", "unarmed": "stride", "range": 40, "speed": 10, "speedNoLegs": 3, "turnRate": 0.8, "turnRateNoLegs": 0.35, "wander": 50 },
+  "attacks": { "range": 0, "spread": 0, "spreadNoHead": 0, "ram": { "range": 9, "cooldown": 2.2, "damage": 110 } },
+  "special": {
+    "id": "strider", "label": "地面を薙ぐ光線 70×5、足踏み 180", "arms": "armR legs",
+    "first": 1.6, "wait": 4.2, "range": 78, "near": 22, "past": 2, "warn": 1.7, "lock": 0.6, "track": 1.6, "blind": 0.7,
+    "arc": 72, "sweep": 2.1, "damage": 70, "hits": 5, "tick": 0.06, "width": 3.4, "tall": 7.5, "burn": 5200,
+    "under": 13, "belly": 12, "raise": 1.15, "pause": 2.8, "quake": 17, "stomp": 180, "kneel": 7
+  },
+  "material": { "names": ["錆びた脚腱", "撚り直した脚腱", "黒鋼の脚腱"], "price": 260, "count": 4 },
+  "drops": {
+    "chips": ["strider", "finisher", "keen"],
+    "partRate": 0.75,
+    "parts": { "armR": "rayArm", "legs": "stiltLegs", "head": "scope" },
+    "rareRate": 1,
+    "rare": ["heelJets", "jetShoulder", "reservoir", "cooler", "hornLong", "ringEcho", "ventHeat", "conduit", "sword", "helm"]
+  },
+  "look": {
+    "shape": "strider",
+    "colors": { "main": "#87908a", "sub": "#a4552e", "frame": "#3c4344", "dark": "#191c1d", "glow": "#ff5a34" },
+    "legLength": 7.3, "legWidth": 1, "footLength": 1.6, "hipWidth": 1.35,
+    "torso": [3, 2.2, 7], "shoulderWidth": 0, "shoulderSize": 1, "armLength": 3, "armWidth": 1, "headSize": 1,
+    "armR": "none", "armL": "none", "back": "none"
+  }
+}

@@ -409,7 +409,7 @@ function turnShots(g: Game, events: GameEvent[]) {
 export function landed(g: Game, k: Extract<GameEvent, { type: 'enemyLand' }>, events: GameEvent[]) {
   const e = g.enemies[k.enemy];
   if (k.burst >= 1) burst(g, e, k.pos, k.burst, events);
-  strike(g, e, 'core', k.fall + k.burst, events);
+  if (k.fall + k.burst > 0) strike(g, e, 'core', k.fall + k.burst, events);
 }
 
 /** 溜めた分を周りの敵へ広げる */

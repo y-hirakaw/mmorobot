@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import { cable, disc, flip, join, loft, move, nozzle, pair, rod, shell, slab, along, type V } from './sculpt';
 import type { Slot } from '../core/inventory';
 import { FOE_GEAR } from './foes';
+import { stolenArm } from './stolen';
 import { ring, side, vane } from './organs';
 import type { Rig, Shape, Side } from './frame';
 
@@ -379,22 +380,5 @@ const howitzer = (k: number) =>
     loft('metal', [{ y: 0.6, w: 0.5, f: 0.25, e: 2 }, { y: 1.3, w: 0.44, f: 0.22, e: 2 }, { y: 1.34, w: 0.36, f: 0.18, e: 2 }, { y: 2.1, w: 0.34, f: 0.17, e: 2, c: 'dark' }, { y: 2.14, w: 0.5, f: 0.25, e: 3, c: 'lootMark' }, { y: 2.3, w: 0.52, f: 0.26, e: 3, c: 'dark' }, { y: 2.34, w: 0.5, f: 0.25, e: 3, c: 'metal' }, { y: 2.6, w: 0.46, f: 0.23, e: 3, c: 'dark' }, { y: 2.62, w: 0.28, f: 0.14, e: 2, c: 'dark' }], 14),
     ...pair(move(disc('frame', 0.09, 1.5, 'y'), 0.2, 0.9, -0.36)),
   ]).rotateX(Math.PI / 2).scale(k, k, k);
-
-/** 機械から奪った腕を、ひじから先に継ぐ。色は元の持ち主のまま */
-function stolenArm(r: Rig, S: Shape, q: Side, k = 1) {
-  r.drop(`fore${q}`);
-  r.geo[`hand${q}`] = [];
-  const F = S.fore;
-  const add = [
-    loft('dark', [{ y: -F, w: 0.44, f: 0.24 }, { y: 0.1, w: 0.34, f: 0.22 }]),
-    shell('loot', [{ y: -F * 0.98, w: 0.74 * k, f: 0.42 * k, b: 0.46 * k }, { y: -F * 0.6, w: 0.86 * k, f: 0.46 * k, b: 0.52 * k }, { y: -F * 0.1, w: 0.6 * k, f: 0.34 * k }], 18),
-    disc('metal', 0.3 * k, 0.66 * k),
-    move(slab('lootMark', [[-0.16, 0.3], [0.16, 0.36], [0.12, -0.3], [-0.12, -0.36]], 0.06), 0.4 * k, -F * 0.55, 0, 0, Math.PI / 2),
-    ...pair(cable('lootMark', [0.24, 0.1, -0.24], [0.34 * k, -F * 0.75, -0.44 * k], [0.12, 0, -0.18], 0.05)),
-  ];
-  r.add(`forearm${q}`, ...(q === 'R' ? add.map(flip) : add));
-  // 継ぎ目を締める帯
-  r.add(`shoulder${q}`, move(disc('lootMark', 0.27 * S.limb, 0.16, 'y', 'metal'), 0, -S.upper * 0.8, 0));
-}
 
 for (const list of FOE_GEAR) for (const [slot, shapes] of Object.entries(list) as [Slot, Record<string, (r: Rig, S: Shape) => void>][]) Object.assign(GEAR[slot], shapes);

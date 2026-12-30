@@ -14,12 +14,18 @@ const LOOK: Record<ShotKind, { size: [number, number]; color: string }> = {
   blade: { size: [0, 0], color: '#ffffff' }, shard: { size: [1.1, 1.3], color: '#7d6f5a' },
 };
 
+/** 速すぎて弾に見えない物は、銃口から伸びる光の筋として描く。from はその速さ（m/秒）、linger は当たったあと細りながら残るコマ数、over は当たった所の奥まで伸ばす長さ（m） */
+const RAY = { from: 500, width: 0.6, color: '#ffb27a', linger: 5, over: 9 };
+const isRay = (s: Shot) => s.kind === 'cannon' && Math.hypot(s.vel.x, s.vel.y, s.vel.z) > RAY.from;
+
 /** 杖の弾の色。乗り手のタイプの属性で変わる */
 const ORB: Partial<Record<Attr, string>> = { gravity: '#c78bff', thunder: '#ffe14d', fire: '#ff7a3c', ice: '#8fe4ff', bullet: '#8ff08a' };
 
 export class ShotsView {
   private readonly live = new Map<number, THREE.Mesh>();
-  private readonly pool: Record<ShotKind, THREE.Mesh[]> = { rifle: [], cannon: [], shell: [], missile: [], shard: [], blade: [], orb: [] };
+  private readonly fading: { m: THREE.Mesh; left: number }[] = [];
+  private readonly rayMat = new THREE.MeshBasicMaterial({ color: RAY.color, fog: false });
+  private readonly pool: Record<ShotKind | 'ray', THREE.Mesh[]> = { ray: [], rifle: [], cannon: [], shell: [], missile: [], shard: [], blade: [], orb: [] };
   private readonly geo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5);
   private readonly mats = Object.fromEntries(
     Object.entries(LOOK).map(([k, v]) => [k, new THREE.MeshBasicMaterial({ color: v.color, fog: false })]),
@@ -33,8 +39,9 @@ export class ShotsView {
       seen.add(s.id);
       let m = this.live.get(s.id);
       if (!m) {
-        m = this.pool[s.kind].pop() ?? new THREE.Mesh(this.geo, this.mats[s.kind]);
-        m.name = s.kind;
+        const look = isRay(s) ? 'ray' : s.kind;
+        m = this.pool[look].pop() ?? new THREE.Mesh(this.geo, look === 'ray' ? this.rayMat : this.mats[s.kind]);
+        m.name = look;
         m.layers.set(ACTOR);
         const [w, l] = LOOK[s.kind].size;
         m.scale.set(w * s.size, w * s.size, l * s.size);
@@ -48,6 +55,12 @@ export class ShotsView {
       const k = Math.max(0, 1 - (m.userData.born - s.life) / 0.14);
       m.position.set(s.pos.x, s.pos.y, s.pos.z).addScaledVector(m.userData.off, k);
       m.lookAt(m.position.x + s.vel.x, m.position.y + s.vel.y, m.position.z + s.vel.z);
+      if (m.name === 'ray') {
+        const start = (m.userData.start ??= m.position.clone()) as THREE.Vector3;
+        m.position.copy(start);
+        this.streak(m, s);
+        continue;
+      }
       if (s.kind === 'shard') this.fx.sparks.emit({ ...s.pos, size: 0.9, grow: 0.3, life: 0.16, color: '#c78bff' });
       if (enchant && (s.arm === 'armR' || s.arm === 'armL') && s.kind !== 'orb') this.fx.sparks.emit({ ...s.pos, size: 1.1 * s.size, grow: 0.2, life: 0.12, color: ORB[enchant]! });
       if (s.kind === 'orb') {
@@ -63,9 +76,35 @@ export class ShotsView {
     }
     for (const [id, m] of this.live) {
       if (seen.has(id)) continue;
+      this.live.delete(id);
+      if (m.name === 'ray') {
+        // 当たった所まで届いて見えるように伸ばし、細らせて消す
+        m.scale.z += RAY.over;
+        this.fading.push({ m, left: RAY.linger });
+        continue;
+      }
       this.scene.remove(m);
       this.pool[m.name as ShotKind].push(m);
-      this.live.delete(id);
+    }
+    for (const f of this.fading) {
+      f.m.scale.x = f.m.scale.y *= 0.72;
+      if (--f.left > 0) continue;
+      this.scene.remove(f.m);
+      f.m.userData = {};
+      this.pool.ray.push(f.m);
+    }
+    this.fading.splice(0, this.fading.length, ...this.fading.filter((f) => f.left > 0));
+  }
+
+  /** 銃口から弾までを1本の筋でつなぎ、周りに火の粉を散らす */
+  private streak(m: THREE.Mesh, s: Shot) {
+    m.lookAt(s.pos.x, s.pos.y, s.pos.z);
+    const len = Math.max(0.5, m.position.distanceTo(s.pos as THREE.Vector3));
+    m.scale.set(RAY.width * s.size, RAY.width * s.size, len);
+    for (let i = 0; i < 14; i++) {
+      const k = Math.random();
+      const at = (a: number, b: number) => a + (b - a) * k;
+      this.fx.sparks.emit({ x: at(m.position.x, s.pos.x), y: at(m.position.y, s.pos.y), z: at(m.position.z, s.pos.z), vx: (Math.random() - 0.5) * 5, vy: (Math.random() - 0.5) * 5, vz: (Math.random() - 0.5) * 5, size: 1.1, grow: 0.2, life: 0.14 + Math.random() * 0.28, color: i % 3 ? '#ff7a3c' : '#fff0d0' });
     }
   }
 }
