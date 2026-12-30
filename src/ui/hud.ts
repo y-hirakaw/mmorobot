@@ -18,6 +18,13 @@ const SHAPES: Record<PartId, string> = {
   legs: 'M22 39h16l5 24h-9l-4-15-4 15h-9z',
 };
 
+const KEYS: [string, string][] = [
+  ['移動', 'W A S D'], ['加速', 'Shift'], ['上昇', 'Space'], ['攻撃', 'クリック・J'], ['狙う所', 'Q E・矢印'], ['術', '1〜4'],
+  ['ロック', 'F'], ['視点', 'V'], ['ドローン', 'C'], ['格納庫', 'G'], ['拾う・建てる', 'R'], ['絵柄', 'B'], ['設定', 'O'], ['この一覧', 'H'],
+];
+const FINGERS: [string, string][] = [['移動', '左半分をなぞる'], ['狙う所', '右側をはじく'], ['見回す', '右側をなぞる（ロック切）']];
+const HELP_KEY = 'mmorobot.help';
+
 export class Hud {
   onView = () => {};
   onLock = () => {};
@@ -56,8 +63,7 @@ export class Hud {
       <div class="menu">
         <button data-a="lock">ロック</button><button data-a="view">視点</button><button data-a="settings">設定</button>
       </div>
-      <p class="help keys">WASD 移動　Shift ブースト　Space 上昇<br>クリックか J 攻撃　Q E・矢印 部位と敵を選ぶ<br>1〜4 術　F ロック入切　V 視点切替<br>C ドローン　G 格納庫　R 建設・帰還　B 絵柄　O 設定</p>
-      <p class="help fingers">左半分をなぞって移動<br>右側をフリックで部位と敵を選ぶ</p>
+      <div class="help" data-e="help"></div>
       <div class="status">
         <em class="lift" data-e="lift" hidden>浮揚停止</em>
         <div class="speed"><b data-e="speed">0</b> km/h</div>
@@ -80,12 +86,40 @@ export class Hud {
         f();
       });
     };
+    this.showHelp();
     this.drone = this.root.querySelector('.drone')!;
     on('drone', () => this.onDrone());
     on('view', () => this.onView());
     on('settings', () => this.onSettings());
     on('garage', () => this.onGarage());
     on('lock', () => this.onLock());
+  }
+
+  /** 操作の一覧。たたんだかどうかは次に開いたときも覚えておく */
+  private helpOpen = (() => {
+    try {
+      return localStorage.getItem(HELP_KEY) !== 'closed';
+    } catch {
+      return true;
+    }
+  })();
+  toggleHelp() {
+    this.helpOpen = !this.helpOpen;
+    try {
+      localStorage.setItem(HELP_KEY, this.helpOpen ? 'open' : 'closed');
+    } catch {
+      // 覚えられなくても、たたむことはできる
+    }
+    this.showHelp();
+  }
+  private showHelp() {
+    const list = (rows: [string, string][], kind: string) => `<dl class="${kind}">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
+    this.el.help.classList.toggle('shut', !this.helpOpen);
+    this.el.help.innerHTML = `<button aria-expanded="${this.helpOpen}">操作<span>${this.helpOpen ? 'しまう' : '開く'}</span></button>${this.helpOpen ? list(KEYS, 'keys') + list(FINGERS, 'fingers') : ''}`;
+    this.el.help.querySelector('button')!.addEventListener('click', (e) => {
+      (e.currentTarget as HTMLElement).blur();
+      this.toggleHelp();
+    });
   }
 
   /** 拾った物などを短く知らせる */

@@ -29,3 +29,7 @@ npm run build:lineup  # dist-lineup/single.html にまとめる
 公開先は https://y-hirakaw.github.io/mmorobot/ です。URLを知っていれば誰でも開けます。
 
 紹介画像（`public/ogp.png`）はゲームの画面から作っています。
+
+## 告知用の動画を撮る
+
+`npm run dev` を動かしたまま `python3 tools/clip/record.py 出力先` を実行すると、`robo-gari.mp4` ができます（Python の playwright と ffmpeg が必要）。場面は `tools/clip/scenes.js` に書きます。

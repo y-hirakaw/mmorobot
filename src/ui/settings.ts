@@ -12,6 +12,8 @@ export interface Choices {
 export class Settings {
   onChange = (_c: Partial<Choices>) => {};
   onToggle = (_open: boolean) => {};
+  onReset = () => {};
+  private sure = false;
   isOpen = false;
   private readonly root = document.createElement('section');
 
@@ -26,6 +28,8 @@ export class Settings {
       if (!b) return;
       const { k, v } = b.dataset;
       if (k === 'close') return this.toggle();
+      if (k === 'reset' && this.sure) return this.onReset();
+      this.sure = k === 'reset';
       if (k === 'style') this.onChange({ style: v as StyleId });
       if (k === 'sound') this.onChange({ sound: v === 'on' });
       if (k === 'view') this.onChange({ view: v as ViewMode });
@@ -36,6 +40,7 @@ export class Settings {
   toggle() {
     this.isOpen = !this.isOpen;
     this.root.hidden = !this.isOpen;
+    this.sure = false;
     if (this.isOpen) this.draw();
     this.onToggle(this.isOpen);
   }
@@ -54,6 +59,8 @@ export class Settings {
       <div class="opts">${row('sound', 'on', c.sound, '出す')}${row('sound', 'off', !c.sound, '消す')}</div>
       <h3>感想を送る</h3>
       <div class="opts links"><a href="${FEEDBACK.x}" target="_blank" rel="noopener">Xに書く</a><a href="${FEEDBACK.github}" target="_blank" rel="noopener">GitHubに書く</a></div>
+      <h3>データ</h3>
+      <div class="opts">${row('reset', '', this.sure, this.sure ? 'もう一度押すと、すべて消えます' : '最初からやり直す', '装備、素材、お金、術が消え、元に戻せません')}</div>
     </div>`;
   }
 }

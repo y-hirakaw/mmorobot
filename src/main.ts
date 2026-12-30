@@ -42,7 +42,15 @@ import { Painter, STYLE_IDS, STYLE_INFO, type StyleId } from './view/painter';
 import { createStage } from './view/stage';
 
 const app = document.getElementById('app')!;
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const renderer = (() => {
+  try {
+    return new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  } catch (e) {
+    // 3Dを描けない環境で、真っさらな画面のままにしない
+    app.innerHTML = '<div class="no-gl"><h1>ロボ狩り</h1><p>このブラウザでは3Dの画面を表示できませんでした。</p><p>Chrome や Safari の新しい版で開くか、ブラウザの設定で「ハードウェア アクセラレーション」を有効にしてから、もう一度開いてください。XなどのアプリのなかでURLを開いているときは、ふだんのブラウザで開き直すと動くことがあります。</p></div>';
+    throw e;
+  }
+})();
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 app.append(renderer.domElement);
@@ -237,6 +245,7 @@ garage.onReset = () => {
   }
   location.reload();
 };
+settings.onReset = () => garage.onReset();
 // 初めて遊ぶときは、機体を作るところから始める
 let maker: Outfitter | null = null;
 let title: Title | null = null;
@@ -313,11 +322,8 @@ function make() {
 }
 showCarry();
 showGuide();
-let helpTimer = 0;
-controls.onFirstInput = () => {
-  sound.start();
-  helpTimer ||= window.setTimeout(() => app.querySelectorAll('.help').forEach((h) => h.classList.add('gone')), 10000);
-};
+controls.onFirstInput = () => sound.start();
+controls.onHelp = () => hud.toggleHelp();
 
 function resize() {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -896,4 +902,4 @@ function frame(now: number) {
 renderer.setAnimationLoop(frame);
 
 // 開発中だけ、確認用にコンソールから触れるようにする
-if (import.meta.env.DEV) Object.assign(window, { game, renderer, garage, painter, booth, save });
+if (import.meta.env.DEV) Object.assign(window, { game, renderer, garage, painter, booth, save, frame, sound, controls, rig, hud, refit, loadPlace, stage });

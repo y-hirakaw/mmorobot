@@ -16,6 +16,7 @@ export class Controls {
   onAction = () => {};
   onStyle = () => {};
   onSettings = () => {};
+  onHelp = () => {};
   /** 格納庫を開いている間は操作を受け取らない */
   paused = false;
   onFirstInput = () => {};
@@ -154,6 +155,7 @@ export class Controls {
     addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.code === 'KeyO') return this.onSettings();
+      if (e.code === 'KeyH') return this.onHelp();
       if (this.paused && e.code === 'Escape') return this.onEscape();
       if (e.code === 'KeyG') return this.onGarage();
       if (this.paused) return;
