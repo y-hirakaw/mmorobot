@@ -6,5 +6,6 @@ import * as sniper from './sniper';
 import * as mortar from './mortar';
 import * as warden from './warden';
 import * as strider from './strider';
+import * as kiln from './kiln';
 
-export const FOE_SOUNDS = { ...hornet.sounds, ...hound.sounds, ...sniper.sounds, ...mortar.sounds, ...warden.sounds, ...strider.sounds };
+export const FOE_SOUNDS = { ...hornet.sounds, ...hound.sounds, ...sniper.sounds, ...mortar.sounds, ...warden.sounds, ...strider.sounds, ...kiln.sounds };

@@ -11,7 +11,7 @@
 - `npm run build:single` で `dist/single.html`（1ファイル版）を作る
 - `npm run build:site` で、公開用の `site/` を作る。手元で見るためのもので、コミットしない。公開は本人が GitHub の Actions で「site を公開」を動かしたときだけ起き、テストとビルドも GitHub の上で行う
 - `npm run check` で型検査とテスト（25秒ほど）。push の前に必ず通す。`npm run hooks` を1回動かすと、push のたびに自動で確かめる
-- `npm run shot -- enemy hornet` で見た目を1枚の画像にまとめて撮る（`shots/`。ほかに `tree`、`art`、`focus`、`page`）。見た目を直したら、撮影の道具を自作せずにこれを使う
+- `npm run shot -- enemy hornet` で見た目を1枚の画像にまとめて撮る（`shots/`。ほかに `tree`、`art`、`focus`、`page`、`loot`、`town`、`dungeon`）。見た目を直したら、撮影の道具を自作せずにこれを使う
 - `npm run screens -- tate`（先に build）で画面の崩れを見る。大きさを省くと5つ全部で6分かかるので、手元では絞り、全部は GitHub に任せる
 - `npm run balance -- hornet` でその敵だけの強さを数秒で見る。決まったら `npm run balance` で表を作り直す（1分ほど）
 - `npm run foes` で敵の登録（各 `index.ts`）、`npm run docs` で登録と敵の一覧を作り直す。生成した docs と `tests/balance.json` もコミットする
@@ -50,6 +50,7 @@
 建物は `ruins.json` の耐久を持ち、撃たれたり体当たりされたりすると崩れる（`core/world.ts` の `hitBlock`、見た目は `view/stage.ts` の Ruins）。敵は `core/path.ts` の `wayTo` で建物を迂回し、隠れられると見えなくても撃ち込む。大きな敵は踏み潰して進む。一方的に攻撃できる場所を作らないためなので、敵を足すときも近づけない相手への手立てを持たせる。
 コロニー（`town`）は決まった配置で、施設 `shops` と建物 `buildings` を `maps.json` に、施設の名前と色を `shops.json` に書く。見た目は `view/colony.ts`、入ったあとの画面は `ui/menu.ts` の ROOMS。`npm run shot -- town all` と `npm run shot -- page forge` で撮れる。
 マップは `maps.json` に書く。移動ポイントは行きと帰りを対で置く（`tests/maps.test.ts` が確かめる）。
+屋内のダンジョンは `maps.json` に `dungeon`（同じ名前の土地で1つ）と `ceiling`（天井の高さ）を書き、壁と機械を `buildings` に並べる。見た目は `view/factory.ts` で、`kind` ごとに形を作る。主は `groups` に `once` を書く。倒したことは `inv.place.felled` に残り、同じ `dungeon` の中を移る間だけ引き継ぐ。`npm run shot -- dungeon all` と `dungeon fight` で撮れる。
 持ち物は localStorage の `mmorobot.save` に入る。形を変えるときは `core/migrate.ts` の VERSION を上げて直し方を STEPS に足し、名前だけ変えるときは `renames.json` に書く。公開した版で作った保存は `tests/saves/` に残し、必ず読めることを確かめる。
 
 座標は Y が上、単位はメートル。ヨー角 0 の正面は +Z、右手側は -X。

@@ -1,0 +1,11 @@
+{
+  "items": {
+    "kilnMaul": { "name": "百槌", "slot": "armL", "weight": 11, "desc": "天井から落ちてくる槌を、柄に付けた。いちばん重い一撃で、当たった所の周りまで潰れる。振りはとても遅い", "sell": 2200, "weapon": { "kind": "blade", "damage": 620, "interval": 2.8, "speed": 0, "spread": 0, "life": 0, "homing": 0, "blast": 0, "size": 1, "melee": { "reach": 11, "lunge": 12, "arc": 95, "windup": 0.6, "recover": 0.5, "combo": [{ "move": "chop", "rate": 1, "tilt": 1.45 }], "pair": [{ "move": "chop", "rate": 1, "tilt": 1.45 }] } }, "gear": "maul" },
+    "ladle": { "name": "湯口砲", "slot": "armL", "weight": 7, "desc": "溶けた鉄を投げ付ける。弾は遅いが、広く焼く。炎の攻撃", "sell": 1900, "weapon": { "kind": "cannon", "damage": 235, "interval": 1.9, "speed": 85, "spread": 0.01, "life": 1.4, "homing": 0, "blast": 11, "size": 1.8, "attr": "fire" }, "gear": "ladle" },
+    "chainShoulder": { "name": "吊り索の肩", "slot": "shoulder", "weight": 5, "desc": "炉を吊っていた索を巻いた肩。浮揚を助けるが、脚は速くならない", "sell": 1500, "armor": { "hp": 240, "energy": 18 }, "gear": "chain" },
+    "crucible": { "name": "炉の胸甲", "slot": "chest", "weight": 7.5, "desc": "小さな炉を胸に抱く。エネルギーがよく溜まるが、重い", "sell": 2000, "armor": { "hp": 420, "energy": 30, "speed": -0.03 }, "gear": "crucible" }
+  },
+  "chips": {
+    "kiln": { "name": "百槌炉のチップ", "bonus": { "fire": 0.2, "broken": 0.35 } }
+  }
+}

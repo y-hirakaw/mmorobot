@@ -25,6 +25,8 @@ export type GameEvent =
   | { type: 'damage'; enemy: number; part: PartId; amount: number; attr: Attr; rate: number; why: string[]; crit: boolean; pos: Vec3 }
   /** 敵の弱点を初めて突いた */
   | { type: 'weakFound'; enemy: number; attr: Attr }
+  /** ダンジョンの主を倒した */
+  | { type: 'cleared'; map: MapId }
   /** 街の施設に入った */
   | { type: 'enterShop'; shop: ShopId }
   | { type: 'blast'; pos: Vec3; radius: number }

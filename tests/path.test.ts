@@ -85,7 +85,7 @@ describe('壊れる建物', () => {
   });
   it('街の建物と、耐久の無い建物は壊れない', () => {
     expect(createWorld('town').blocks.every((b) => b.hp === undefined)).toBe(true);
-    expect(createWorld('waste').blocks.every((b) => b.hp! > 200)).toBe(true);
+    expect(createWorld('waste').blocks.every((b) => b.kind || b.hp! > 200)).toBe(true);
   });
   it('撃たれている間は、持ち場を離れても追ってくる', () => {
     const g = field('watcher', 60, []);

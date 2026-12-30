@@ -31,8 +31,9 @@ describe('マップのつながり', () => {
         expect(gap).toBeGreaterThan(PORTAL_RADIUS + 4);
         expect(Math.hypot(x, z)).toBeLessThan(mapDef(p.to).radius);
         expect(floorAt(createWorld(p.to), vec(x, 50, z))).toBe(0);
-        // 着いた直後に襲われない
-        for (const e of mapDef(p.to).groups) expect(Math.hypot(e.x - x, e.z - z), `${p.to} ${e.type}`).toBeGreaterThan(70);
+        // 着いた直後に襲われない。狭い屋内では、構える間だけ取る
+        const far = mapDef(p.to).ceiling ? 22 : 70;
+        for (const e of mapDef(p.to).groups) expect(Math.hypot(e.x - x, e.z - z), `${p.to} ${e.type}`).toBeGreaterThan(far);
       }
     }
   });
@@ -76,7 +77,7 @@ describe('移動', () => {
     const g = startAt('town', 0, 20);
     g.player.pos.y = 90;
     run(g, 0.1);
-    expect(g.player.pos.y).toBeLessThan(roofAt(20));
+    expect(g.player.pos.y).toBeLessThan(roofAt(g.world, 20));
   });
   it('街では撃てない', () => {
     expect(run(createGame(), 1, { fire: true }).some((e) => e.type === 'fire')).toBe(false);

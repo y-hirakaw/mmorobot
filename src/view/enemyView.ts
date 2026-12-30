@@ -220,7 +220,11 @@ export class EnemyView {
   update(dt: number, time: number, aimed: PartId | null, playerPos: Vec3): boolean {
     const e = this.enemy;
     const m = this.mech;
-    if (e.mode === 'dead') return false;
+    if (e.mode === 'dead') {
+      // 倒したあとに部屋へ入り直したときも、立ったままの姿を残さない
+      m.root.visible = false;
+      return false;
+    }
     if (e.arrive > 0 && Math.hypot(playerPos.x - e.pos.x, playerPos.z - e.pos.z) < FAR) {
       // 足元から噴射して降りてくる
       const k = Math.min(1, e.arrive * 1.6);

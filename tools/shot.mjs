@@ -3,12 +3,14 @@
  *   npm run shot -- enemy hornet     敵を4方向から。続けて戦っている所を4枚
  *   npm run shot -- tree tuner       そのタイプのスキルツリーを、PCとスマホの大きさで
  *   npm run shot -- art bulwark      そのタイプのスキルを1つずつ使った瞬間
+ *   npm run shot -- loot kiln        その敵が落とす新しい装備を1つずつ着て、前と後ろから
  *   npm run shot -- focus tuner      そのタイプの器官と触媒を、後ろから
  *   npm run shot -- page gear        メニューの画面（bag gear arts）と、街の施設の中（forge trade depot hangar）
  *   npm run shot -- town all         コロニーを、門、通り、施設の前などから
+ *   npm run shot -- dungeon all      屋内のダンジョンを、入口から奥まで。fight は主の攻撃を順に
  * dev サーバーは自分で立てて、終わると止める
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
 import { createServer } from 'vite';
 import { openBrowser } from './browser.mjs';
@@ -21,9 +23,10 @@ const KEYS = { bag: 'i', gear: 'g', arts: 'k' };
 const SHOPS = Object.keys(read('shops.json'));
 /** 立つ所 [x, z, 向き, 見上げる角度, 高さ] */
 const SPOTS = { gate: [0, 40, 3.14, 0.12, 0], plaza: [0, 14, 3.14, 0.3, 0], trade: [10, 28, 1.57, 0.12, 0], forge: [-10, 28, -1.57, 0.12, 0], depot: [14, -7, 1.57, 0.16, 0], hangar: [-13, -7, -1.57, 0.16, 0], back: [0, -20, 0, 0.2, 0], sky: [0, 50, 3.14, -0.35, 42] };
-const names = { enemy: Object.values(read('maps.json')).flatMap((m) => m.groups.map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], town: ['all', ...Object.keys(SPOTS)] }[mode];
+const ROOMS = { hatch: ['waste', 216, -10, 1.57, 0.05, 0], hall: ['works', 0, -48, 0, 0.1, 0], press: ['works', -13, -22, 0, 0.1, 0], deep: ['works', 17, 10, 0, 0.1, 0], gate: ['works', -8, 34, 0.3, 0.1, 0], top: ['works', 0, -5, 0, -0.5, 14], core: ['foundry', 0, -30, 0, 0.18, 0], side: ['foundry', 30, 4, -1.57, 0.15, 0] };
+const names = { enemy: Object.values(read('maps.json')).flatMap((m) => m.groups.map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)), town: ['all', ...Object.keys(SPOTS)], dungeon: ['all', 'fight', ...Object.keys(ROOMS)] }[mode];
 if (!names?.includes(name)) {
-  console.error(names ? `${mode} に使える名前：${[...new Set(names)].join(' ')}` : '使い方：npm run shot -- enemy|tree|art|focus|page|town 名前');
+  console.error(names ? `${mode} に使える名前：${[...new Set(names)].join(' ')}` : '使い方：npm run shot -- enemy|tree|art|focus|page|town|dungeon|loot 名前');
   process.exit(1);
 }
 
@@ -49,6 +52,16 @@ const snap = async (page, clip) => void shots.push(PNG.sync.read(await page.scre
 const stageUp = (page, type, map, gap) => page.evaluate(async ([type, map, gap]) => {
   game.leaving = { map, at: [0, 4, 0] };
   await new Promise((r) => setTimeout(r, 1500));
+  // 屋内の主は、その部屋の決まった場所で撮る
+  if (game.world.ceiling) {
+    const e = game.enemies.find((k) => k.type === type);
+    for (const k of game.enemies) if (k !== e) Object.assign(k, { mode: 'dead', respawn: 9999 });
+    Object.assign(player, { yaw: 0, hp: 1e7, maxHp: 1e7, energy: 999, maxEnergy: 999 });
+    Object.assign(player.pos, { x: 0, z: -22 });
+    game.lock.enemy = e.id;
+    globalThis.foe = e;
+    return;
+  }
   let best = { room: -1, x: 0, z: 0 };
   const R = game.world.radius * 0.8;
   for (let x = -R; x <= R; x += 12) for (let z = -R; z <= R; z += 12) {
@@ -136,7 +149,22 @@ if (mode === 'enemy') {
       }
       booth.angle = 2.5;
     }, [name, it]);
-    await page.evaluate(() => garage.open('body', true));
+    await page.evaluate(() => garage.visit('hangar'));
+    await page.waitForTimeout(600);
+    await snap(page, { x: 104, y: 60, width: 300, height: 420 });
+    await page.evaluate(() => garage.close());
+  }
+} else if (mode === 'loot') {
+  const page = await open(900, 560);
+  for (const [it, { slot }] of Object.entries(read(`loot/${name}.json`).items)) for (const angle of [0.5, 2.5]) {
+    await page.evaluate(([it, slot, angle]) => {
+      const { inv } = game;
+      let p = inv.parts.find((k) => k.item === it);
+      if (!p) inv.parts.push((p = { uid: inv.nextUid++, item: it, roll: 0, level: 0, sockets: 0, chips: [] }));
+      inv.equip[slot] = p.uid;
+      booth.angle = angle;
+      garage.visit('hangar');
+    }, [it, slot, angle]);
     await page.waitForTimeout(600);
     await snap(page, { x: 104, y: 60, width: 300, height: 420 });
     await page.evaluate(() => garage.close());
@@ -147,6 +175,56 @@ if (mode === 'enemy') {
     await page.evaluate(([x, z, yaw, pitch, y]) => {
       Object.assign(player.pos, { x, z, y });
       Object.assign(player, { yaw, pitch, energy: 999, maxEnergy: 999 });
+      player.vel.x = player.vel.y = player.vel.z = 0;
+    }, [x, z, yaw, pitch, y]);
+    await page.waitForTimeout(y ? 120 : 900);
+    await snap(page);
+  }
+} else if (mode === 'dungeon' && name === 'fight') {
+  const page = await open(960, 600);
+  await stageUp(page, 'kiln', 'foundry', 0);
+  // 1コマずつ進めて、狙った瞬間を撮る。最後に索を切り、倒す
+  const wait = (test) => page.waitForFunction(test, null, { timeout: 20000, polling: 30 }).catch(() => console.error('撮れなかった', String(test)));
+  await page.evaluate(() => { Object.assign(foe, { mode: 'fight', stun: 0, yaw: Math.PI }); foe.mem.pour = 30; });
+  await wait(() => game.zones.some((z) => z.radius === 7 && z.left < 0.25));
+  await snap(page);
+  await page.waitForTimeout(350);
+  await snap(page);
+  await page.evaluate(() => Object.assign(foe.mem, { pour: 0, hammer: 30 }));
+  await wait(() => game.zones.some((z) => z.radius === 5 && z.left < 0.7));
+  await snap(page);
+  await page.evaluate(() => { foe.parts.core *= 0.35; Object.assign(foe.mem, { burst: 0.01, hammer: 30, pour: 30 }); });
+  await page.waitForTimeout(1300);
+  await snap(page);
+  await wait(() => !game.zones.some((z) => z.radius > 10));
+  await snap(page);
+  await page.evaluate(() => { foe.parts.legs = 1; game.lock.part = 'legs'; });
+  await page.mouse.down();
+  await wait(() => foe.parts.legs <= 0);
+  await page.mouse.up();
+  await page.waitForTimeout(1300);
+  await snap(page);
+  await page.evaluate(() => { foe.parts.core = 1; game.lock.part = 'core'; });
+  await page.mouse.down();
+  await wait(() => foe.mode === 'dead');
+  await page.mouse.up();
+  await snap(page);
+  await page.waitForFunction(() => document.body.textContent.includes('制圧'), null, { timeout: 45000 }).catch(() => console.error('制圧の知らせが出ない'));
+  await page.waitForTimeout(200);
+  await snap(page);
+} else if (mode === 'dungeon') {
+  const page = await open(960, 600);
+  let here = '';
+  for (const [map, x, z, yaw, pitch, y] of name === 'all' ? Object.values(ROOMS) : [ROOMS[name]]) {
+    if (map !== here) {
+      await page.evaluate((map) => void (game.leaving = { map, at: [0, -30, 0] }), map);
+      await page.waitForTimeout(1800);
+      here = map;
+    }
+    await page.evaluate(([x, z, yaw, pitch, y]) => {
+      for (const k of game.enemies) k.stun = 9;
+      Object.assign(player.pos, { x, z, y });
+      Object.assign(player, { yaw, pitch, hp: 1e7, maxHp: 1e7, energy: 999, maxEnergy: 999 });
       player.vel.x = player.vel.y = player.vel.z = 0;
     }, [x, z, yaw, pitch, y]);
     await page.waitForTimeout(y ? 120 : 900);

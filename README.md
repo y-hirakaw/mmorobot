@@ -55,6 +55,7 @@ Google アナリティクス（GA4）を使います。測定ID（`G-` で始ま
 | `first_kill` / `first_cut` | 初めて倒した／斬って倒した（開くたびに1回） |
 | `visit_…` | その場所へ移った（開くたびに1回） |
 | `play_1min` `play_3min` `play_10min` `play_30min` | 遊んだ時間が、その分に着いた。装備と絵柄も付ける |
+| `dungeon_clear` | ダンジョンの主を倒した |
 | `down` | 大破した |
 | `feedback_x` / `feedback_github` | 感想のリンクを押した |
 | `pilot_new` / `pilot_swap` | 2人目からの乗り手を作った／乗り手を替えた。タイプも付ける |

@@ -60,6 +60,8 @@ export interface EnemyDef {
   special?: { id: string; arm?: PartId; charge?: number; /** その攻撃を担う部位（空白区切り）。どれかが残っている間は、まだ戦える物とみなす */ arms?: string } & Record<string, number | string>;
   /** 胴が高い所にある敵。脚が立っている間、地面からの近接は脚にしか届かない。脚を壊すと、胴がこの長さだけ下がる */
   stilts?: number;
+  /** 天井から吊られている敵。吊り索（legs）が切れると、胴がこの長さだけ落ちる */
+  hang?: number;
   /** 正面を守る盾。part が残っている間、正面 arc 度から来た攻撃は part が代わりに受け、rate 倍に減る */
   shield?: { part: PartId; arc: number; rate: number };
   /** ドローンの映像を妨害する範囲。edge は外縁で弱まる幅 */
@@ -95,6 +97,8 @@ export interface Enemy {
   goalWait: number;
   /** 送り出してくれる母機の番号。母機が送り出すまで、倒れたまま出直さない */
   nest?: number;
+  /** 倒したら、ダンジョンを出るまで出直さない */
+  once?: boolean;
   id: number;
   type: EnemyType;
   home: Vec3;
@@ -207,8 +211,8 @@ export function createEnemy(id: number, type: EnemyType, x: number, z: number, g
 }
 
 export const place = (e: Enemy, a: number[]): Vec3 => {
-  const { scale: k, stilts = 0 } = enemyDef(e);
-  return toWorld(e.pos, e.yaw, vec(a[0] * k, (a[1] - (alive(e, 'legs') ? 0 : stilts)) * k, a[2] * k));
+  const { scale: k, stilts = 0, hang = 0 } = enemyDef(e);
+  return toWorld(e.pos, e.yaw, vec(a[0] * k, (a[1] - (alive(e, 'legs') ? 0 : stilts + hang)) * k, a[2] * k));
 };
 const partDef = (e: Enemy, part: PartId): PartDef => enemyDef(e).parts[part] ?? enemyDef(e).parts.core;
 export const partPos = (e: Enemy, part: PartId): Vec3 => place(e, partDef(e, part).offset);
@@ -285,7 +289,7 @@ export function stepEnemy(
   if (e.arrive > 0) {
     e.arrive = Math.max(0, e.arrive - dt);
     // 地面に近づくほど噴射で速さを殺す
-    e.pos.y = floorAt(world, vec(e.pos.x, 0, e.pos.z)) + melee.arrive.height * (e.arrive / melee.arrive.time) ** 2;
+    e.pos.y = floorAt(world, vec(e.pos.x, 0, e.pos.z)) + Math.min(melee.arrive.height, world.ceiling ?? Infinity) * (e.arrive / melee.arrive.time) ** 2;
     if (e.arrive === 0) events.push({ type: 'enemyArrive', enemy: e.id });
     return { ram: false };
   }
@@ -303,7 +307,8 @@ export function stepEnemy(
   }
 
   const d = distXZ(e.pos, t.pos);
-  if (e.mode === 'idle' && t.active && d < def.sense.aggroRange) alert(e, events);
+  // 屋内では、壁の向こうの相手には気づかない
+  if (e.mode === 'idle' && t.active && d < def.sense.aggroRange && !(world.ceiling && blocked(world, place(e, [0, 3, 0]), vec(t.pos.x, t.pos.y + t.height, t.pos.z)))) alert(e, events);
   e.provoked = Math.max(0, e.provoked - dt);
   // 撃たれている間は、持ち場を離れても追ってくる。離れた所から一方的に削れないようにする
   if (e.mode === 'fight' && (!t.active || (e.provoked === 0 && (d > def.sense.giveUpRange || distXZ(e.pos, e.home) > def.sense.leash)))) {

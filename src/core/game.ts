@@ -3,7 +3,7 @@ import drops from '../data/drops.json';
 import playerCfg from '../data/player.json';
 import weightCfg from '../data/weight.json';
 import weapons from '../data/weapons.json';
-import { alert, alive, createEnemy, enemyDef, PART_IDS, partPos, partRadius, separate, stepEnemy, weakOf, type Enemy, type EnemyType, type PartId } from './enemy';
+import { alert, alive, createEnemy, damagePart, enemyDef, PART_IDS, partPos, partRadius, separate, stepEnemy, weakOf, type Enemy, type EnemyType, type PartId } from './enemy';
 import { gainExp } from './arts';
 import { knowWeak, absorb, afterMove, beforeMove, cast, burst, createCasting, enchantHit, landed, type Casting } from './cast';
 import { deal, shotAttr } from './damage';
@@ -20,7 +20,7 @@ import { createPlayer, spend, stepPlayer, type Player } from './player';
 import { leadPoint, sweepSphere, velocityTo, type Shot } from './shots';
 import { createLock, defaultPart, enemyInDirection, partInDirection, updateLock, type Lock } from './targeting';
 import { SUPPLY_IDS, useSupply, type SupplyId } from './supplies';
-import { blocked, createWorld, doorOf, roofAt, SHOP_IDS, type ShopId, floorAt, mapDef, PORTAL_RADIUS, SITE_RADIUS, type MapId, type World, hitBlock, wallBetween } from './world';
+import { blocked, createWorld, doorOf, roofAt, SHOP_IDS, type ShopId, floorAt, mapDef, PORTAL_HOLD, PORTAL_RADIUS, SITE_RADIUS, type MapId, type World, hitBlock, wallBetween } from './world';
 
 /** 少しあとに爆発する場所 */
 export interface Zone { id: number; pos: Vec3; radius: number; left: number; time: number; damage: number }
@@ -43,6 +43,8 @@ export interface Game {
   leaving: Inventory['place'] | null;
   /** 移動ポイントから一度離れるまで、続けて移動しないようにする */
   portalReady: boolean;
+  /** 移動ポイントの中に立ち続けた秒数 */
+  gateStay: number;
   drone: { left: number; stock: number };
   casting: Casting;
   /** 消耗品を続けて使えるまでの残り秒数 */
@@ -61,6 +63,7 @@ export function createGame(seed = 1, inv = createInventory()): Game {
     map: inv.place.map,
     leaving: null,
     portalReady: false,
+    gateStay: 0,
     drone: { left: 0, stock: drone.stock },
     world: { radius: 0, blocks: [] },
     player: createPlayer(stats.maxHp, stats.speed, stats.energy),
@@ -82,10 +85,14 @@ export function createGame(seed = 1, inv = createInventory()): Game {
 /** 場所を切り替える。敵と落ちている物はその場所のものに入れ替わる */
 function enter(g: Game, place: Inventory['place']) {
   const [x, z, yaw] = place.at;
-  g.inv.place = place;
+  // 主を倒したことは、同じダンジョンの中を行き来する間だけ覚えておく
+  const { dungeon } = mapDef(place.map);
+  const felled = place.felled ?? (!!dungeon && dungeon === mapDef(g.map).dungeon && !!g.inv.place.felled);
+  g.inv.place = felled ? { ...place, felled } : place;
   g.map = place.map;
   g.world = createWorld(place.map);
   g.enemies = guideFoes(g.inv, place.map, placeEnemies(place.map));
+  if (felled) for (const e of g.enemies) if (e.once || g.enemies.some((k) => k.once && k.id === e.nest)) Object.assign(e, { mode: 'dead', respawn: Infinity });
   g.shots = [];
   g.zones = [];
   g.swing = createSwings();
@@ -93,6 +100,7 @@ function enter(g: Game, place: Inventory['place']) {
   g.loot = [];
   g.lock = { ...createLock(g.stats.lock), enabled: g.lock.enabled };
   g.portalReady = false;
+  g.gateStay = 0;
   if (g.world.safe) g.drone = { left: 0, stock: drone.stock };
   const p = g.player;
   p.pos = vec(x, 0, z);
@@ -128,7 +136,8 @@ export function actions(g: Game): Action[] {
   }
   const { site } = g.world;
   const { cargo } = g.inv;
-  const out: Action[] = [];
+  // 主を倒した部屋からは、そのまま帰れる
+  const out: Action[] = g.enemies.some((e) => e.once && e.mode === 'dead') ? [{ do: 'home' }] : [];
   if (site && Math.hypot(g.player.pos.x - site.x, g.player.pos.z - site.z) <= SITE_RADIUS) {
     out.push(g.inv.sites.includes(g.map) ? { do: 'home' } : { do: 'build', cost: site.cost, ok: g.inv.money >= site.cost });
   }
@@ -172,14 +181,18 @@ export function act(g: Game, a: Action): GameEvent[] {
   return [];
 }
 
-/** 街で待っている機体と、町を覆う幕を、すり抜けない */
-function keepOff(g: Game) {
+/** 天井や、町を覆う幕を突き抜けない */
+function underRoof(g: Game) {
   const { pos, vel } = g.player;
-  const top = roofAt(Math.hypot(pos.x, pos.z)) - playerCfg.bodyHeight * 2.2;
-  if (pos.y > top) {
-    pos.y = top;
-    vel.y = Math.min(0, vel.y);
-  }
+  const top = roofAt(g.world, Math.hypot(pos.x, pos.z)) - playerCfg.bodyHeight * 2.2;
+  if (pos.y <= top) return;
+  pos.y = top;
+  vel.y = Math.min(0, vel.y);
+}
+
+/** 街で待っている機体を、すり抜けない */
+function keepOff(g: Game) {
+  const { pos } = g.player;
   const r = mapDef('town').berth!.size + playerCfg.radius;
   for (const b of berths(g.inv)) {
     const d = Math.hypot(pos.x - b.x, pos.z - b.z);
@@ -251,7 +264,8 @@ function placeEnemies(map: MapId): Enemy[] {
       list.push(e);
       return e;
     });
-    const [mother] = ring(g.type, g.count, 5);
+    const [mother] = ring(g.type, g.count, g.count > 1 ? 5 : 0);
+    if (g.once) mother.once = true;
     // 母機が連れて歩く仲間は、母機の外側に並べる
     if (g.brood) for (const e of ring(g.brood.type, g.brood.count, 14)) e.nest = mother.id;
   });
@@ -297,6 +311,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   if (supply && !useSupply(g, supply, events)) events.push({ type: 'castFail' });
   beforeMove(g, dt);
   stepPlayer(p, input, dt, g.world, events, aim);
+  underRoof(g);
   if (g.world.safe) keepOff(g);
   afterMove(g, dt, events);
   if (down) {
@@ -400,6 +415,13 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
       scatter(g, e.pos, dropFromPart(g.enemies[e.enemy], e.part, g.inv, g.rng, mapDef(g.map).power.roll), events);
     } else if (e.type === 'enemyDown') {
       const enemy = g.enemies[e.enemy];
+      if (enemy.once) {
+        enemy.respawn = Infinity;
+        g.inv.place.felled = true;
+        // 主が止まると、送り出された仲間も止まる
+        for (const k of g.enemies) if (k.nest === enemy.id && k.mode !== 'dead') damagePart(k, 'core', Infinity, vec(0, 1, 0), events);
+        events.push({ type: 'cleared', map: g.map });
+      }
       if (gainExp(g.inv.arts, enemyDef(enemy).exp * enemy.power.hp)) {
         // 魔導力が上がるので、その場で効くように計算し直す
         g.stats = deriveStats(g.inv);
@@ -420,8 +442,11 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
 
   // 移動ポイントに入ると、つながった場所へ移る
   const gate = g.world.portals?.find((k) => Math.hypot(p.pos.x - k.x, p.pos.z - k.z) < PORTAL_RADIUS);
+  g.gateStay = gate ? g.gateStay + dt : 0;
+  // 主と戦う間は、避けた拍子に部屋を出てしまわないよう、しばらく立ち止まったときだけ移る
+  const hold = g.enemies.some((e) => e.once && e.mode === 'fight') ? PORTAL_HOLD : 0;
   if (!gate) g.portalReady = true;
-  else if (g.portalReady && p.down <= 0) g.leaving = { map: gate.to, at: gate.at };
+  else if (g.portalReady && p.down <= 0 && g.gateStay >= hold) g.leaving = { map: gate.to, at: gate.at };
   if (g.leaving) {
     enter(g, g.leaving);
     g.leaving = null;

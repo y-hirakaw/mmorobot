@@ -55,8 +55,13 @@ export interface MapDef {
   power: { hp: number; damage: number; roll: number };
   look: { haze: string; sky: string; ground: string };
   /** brood は、その敵（母機）が送り出す仲間。同じ群れになる */
-  groups: { type: string; x: number; z: number; count: number; brood?: { type: string; count: number } }[];
+  /** once は、倒したら、同じダンジョンにいる間は出直さない主 */
+  groups: { type: string; x: number; z: number; count: number; once?: boolean; brood?: { type: string; count: number } }[];
   portals: Portal[];
+  /** 同じ名前のマップどうしで1つのダンジョン。主を倒したことを、出るまで覚えている */
+  dungeon?: string;
+  /** 屋内の天井の高さ */
+  ceiling?: number;
   /** 帰還ポイントを建てられる場所 */
   site?: Site;
   /** 街へ運ばれたときの立ち位置 */
@@ -74,6 +79,8 @@ export interface MapDef {
 
 export const mapDef = (id: MapId): MapDef => (maps as unknown as Record<MapId, MapDef>)[id];
 export const PORTAL_RADIUS = 6;
+/** ダンジョンの主と戦う間、移動ポイントに立ち止まらないと出られない秒数 */
+export const PORTAL_HOLD = 1.2;
 export const SITE_RADIUS = 11;
 
 export interface World {
@@ -82,6 +89,7 @@ export interface World {
   safe?: boolean;
   portals?: Portal[];
   site?: Site;
+  ceiling?: number;
 }
 
 export function createWorld(id: MapId): World {
@@ -116,10 +124,14 @@ export function createWorld(id: MapId): World {
     }
   }
   for (const id of SHOP_IDS) if (cfg.shops) blocks.push({ ...cfg.shops[id], kind: id });
-  for (const b of cfg.buildings ?? []) blocks.push({ ...b });
+  // 決まった場所の建物が、散らばった建物に埋もれないようにする
+  for (const b of cfg.buildings ?? []) {
+    for (let i = blocks.length - 1; i >= 0; i--) if (!blocks[i].kind && Math.abs(blocks[i].x - b.x) < blocks[i].hx + b.hx + 6 && Math.abs(blocks[i].z - b.z) < blocks[i].hz + b.hz + 6) blocks.splice(i, 1);
+    blocks.push({ ...b });
+  }
   // 街の建物は壊れない
-  blocks.forEach((b, id) => Object.assign(b, { id }, cfg.safe ? {} : { hp: ruins.hp.base + ruins.hp.perSize * Math.sqrt(4 * b.hx * b.hz * b.h) }));
-  return { radius: cfg.radius, blocks, safe: cfg.safe, portals: cfg.portals, site: cfg.site };
+  blocks.forEach((b, id) => Object.assign(b, { id }, cfg.safe || b.kind ? {} : { hp: ruins.hp.base + ruins.hp.perSize * Math.sqrt(4 * b.hx * b.hz * b.h) }));
+  return { radius: cfg.radius, blocks, safe: cfg.safe, portals: cfg.portals, site: cfg.site, ceiling: cfg.ceiling };
 }
 
 /** 施設の扉の前 */
@@ -128,8 +140,9 @@ export function doorOf(id: ShopId): { x: number; z: number } {
   return { x: s.x - Math.sign(s.x) * (s.hx + playerCfg.radius), z: s.z };
 }
 
-/** 中心から r 離れた所の、幕の高さ */
-export function roofAt(r: number): number {
+/** 中心から r 離れた所の天井。街は町を覆う幕、屋内は平ら、外は無限 */
+export function roofAt(world: World, r: number): number {
+  if (!world.safe) return world.ceiling ?? Infinity;
   const { roof, radius } = mapDef('town');
   return roof!.base + roof!.rise * Math.sqrt(Math.max(0, 1 - (r / (radius + 7)) ** 2));
 }

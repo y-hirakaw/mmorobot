@@ -3,10 +3,17 @@ import { makeRng } from '../core/math';
 import { mapDef, type Block, type MapId, type World } from '../core/world';
 import { buildColony, type Colony } from './colony';
 import { dispose } from './debris';
+import { buildFactory, hatch, type Factory } from './factory';
 import { GLOW, MAIN_ONLY, PARTICLE_DEPTH_HEAD, PARTICLE_DEPTH_TEST, particleDepth } from './layers';
 import { box, solid, toon } from './shapes';
 
 const HAZE = '#b7a878';
+/** 場所ごとの光。幕を通った光は砂埃の色が抜けて白く、屋内は灯りだけなので少し暗い */
+const LIGHT = {
+  open: { sun: '#ffe9bd', power: 2.6, sky: '#cfd3b0', floor: '#6b5140', fill: 1.5 },
+  veil: { sun: '#fff8ea', power: 2.6, sky: '#d6e6e0', floor: '#7d8a80', fill: 1.5 },
+  lamp: { sun: '#ffeccb', power: 2, sky: '#c9ccc8', floor: '#8a5a38', fill: 1.5 },
+};
 
 /** 建物、遠くの塔、小石。場所を移るたびに作り直す */
 function buildPlace(world: World, seed: number, ruins: Map<number, Range>): THREE.Group {
@@ -16,7 +23,15 @@ function buildPlace(world: World, seed: number, ruins: Map<number, Range>): THRE
   const walls = ['#6f6a58', '#7d745c', '#5f6257', '#86795b'];
   const geos: THREE.BufferGeometry[] = [];
   let count = 0;
+  const lit: THREE.BufferGeometry[] = [];
   for (const b of world.blocks) {
+    if (b.kind) {
+      const h = hatch(b);
+      lit.push(...h.lit);
+      geos.push(...h.hard);
+      count += h.hard.reduce((v, g) => v + g.getAttribute('position').count, 0);
+      continue;
+    }
     const from = geos.length;
     const c = walls[Math.floor(rng() * walls.length)];
     geos.push(box(c, b.hx * 2, b.h, b.hz * 2, b.x, b.h / 2, b.z));
@@ -38,6 +53,7 @@ function buildPlace(world: World, seed: number, ruins: Map<number, Range>): THRE
   const walled = solid(geos, cutaway(toon()));
   walled.name = 'walls';
   place.add(walled);
+  if (lit.length) place.add(solid(lit, new THREE.MeshBasicMaterial({ vertexColors: true })));
 
   // 小石と鉄くず
   const stones = 900;
@@ -319,7 +335,7 @@ export function createStage(): Stage {
 
   const offset = new THREE.Vector3(0.55, 0.8, 0.62).normalize().multiplyScalar(90);
   let place: THREE.Group | null = null;
-  let colony: Colony | null = null;
+  let colony: Colony | Factory | null = null;
   const ruins = new Ruins();
   let last = 0;
   return {
@@ -331,7 +347,8 @@ export function createStage(): Stage {
       }
       const { look, seed } = mapDef(id);
       ruins.reset();
-      colony = world.safe ? buildColony(world, seed + 1, cutaway) : null;
+      colony = world.safe ? buildColony(world, seed + 1, cutaway) : world.ceiling ? buildFactory(world, seed + 1, cutaway) : null;
+      floor.visible = !world.ceiling;
       place = colony?.group ?? buildPlace(world, seed + 1, ruins.ranges);
       dustPoints.visible = !colony;
       const { geometry } = place.getObjectByName('walls') as THREE.Mesh;
@@ -343,10 +360,12 @@ export function createStage(): Stage {
       skyMat.uniforms.low.value.set(look.haze);
       skyMat.uniforms.high.value.set(look.sky);
       floorMat.color.set(look.ground);
-      // 幕を通った光は、砂埃の色が抜けて白い
-      sun.color.set(colony ? '#fff8ea' : '#ffe9bd');
-      ambient.color.set(colony ? '#d6e6e0' : '#cfd3b0');
-      ambient.groundColor.set(colony ? '#7d8a80' : '#6b5140');
+      const l = LIGHT[world.safe ? 'veil' : world.ceiling ? 'lamp' : 'open'];
+      sun.color.set(l.sun);
+      sun.intensity = l.power;
+      ambient.color.set(l.sky);
+      ambient.groundColor.set(l.floor);
+      ambient.intensity = l.fill;
     },
     scar: (b) => ruins.scar(b),
     fall: (b) => ruins.fall(b),

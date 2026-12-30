@@ -8,6 +8,7 @@ import { emptyInput, type Input } from '../../src/core/input';
 import { createInventory, dressUp, itemDef, startBody, startPicks, type ItemId, type Picks } from '../../src/core/inventory';
 import { matPrice, type MatId } from '../../src/core/materials';
 import { distXZ, wrapAngle } from '../../src/core/math';
+import maps from '../../src/data/maps.json';
 import { mapDef, type MapId } from '../../src/core/world';
 
 /**
@@ -153,6 +154,9 @@ const prng = (seed: number) => {
 };
 
 export interface Duel { won: boolean; time: number; hurt: number }
+/** ダンジョンの主がいる部屋。主だけは平らな場所ではなく、その部屋で、連れも一緒に戦う */
+const lairOf = (type: EnemyType) => (Object.keys(maps) as MapId[]).find((m) => mapDef(m).groups.some((g) => g.once && g.type === type));
+
 /** 平らな場所で、同じ型の敵 n 体と戦う */
 export function duel(build: Build, type: EnemyType, map: MapId, n: number, seed: number, arts: boolean, limit = 120): Duel {
   const g = start(build, seed);
@@ -164,13 +168,20 @@ export function duel(build: Build, type: EnemyType, map: MapId, n: number, seed:
   });
   Object.assign(g.player.pos, { x: 0, y: 0, z: 0 });
   g.player.yaw = 0;
+  const lair = lairOf(type);
+  if (lair) {
+    g.leaving = { map: lair, at: [0, -26, 0] };
+    stepGame(g, emptyInput(), DT);
+    // 避けた拍子に外へ出てしまわないようにする
+    g.world.portals = [];
+  }
   const bot = new Bot(g, prng(seed + 99), arts);
   let hurt = 0;
   for (let t = 0; t < limit; t += DT) {
     const live = g.enemies.filter((e) => e.mode !== 'dead');
-    if (!live.length) return { won: true, time: t, hurt };
+    if (!live.some((e) => e.type === type)) return { won: true, time: t, hurt };
     for (const e of g.enemies) if (e.mode === 'dead') e.respawn = 999;
-    const near = live.sort((a, b) => distXZ(a.pos, g.player.pos) - distXZ(b.pos, g.player.pos))[0];
+    const near = live.filter((e) => e.type === type).sort((a, b) => distXZ(a.pos, g.player.pos) - distXZ(b.pos, g.player.pos))[0];
     for (const e of stepGame(g, bot.fight(near), DT)) if (e.type === 'playerHit') hurt += e.damage;
     if (g.player.down > 0) return { won: false, time: t, hurt };
   }

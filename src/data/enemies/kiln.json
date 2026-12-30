@@ -1,0 +1,52 @@
+{
+  "name": "百槌炉",
+  "weak": { "ice": 0.4, "thunder": 0.3 },
+  "scale": 2,
+  "size": "large",
+  "radius": 2.8,
+  "hang": 2.1,
+  "parts": {
+    "core": { "label": "炉", "hp": 16500, "offset": [0, 4.9, 0], "radius": 2.2 },
+    "head": { "label": "見張りの目", "hp": 1900, "offset": [0, 3.1, 2.55], "radius": 0.8, "lost": "槌の狙いが散らばった" },
+    "armR": { "label": "槌の巻き上げ機", "hp": 3400, "offset": [-3.4, 5.2, 0.5], "radius": 1.15, "lost": "槌が落ちてこなくなった" },
+    "armL": { "label": "湯口", "hp": 2800, "offset": [3.3, 4.5, 0.9], "radius": 1.1, "lost": "溶けた鉄が止まった" },
+    "legs": { "label": "吊り索", "hp": 3800, "offset": [0, 9.0, 0], "radius": 1.15, "lost": "炉が床に落ちた" }
+  },
+  "aimOrder": ["armR", "armL", "core"],
+  "breakCoreDamage": 0.17,
+  "repair": 1,
+  "respawn": 99999,
+  "exp": 520,
+  "sense": { "aggroRange": 40, "giveUpRange": 200, "leash": 200 },
+  "move": { "armed": "hang", "unarmed": "hang", "range": 25, "speed": 1, "speedNoLegs": 1, "turnRate": 0.9, "turnRateNoLegs": 0.35, "wander": 0 },
+  "attacks": {
+    "range": 100,
+    "spread": 0.02,
+    "spreadNoHead": 0.1,
+    "ram": { "range": 10, "cooldown": 2.2, "damage": 150 }
+  },
+  "special": {
+    "id": "kiln", "label": "槌を続けて落とし、溶けた鉄を撒く", "arms": "armR armL",
+    "first": 2.2, "daze": 7, "wild": 0.4, "room": 45,
+    "hits": 3, "gap": 0.6, "wait": 4.4, "warn": 1.05, "crush": 7, "damage": 150, "lead": 0.55, "blind": 26,
+    "drops": 5, "refill": 7.5, "scatter": 13, "splash": 5, "fly": 1.5, "scald": 70,
+    "sky": 6, "patience": 1.1, "glint": 0.55, "volley": 4, "speed": 105, "sting": 45, "again": 1.6,
+    "every": 8.5, "flare": 17, "brew": 1.8, "blaze": 190,
+    "wave": 2, "hatches": 42, "supply": 10
+  },
+  "material": { "names": ["割れた鋳型", "百槌の鋳型", "炉母の型"], "price": 380, "count": 6 },
+  "drops": {
+    "chips": ["kiln", "powder", "carrier"],
+    "partRate": 1,
+    "parts": { "armR": "kilnMaul", "armL": "ladle", "legs": "chainShoulder", "head": "scope" },
+    "rareRate": 1,
+    "rare": ["crucible", "axe", "helm", "cooler", "reservoir", "ventHeat", "ventCrack", "slabRam", "ringHeavy", "greatConduit"]
+  },
+  "look": {
+    "shape": "kiln",
+    "colors": { "main": "#5c5550", "sub": "#8a4a2c", "frame": "#35322f", "dark": "#1a1716", "glow": "#ff7a22" },
+    "legLength": 1.6, "legWidth": 1, "footLength": 1, "hipWidth": 1,
+    "torso": [4, 4, 4], "shoulderWidth": 0.5, "shoulderSize": 1, "armLength": 3, "armWidth": 1, "headSize": 1,
+    "armR": "none", "armL": "none", "back": "none"
+  }
+}

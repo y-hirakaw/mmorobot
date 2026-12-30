@@ -14,6 +14,7 @@ import * as mortar from './mortar';
 import * as warden from './warden';
 import * as carrier from './carrier';
 import * as strider from './strider';
+import * as kiln from './kiln';
 
-export const SPECIALS: Record<string, Special> = { ...hornet.specials, ...hound.specials, ...sniper.specials, ...mortar.specials, ...warden.specials, ...carrier.specials, ...strider.specials };
-export const FOE_STEERS: Record<string, Steer> = { ...hornet.steers, ...hound.steers, ...sniper.steers, ...mortar.steers, ...warden.steers, ...carrier.steers, ...strider.steers };
+export const SPECIALS: Record<string, Special> = { ...hornet.specials, ...hound.specials, ...sniper.specials, ...mortar.specials, ...warden.specials, ...carrier.specials, ...strider.specials, ...kiln.specials };
+export const FOE_STEERS: Record<string, Steer> = { ...hornet.steers, ...hound.steers, ...sniper.steers, ...mortar.steers, ...warden.steers, ...carrier.steers, ...strider.steers, ...kiln.steers };
