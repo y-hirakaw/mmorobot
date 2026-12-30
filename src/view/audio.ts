@@ -84,6 +84,15 @@ export class Sound {
   }
   explode() { this.hiss(1.3, 2.1, 2800, 35); this.tone(1.3, 1.6, 95, 18); }
   thud(heavy: boolean) { this.tone(heavy ? 0.6 : 0.2, 0.22, heavy ? 95 : 240, 38); this.hiss(heavy ? 0.4 : 0.15, 0.25, 1600, 150); }
+  /** 術の音。系統ごとに変える */
+  art(school: string) {
+    if (school === '引') { this.tone(0.3, 0.7, 700, 90, 'triangle'); this.hiss(0.3, 0.6, 300, 3800, 'bandpass', 2); }
+    else if (school === '浮') { this.tone(0.3, 0.8, 220, 880); this.tone(0.16, 0.9, 331, 1320, 'triangle'); }
+    else if (school === '重') { this.tone(0.8, 0.7, 180, 26); this.hiss(0.3, 0.5, 1200, 80); }
+    else { this.hiss(0.5, 0.25, 1800, 7200, 'bandpass', 1.5); this.tone(0.2, 0.2, 900, 2200, 'triangle'); }
+  }
+  reflect() { this.tone(0.22, 0.18, 1900, 900, 'triangle'); }
+  levelUp() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => this.tone(0.24, 0.5, f, f, 'triangle'), i * 90)); }
   /** 浮揚器が落ちる、うなりが下がる音 */
   liftOff() { this.tone(0.55, 0.9, 420, 28, 'sawtooth'); this.hiss(0.5, 0.7, 3000, 70); }
   liftOn() { this.tone(0.3, 0.7, 60, 520); this.tone(0.14, 0.8, 120, 1040, 'triangle'); }

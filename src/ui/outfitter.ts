@@ -2,6 +2,8 @@ import {
   BODY_KEYS, BODY_OPTIONS, createInventory, deriveStats, isOptional, itemDef, SLOTS,
   type Body, type ItemId, type Picks, type Slot,
 } from '../core/inventory';
+import { createBook, type ArtBook } from '../core/arts';
+import { artsAct, artsPanel, tabs, type Tab } from './artsPanel';
 import { bodyPicker } from './bodyPicker';
 import { loadEffect } from '../core/weight';
 import { loadMeter } from './loadMeter';
@@ -26,7 +28,9 @@ export class Outfitter {
   readonly window = document.createElement('div');
   readonly root = document.createElement('section');
   private readonly panel = document.createElement('div');
-  private slot: Slot | 'body' = 'body';
+  arts: ArtBook = createBook();
+  private tab: Tab = 'body';
+  private slot: Slot = 'armR';
   private note = '';
 
   constructor(app: HTMLElement, public body: Body, public picks: Picks, private readonly opt: Options) {
@@ -50,9 +54,18 @@ export class Outfitter {
     if (what === 'start') return this.onStart();
     if (what === 'copy') return this.copy();
     if (what === 'slot') {
-      this.slot = arg as Slot | 'body';
+      this.slot = arg as Slot;
       this.panel.scrollTop = 0;
       return this.draw();
+    }
+    if (what === 'tab') {
+      this.tab = arg as Tab;
+      this.panel.scrollTop = 0;
+      return this.draw();
+    }
+    if (what.startsWith('art')) {
+      if (artsAct(this.arts, what, arg)) this.draw();
+      return;
     }
     if (what === 'body') this.body = { ...this.body, [key]: arg };
     if (what === 'wear') this.picks = { ...this.picks, [this.slot]: arg || null };
@@ -74,10 +87,10 @@ export class Outfitter {
   }
 
   private draw() {
-    const { slot, opt, panel } = this;
+    const { slot, tab, opt, panel } = this;
     const s = deriveStats(createInventory(this.body, this.picks));
     const card = (id: ItemId | null) => {
-      const on = slot !== 'body' && this.picks[slot] === id;
+      const on = this.picks[slot] === id;
       return `<button data-do="wear" data-arg="${id ?? ''}" aria-pressed="${on}"><b>${id ? itemDef(id).name : 'なし'}</b><small>${id ? itemDef(id).desc : '素体のまま'}</small>${id ? `<small class="t">${itemDef(id).weight} t${itemDef(id).legs ? `・浮揚力 ${itemDef(id).legs!.lift} t` : ''}</small>` : ''}</button>`;
     };
     const last = opt.finish === 'start'
@@ -86,8 +99,9 @@ export class Outfitter {
     panel.innerHTML = `
       <header><h2>${opt.title}</h2><button data-do="aim" aria-pressed="${this.aim}">${this.aim ? '下ろす' : '構える'}</button><button data-do="random">おまかせ</button></header>
       ${opt.lead ? `<p>${opt.lead}</p>` : ''}
-      <nav><button data-do="slot" data-arg="body" aria-pressed="${slot === 'body'}">素体<small>顔・体・足</small></button>${SLOTS.map((k) => `<button data-do="slot" data-arg="${k}" aria-pressed="${k === slot}">${SLOT_NAME[k]}<small>${this.nameOf(k)}</small></button>`).join('')}</nav>
-      ${slot === 'body' ? bodyPicker(this.body) : `<div class="wear">${this.choices(slot).map(card).join('')}</div>`}
-      <footer>${loadMeter(s.mass, s.lift)}<span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * loadEffect('speed', s.mass / s.lift) * 100)}%</b></span><span>積載 <b>${s.capacity}</b></span>${last}</footer>`;
+      ${tabs(tab, opt.finish === 'start' ? undefined : ['body', 'gear'])}
+      ${tab !== 'gear' ? '' : `<nav>${SLOTS.map((k) => `<button data-do="slot" data-arg="${k}" aria-pressed="${k === slot}">${SLOT_NAME[k]}<small>${this.nameOf(k)}</small></button>`).join('')}</nav>`}
+      ${tab === 'arts' ? artsPanel(this.arts) : tab === 'body' ? bodyPicker(this.body) : `<div class="wear">${this.choices(slot).map(card).join('')}</div>`}
+      <footer>${tab === 'arts' ? '' : `${loadMeter(s.mass, s.lift)}<span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * loadEffect('speed', s.mass / s.lift) * 100)}%</b></span><span>積載 <b>${s.capacity}</b></span>`}${last}</footer>`;
   }
 }

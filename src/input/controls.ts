@@ -168,6 +168,8 @@ export class Controls {
       if (e.code === 'KeyB') this.onStyle();
       if (e.code === 'KeyR') this.onAction();
       if (e.code === 'KeyF') this.input.lock = true;
+      const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
+      if (n >= 0) this.input.art = n;
       const dir = { KeyQ: [-1, 0], KeyE: [1, 0], ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.code];
       if (dir && (this.locked || e.code === 'KeyQ' || e.code === 'KeyE')) [this.input.partX, this.input.partY] = dir;
     });
@@ -177,6 +179,11 @@ export class Controls {
   /** 画面のボタンからロックを入切する */
   pressLock() {
     this.input.lock = true;
+  }
+
+  /** 画面のボタンから術を使う */
+  pressArt(i: number) {
+    if (!this.paused) this.input.art = i;
   }
 
   /** たまった操作を取り出す。毎フレーム1回だけ呼ぶ */
@@ -194,6 +201,7 @@ export class Controls {
     i.lookX = i.lookY = 0;
     i.partX = i.partY = 0;
     i.dash = i.lock = false;
+    i.art = -1;
     return out;
   }
 }

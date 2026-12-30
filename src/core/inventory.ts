@@ -7,6 +7,7 @@ import schemeData from '../data/schemes.json';
 import weightCfg from '../data/weight.json';
 import starterData from '../data/starter.json';
 import type { ShotKind } from './events';
+import { createBook, fixBook, type ArtBook } from './arts';
 import { mapDef, type MapId } from './world';
 
 export type Slot = 'armR' | 'armL' | 'head' | 'shoulder' | 'chest' | 'waist' | 'back' | 'legs';
@@ -111,6 +112,8 @@ export interface Inventory {
   nextUid: number;
   /** 機体を作る画面を済ませたか */
   created: boolean;
+  /** 乗り手が覚えた術 */
+  arts: ArtBook;
 }
 
 export const townPlace = (): Inventory['place'] => ({ map: 'town', at: mapDef('town').arrive! });
@@ -130,7 +133,7 @@ export function createInventory(body = startBody(), picks = startPicks()): Inven
   const items = [...new Set([...SLOTS.flatMap((s) => picks[s] ?? []), ...STANDARD])];
   const parts = items.map((item, i): Part => ({ uid: i + 1, item, roll: 0, level: 0, sockets: itemDef(item).weapon ? 1 : 0, chips: [] }));
   const equip = Object.fromEntries(SLOTS.map((s) => [s, parts.find((p) => p.item === picks[s])?.uid ?? 0])) as Inventory['equip'];
-  return { junk: 0, parts, chips: [], body: { ...body }, equip, cargo: emptyCargo(), sites: [], place: townPlace(), nextUid: parts.length + 1, created: false };
+  return { junk: 0, parts, chips: [], body: { ...body }, equip, cargo: emptyCargo(), sites: [], place: townPlace(), nextUid: parts.length + 1, created: false, arts: createBook() };
 }
 
 /** いま付けている装備を、機体を作る画面の形で返す */
@@ -316,6 +319,7 @@ export function deserialize(text: string | null): Inventory | null {
       for (const p of c.parts) p.chips = p.chips.filter(okChip);
     }
     inv.created ??= false;
+    inv.arts = fixBook(inv.arts);
     inv.body = { ...startBody(), ...inv.body };
     for (const k of BODY_KEYS) if (!(inv.body[k] in BODY_OPTIONS[k])) Object.assign(inv.body, { [k]: startBody()[k] });
     for (const s of SLOTS) {

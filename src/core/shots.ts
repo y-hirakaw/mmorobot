@@ -12,8 +12,8 @@ export interface Shot {
   /** 自機の弾が狙っている敵と部位 */
   aim: { enemy: number; part: PartId } | null;
   homing: number;
-  /** 自機のどちらの腕から撃ったか。敵の弾は null */
-  arm: 'armR' | 'armL' | null;
+  /** 自機のどちらの腕から撃ったか。術の弾は art、敵の弾は null */
+  arm: 'armR' | 'armL' | 'art' | null;
   /** 着弾で爆発する半径 */
   blast: number;
   /** 弾の大きさ（倍率）。当たりの広さにも効く */

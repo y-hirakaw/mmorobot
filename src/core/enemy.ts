@@ -1,4 +1,5 @@
 import data from '../data/enemies.json';
+import { holdEnemy } from './cast';
 import type { GameEvent } from './events';
 import { clamp, damp, distXZ, toWorld, turnToward, vec, type Vec3 } from './math';
 import { leadPoint, velocityTo, type Shot } from './shots';
@@ -74,6 +75,13 @@ export interface Enemy {
   missilesLeft: number;
   ramWait: number;
   respawn: number;
+  /** 術で浮いている残り秒数、床からの高さと上下の速さ、落ちたときに受けるダメージ */
+  float: number;
+  air: number;
+  airVel: number;
+  fall: number;
+  /** 動けない残り秒数 */
+  stun: number;
 }
 
 const defs: Record<EnemyType, EnemyDef> = data;
@@ -100,6 +108,11 @@ export function createEnemy(id: number, type: EnemyType, x: number, z: number, g
     missilesLeft: 0,
     ramWait: 0,
     respawn: 0,
+    float: 0,
+    air: 0,
+    airVel: 0,
+    fall: 0,
+    stun: 0,
   };
 }
 
@@ -167,6 +180,11 @@ export function stepEnemy(
       Object.assign(e, createEnemy(e.id, e.type, e.home.x, e.home.z, e.group, e.power));
       events.push({ type: 'enemySpawn', enemy: e.id });
     }
+    return { ram: false };
+  }
+
+  if (holdEnemy(e, floorAt(world, vec(e.pos.x, 0, e.pos.z)), dt, events)) {
+    collide(world, e.pos, e.vel, def.radius * def.scale);
     return { ram: false };
   }
 

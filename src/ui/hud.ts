@@ -53,7 +53,7 @@ export class Hud {
       <div class="menu">
         <button data-a="lock">ロック</button><button data-a="view">視点</button><button data-a="settings">設定</button>
       </div>
-      <p class="help keys">WASD 移動　Shift ブースト　Space 上昇<br>クリックか J 攻撃　Q E・矢印 部位と敵を選ぶ<br>F ロック入切　V 視点切替<br>C ドローン　G 格納庫　R 建設・帰還　B 絵柄　O 設定</p>
+      <p class="help keys">WASD 移動　Shift ブースト　Space 上昇<br>クリックか J 攻撃　Q E・矢印 部位と敵を選ぶ<br>1〜4 術　F ロック入切　V 視点切替<br>C ドローン　G 格納庫　R 建設・帰還　B 絵柄　O 設定</p>
       <p class="help fingers">左半分をなぞって移動<br>右側をフリックで部位と敵を選ぶ</p>
       <div class="status">
         <em class="lift" data-e="lift" hidden>浮揚停止</em>

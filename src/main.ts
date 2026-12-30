@@ -9,6 +9,8 @@ import { loadOf } from './core/player';
 import { loadEffect } from './core/weight';
 import { floorAt, mapDef } from './core/world';
 import { Controls } from './input/controls';
+import { ArtButtons } from './ui/artButtons';
+import { artDef } from './core/arts';
 import { Garage } from './ui/garage';
 import { Hud } from './ui/hud';
 import { Outfitter } from './ui/outfitter';
@@ -21,6 +23,7 @@ import { Effects } from './view/effects';
 import { EnemyView } from './view/enemyView';
 import { asActor } from './view/layers';
 import { LootView } from './view/lootView';
+import { ArtView } from './view/artView';
 import { Booth, spin } from './view/booth';
 import { buildPlayer, buildStatue, outfitOf, outfitOfPicks } from './view/machine';
 import { animateMech } from './view/mechMotion';
@@ -61,6 +64,7 @@ const sound = new Sound();
 const painter = new Painter(renderer);
 const drone = new DroneView(stage.scene);
 let jam = 0;
+const artView = new ArtView(stage.scene, fx);
 const debris = new Debris(stage.scene, fx, (p) => floorAt(game.world, p));
 const shotsView = new ShotsView(stage.scene, fx);
 let enemies: EnemyView[] = [];
@@ -73,6 +77,7 @@ function loadPlace() {
   fx.smoke.clear();
   fx.sparks.clear();
   drone.clear();
+  artView.clear();
   stage.load(game.map, game.world);
   lootView.load(game.world, game.inv.sites.includes(game.map));
   enemies = game.enemies.map((e) => new EnemyView(stage.scene, fx, debris, e));
@@ -97,6 +102,8 @@ debris.onThud = (p, heavy) => {
 
 const controls = new Controls(app);
 const hud = new Hud(app);
+const artButtons = new ArtButtons(app);
+artButtons.onPress = (i) => controls.pressArt(i);
 controls.onView = hud.onView = () => {
   rig.mode = rig.mode === 'chase' ? 'cockpit' : 'chase';
 };
@@ -200,11 +207,12 @@ if (!game.inv.created) {
   const worn = picksOf(game.inv);
   const ui = new Outfitter(app, game.inv.body, worn, {
     title: '機体をつくる',
-    lead: saved ? '持ち物はそのまま残ります。' : '素体と、最初に持っていく装備を選んでください。素体は見た目だけで、街の格納庫でいつでも変えられます。選ばなかった装備は、敵が落とすまで手に入りません。',
+    lead: saved ? '持ち物はそのまま残ります。' : '人が乗る機体「術甲」を組みます。素体は見た目、装備は性能、術は乗り手の技です。素体と術は街でいつでも変えられます。選ばなかった装備は、敵が落とすまで手に入りません。',
     finish: 'start',
     pool: (s) => [...new Set([...starters(s), ...(worn[s] ? [worn[s]] : [])])],
   });
   maker = ui;
+  ui.arts = structuredClone(game.inv.arts);
   ui.onDress = () => booth.show(buildStatue(ui.body, outfitOfPicks(ui.picks), ui.aim));
   spin(ui.window, booth);
   ui.onDress();
@@ -214,6 +222,7 @@ if (!game.inv.created) {
     // 新しく始めるときは、選んだ装備だけを持たせる
     if (!saved) Object.assign(game.inv, createInventory(ui.body, ui.picks));
     dressUp(game.inv, ui.body, ui.picks);
+    game.inv.arts = ui.arts;
     refit();
     player.hp = player.maxHp;
     save();
@@ -360,6 +369,48 @@ function handle(e: GameEvent) {
       rig.punch(-6);
       mech.crouchVel -= 5;
       for (let i = 0; i < 26; i++) mote(5);
+      break;
+    case 'cast': {
+      const { school } = artDef(e.art);
+      artView.cast(e.art, e.pos, e.radius, player.pos);
+      sound.art(school);
+      rig.shake(school === '重' ? 0.3 : 0.12);
+      if (e.art === 'rush') rig.kickFov(16);
+      if (e.art === 'drop' && player.vel.y > 5) fx.ring(player.pos, 20, 14, 2.6);
+      if (e.art === 'press') rig.punch(6);
+      mech.crouchVel += 5;
+      break;
+    }
+    case 'castFail':
+      sound.deny();
+      break;
+    case 'quake':
+      artView.quake(e.pos, e.radius);
+      rig.shake(0.7);
+      freeze = Math.max(freeze, 0.05);
+      break;
+    case 'slash':
+      artView.slash(e.pos, e.dir);
+      enemies[e.enemy].hit(game.lock.part, true);
+      sound.heavyHit();
+      freeze = Math.max(freeze, 0.07);
+      break;
+    case 'reflect':
+      sound.reflect();
+      fx.light(e.pos, 2);
+      fx.sparks.emit({ ...e.pos, size: 4, grow: 0.4, life: 0.14, color: '#f1dcff' });
+      break;
+    case 'enemyLand':
+      fx.ring(e.pos, e.hard ? 22 : 9, e.hard ? 16 : 8, e.hard ? 3 : 2);
+      rig.shake((e.hard ? 0.5 : 0.2) * near(e.pos));
+      if (e.hard) sound.slam();
+      else sound.thud(true);
+      enemies[e.enemy].hit('core', true);
+      break;
+    case 'levelUp':
+      sound.levelUp();
+      hud.call(`乗り手 Lv ${e.level}`, '術の点を1つ得た。街の格納庫で振れる');
+      save();
       break;
     case 'fire': {
       const heavy = e.arm === 'armL';
@@ -575,6 +626,8 @@ function frame(now: number) {
   mech.root.updateWorldMatrix(true, true);
   if (player.down <= 0) thrusters();
   motes();
+  artView.update(dt, game.casting, player.pos, time);
+  artButtons.update(game);
 
   for (const v of enemies) {
     const aimed = v.enemy.id === game.lock.enemy ? game.lock.part : null;

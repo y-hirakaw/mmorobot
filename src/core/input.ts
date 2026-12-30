@@ -17,9 +17,11 @@ export interface Input {
   partY: number;
   /** ロックの入切。押した瞬間だけ true */
   lock: boolean;
+  /** 使う術の枠。押した瞬間だけ 0〜3、ほかは -1 */
+  art: number;
 }
 
 export const emptyInput = (): Input => ({
   moveX: 0, moveY: 0, lookX: 0, lookY: 0, boost: false, dash: false, rise: false,
-  fire: false, partX: 0, partY: 0, lock: false,
+  fire: false, partX: 0, partY: 0, lock: false, art: -1,
 });

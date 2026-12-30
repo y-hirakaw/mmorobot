@@ -162,11 +162,16 @@ export class EnemyView {
       forward: e.vel.x * s + e.vel.z * c,
       right: -e.vel.x * c + e.vel.z * s,
       walkSpeed: enemyDef(e).speed,
-      grounded: true,
+      grounded: e.air < 0.3,
       boosting: false,
       tempo: 1 / Math.sqrt(this.scale),
       pitch: e.mode === 'fight' ? Math.atan2(playerPos.y, d) : 0,
     }, dt);
+    if (e.air > 0.3) {
+      // 宙でもがく
+      m.root.rotation.x = Math.sin(time * 2.3 + e.id) * 0.3 - 0.15;
+      m.root.rotation.z = Math.cos(time * 1.7 + e.id) * 0.35;
+    }
     if (this.sag > 0) {
       // 片脚で傾いて、引きずりながら動く
       m.root.rotation.z = -0.2 + Math.sin(time * 3) * 0.03;

@@ -1,0 +1,44 @@
+import { artDef, type ArtId } from '../core/arts';
+import { whyNot } from '../core/cast';
+import type { Game } from '../core/game';
+import { SCHOOL } from '../view/artView';
+
+/** 術のボタン。待ち時間を暗い幕の高さで見せる */
+export class ArtButtons {
+  onPress = (_i: number) => {};
+  private readonly root = document.createElement('div');
+  private readonly items: { b: HTMLButtonElement; name: HTMLElement; veil: HTMLElement; id: ArtId | null | undefined }[] = [];
+
+  constructor(app: HTMLElement) {
+    this.root.className = 'hud art-bar';
+    for (let i = 0; i < 4; i++) {
+      const b = document.createElement('button');
+      b.innerHTML = `<i></i><small>${i + 1}</small><span></span>`;
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        this.onPress(i);
+      });
+      this.root.append(b);
+      this.items.push({ b, name: b.querySelector('span')!, veil: b.querySelector('i')!, id: undefined });
+    }
+    app.append(this.root);
+  }
+
+  update(g: Game) {
+    this.items.forEach((k, i) => {
+      const id = g.inv.arts.set[i];
+      if (k.id !== id) {
+        k.id = id;
+        k.b.hidden = !id;
+        if (id) {
+          k.name.textContent = artDef(id).name;
+          k.b.style.setProperty('--c', SCHOOL[artDef(id).school][0]);
+          k.b.setAttribute('aria-label', `術 ${artDef(id).name}`);
+        }
+      }
+      if (!id) return;
+      k.veil.style.scale = `1 ${Math.min(1, (g.casting.wait[id] ?? 0) / artDef(id).cooldown)}`;
+      k.b.classList.toggle('dry', whyNot(g, id) === 'energy');
+    });
+  }
+}

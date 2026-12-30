@@ -1,3 +1,4 @@
+import type { ArtId } from './arts';
 import type { Cargo } from './inventory';
 import type { Loot } from './loot';
 import type { Vec3 } from './math';
@@ -36,6 +37,15 @@ export type GameEvent =
   | { type: 'enemyRam'; enemy: number }
   | { type: 'playerHit'; damage: number; dir: Vec3 }
   | { type: 'playerDown' }
-  | { type: 'playerSpawn' };
+  | { type: 'playerSpawn' }
+  | { type: 'cast'; art: ArtId; pos: Vec3; radius: number }
+  /** 落星の着地 */
+  | { type: 'quake'; pos: Vec3; radius: number; power: number }
+  | { type: 'slash'; enemy: number; pos: Vec3; dir: Vec3 }
+  | { type: 'reflect'; pos: Vec3 }
+  /** 浮いていた敵が落ちた。hard は重圧で叩きつけたとき */
+  | { type: 'enemyLand'; enemy: number; hard: boolean; pos: Vec3 }
+  | { type: 'castFail' }
+  | { type: 'levelUp'; level: number };
 
-export type ShotKind = 'rifle' | 'cannon' | 'shell' | 'missile';
+export type ShotKind = 'rifle' | 'cannon' | 'shell' | 'missile' | 'shard';

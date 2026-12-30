@@ -4,6 +4,7 @@ import {
 } from '../core/inventory';
 import { loadEffect } from '../core/weight';
 import { loadMeter } from './loadMeter';
+import { artsAct, artsPanel, tabs, type Tab } from './artsPanel';
 import { bodyPicker } from './bodyPicker';
 import drops from '../data/drops.json';
 
@@ -44,8 +45,8 @@ export class Garage {
   onToggle = (_open: boolean) => {};
   onReset = () => {};
   isOpen = false;
-  /** 'body' は素体 */
-  private slot: Slot | 'body' = 'armR';
+  private tab: Tab = 'gear';
+  private slot: Slot = 'armR';
   /** 機体が見える窓。ここをなぞると回る */
   readonly window = document.createElement('div');
   private readonly panel = document.createElement('div');
@@ -83,9 +84,21 @@ export class Garage {
     const { inv } = this;
     if (what === 'close') return this.toggle(this.inTown);
     if (what === 'slot') {
-      this.slot = arg as Slot | 'body';
+      this.slot = arg as Slot;
       this.panel.scrollTop = 0;
       return this.draw();
+    }
+    if (what === 'tab') {
+      this.tab = arg as Tab;
+      this.panel.scrollTop = 0;
+      return this.draw();
+    }
+    if (what.startsWith('art')) {
+      if (this.inTown && artsAct(inv.arts, what, arg)) {
+        this.onChange();
+        this.draw();
+      }
+      return;
     }
     if (what === 'reset') {
       if (this.confirmReset) return this.onReset();
@@ -156,7 +169,7 @@ export class Garage {
     const { inv } = this;
     const list = inv.parts.filter((p) => itemDef(p.item).slot === this.slot);
     list.sort((a, b) => Number(isEquipped(inv, b)) - Number(isEquipped(inv, a)) || b.uid - a.uid);
-    const { slot } = this;
+    const { tab } = this;
     const s = deriveStats(inv);
     this.panel.innerHTML = `
       <header>
@@ -165,10 +178,11 @@ export class Garage {
         <button data-do="close">閉じる</button>
       </header>
       ${this.inTown ? '' : '<p class="note">付け替えは街でできます。拾った物も、街へ戻ると倉庫に入ります。</p>'}
-      <nav><button data-do="slot" data-arg="body" aria-pressed="${slot === 'body'}">素体<small>顔・体・足</small></button>${SLOTS.map((s) => `<button data-do="slot" data-arg="${s}" aria-pressed="${s === this.slot}">${SLOT_NAME[s]}<small>${equipped(inv, s) ? itemDef(equipped(inv, s)!.item).name : 'なし'}</small></button>`).join('')}</nav>
-      ${slot === 'body' ? `<p>素体は見た目だけを決めます。性能は変わりません。</p>${bodyPicker(inv.body, this.inTown ? '' : 'disabled')}` : this.shelf(list)}
+      ${tabs(tab)}
+      ${tab !== 'gear' ? '' : `<nav>${SLOTS.map((s) => `<button data-do="slot" data-arg="${s}" aria-pressed="${s === this.slot}">${SLOT_NAME[s]}<small>${equipped(inv, s) ? itemDef(equipped(inv, s)!.item).name : 'なし'}</small></button>`).join('')}</nav>`}
+      ${tab === 'arts' ? artsPanel(inv.arts, this.inTown ? '' : 'disabled') : tab === 'body' ? `<p>素体は見た目だけを決めます。性能は変わりません。</p>${bodyPicker(inv.body, this.inTown ? '' : 'disabled')}` : this.shelf(list)}
       <button class="reset" data-do="reset">${this.confirmReset ? 'もう一度押すと、装備とジャンクがすべて消えます' : '最初からやり直す'}</button>
-      <footer>${loadMeter(s.mass, s.lift)}<span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * loadEffect('speed', s.mass / s.lift) * 100)}%</b></span><span>積載 <b>${s.capacity}</b></span></footer>`;
+      ${tab === 'arts' ? '' : `<footer>${loadMeter(s.mass, s.lift)}<span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * loadEffect('speed', s.mass / s.lift) * 100)}%</b></span><span>積載 <b>${s.capacity}</b></span></footer>`}`;
   }
 
   private shelf(list: Part[]): string {

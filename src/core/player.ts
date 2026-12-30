@@ -14,6 +14,10 @@ export interface Player {
   /** 積荷も含めた重さと、浮揚器が打ち消せる重さ（トン） */
   mass: number;
   lift: number;
+  /** 0 より大きいと、その速さでまっすぐ落ちる */
+  dive: number;
+  /** エネルギーの減りに掛ける倍率 */
+  thrift: number;
   /** 0より大きい間は大破中 */
   down: number;
   pos: Vec3;
@@ -38,6 +42,8 @@ export const createPlayer = (maxHp = cfg.hp, speed = 1): Player => ({
   speed,
   mass: weightCfg.usual,
   lift: weightCfg.usual / 0.8,
+  dive: 0,
+  thrift: 1,
   down: 0,
   pos: vec(),
   vel: vec(),
@@ -129,6 +135,8 @@ export function stepPlayer(
     p.vel.y = Math.max(-cfg.fallMaxSpeed * pull, p.vel.y - cfg.gravity * pull * dt);
   }
 
+  if (p.dive > 0) p.vel.y = -p.dive;
+
   const wasGrounded = p.grounded;
   p.pos.x += p.vel.x * dt;
   p.pos.z += p.vel.z * dt;
@@ -138,9 +146,9 @@ export function stepPlayer(
   p.grounded = p.pos.y <= floor;
   if (p.grounded) {
     if (!wasGrounded && p.vel.y < -4) {
-      events.push({ type: 'land', impact: clamp((-p.vel.y / cfg.fallMaxSpeed) * (0.5 + (0.5 * p.mass) / weightCfg.usual), 0, 1), slam: p.overheated });
+      events.push({ type: 'land', impact: clamp((-p.vel.y / cfg.fallMaxSpeed) * (0.5 + (0.5 * p.mass) / weightCfg.usual), 0, 1), slam: p.overheated || p.dive > 0 });
       // 浮揚なしで落ちると、地面に食い込んで勢いが止まる
-      if (p.overheated) {
+      if (p.overheated || p.dive > 0) {
         p.vel.x *= weightCfg.slamKeep;
         p.vel.z *= weightCfg.slamKeep;
       }
@@ -150,7 +158,7 @@ export function stepPlayer(
   }
 
   // エネルギー
-  const drain = (p.boosting ? cfg.energy.boostDrain : 0) + (p.rising ? cfg.energy.riseDrain * loadEffect('drain', usual) : 0);
+  const drain = ((p.boosting ? cfg.energy.boostDrain : 0) + (p.rising ? cfg.energy.riseDrain * loadEffect('drain', usual) : 0)) * p.thrift;
   if (drain > 0) {
     spend(p, drain * dt, events);
   } else {
@@ -166,7 +174,7 @@ export function stepPlayer(
   }
 }
 
-function spend(p: Player, amount: number, events: GameEvent[]) {
+export function spend(p: Player, amount: number, events: GameEvent[]) {
   p.energy = Math.max(0, p.energy - amount);
   p.regenWait = cfg.energy.regenDelay;
   if (p.energy === 0 && !p.overheated) {
