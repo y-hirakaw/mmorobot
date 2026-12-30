@@ -236,6 +236,8 @@ export class Sound {
     else this.play('rifle', { gain: 0.55 });
   }
   hit(at: Vec3) { this.play('hit', { gain: 0.6, at }); }
+  /** 案内が1つ進んだ */
+  guide(last: boolean) { this.play(last ? 'jackpot' : 'glint', { gain: last ? 0.8 : 0.7, rate: last ? 1 : 1.15 }); }
   crit(at: Vec3) { this.play('heavyHit', { gain: 0.5, rate: 1.25, at }); }
   heavyHit(at?: Vec3) { this.play('heavyHit', { gain: 0.9, at }); }
   shed(at?: Vec3) { this.play('tear', { gain: 0.75, at }); }

@@ -1,0 +1,6 @@
+{
+  "place": { "map": "waste", "at": [0, 4, 0] },
+  "foe": { "type": "howitzer", "x": 14, "z": 62, "hp": 0.8, "damage": 0.25, "respawn": 2.5 },
+  "clear": 130,
+  "walk": 12
+}

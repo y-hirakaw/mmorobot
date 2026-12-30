@@ -1,0 +1,31 @@
+import { FEEDBACK } from './feedback';
+
+/** 初めて開いたときの画面。すぐ遊ぶか、機体から作るかを選ぶ */
+export class Title {
+  readonly root = document.createElement('section');
+  readonly window = document.createElement('div');
+  onQuick = () => {};
+  onMake = () => {};
+
+  constructor(app: HTMLElement) {
+    this.root.className = 'title';
+    this.window.className = 'bay';
+    this.window.setAttribute('aria-label', '機体。横になぞると回る');
+    const box = document.createElement('div');
+    box.className = 'front';
+    box.innerHTML = `
+      <h1>ロボ狩り<small>試作</small></h1>
+      <p>敵の腕をもいで、自分の武器にして帰る。</p>
+      <button class="go" data-t="quick">すぐ出撃する</button>
+      <button data-t="make">機体を選んでから始める</button>
+      <p class="fine">3分で一通り遊べます。音が出ます。続きはこのブラウザに自動で保存されます。<br><a href="${FEEDBACK.x}" target="_blank" rel="noopener">Xで感想を送る</a></p>`;
+    this.root.append(this.window, box);
+    app.append(this.root);
+    for (const t of ['pointerdown', 'pointermove', 'pointerup'] as const) this.root.addEventListener(t, (e) => e.stopPropagation());
+    box.addEventListener('click', (e) => {
+      const t = (e.target as HTMLElement).closest<HTMLElement>('[data-t]')?.dataset.t;
+      if (t === 'quick') this.onQuick();
+      if (t === 'make') this.onMake();
+    });
+  }
+}

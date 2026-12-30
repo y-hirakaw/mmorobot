@@ -1,6 +1,7 @@
 import type { ArtId } from './arts';
 import type { Attr } from './damage';
 import type { Cargo, ItemId, Slot } from './inventory';
+import type { Step } from './guide';
 import type { Loot } from './loot';
 import type { Vec3 } from './math';
 import type { PartId } from './enemy';
@@ -55,6 +56,8 @@ export type GameEvent =
   /** 浮いている間に溜めた分が弾けた。落ちたときと、浮いたまま倒れたときに起きる */
   | { type: 'burst'; enemy: number; pos: Vec3; amount: number }
   | { type: 'enemyLand'; enemy: number; hard: boolean; pos: Vec3; fall: number; burst: number }
+  /** 案内が次へ進んだ。null は終わり */
+  | { type: 'guide'; step: Step | null }
   | { type: 'castFail' }
   | { type: 'levelUp'; level: number };
 

@@ -1,4 +1,5 @@
 import { STYLE_IDS, STYLE_INFO, type StyleId } from '../view/painter';
+import { FEEDBACK } from './feedback';
 import type { ViewMode } from '../view/cameraRig';
 
 export interface Choices {
@@ -51,6 +52,8 @@ export class Settings {
       <div class="opts">${row('view', 'chase', c.view === 'chase', '機体の後ろ')}${row('view', 'cockpit', c.view === 'cockpit', '操縦席')}</div>
       <h3>音</h3>
       <div class="opts">${row('sound', 'on', c.sound, '出す')}${row('sound', 'off', !c.sound, '消す')}</div>
+      <h3>感想を送る</h3>
+      <div class="opts links"><a href="${FEEDBACK.x}" target="_blank" rel="noopener">Xに書く</a><a href="${FEEDBACK.github}" target="_blank" rel="noopener">GitHubに書く</a></div>
     </div>`;
   }
 }

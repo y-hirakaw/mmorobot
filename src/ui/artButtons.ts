@@ -32,6 +32,7 @@ export class ArtButtons {
         k.b.hidden = !id;
         if (id) {
           k.name.textContent = artDef(id).name;
+          k.b.dataset.art = id;
           k.b.style.setProperty('--c', SCHOOL[artDef(id).school][0]);
           k.b.setAttribute('aria-label', `術 ${artDef(id).name}`);
         }

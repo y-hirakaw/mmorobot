@@ -1,0 +1,52 @@
+import { expect, it } from 'vitest';
+import type { GameEvent } from '../src/core/events';
+import { createGame, stepGame, type Game } from '../src/core/game';
+import { DONE, guideItem, guidePlace, stepOf } from '../src/core/guide';
+import { emptyInput, type Input } from '../src/core/input';
+import { createInventory, deserialize, equip, serialize } from '../src/core/inventory';
+
+const run = (g: Game, s: number, input: Partial<Input> = {}) => {
+  const out: GameEvent[] = [];
+  for (let i = 0; i < s * 60; i++) out.push(...stepGame(g, { ...emptyInput(), ...input }, 1 / 60));
+  return out;
+};
+const until = (g: Game, step: ReturnType<typeof stepOf>, input: () => Partial<Input>, max = 30) => {
+  for (let t = 0; t < max && stepOf(g.inv) !== step; t += 0.1) run(g, 0.1, input());
+  expect(stepOf(g.inv)).toBe(step);
+};
+
+it('案内どおりに操作すると、腕をもいで持ち帰り、自分に付けて終わる', () => {
+  for (const seed of [1, 2, 3, 4]) {
+    const g = createGame(seed, { ...createInventory(), guide: 0, place: guidePlace() });
+    expect(stepOf(g.inv)).toBe('move');
+    until(g, 'tear', () => ({ moveY: 1 }));
+    until(g, 'pick', () => ({ fire: true }));
+    const l = g.loot.find((k) => k.kind === 'part' && k.part.item === guideItem)!;
+    expect(l).toBeDefined();
+    Object.assign(g.player.pos, l.pos);
+    until(g, 'lift', () => ({}));
+    // 術は押したコマだけ渡す
+    const tap = (art: number) => {
+      stepGame(g, { ...emptyInput(), art }, 1 / 60);
+      return { fire: true };
+    };
+    const foe = g.enemies.find((e) => e.group === -1)!;
+    until(g, 'slam', () => (foe.mode !== 'dead' && g.lock.enemy !== null ? tap(1) : {}));
+    until(g, 'home', () => (foe.air > 3 ? tap(2) : g.lock.enemy !== null ? tap(1) : {}), 60);
+    expect(g.player.down).toBe(0);
+    g.player.pos = { x: 0, y: 0, z: -20 };
+    until(g, 'equip', () => ({}));
+    expect(equip(g.inv, g.inv.parts.find((p) => p.item === guideItem)!)).toBe(true);
+    until(g, null, () => ({}));
+    expect(g.inv.guide).toBe(DONE);
+  }
+});
+it('前からある保存では案内が出ない。途中の段は保存される', () => {
+  expect(stepOf(deserialize(serialize(createInventory()))!)).toBeNull();
+  expect(stepOf(deserialize(serialize({ ...createInventory(), guide: 3 }))!)).toBe('lift');
+});
+it('案内の間は、近くに練習相手しかいない', () => {
+  const g = createGame(1, { ...createInventory(), guide: 0, place: guidePlace() });
+  expect(g.enemies.filter((e) => Math.hypot(e.pos.x, e.pos.z) < 100)).toHaveLength(1);
+  g.enemies.forEach((e, i) => expect(e.id).toBe(i));
+});

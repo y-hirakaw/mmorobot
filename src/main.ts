@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import playerCfg from './data/player.json';
 import { alive, enemyDef, isDeadly, jamAt, partLabel } from './core/enemy';
 import type { GameEvent } from './core/events';
-import { act, actions, applyLoadout, createGame, droneOn, launchDrone, stepGame, type Action } from './core/game';
+import { act, actions, applyLoadout, createGame, droneOn, launchDrone, startAt, stepGame, type Action } from './core/game';
 import { chipDef, createInventory, deserialize, dressUp, equipped, giveTrial, itemDef, picksOf, serialize, starters, type Cargo, type Slot } from './core/inventory';
 import { loadOf } from './core/player';
 import { loadEffect } from './core/weight';
@@ -16,6 +16,9 @@ import { chipLines } from './core/describe';
 import { DamageText } from './ui/damageText';
 import { Garage } from './ui/garage';
 import { Hud } from './ui/hud';
+import { DONE, guidePlace, stepOf, STEPS } from './core/guide';
+import { GuideView } from './ui/guideView';
+import { Title } from './ui/title';
 import { Outfitter } from './ui/outfitter';
 import { Settings } from './ui/settings';
 import { Sound } from './view/audio';
@@ -178,10 +181,10 @@ spin(garage.window, booth);
 const dress = () => booth.show(buildStatue(game.inv.body, outfitOf(game.inv)));
 const settings = new Settings(app, () => ({ style: painter.style, sound: !sound.muted, view: rig.mode }));
 controls.onGarage = hud.onGarage = () => {
-  if (!settings.isOpen && !maker) garage.toggle(!!game.world.safe);
+  if (!settings.isOpen && !maker && !title) garage.toggle(!!game.world.safe);
 };
 controls.onSettings = hud.onSettings = () => {
-  if (!garage.isOpen && !maker) settings.toggle();
+  if (!garage.isOpen && !maker && !title) settings.toggle();
 };
 controls.onEscape = () => {
   if (garage.isOpen) garage.toggle(!!game.world.safe);
@@ -236,7 +239,56 @@ garage.onReset = () => {
 };
 // 初めて遊ぶときは、機体を作るところから始める
 let maker: Outfitter | null = null;
+let title: Title | null = null;
+const guide = new GuideView(app);
+const showGuide = () => guide.show(stepOf(game.inv), game.inv.guide ?? 0, STEPS.length);
+guide.onSkip = () => {
+  game.inv.guide = DONE;
+  showGuide();
+  save();
+};
+/** 機体が決まったあと、案内つきで荒野に立つ */
+function sortie() {
+  giveTrial(game.inv);
+  refit();
+  player.hp = player.maxHp;
+  if (!saved) {
+    game.inv.guide = 0;
+    startAt(game, guidePlace());
+    loadPlace();
+  }
+  save();
+  pause(false);
+  document.body.classList.remove('in-garage');
+  sound.start();
+  sound.bank();
+  hud.call(mapDef(game.map).name);
+  showGuide();
+}
 if (!game.inv.created) {
+  pause(true);
+  document.body.classList.add('in-garage');
+  if (saved) make();
+  else {
+    title = new Title(app);
+    spin(title.window, booth);
+    dress();
+    const close = () => {
+      title!.root.remove();
+      title = null;
+    };
+    title.onMake = () => {
+      close();
+      make();
+    };
+    title.onQuick = () => {
+      close();
+      game.inv.created = true;
+      sortie();
+    };
+  }
+}
+function make() {
   const worn = picksOf(game.inv);
   const ui = new Outfitter(app, game.inv.body, worn, {
     title: '機体をつくる',
@@ -249,27 +301,18 @@ if (!game.inv.created) {
   ui.onDress = () => booth.show(buildStatue(ui.body, outfitOfPicks(ui.picks), ui.aim));
   spin(ui.window, booth);
   ui.onDress();
-  pause(true);
-  document.body.classList.add('in-garage');
   ui.onStart = () => {
     // 新しく始めるときは、選んだ装備だけを持たせる
     if (!saved) Object.assign(game.inv, createInventory(ui.body, ui.picks));
     dressUp(game.inv, ui.body, ui.picks);
-    giveTrial(game.inv);
     game.inv.arts = ui.arts;
-    refit();
-    player.hp = player.maxHp;
-    save();
     ui.root.remove();
     maker = null;
-    pause(false);
-    document.body.classList.remove('in-garage');
-    sound.start();
-    sound.bank();
-    hud.call(mapDef(game.map).name);
+    sortie();
   };
 }
 showCarry();
+showGuide();
 let helpTimer = 0;
 controls.onFirstInput = () => {
   sound.start();
@@ -487,6 +530,12 @@ function handle(e: GameEvent) {
       mech.crouchVel += 5;
       break;
     }
+    case 'guide':
+      showGuide();
+      sound.guide(!e.step);
+      if (!e.step) hud.call('これで一人前', '腕を担いだら、また狩りに出よう。設定から感想を送れます');
+      save();
+      break;
     case 'castFail':
       sound.deny();
       break;
@@ -738,7 +787,7 @@ let time = 0;
 function frame(now: number) {
   const real = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
   last = now;
-  const bay = maker ?? (garage.isOpen ? garage : null);
+  const bay = title ?? maker ?? (garage.isOpen ? garage : null);
   if (bay) {
     sound.hold('jet', 0);
     sound.hold('hover', 0);

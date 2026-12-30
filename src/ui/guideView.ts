@@ -1,0 +1,44 @@
+import type { Step } from '../core/guide';
+
+/** 案内の文。左が指、右がキーボード */
+const TEXT: Record<Step, { head: string; touch: string; keys: string }> = {
+  move: { head: '前へ進む', touch: '画面の左半分をなぞる', keys: 'W を押す。Shift で加速' },
+  tear: { head: '砲の付いた腕をもぐ', touch: '「攻撃」を押し続ける。狙いは自動で合う', keys: 'J かクリックを押し続ける。狙いは自動で合う' },
+  pick: { head: 'もいだ腕を拾う', touch: '光の柱まで進む', keys: '光の柱まで進む' },
+  lift: { head: '敵を浮かせる', touch: '敵に近づき「衝天」を押す', keys: '敵に近づき 2 を押す' },
+  slam: { head: '撃ち込んで、叩き落とす', touch: '浮いた敵を撃ち、落ちる前に「重圧」', keys: '浮いた敵を撃ち、落ちる前に 3 を押す' },
+  home: { head: '腕を街へ持ち帰る', touch: '後ろの光の柱「地下口の街」へ入る', keys: '後ろの光の柱「地下口の街」へ入る' },
+  equip: { head: '腕を自分に付ける', touch: '「格納庫を開く」→ 左腕 → 装備する', keys: 'G で格納庫 → 左腕 → 装備する' },
+};
+
+export class GuideView {
+  onSkip = () => {};
+  private readonly root = document.createElement('div');
+  private step: Step | null = null;
+
+  constructor(app: HTMLElement) {
+    this.root.className = 'hud guide';
+    this.root.hidden = true;
+    this.root.setAttribute('aria-live', 'polite');
+    app.append(this.root);
+    this.root.addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('button')) this.onSkip();
+    });
+  }
+
+  show(step: Step | null, n: number, all: number) {
+    this.step = step;
+    this.root.hidden = !step;
+    // 押す所を光らせるために、いまの段を画面全体に知らせる
+    document.body.dataset.guide = step ?? '';
+    if (!step) return;
+    const t = TEXT[step];
+    this.root.innerHTML = `<div><small>${n + 1} / ${all}</small><b>${t.head}</b><button>案内を消す</button><span class="for-touch">${t.touch}</span><span class="for-keys">${t.keys}</span></div>`;
+    const box = this.root.firstElementChild!;
+    box.animate([{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
+  }
+
+  get now() {
+    return this.step;
+  }
+}

@@ -10,6 +10,7 @@ import { afterMove, beforeMove, cast, burst, createCasting, landed, type Casting
 import { deal, shotAttr } from './damage';
 import type { GameEvent } from './events';
 import { bank, bulky, cargoCount, createInventory, deriveStats, equipped, fits, itemDef, loseCargo, totalMass, townPlace, type Inventory, type ItemId, type Slot, type Stats } from './inventory';
+import { guideFoes, stepGuide } from './guide';
 import { emptyInput, type Input } from './input';
 import { dropFromKill, dropFromPart, stepLoot, type Loot, type LootContent } from './loot';
 import { clamp, dist, distXZ, lerp, makeRng, toWorld, vec, type Vec3 } from './math';
@@ -71,7 +72,7 @@ function enter(g: Game, place: Inventory['place']) {
   g.inv.place = place;
   g.map = place.map;
   g.world = createWorld(place.map);
-  g.enemies = placeEnemies(place.map);
+  g.enemies = guideFoes(g.inv, place.map, placeEnemies(place.map));
   g.shots = [];
   g.casting = { ...createCasting(), wait: g.casting.wait };
   g.loot = [];
@@ -84,6 +85,9 @@ function enter(g: Game, place: Inventory['place']) {
   p.yaw = yaw;
   p.pitch = 0;
 }
+
+/** 案内つきで始める。練習相手のいる場所に立たせる */
+export const startAt = (g: Game, place: Inventory['place']) => enter(g, place);
 
 export type Action =
   | { do: 'build'; cost: number; ok: boolean }
@@ -315,6 +319,8 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
       events.push({ type: 'cargoLost', cargo: loseCargo(g.inv, g.rng) });
     }
   }
+
+  stepGuide(g, events, (part, near) => scatter(g, near.pos, [{ kind: 'part', part }], events));
 
   // 移動ポイントに入ると、つながった場所へ移る
   const gate = g.world.portals?.find((k) => Math.hypot(p.pos.x - k.x, p.pos.z - k.z) < PORTAL_RADIUS);

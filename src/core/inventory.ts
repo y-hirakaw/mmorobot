@@ -121,6 +121,8 @@ export interface Inventory {
   created: boolean;
   /** 乗り手が覚えた術 */
   arts: ArtBook;
+  /** 初めての案内の、いまの段。無ければ終わっている */
+  guide?: number;
   /** 試作用のチップを渡した枚数。初めの版では true だけを残していた */
   trial?: number | boolean;
 }
