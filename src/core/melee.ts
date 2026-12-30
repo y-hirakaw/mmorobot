@@ -53,8 +53,12 @@ export function slash(g: Game, e: Enemy, part: PartId, damage: number, dir: Vec3
   if (down?.type === 'enemyDown') down.cut ??= { dir, tilt, clean };
 }
 
-/** 振り始める。狙った敵が踏み込みの届く距離にいれば、間合いまで詰める。遠すぎるときは振らずに false */
-export function startSwing(g: Game, arm: 'armR' | 'armL', target: Enemy | null, events: GameEvent[]): boolean {
+/**
+ * 振り始める。当たる見込みがなければ振らずに false。
+ * 刃が届く距離ならその場で振り、その外なら踏み込めるときだけ間合いを詰めて振る。
+ * 右腕が銃で左腕が近接武器のときは、撃ち合いの途中で勝手に突っ込まないよう、前へ進んでいるときだけ踏み込む
+ */
+export function startSwing(g: Game, arm: 'armR' | 'armL', target: Enemy | null, forward: number, events: GameEvent[]): boolean {
   const m = g.stats[arm].melee!;
   const p = g.player;
   const s = g.swing[arm];
@@ -62,7 +66,10 @@ export function startSwing(g: Game, arm: 'armR' | 'armL', target: Enemy | null, 
   let time = m.windup;
   if (target) {
     const d = distXZ(p.pos, target.pos) - size(target);
-    if (d > m.reach + m.lunge) return false;
+    if (d > m.reach) {
+      const wary = arm === 'armL' && !g.stats.armR.melee && forward < cfg.charge;
+      if (d > m.reach + m.lunge || wary || p.overheated || p.dashTime > 0) return false;
+    }
     const go = d - m.reach * cfg.stop;
     if (go > 1 && p.dashTime <= 0 && !p.overheated) {
       p.dashDir = beside(p.pos, target.pos);
@@ -71,6 +78,8 @@ export function startSwing(g: Game, arm: 'armR' | 'armL', target: Enemy | null, 
       time = Math.max(time, p.dashTime + 0.02);
     }
   }
+  // 狙う敵がいない間は、近くに敵がいるか、両手とも近接武器のときだけ振る
+  if (!target && !(g.stats.armR.melee && g.stats.armL.melee) && !g.enemies.some((e) => e.mode !== 'dead' && e.arrive <= 0 && distXZ(e.pos, p.pos) - size(e) < m.reach)) return false;
   s.step = s.rest > 0 ? (s.step + 1) % combo.length : 0;
   s.left = time;
   s.finish = arm === 'armL' && !!g.stats.armR.melee && g.swing.armR.rest > 0;

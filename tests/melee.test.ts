@@ -44,7 +44,7 @@ describe('近接武器', () => {
     expect([...hit].sort()).toEqual([0, 1]);
   });
   it('斬って倒すと切り口の向きが付き、撃って倒したときは付かない', () => {
-    field([['howitzer', 0, 14]], 'axe');
+    field([['howitzer', 0, 11]], 'axe');
     g.enemies[0].parts.core = 10;
     g.lock.enemy = 0;
     g.lock.part = 'core';
@@ -82,6 +82,22 @@ describe('近接武器', () => {
     const alone = moves(1.4, 'armR');
     both();
     expect(moves(1.4, 'armR')).not.toEqual(alone);
+  });
+  it('銃と斧なら、離れた敵には前へ進んだときだけ突っ込み、届く敵にはその場で振る', () => {
+    const swings = (z: number, input: Partial<Input>, set = () => {}) => {
+      field([['howitzer', 0, z]], 'axe');
+      g.enemies[0].parts.core = 1e6;
+      set();
+      const events = run(0.7, { fire: true, ...input });
+      return { n: of(events, 'swing').length, hits: of(events, 'swingHit').map((e) => e.hits) };
+    };
+    expect(swings(22, {}).n).toBe(0);
+    expect(swings(22, { moveY: 1 })).toEqual({ n: 1, hits: [1] });
+    expect(swings(9, {})).toEqual({ n: 1, hits: [1] });
+    // 突っ込めない状態では、離れたまま空振りしない
+    expect(swings(22, { moveY: 1 }, () => { g.player.overheated = true; g.player.energy = 0; }).n).toBe(0);
+    // 倒して次の敵を狙うまでの間も、空を斬らない
+    expect(swings(22, {}, () => { g.enemies[0].mode = 'dead'; g.enemies[0].respawn = 99; }).n).toBe(0);
   });
   it('剣を振っている間は、左腕の砲を撃たない', () => {
     g.enemies[0].parts.core = 1e6;

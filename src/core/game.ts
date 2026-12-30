@@ -277,7 +277,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
     if (!input.fire || g.wait[arm] > 0 || (arm === 'armL' && g.inv.cargo.hand) || !mayUse(g, arm)) continue;
     if (w.melee) {
       // 間合いの外では振らない。もう片方の腕はそのまま撃てる
-      if (startSwing(g, arm, target, events)) g.wait[arm] += w.interval;
+      if (startSwing(g, arm, target, input.moveY, events)) g.wait[arm] += w.interval;
       continue;
     }
     g.wait[arm] += w.interval;
