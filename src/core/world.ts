@@ -120,9 +120,11 @@ export function floorAt(world: World, p: Vec3): number {
 }
 
 /** 壁と外周から押し戻す。pos と vel を書き換える */
-export function collide(world: World, pos: Vec3, vel: Vec3, radius: number): void {
+/** under は、その高さより低い建物を無視する（飛んでいる敵） */
+export function collide(world: World, pos: Vec3, vel: Vec3, radius: number, under = -Infinity): void {
   for (const b of world.blocks) {
-    if (pos.y >= b.h - STEP) continue;
+    if (Math.abs(pos.x - b.x) >= b.hx + radius || Math.abs(pos.z - b.z) >= b.hz + radius) continue;
+    if (pos.y >= b.h - STEP || b.h <= under) continue;
     const nx = clamp(pos.x, b.x - b.hx, b.x + b.hx);
     const nz = clamp(pos.z, b.z - b.hz, b.z + b.hz);
     let dx = pos.x - nx;
@@ -170,24 +172,29 @@ export const blocked = (world: World, a: Vec3, b: Vec3) => !!wallBetween(world, 
 /** a から見て最初に当たる壁と、そこまでの割合 */
 export function wallBetween(world: World, a: Vec3, b: Vec3): { block: Block; t: number } | null {
   let first: { block: Block; t: number } | null = null;
-  for (const k of world.blocks) {
-    let t0 = 0;
-    let t1 = 1;
-    const axes: [number, number, number, number][] = [
-      [a.x, b.x - a.x, k.x - k.hx, k.x + k.hx],
-      [a.y, b.y - a.y, 0, k.h],
-      [a.z, b.z - a.z, k.z - k.hz, k.z + k.hz],
-    ];
-    for (const [o, d, lo, hi] of axes) {
-      if (Math.abs(d) < 1e-9) {
-        if (o < lo || o > hi) t0 = 2;
-      } else {
-        const p = (lo - o) / d;
-        const q = (hi - o) / d;
-        t0 = Math.max(t0, Math.min(p, q));
-        t1 = Math.min(t1, Math.max(p, q));
-      }
+  const [dx, dy, dz] = [b.x - a.x, b.y - a.y, b.z - a.z];
+  const [x0, x1] = dx < 0 ? [b.x, a.x] : [a.x, b.x];
+  const [z0, z1] = dz < 0 ? [b.z, a.z] : [a.z, b.z];
+  let t0 = 0;
+  let t1 = 1;
+  const cut = (o: number, d: number, lo: number, hi: number) => {
+    if (Math.abs(d) < 1e-9) {
+      if (o < lo || o > hi) t0 = 2;
+      return;
     }
+    const p = (lo - o) / d;
+    const q = (hi - o) / d;
+    t0 = Math.max(t0, Math.min(p, q));
+    t1 = Math.min(t1, Math.max(p, q));
+  };
+  for (const k of world.blocks) {
+    // 線分を囲む四角の外にある建物は、当たりようがない
+    if (k.x + k.hx < x0 || k.x - k.hx > x1 || k.z + k.hz < z0 || k.z - k.hz > z1) continue;
+    t0 = 0;
+    t1 = 1;
+    cut(a.x, dx, k.x - k.hx, k.x + k.hx);
+    cut(a.y, dy, 0, k.h);
+    cut(a.z, dz, k.z - k.hz, k.z + k.hz);
     if (t0 <= t1 && (!first || t0 < first.t)) first = { block: k, t: t0 };
   }
   return first;

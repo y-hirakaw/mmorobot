@@ -383,7 +383,7 @@ export function stepEnemy(
   if (hover) {
     // 低い建物は飛び越える
     e.alt += (hover - e.alt) * damp(1.6, dt);
-    collide({ ...world, blocks: world.blocks.filter((b) => b.h > e.alt - 1) }, e.pos, e.vel, def.radius * def.scale);
+    collide(world, e.pos, e.vel, def.radius * def.scale, e.alt - 1);
     e.pos.y = e.alt;
   } else {
     collide(world, e.pos, e.vel, def.radius * def.scale);
