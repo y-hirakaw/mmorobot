@@ -292,15 +292,20 @@ export const GEAR: Record<Slot, Record<string, (r: Rig, S: Shape) => void>> = {
       r.add('forearmL', at(slab('main', pts, 0.18, [0.24, 0.03], 0.06), 0), at(slab('sub', pts.map(([x, y]) => [x * 0.66, y * 0.7]), 0.08, [0.24, 0.03]), 0.16), at(slab('accent', [[-0.07, 1.1], [0.07, 1.1], [0.07, -1.25], [-0.07, -1.25]], 0.05), 0.25), rod('metal', [0.1, -F * 0.3, 0], [0.62, -F * 0.3, 0.05], 0.09), rod('metal', [0.1, -F * 0.85, 0], [0.62, -F * 0.85, 0.05], 0.09));
     },
     beam: (r, S) => {
-      const F = S.fore;
-      const y = -F * 0.62;
-      r.add('forearmL', move(shell('main', [{ y: -0.34, w: 0.34, f: 0.3, e: 4 }, { y: 0.3, w: 0.42, f: 0.34, e: 4 }, { y: 0.42, w: 0.26, f: 0.2, e: 4 }], 14), 0.36, y, 0), move(disc('metal', 0.2, 0.14, 'x', 'dark'), 0.6, y, 0));
-      // 光の縁だけを張る。面まで塗ると、前が見えなくなる
-      const rim: [number, number][] = [[0, 1.35], [0.8, 0.75], [0.8, -0.75], [0, -1.5], [-0.8, -0.75], [-0.8, 0.75]];
-      const p = ([z, h]: [number, number]): V => [0.86, y + h, z + 0.1];
-      rim.forEach((a, i) => {
-        r.streak('forearmL', p(a), p(rim[(i + 1) % rim.length]), 0.085);
-        r.streak('forearmL', p([a[0] * 0.25, a[1] * 0.25]), p([a[0] * 0.86, a[1] * 0.86]), 0.04);
+      // 普段はたたまれた六角の発生器。光の壁は、受けた瞬間だけ view/shieldView.ts が張る
+      const y = -S.fore * 0.6;
+      const hex = (k: number, q = 1): [number, number][] => [[0, k * 1.12], [k * 0.86 * q, k * 0.56], [k * 0.86 * q, -k * 0.56], [0, -k * 1.12], [-k * 0.86 * q, -k * 0.56], [-k * 0.86 * q, k * 0.56]];
+      const at = (g: THREE.BufferGeometry, out: number, h = 0, z = 0) => move(g, out, y + h, 0.04 + z, 0, Math.PI / 2, 0);
+      r.add('forearmL', at(slab('dark', hex(0.62), 0.12, [0.1, 0.1]), 0.36), at(slab('metal', hex(0.34), 0.1), 0.5), rod('metal', [0.08, y + 0.3, 0.04], [0.4, y + 0.2, 0.04], 0.07), rod('metal', [0.08, y - 0.3, 0.04], [0.4, y - 0.2, 0.04], 0.07));
+      // 縁を囲む6枚の羽根。開いて光を張る
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+        r.add('forearmL', at(slab(i % 3 === 1 ? 'sub' : 'main', ([[-0.24, 0.42], [0.24, 0.42], [0.32, 0.66], [0, 0.86], [-0.32, 0.66]] as [number, number][]).map(([u, v]): [number, number] => [u * Math.cos(a) - v * Math.sin(a), u * Math.sin(a) + v * Math.cos(a)]), 0.09, [0.12, 0.1], 0.03), 0.44));
+      }
+      const rim = hex(0.2);
+      rim.forEach(([z, h], i) => {
+        const [z2, h2] = rim[(i + 1) % 6];
+        r.streak('forearmL', [0.63, y + h, 0.04 + z], [0.63, y + h2, 0.04 + z2], 0.06);
       });
     },
     conduit: (r, S) => conduit(r, S, 1),

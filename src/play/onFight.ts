@@ -318,6 +318,7 @@ export function onFight(s: Scene) {
       const at = { x: player.pos.x - e.dir.x * 3, y: player.pos.y + 5, z: player.pos.z - e.dir.z * 3 };
       const c = e.beam ? pilotType(game.inv.type).glow : '#ffd79a';
       sound.guard(e.beam, e.damage);
+      if (e.beam) s.shieldView.strike(e.dir, c, e.damage);
       fx.light(at, 3);
       for (let i = 0; i < 14 + Math.min(30, e.damage / 12); i++) fx.sparks.emit({ ...at, vx: rnd(20) - e.dir.x * 8, vy: rnd(14) + 6, vz: rnd(20) - e.dir.z * 8, size: 0.5, grow: 0.2, life: 0.15 + Math.random() * 0.3, color: i % 3 ? c : '#ffffff', gravity: 30 });
     },

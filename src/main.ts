@@ -30,6 +30,7 @@ import { onMove } from './play/onMove';
 import { rnd, type Handlers, type Scene } from './play/scene';
 import { Sound } from './view/audio';
 import { CameraRig } from './view/cameraRig';
+import { ShieldView } from './view/shieldView';
 import { ZoneView } from './view/zoneView';
 import { BerthView } from './view/berthView';
 import { Debris, dispose } from './view/debris';
@@ -112,6 +113,7 @@ const halves = new Halves(stage.scene, fx);
 const fencer = new Fencer(stage.scene);
 const shotsView = new ShotsView(stage.scene, fx);
 const lootView = new LootView(stage.scene);
+const shieldView = new ShieldView(stage.scene);
 const zoneView = new ZoneView(stage.scene);
 const berthView = new BerthView(stage.scene);
 
@@ -155,7 +157,7 @@ const hud = new Hud(app);
 /** 出来事の演出が触る物。演出は play/ の3つに分けてある */
 const firstMech = assemble();
 const scene: Scene = {
-  game, player, fx, rig, sound, hud, nums, debris, halves, fencer, artView, lootView, stage, clock,
+  game, player, fx, rig, sound, hud, nums, debris, halves, fencer, artView, lootView, stage, shieldView, clock,
   muzzle: { armR: new THREE.Vector3(), armL: new THREE.Vector3() },
   mech: firstMech,
   wounds: new Wounds(firstMech.root),
@@ -645,6 +647,7 @@ function frame(now: number) {
 
   rig.update(player, dt, real, time, game.lock.enemy !== null);
   findMuzzles();
+  shieldView.update(player.pos, dt);
   zoneView.update(game.zones, time);
   shotsView.update(game.shots, muzzle, game.casting.enchant?.attr ?? null);
   // 武器にまとわせた炎や氷を、両腕の先に見せる
