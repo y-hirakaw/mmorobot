@@ -1,7 +1,7 @@
 import drops from '../data/drops.json';
-import type { Enemy, EnemyType, PartId } from './enemy';
+import { enemyDef, type Enemy, type PartId } from './enemy';
 import type { GameEvent } from './events';
-import { cargoWeight, fits, rollPart, type ChipId, type Inventory, type ItemId, type Part } from './inventory';
+import { cargoWeight, fits, rollPart, type ChipId, type Inventory, type Part } from './inventory';
 import { addMat, matCount, matOf, type MatId } from './materials';
 import { distXZ, type Vec3 } from './math';
 import type { Player } from './player';
@@ -9,19 +9,9 @@ import type { Player } from './player';
 export type LootContent = { kind: 'mat'; mat: MatId; amount: number } | { kind: 'part'; part: Part } | { kind: 'chip'; chip: ChipId };
 export type Loot = LootContent & { id: number; pos: Vec3; life: number };
 
-interface DropTable {
-  partRate: number;
-  parts: Partial<Record<PartId, ItemId>>;
-  /** 倒したときにまれに落とす、体に付いていなかった装備 */
-  rareRate: number;
-  rare: ItemId[];
-  chips: ChipId[];
-}
-const tables = drops.enemies as unknown as Record<EnemyType, DropTable>;
-
 /** 部位を壊したとき。壊した部位がそのまま部品として落ちることがある */
 export function dropFromPart(e: Enemy, part: PartId, inv: Inventory, rng: () => number, bonus = 0): LootContent[] {
-  const t = tables[e.type];
+  const t = enemyDef(e).drops;
   const out: LootContent[] = [{ kind: 'mat', mat: matOf(e.type, e.power.grade ?? 0), amount: 1 }];
   const item = t.parts[part];
   if (item && rng() < t.partRate) out.push({ kind: 'part', part: rollPart(inv, item, rng, bonus) });
@@ -29,7 +19,7 @@ export function dropFromPart(e: Enemy, part: PartId, inv: Inventory, rng: () => 
 }
 
 export function dropFromKill(e: Enemy, inv: Inventory, rng: () => number): LootContent[] {
-  const t = tables[e.type];
+  const t = enemyDef(e).drops;
   const out: LootContent[] = [{ kind: 'mat', mat: matOf(e.type, e.power.grade ?? 0), amount: matCount(e.type) }];
   if (rng() < drops.chipRate) out.push({ kind: 'chip', chip: t.chips[Math.floor(rng() * t.chips.length)] });
   if (rng() < t.rareRate) out.push({ kind: 'part', part: rollPart(inv, t.rare[Math.floor(rng() * t.rare.length)], rng) });

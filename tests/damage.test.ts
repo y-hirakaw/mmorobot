@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { deal, rateOf, statesOf } from '../src/core/damage';
 import { artLines, chipLines, weakLines } from '../src/core/describe';
-import { createEnemy } from '../src/core/enemy';
+import { createEnemy, ENEMIES } from '../src/core/enemy';
 import type { GameEvent } from '../src/core/events';
 import { createGame, stepGame } from '../src/core/game';
 import { emptyInput } from '../src/core/input';
@@ -117,7 +117,7 @@ describe('説明', () => {
     expect(weakLines({ type: 'howitzer' })).toEqual(['弱点 重 +50%']);
   });
   it('どのチップも、どれかの敵が落とす', () => {
-    const all = new Set(Object.values(drops.enemies).flatMap((d) => d.chips));
+    const all = new Set(Object.values(ENEMIES).flatMap((d) => d.drops.chips));
     expect(all).toEqual(new Set(Object.keys(chips)));
   });
 });

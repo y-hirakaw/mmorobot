@@ -78,7 +78,7 @@ export class Bot {
       const s = this.dodge.get(k.id) ?? { t: 0, will: this.rng() > MISS };
       s.t += DT;
       this.dodge.set(k.id, s);
-      const def = enemyDef(k).shell!;
+      const def = enemyDef(k).attacks.shell!;
       if (s.will && s.t >= REACT && k.charge < Math.min(0.12, def.charge) && p.dashCooldown === 0 && p.energy > 25) {
         i.dash = true;
         i.moveY = 0;

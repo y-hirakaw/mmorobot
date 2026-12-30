@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest';
+import chips from '../src/data/chips.json';
+import items from '../src/data/items.json';
+import maps from '../src/data/maps.json';
+import { STEERS } from '../src/core/attacks';
+import { ENEMIES, ENEMY_TYPES } from '../src/core/enemy';
+import { chipDef, itemDef } from '../src/core/inventory';
+import { ATTRS, attrName } from '../src/core/damage';
+import { mapDef, type MapId } from '../src/core/world';
+
+const mapIds = Object.keys(maps) as MapId[];
+const placed = (t: string) => mapIds.filter((m) => mapDef(m).groups.some((g) => g.type === t));
+
+it('data/enemies にあるファイルは、すべて一覧に載っている', () => {
+  const files = Object.keys(import.meta.glob('../src/data/enemies/*.json')).map((f) => f.replace(/.*\/|\.json/g, ''));
+  expect(files.sort()).toEqual([...ENEMY_TYPES].sort());
+});
+
+describe.each(ENEMY_TYPES)('%s のデータ', (t) => {
+  const e = ENEMIES[t];
+  it('書き漏れがない', () => {
+    for (const k of ['name', 'scale', 'size', 'radius', 'parts', 'aimOrder', 'breakCoreDamage', 'repair', 'respawn', 'exp', 'sense', 'move', 'attacks', 'material', 'drops', 'look'] as const) expect(e[k], k).toBeDefined();
+    for (const k of ['aggroRange', 'giveUpRange', 'leash'] as const) expect(e.sense[k], k).toBeGreaterThan(0);
+    for (const k of ['range', 'speed', 'speedNoLegs', 'turnRate', 'turnRateNoLegs'] as const) expect(e.move[k], k).toBeGreaterThan(0);
+    for (const k of ['main', 'sub', 'frame', 'dark', 'glow'] as const) expect(e.look.colors[k], k).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(e.material.names).toHaveLength(3);
+    expect(['tiny', 'small', 'medium', 'large']).toContain(e.size);
+  });
+  it('書いた名前が、すべて実在する', () => {
+    for (const c of e.drops.chips) expect(Object.keys(chips)).toContain(c);
+    for (const i of [...Object.values(e.drops.parts), ...e.drops.rare]) expect(Object.keys(items)).toContain(i);
+    for (const a of Object.keys(e.weak ?? {})) expect([...ATTRS] as string[]).toContain(a);
+    for (const p of [...e.aimOrder, ...Object.keys(e.drops.parts)]) expect(Object.keys(e.parts)).toContain(p);
+    for (const s of [e.move.armed, e.move.unarmed]) expect(Object.keys(STEERS)).toContain(s);
+  });
+  it('武器には、それを止められる腕がある', () => {
+    if (e.attacks.shell) expect(e.parts.armR).toBeDefined();
+    if (e.attacks.missile) expect(e.parts.armL).toBeDefined();
+  });
+  it('どこかの土地に出る', () => expect(placed(t)).not.toEqual([]));
+});
+
+/** docs/enemies.md はこのテストが作る。データを変えたら npm run docs で書き直す */
+it('敵と落とし物の一覧が、データと合っている', async () => {
+  const pct = (v: number) => `${Math.round(v * 1000) / 10}%`;
+  const parts = (t: (typeof ENEMY_TYPES)[number]) => Object.entries(ENEMIES[t].drops.parts).map(([p, i]) => `${itemDef(i).name}（${ENEMIES[t].parts[p as 'core']!.label}）`).join('、');
+  const out = ['# 敵と落とし物の一覧', '', 'データから自動で作っています。手で直さず、`src/data/enemies/` を直して `npm run docs` を動かしてください。'];
+  for (const t of ENEMY_TYPES) {
+    const e = ENEMIES[t];
+    const { shell, missile, ram } = e.attacks;
+    out.push('', `## ${e.name}（\`${t}\`）`, '',
+      `- 出る土地：${placed(t).map((m) => `${mapDef(m).name}（${mapDef(m).groups.filter((g) => g.type === t).reduce((n, g) => n + g.count, 0)}体）`).join('、')}`,
+      `- 部位の耐久：${Object.values(e.parts).map((p) => `${p.label} ${p.hp}`).join('、')}`,
+      `- 弱点：${Object.entries(e.weak ?? {}).map(([a, v]) => `${attrName(a as (typeof ATTRS)[number])} +${pct(v)}`).join('、') || 'なし'}`,
+      `- 攻撃：${[shell && `砲 ${shell.damage}`, missile && `ミサイル ${missile.damage}×${missile.count}`, `体当たり ${ram.damage}`].filter(Boolean).join('、')}`,
+      `- 経験：${e.exp}`,
+      `- 素材：${e.material.names.join(' / ')}（${e.material.price}〜、倒すと${e.material.count}個）`,
+      `- 部位を壊すと${pct(e.drops.partRate)}：${parts(t) || 'なし'}`,
+      `- 倒すと${pct(e.drops.rareRate)}でどれか1つ：${e.drops.rare.map((i) => itemDef(i).name).join('、') || 'なし'}`,
+      `- チップ：${e.drops.chips.map((c) => chipDef(c).name).join('、')}`);
+  }
+  await expect(out.join('\n') + '\n').toMatchFileSnapshot('../docs/enemies.md');
+});

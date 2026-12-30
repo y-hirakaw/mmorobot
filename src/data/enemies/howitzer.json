@@ -1,0 +1,53 @@
+{
+  "name": "砲腕の無人機",
+  "weak": { "gravity": 0.5 },
+  "scale": 1,
+  "size": "medium",
+  "radius": 2.6,
+  "parts": {
+    "core": { "label": "胴体", "hp": 1700, "offset": [0, 5.7, 0], "radius": 1.6 },
+    "head": { "label": "頭部", "hp": 330, "offset": [0, 7.7, 0.2], "radius": 0.85 },
+    "armR": { "label": "砲腕", "hp": 560, "offset": [-2.8, 5.6, 1.6], "radius": 1.35 },
+    "armL": { "label": "ミサイル腕", "hp": 470, "offset": [2.8, 5.6, 1.0], "radius": 1.35 },
+    "legs": { "label": "脚部", "hp": 620, "offset": [0, 2.3, 0.2], "radius": 1.6 }
+  },
+  "aimOrder": ["armR", "core"],
+  "breakCoreDamage": 0.2,
+  "repair": 0.4,
+  "respawn": 14,
+  "exp": 45,
+  "sense": { "aggroRange": 72, "giveUpRange": 150, "leash": 200 },
+  "move": { "armed": "keep", "unarmed": "close", "range": 30, "speed": 13, "speedNoLegs": 4, "turnRate": 1.9, "turnRateNoLegs": 0.8, "wander": 14 },
+  "attacks": {
+    "range": 115,
+    "spread": 0.02,
+    "spreadNoHead": 0.16,
+    "shell": { "interval": 3.1, "charge": 0.75, "speed": 105, "damage": 150, "size": 1, "life": 2.2, "muzzle": [-2.9, 5.0, 6.6] },
+    "missile": { "interval": 5.2, "count": 4, "gap": 0.14, "speed": 50, "homing": 1.35, "damage": 42, "life": 3.4, "muzzle": [2.9, 5.4, 3.0] },
+    "ram": { "range": 8.5, "cooldown": 1.8, "damage": 70 }
+  },
+  "material": { "names": ["砲身の破片", "鍛えた砲身片", "青焼きの砲身片"], "price": 110, "count": 2 },
+  "drops": {
+    "chips": ["howitzer", "powder", "pinShot"],
+    "partRate": 0.35,
+    "parts": { "armR": "howitzerArm", "armL": "missileArm", "legs": "heavyLegs", "head": "scope" },
+    "rareRate": 0.2,
+    "rare": ["prow", "wings", "skirt", "helm", "feeder", "lames", "axe"]
+  },
+  "look": {
+    "colors": { "main": "#53606b", "sub": "#8c2b45", "frame": "#2b2f36", "dark": "#181a1f", "glow": "#ff3d57" },
+    "legLength": 4.3,
+    "legWidth": 1.15,
+    "footLength": 2.9,
+    "hipWidth": 1.25,
+    "torso": [3.0, 2.3, 2.3],
+    "shoulderWidth": 2.65,
+    "shoulderSize": 1.8,
+    "armLength": 3.1,
+    "armWidth": 0.95,
+    "headSize": 0.95,
+    "armR": "howitzer",
+    "armL": "missile",
+    "back": "fins"
+  }
+}

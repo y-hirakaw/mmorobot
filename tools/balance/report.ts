@@ -1,12 +1,10 @@
-import { enemyDef, type EnemyType } from '../../src/core/enemy';
-import enemies from '../../src/data/enemies.json';
-import drops from '../../src/data/drops.json';
+import { ENEMY_TYPES, enemyDef, type EnemyType } from '../../src/core/enemy';
 import { itemDef, type ItemId } from '../../src/core/inventory';
 import { currency } from '../../src/core/materials';
 import { mapDef, type MapId } from '../../src/core/world';
 import { BUILDS, duel, hunt, type Build } from './bot';
 
-export const TYPES = Object.keys(enemies) as EnemyType[];
+export const TYPES = ENEMY_TYPES;
 const HUNT: MapId[] = ['waste', 'valley', 'graveyard'];
 /** 1回に相手をする数。群れだけまとめて出す */
 const size = (t: EnemyType) => (enemyDef({ type: t }).scale < 0.6 ? 6 : 1);
@@ -50,7 +48,7 @@ export function report(runs: number, minutes: number): string {
   const ways = new Map<ItemId, string[]>();
   const add = (i: string, text: string) => ways.set(i as ItemId, [...(ways.get(i as ItemId) ?? []), text]);
   for (const t of TYPES) {
-    const d = drops.enemies[t] as { partRate: number; parts: Record<string, string>; rareRate: number; rare: string[] };
+    const d = enemyDef({ type: t }).drops;
     for (const [part, i] of Object.entries(d.parts)) add(i, `${enemyDef({ type: t }).name}の${enemyDef({ type: t }).parts[part as 'armR']!.label} ${Math.round(1 / d.partRate)}体`);
     for (const i of d.rare) add(i, `${enemyDef({ type: t }).name} ${Math.round(d.rare.length / d.rareRate)}体`);
   }

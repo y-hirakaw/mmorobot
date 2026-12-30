@@ -1,4 +1,3 @@
-import artCfg from '../data/arts.json';
 import drone from '../data/drone.json';
 import drops from '../data/drops.json';
 import playerCfg from '../data/player.json';
@@ -300,7 +299,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   const seen = { pos: p.pos, vel: p.vel, height: playerCfg.bodyHeight, active: p.down <= 0 };
   for (const e of g.enemies) {
     const { ram } = stepEnemy(e, seen, dt, g.world, g.rng, (s) => g.shots.push({ ...s, id: g.nextShot++ }), events);
-    if (ram) hurt(g, enemyDef(e).ram.damage * e.power.damage, vec(Math.sin(e.yaw), 0, Math.cos(e.yaw)), events);
+    if (ram) hurt(g, enemyDef(e).attacks.ram.damage * e.power.damage, vec(Math.sin(e.yaw), 0, Math.cos(e.yaw)), events);
   }
 
   separate(g.enemies);
@@ -320,7 +319,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
       scatter(g, e.pos, dropFromPart(g.enemies[e.enemy], e.part, g.inv, g.rng, mapDef(g.map).power.roll), events);
     } else if (e.type === 'enemyDown') {
       const enemy = g.enemies[e.enemy];
-      if (gainExp(g.inv.arts, artCfg.exp.gain[enemy.type] * enemy.power.hp)) events.push({ type: 'levelUp', level: g.inv.arts.level });
+      if (gainExp(g.inv.arts, enemyDef(enemy).exp * enemy.power.hp)) events.push({ type: 'levelUp', level: g.inv.arts.level });
       if (p.down <= 0) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * enemyDef(enemy).repair);
       scatter(g, e.pos, dropFromKill(enemy, g.inv, g.rng), events);
       if (enemy.stored * enemy.burst >= 1) burst(g, enemy, vec(e.pos.x, e.pos.y, e.pos.z), enemy.stored * enemy.burst, events);

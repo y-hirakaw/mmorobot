@@ -1,0 +1,49 @@
+{
+  "name": "見張り",
+  "weak": { "slash": 0.5 },
+  "scale": 0.72,
+  "size": "small",
+  "radius": 2.4,
+  "parts": {
+    "core": { "label": "胴体", "hp": 340, "offset": [0, 5.4, 0], "radius": 1.8 },
+    "armR": { "label": "銃腕", "hp": 170, "offset": [-2.1, 5.2, 1.4], "radius": 1.3 }
+  },
+  "aimOrder": ["core"],
+  "breakCoreDamage": 0.4,
+  "repair": 0.12,
+  "respawn": 12,
+  "exp": 14,
+  "sense": { "aggroRange": 58, "giveUpRange": 110, "leash": 130 },
+  "move": { "armed": "keep", "unarmed": "close", "range": 28, "speed": 11, "speedNoLegs": 4, "turnRate": 2.4, "turnRateNoLegs": 0.8, "wander": 22 },
+  "attacks": {
+    "range": 80,
+    "spread": 0.03,
+    "spreadNoHead": 0.03,
+    "shell": { "interval": 1.9, "charge": 0.45, "speed": 85, "damage": 45, "size": 0.45, "life": 1.6, "muzzle": [-2.1, 5.0, 4.6] },
+    "ram": { "range": 7, "cooldown": 1.8, "damage": 30 }
+  },
+  "material": { "names": ["曇ったレンズ", "澄んだレンズ", "深紅のレンズ"], "price": 60, "count": 1 },
+  "drops": {
+    "chips": ["watcher", "piercer", "keen"],
+    "partRate": 0.2,
+    "parts": { "armR": "smg" },
+    "rareRate": 0.08,
+    "rare": ["harness", "pods", "cowl", "heelJets", "sword"]
+  },
+  "look": {
+    "colors": { "main": "#7a8468", "sub": "#c49a35", "frame": "#33362f", "dark": "#1d1f1b", "glow": "#ffb03d" },
+    "legLength": 4.6,
+    "legWidth": 0.8,
+    "footLength": 2.6,
+    "hipWidth": 1.0,
+    "torso": [2.5, 1.9, 2.8],
+    "shoulderWidth": 1.9,
+    "shoulderSize": 1.1,
+    "armLength": 2.6,
+    "armWidth": 0.7,
+    "headSize": 0,
+    "armR": "rifle",
+    "armL": "none",
+    "back": "none"
+  }
+}

@@ -17,6 +17,7 @@
     "evolve": "node tools/evolve.mjs",
     "preview": "vite preview",
     "screens": "node tools/screens.mjs",
+    "docs": "vitest run tests/enemies.test.ts -u",
     "balance": "node tools/balance/run.mjs"
   },
   "dependencies": {

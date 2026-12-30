@@ -1,17 +1,15 @@
 import * as THREE from 'three';
-import mechs from '../data/mechs.json';
-import { alive, enemyDef, PART_IDS, partRatio, type Enemy, type PartId } from '../core/enemy';
+import { alive, isBig, enemyDef, PART_IDS, partRatio, type Enemy, type PartId } from '../core/enemy';
 import { damp, makeRng, type Vec3 } from '../core/math';
 import { dispose, type Debris } from './debris';
 import type { Effects } from './effects';
 import type { Halves } from './halves';
-import { buildMech, type Mech, type MechSpec } from './mechModel';
+import { buildMech, type Mech } from './mechModel';
 import { asActor } from './layers';
 import { animateMech } from './mechMotion';
 import { Wounds, woundSize } from './wounds';
 import { box, solid, toon } from './shapes';
 
-const specs: Record<string, MechSpec> = mechs;
 /** 霧で見えなくなる距離。これより遠い敵は描かない */
 const FAR = 235;
 const hasMesh = (o: THREE.Object3D) => {
@@ -63,7 +61,7 @@ export class EnemyView {
       this.scene.remove(this.mech.root);
       dispose(this.mech.root);
     }
-    this.mech = buildMech(specs[this.enemy.type]);
+    this.mech = buildMech(enemyDef(this.enemy).look);
     // 同じ型でも、日焼け、大きさ、外れた外装を1体ずつ変える
     const rng = makeRng(this.enemy.id * 7919 + this.enemy.group * 131 + 5);
     this.mech.root.scale.setScalar(this.scale * (0.96 + rng() * 0.08));
@@ -183,7 +181,7 @@ export class EnemyView {
     const m = this.mech;
     m.parts.core.getWorldPosition(tmp);
     const c = { x: tmp.x, y: tmp.y + 1.5, z: tmp.z };
-    this.fx.burst(c, { x: 0, y: 1, z: 0 }, this.scale < 0.8 ? 0.55 : 2.1 * Math.min(this.scale, 1.8));
+    this.fx.burst(c, { x: 0, y: 1, z: 0 }, !isBig(this.enemy) ? 0.55 : 2.1 * Math.min(this.scale, 1.8));
     this.fx.ring({ x: c.x, y: this.enemy.pos.y, z: c.z }, Math.round(34 * this.scale), 26 * this.scale, 3.4);
     const pieces: THREE.Object3D[] = [];
     for (const id of PART_IDS) for (const p of m.plates[id]) if (this.attached(p)) pieces.push(p);
@@ -192,7 +190,7 @@ export class EnemyView {
     }
     for (const o of pieces) {
       const torso = o === m.parts.core;
-      this.debris.throw(o, { x: this.r(torso ? 3 : 17), y: torso ? 7 : 10 + Math.random() * 16, z: this.r(torso ? 3 : 17) }, torso ? 1.6 : 8, (torso ? 20 : 4 + Math.random() * 5) * Math.min(1, this.scale), this.scale < 0.8 ? 14 : 26);
+      this.debris.throw(o, { x: this.r(torso ? 3 : 17), y: torso ? 7 : 10 + Math.random() * 16, z: this.r(torso ? 3 : 17) }, torso ? 1.6 : 8, (torso ? 20 : 4 + Math.random() * 5) * Math.min(1, this.scale), !isBig(this.enemy) ? 14 : 26);
     }
     this.stumps = [];
     m.root.visible = false;
@@ -238,7 +236,7 @@ export class EnemyView {
     const stepped = animateMech(m, {
       forward: e.vel.x * s + e.vel.z * c,
       right: -e.vel.x * c + e.vel.z * s,
-      walkSpeed: enemyDef(e).speed,
+      walkSpeed: enemyDef(e).move.speed,
       grounded: e.air < 0.3 && e.arrive <= 0,
       boosting: false,
       scale: this.scale,
@@ -286,7 +284,7 @@ export class EnemyView {
       mat.color.copy(this.tint).lerp(SCORCH, wear * 0.75);
       mat.emissive.copy(AIM);
       let glow = id === aimed ? 0.16 + Math.sin(time * 9) * 0.08 : 0;
-      if (id === 'armR' && e.charge > 0) glow = 0.25 + 0.75 * (1 - e.charge / enemyDef(e).shell!.charge);
+      if (id === 'armR' && e.charge > 0) glow = 0.25 + 0.75 * (1 - e.charge / enemyDef(e).attacks.shell!.charge);
       mat.emissiveIntensity = glow;
       if (this.flash[id] > 0.02) {
         mat.emissive.lerp(WHITE, this.flash[id]);

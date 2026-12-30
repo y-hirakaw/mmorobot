@@ -1,18 +1,15 @@
 import * as THREE from 'three';
-import drops from '../data/drops.json';
-import { enemyDef, type EnemyType, type PartId } from '../core/enemy';
+import { ENEMIES, enemyDef, type EnemyType, type PartId } from '../core/enemy';
 import type { ItemId } from '../core/inventory';
-import mechs from '../data/mechs.json';
-import { buildMech, type MechSpec } from './mechModel';
+import { buildMech } from './mechModel';
 import { armor, solid, toon } from './shapes';
 
-const specs: Record<string, MechSpec> = mechs;
 /** 担いでも自機が隠れきらない大きさ */
 const MOST = 1.05;
 
 /** 敵のどの部位だった部品か。体に付いていなかった物は null */
 function sourceOf(item: ItemId): { type: EnemyType; part: PartId } | null {
-  for (const [type, d] of Object.entries(drops.enemies)) for (const [part, i] of Object.entries(d.parts)) if (i === item) return { type: type as EnemyType, part: part as PartId };
+  for (const [type, d] of Object.entries(ENEMIES)) for (const [part, i] of Object.entries(d.drops.parts)) if (i === item) return { type: type as EnemyType, part: part as PartId };
   return null;
 }
 
@@ -22,7 +19,7 @@ export function buildCarried(item: ItemId): THREE.Group {
   const from = sourceOf(item);
   let load: THREE.Object3D;
   if (from && from.part !== 'head') {
-    const m = buildMech(specs[from.type]);
+    const m = buildMech(enemyDef(from).look);
     load = from.part === 'legs' ? m.legL.thigh : m.parts[from.part];
     load.removeFromParent();
     load.scale.setScalar(Math.min(MOST, enemyDef(from).scale));

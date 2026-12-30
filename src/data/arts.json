@@ -8,7 +8,7 @@
   "radiusPerLevel": 0.07,
   "reach": 26,
   "range": 70,
-  "exp": { "first": 50, "growth": 1.28, "gain": { "crawler": 5, "watcher": 14, "jammer": 38, "howitzer": 45, "colossus": 420 } },
+  "exp": { "first": 50, "growth": 1.28 },
   "start": ["pull", "lift", "press", "drop"],
   "list": {
     "pull": { "name": "引力", "school": "引", "desc": "狙った敵の周りにいる敵を、一か所へ引き寄せる", "cooldown": 7, "energy": 18, "radius": 27, "time": 1.0, "force": 34, "damage": 30 },

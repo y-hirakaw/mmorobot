@@ -1,0 +1,53 @@
+{
+  "name": "巨砲",
+  "weak": { "gravity": 0.5 },
+  "scale": 2.6,
+  "size": "large",
+  "radius": 2.6,
+  "parts": {
+    "core": { "label": "胴体", "hp": 15000, "offset": [0, 5.7, 0], "radius": 1.6 },
+    "head": { "label": "頭部", "hp": 2600, "offset": [0, 7.7, 0.2], "radius": 0.85 },
+    "armR": { "label": "巨砲", "hp": 4200, "offset": [-2.8, 5.6, 1.6], "radius": 1.35 },
+    "armL": { "label": "ミサイル腕", "hp": 3400, "offset": [2.8, 5.6, 1.0], "radius": 1.35 },
+    "legs": { "label": "脚部", "hp": 5200, "offset": [0, 2.3, 0.2], "radius": 1.6 }
+  },
+  "aimOrder": ["armR", "core"],
+  "breakCoreDamage": 0.2,
+  "repair": 1,
+  "respawn": 60,
+  "exp": 420,
+  "sense": { "aggroRange": 85, "giveUpRange": 165, "leash": 210 },
+  "move": { "armed": "keep", "unarmed": "close", "range": 55, "speed": 14, "speedNoLegs": 4, "turnRate": 1.1, "turnRateNoLegs": 0.45, "wander": 55 },
+  "attacks": {
+    "range": 125,
+    "spread": 0.012,
+    "spreadNoHead": 0.14,
+    "shell": { "interval": 3.4, "charge": 1.3, "speed": 135, "damage": 1000, "size": 2.4, "life": 2, "muzzle": [-2.9, 5.0, 6.6] },
+    "missile": { "interval": 6, "count": 8, "gap": 0.12, "speed": 52, "homing": 1.2, "damage": 85, "life": 3.6, "muzzle": [2.9, 5.4, 3.0] },
+    "ram": { "range": 13, "cooldown": 2, "damage": 400 }
+  },
+  "material": { "names": ["巨砲の芯材", "巨砲の重芯", "巨砲の心臓片"], "price": 320, "count": 5 },
+  "drops": {
+    "chips": ["colossus", "gravity", "finisher"],
+    "partRate": 1,
+    "parts": { "armR": "colossusArm", "armL": "missileArm", "legs": "colossusLegs", "head": "scope" },
+    "rareRate": 1,
+    "rare": ["sideShield", "prow", "helm", "feeder", "jetShoulder", "rack"]
+  },
+  "look": {
+    "colors": { "main": "#3a3440", "sub": "#a3202c", "frame": "#211f26", "dark": "#121116", "glow": "#ff2038" },
+    "legLength": 4.1,
+    "legWidth": 1.45,
+    "footLength": 3.2,
+    "hipWidth": 1.4,
+    "torso": [3.5, 2.5, 2.7],
+    "shoulderWidth": 2.75,
+    "shoulderSize": 2.2,
+    "armLength": 3.1,
+    "armWidth": 1.1,
+    "headSize": 0.9,
+    "armR": "howitzer",
+    "armL": "missile",
+    "back": "fins"
+  }
+}

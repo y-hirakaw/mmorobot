@@ -1,9 +1,8 @@
 import cfg from '../data/guide.json';
-import { createEnemy, type Enemy, type EnemyType } from './enemy';
+import { createEnemy, ENEMIES, type Enemy, type EnemyType } from './enemy';
 import type { GameEvent } from './events';
 import type { Game } from './game';
-import { rollPart, type Inventory, type ItemId } from './inventory';
-import drops from '../data/drops.json';
+import { rollPart, type Inventory } from './inventory';
 
 /** 初めての人への案内。1つできたら次へ進む */
 export const STEPS = ['move', 'tear', 'pick', 'lift', 'slam', 'home', 'equip'] as const;
@@ -12,7 +11,7 @@ export type Step = (typeof STEPS)[number];
 export const DONE = STEPS.length;
 export const stepOf = (inv: Inventory): Step | null => STEPS[inv.guide ?? DONE] ?? null;
 export const guidePlace = () => structuredClone(cfg.place) as Inventory['place'];
-export const guideItem = drops.enemies[cfg.foe.type as 'howitzer'].parts.armR as ItemId;
+export const guideItem = ENEMIES[cfg.foe.type as EnemyType].drops.parts.armR!;
 const have = (inv: Inventory) => [...inv.parts, ...inv.cargo.parts].some((p) => p.item === guideItem);
 
 /** 案内の間だけ、出口の近くを練習相手1体にする。ほかの敵は遠ざけておく */

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { isOptional, itemDef, picksOf, SLOTS, type Body, type Inventory, type Picks, type Slot } from '../core/inventory';
-import mechs from '../data/mechs.json';
+import { ENEMIES } from '../core/enemy';
+import pilot from '../data/pilot.json';
 import schemes from '../data/schemes.json';
 import { BENT, buildFrame, link, metaOf, Rig, RISE, shinOf, soleOf, type Shape } from './frame';
 import { GEAR } from './gear';
@@ -11,7 +12,7 @@ import { HIP_AT, legAt, TORSO } from './stance';
 export type Outfit = Partial<Record<Slot, string>>;
 /** ゲームの中の大きさ。胴を敵と同じ寸法に合わせる */
 const SCALE = 1.12;
-const LOOT = { loot: mechs.howitzer.colors.main, lootMark: mechs.howitzer.colors.sub };
+const LOOT = { loot: ENEMIES.howitzer.look.colors.main, lootMark: ENEMIES.howitzer.look.colors.sub };
 
 export const outfitOfPicks = (picks: Picks): Outfit =>
   Object.fromEntries(SLOTS.map((s) => [s, picks[s] ? itemDef(picks[s]).gear : undefined]));
@@ -92,7 +93,7 @@ export function buildPlayer(body: Body, outfit: Outfit): Mech {
     legR: leg('R'), legL: leg('L'),
     muzzleR: point(at.gripR, r.muzzles.R), muzzleL: point(at.gripL, r.muzzles.L),
     nozzles: r.nozzles.map((n) => point(at[n.joint], n.p)),
-    spec: mechs.player,
+    spec: pilot,
     gait: gaitOf(S, body.legs),
     skirt: at.skirt,
     arms, aim: 1,

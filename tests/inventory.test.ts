@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import drops from '../src/data/drops.json';
-import enemies from '../src/data/enemies.json';
 import playerCfg from '../src/data/player.json';
-import { createEnemy, type EnemyType } from '../src/core/enemy';
+import { createEnemy, ENEMIES, type EnemyType } from '../src/core/enemy';
 import type { GameEvent } from '../src/core/events';
 import { act, actions, applyLoadout, createGame, stepGame, type Game } from '../src/core/game';
 import { emptyInput, type Input } from '../src/core/input';
@@ -36,9 +35,8 @@ const arena = (...list: [EnemyType, number, number][]) => {
 
 describe('データの整合', () => {
   it('落ちる部品は、敵が実際に持つ部位とつながっている', () => {
-    for (const [type, t] of Object.entries(drops.enemies)) {
-      const def = enemies[type as EnemyType];
-      for (const [part, item] of Object.entries(t.parts)) {
+    for (const [type, def] of Object.entries(ENEMIES)) {
+      for (const [part, item] of Object.entries(def.drops.parts)) {
         expect(def.parts, `${type} の ${part}`).toHaveProperty(part);
         expect(itemDef(item as ItemId), item as string).toBeDefined();
       }
@@ -62,7 +60,7 @@ describe('ドロップ', () => {
         parts++;
       }
     }
-    expect(parts / 2000).toBeCloseTo(drops.enemies.howitzer.partRate, 1);
+    expect(parts / 2000).toBeCloseTo(ENEMIES.howitzer.drops.partRate, 1);
   });
   it('チップは設定した確率で落ちる', () => {
     const rng = makeRng(3);
@@ -234,7 +232,7 @@ describe('装備の効果', () => {
   it('巨砲の脚なら、巨砲の一撃に耐える', () => {
     const g = arena();
     give(g, 'colossusLegs');
-    expect(g.player.maxHp).toBeGreaterThan(enemies.colossus.shell.damage);
+    expect(g.player.maxHp).toBeGreaterThan(ENEMIES.colossus.attacks.shell!.damage);
   });
 });
 

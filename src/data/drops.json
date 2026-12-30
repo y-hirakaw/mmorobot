@@ -12,12 +12,5 @@
   "partWeight": 2.5,
   "matWeight": 0.02,
   "bulky": 10,
-  "level": { "max": 10, "bonus": 0.06, "cost": 120, "growth": 1.5, "resale": 80 },
-  "enemies": {
-    "watcher": { "chips": ["watcher", "piercer", "keen"], "partRate": 0.2, "parts": { "armR": "smg" }, "rareRate": 0.08, "rare": ["harness", "pods", "cowl", "heelJets", "sword"] },
-    "crawler": { "chips": ["crawler", "airShot"], "partRate": 0, "parts": {}, "rareRate": 0.02, "rare": ["heelJets", "pods", "lames"] },
-    "howitzer": { "chips": ["howitzer", "powder", "pinShot"], "partRate": 0.35, "parts": { "armR": "howitzerArm", "armL": "missileArm", "legs": "heavyLegs", "head": "scope" }, "rareRate": 0.2, "rare": ["prow", "wings", "skirt", "helm", "feeder", "lames", "axe"] },
-    "jammer": { "chips": ["jammer", "edge"], "partRate": 0.4, "parts": { "head": "wiredHead", "armR": "smg" }, "rareRate": 0.2, "rare": ["mantle", "rack", "jetShoulder", "cowl", "sword"] },
-    "colossus": { "chips": ["colossus", "gravity", "finisher"], "partRate": 1, "parts": { "armR": "colossusArm", "armL": "missileArm", "legs": "colossusLegs", "head": "scope" }, "rareRate": 1, "rare": ["sideShield", "prow", "helm", "feeder", "jetShoulder", "rack"] }
-  }
+  "level": { "max": 10, "bonus": 0.06, "cost": 120, "growth": 1.5, "resale": 80 }
 }

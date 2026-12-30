@@ -1,10 +1,13 @@
 import melee from '../data/melee.json';
-import data from '../data/enemies.json';
+import data from '../data/enemies';
+import type { MechSpec } from './look';
+import { attack, steer, type Fight, type SteerId } from './attacks';
 import { holdEnemy } from './cast';
 import type { Attr } from './damage';
 import type { GameEvent } from './events';
+import type { ChipId, ItemId } from './inventory';
 import { clamp, damp, distXZ, toWorld, turnToward, vec, type Vec3 } from './math';
-import { leadPoint, velocityTo, type Shot } from './shots';
+import type { Shot } from './shots';
 import { blocked, collide, floorAt, type World } from './world';
 
 export type PartId = 'core' | 'head' | 'armR' | 'armL' | 'legs';
@@ -18,35 +21,50 @@ interface PartDef {
   radius: number;
 }
 
-/** enemies.json の1種類分。長さは scale を掛ける前の値で書く（range などの距離は除く） */
+/** 敵1種類分。src/data/enemies/ の1ファイル。体の長さは scale を掛ける前の値で書く（距離は除く） */
 export interface EnemyDef {
   name: string;
-  scale: number;
-  radius: number;
   /** 効きやすい属性。0.5 なら +50% */
   weak?: Partial<Record<Attr, number>>;
+  scale: number;
+  /** 倒したときや撃ったときの演出の大きさ。tiny は群れで出る物、large は1体で場を変える物 */
+  size: 'tiny' | 'small' | 'medium' | 'large';
+  radius: number;
+  parts: { core: PartDef } & Partial<Record<PartId, PartDef>>;
+  aimOrder: PartId[];
+  /** 部位を落としたとき、胴体に響く割合 */
+  breakCoreDamage: number;
+  /** 倒したときに自機が直る割合 */
+  repair: number;
+  respawn: number;
+  /** 乗り手が得る経験 */
+  exp: number;
+  /** 気づく距離、あきらめる距離、持ち場から離れてよい距離 */
+  sense: { aggroRange: number; giveUpRange: number; leash: number };
+  /** 動き方（attacks.ts の STEERS）と、保つ距離、速さ */
+  move: { armed: SteerId; unarmed: SteerId; range: number; speed: number; speedNoLegs: number; turnRate: number; turnRateNoLegs: number; wander: number };
+  attacks: {
+    range: number;
+    spread: number;
+    spreadNoHead: number;
+    shell?: { interval: number; charge: number; speed: number; damage: number; size: number; life: number; muzzle: number[] };
+    missile?: { interval: number; count: number; gap: number; speed: number; homing: number; damage: number; life: number; muzzle: number[] };
+    ram: { range: number; cooldown: number; damage: number };
+  };
   /** ドローンの映像を妨害する範囲。edge は外縁で弱まる幅 */
   jam?: { radius: number; edge: number };
-  parts: { core: PartDef } & Partial<Record<PartId, PartDef>>;
-  aimOrder: string[];
-  breakCoreDamage: number;
-  aggroRange: number;
-  giveUpRange: number;
-  leash: number;
-  fireRange: number;
-  wander: number;
-  repair: number;
-  range: number;
-  speed: number;
-  speedNoLegs: number;
-  turnRate: number;
-  turnRateNoLegs: number;
-  spread: number;
-  spreadNoHead: number;
-  shell?: { interval: number; charge: number; speed: number; damage: number; size: number; life: number; muzzle: number[] };
-  missile?: { interval: number; count: number; gap: number; speed: number; homing: number; damage: number; life: number; muzzle: number[] };
-  ram: { range: number; cooldown: number; damage: number };
-  respawn: number;
+  /** 必ず落とす素材。names は土地の等級ごと */
+  material: { names: string[]; price: number; count: number };
+  drops: {
+    chips: ChipId[];
+    /** 部位を壊したときに、その部品が落ちる確率 */
+    partRate: number;
+    parts: Partial<Record<PartId, ItemId>>;
+    /** 倒したときにまれに落とす、体に付いていなかった装備 */
+    rareRate: number;
+    rare: ItemId[];
+  };
+  look: MechSpec;
 }
 
 export interface Power {
@@ -101,12 +119,16 @@ export interface Enemy {
   fresh: number;
 }
 
-const defs: Record<EnemyType, EnemyDef> = data;
-export const enemyDef = (e: { type: EnemyType }): EnemyDef => defs[e.type];
+/** 名前の打ち間違いは tests/enemies.test.ts が確かめる */
+export const ENEMIES = data as unknown as Record<EnemyType, EnemyDef>;
+/** 演出を大きく見せる敵か */
+export const isBig = (e: Pick<Enemy, 'type'>) => ['medium', 'large'].includes(ENEMIES[e.type].size);
+export const ENEMY_TYPES = Object.keys(data) as EnemyType[];
+export const enemyDef = (e: { type: EnemyType }): EnemyDef => ENEMIES[e.type];
 export const alive = (e: Enemy, part: PartId) => e.parts[part] > 0;
 
 export function createEnemy(id: number, type: EnemyType, x: number, z: number, group = id, power: Power = { hp: 1, damage: 1 }): Enemy {
-  const def = defs[type];
+  const def = ENEMIES[type];
   return {
     id, type, group, power,
     goal: vec(x, 0, z),
@@ -139,7 +161,7 @@ export function createEnemy(id: number, type: EnemyType, x: number, z: number, g
   };
 }
 
-const place = (e: Enemy, a: number[]): Vec3 => {
+export const place = (e: Enemy, a: number[]): Vec3 => {
   const k = enemyDef(e).scale;
   return toWorld(e.pos, e.yaw, vec(a[0] * k, a[1] * k, a[2] * k));
 };
@@ -151,7 +173,7 @@ export const partMax = (e: Enemy, part: PartId) => partDef(e, part).hp * e.power
 export const partRatio = (e: Enemy, part: PartId) => e.parts[part] / partMax(e, part);
 export const partLabel = (e: Enemy, part: PartId) => partDef(e, part).label;
 /** 1発で大破させてくる相手か */
-export const isDeadly = (e: Enemy, maxHp: number) => (enemyDef(e).shell?.damage ?? 0) * e.power.damage >= maxHp;
+export const isDeadly = (e: Enemy, maxHp: number) => (enemyDef(e).attacks.shell?.damage ?? 0) * e.power.damage >= maxHp;
 
 export function alert(e: Enemy, events: GameEvent[]) {
   if (e.mode === 'idle' || e.mode === 'return') {
@@ -221,8 +243,8 @@ export function stepEnemy(
   }
 
   const d = distXZ(e.pos, t.pos);
-  if (e.mode === 'idle' && t.active && d < def.aggroRange) alert(e, events);
-  if (e.mode === 'fight' && (!t.active || d > def.giveUpRange || distXZ(e.pos, e.home) > def.leash)) {
+  if (e.mode === 'idle' && t.active && d < def.sense.aggroRange) alert(e, events);
+  if (e.mode === 'fight' && (!t.active || d > def.sense.giveUpRange || distXZ(e.pos, e.home) > def.sense.leash)) {
     e.mode = 'return';
     events.push({ type: 'enemyGiveUp', enemy: e.id });
     e.charge = e.missilesLeft = 0;
@@ -230,11 +252,8 @@ export function stepEnemy(
   if (e.mode === 'return' && distXZ(e.pos, e.home) < 6) e.mode = 'idle';
 
   const legs = !def.parts.legs || alive(e, 'legs');
-  const speed = legs ? def.speed : def.speedNoLegs;
-  const turn = legs ? def.turnRate : def.turnRateNoLegs;
-  const armed = (!!def.shell && alive(e, 'armR')) || (!!def.missile && alive(e, 'armL'));
-  const chest = place(e, [0, 6, 0]);
-  const targetPos = vec(t.pos.x, t.pos.y + t.height, t.pos.z);
+  const speed = legs ? def.move.speed : def.move.speedNoLegs;
+  const turn = legs ? def.move.turnRate : def.move.turnRateNoLegs;
   let vx = 0;
   let vz = 0;
   let ram = false;
@@ -242,56 +261,23 @@ export function stepEnemy(
   if (e.mode === 'fight') {
     const nx = (t.pos.x - e.pos.x) / (d || 1);
     const nz = (t.pos.z - e.pos.z) / (d || 1);
+    const chest = place(e, [0, 6, 0]);
     e.yaw = turnToward(e.yaw, Math.atan2(nx, nz), turn * dt);
     e.strafeTime -= dt;
     if (e.strafeTime <= 0) {
       e.strafe = rng() < 0.5 ? -1 : 1;
       e.strafeTime = 1.6 + rng() * 2.4;
     }
-    const sees = !blocked(world, chest, targetPos);
-    const want = armed && sees ? def.range : def.ram.range - 2;
-    const near = Math.max(-1, Math.min(1, (d - want) / 12));
-    const side = armed && sees ? e.strafe * 0.75 : 0;
-    // 溜めている間は足を止める。撃つ前触れになる
-    const slow = e.charge > 0 ? 0.25 : 1;
-    vx = (nx * near + nz * side) * speed * slow;
-    vz = (nz * near - nx * side) * speed * slow;
-
-    const inRange = sees && d < def.fireRange;
-    const spread = !def.parts.head || alive(e, 'head') ? def.spread : def.spreadNoHead;
-    if (def.shell && alive(e, 'armR')) {
-      if (e.charge > 0) {
-        e.charge -= dt;
-        if (e.charge <= 0) {
-          const s = def.shell;
-          const from = place(e, s.muzzle);
-          const to = leadPoint(from, targetPos, t.vel, s.speed);
-          shoot({ kind: 'shell', pos: from, vel: velocityTo(from, to, s.speed, spread, rng), life: s.life, damage: s.damage * e.power.damage, aim: null, homing: 0, size: s.size, arm: null, blast: 0 });
-          events.push({ type: 'enemyFire', enemy: e.id, kind: 'shell', pos: from });
-          e.charge = 0;
-          e.shellWait = s.interval * (0.85 + rng() * 0.3);
-        }
-      } else if ((e.shellWait -= dt) <= 0 && inRange) {
-        events.push({ type: 'enemyCharge', enemy: e.id });
-        e.charge = def.shell.charge;
-      }
-    }
-    if (def.missile && alive(e, 'armL') && (e.missileWait -= dt) <= 0 && (inRange || e.missilesLeft > 0)) {
-      const m = def.missile;
-      if (e.missilesLeft === 0) e.missilesLeft = m.count;
-      const from = place(e, m.muzzle);
-      const up = vec(targetPos.x, targetPos.y + d * 0.45, targetPos.z);
-      shoot({ kind: 'missile', pos: from, vel: velocityTo(from, up, m.speed, 0.16, rng), life: m.life, damage: m.damage * e.power.damage, aim: null, homing: alive(e, 'head') ? m.homing : m.homing * 0.35, size: 1, arm: null, blast: 0 });
-      events.push({ type: 'enemyFire', enemy: e.id, kind: 'missile', pos: from });
-      e.missilesLeft--;
-      e.missileWait = e.missilesLeft > 0 ? m.gap : m.interval;
-    }
-    e.ramWait = Math.max(0, e.ramWait - dt);
-    if (!armed && d < def.ram.range && t.pos.y - e.pos.y < 5 + 3 * def.scale && e.ramWait === 0) {
-      e.ramWait = def.ram.cooldown;
-      ram = true;
-      events.push({ type: 'enemyRam', enemy: e.id });
-    }
+    const aim = vec(t.pos.x, t.pos.y + t.height, t.pos.z);
+    const { shell, missile, spread, spreadNoHead } = def.attacks;
+    const f: Fight = {
+      e, def, t, dt, d, nx, nz, aim, rng, shoot, events,
+      sees: !blocked(world, chest, aim),
+      armed: (!!shell && alive(e, 'armR')) || (!!missile && alive(e, 'armL')),
+      spread: !def.parts.head || alive(e, 'head') ? spread : spreadNoHead,
+    };
+    ({ vx, vz } = steer(f, speed));
+    ram = attack(f);
   } else {
     // 帰り道と、見つかる前のうろつき
     const to = e.mode === 'return' ? e.home : e.goal;
@@ -304,9 +290,9 @@ export function stepEnemy(
     e.goalWait -= dt;
     if (e.mode === 'idle' && e.goalWait <= 0) {
       const a = rng() * Math.PI * 2;
-      const r = Math.sqrt(rng()) * def.wander;
+      const r = Math.sqrt(rng()) * def.move.wander;
       e.goal = vec(e.home.x + Math.sin(a) * r, 0, e.home.z + Math.cos(a) * r);
-      e.goalWait = 4 + rng() * 6 + (def.wander / speed) * 1.5;
+      e.goalWait = 4 + rng() * 6 + (def.move.wander / speed) * 1.5;
     }
   }
 

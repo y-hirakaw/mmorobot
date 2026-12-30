@@ -5,7 +5,7 @@ import {
   type Body, type ItemId,
 } from '../src/core/inventory';
 import { makeRng } from '../src/core/math';
-import drops from '../src/data/drops.json';
+import { ENEMIES } from '../src/core/enemy';
 import items from '../src/data/items.json';
 import { GEAR } from '../src/view/gear';
 import { buildPlayer, buildStatue } from '../src/view/machine';
@@ -72,7 +72,7 @@ describe('増えた装備の場所', () => {
   });
   it('街で始まる装備を除き、どの装備もどこかで手に入る', () => {
     const got = new Set<string>(createInventory().parts.map((p) => p.item));
-    for (const t of Object.values(drops.enemies)) [...Object.values(t.parts), ...t.rare].forEach((i) => got.add(i));
+    for (const t of Object.values(ENEMIES)) [...Object.values(t.drops.parts), ...t.drops.rare].forEach((i) => got.add(i));
     expect(ids.filter((i) => !got.has(i))).toEqual([]);
   });
   it('素体が無かったころの保存も、持ち物を残して読める', () => {

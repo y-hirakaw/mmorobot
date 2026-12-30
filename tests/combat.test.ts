@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import enemies from '../src/data/enemies.json';
+import enemies from '../src/data/enemies';
 import playerCfg from '../src/data/player.json';
 import { createEnemy, damagePart, jamAt, stepEnemy, type Enemy, type EnemyType } from '../src/core/enemy';
 import type { GameEvent } from '../src/core/events';
@@ -125,7 +125,7 @@ describe('勝敗', () => {
     expect(g.enemies[0].parts.armR).toBe(def.parts.armR.hp);
   });
   it('ブーストすれば振り切れる', () => {
-    expect(playerCfg.boostSpeed).toBeGreaterThan(def.speed * 2);
+    expect(playerCfg.boostSpeed).toBeGreaterThan(def.move.speed * 2);
     const g = duel(200);
     g.enemies[0].mode = 'fight';
     run(g, 0.2);
