@@ -1,5 +1,5 @@
 import cfg from '../data/arts.json';
-import { ART_IDS, needsBlade, artDef, artShort, roadOf, artsOf, type PilotType, artLevel, branchesOf, freePoints, learn, nextExp, resetArts, rootOf, toggleArt, unlocked, type ArtBook, type ArtId } from '../core/arts';
+import { ART_IDS, LEVEL_CAP, needsBlade, artDef, artShort, roadOf, artsOf, type PilotType, artLevel, branchesOf, freePoints, learn, nextExp, resetArts, rootOf, toggleArt, unlocked, type ArtBook, type ArtId } from '../core/arts';
 import { artFacts } from '../core/describe';
 import { figures, PLAIN, type Skilled } from '../core/tune';
 import { SCHOOL } from '../view/artView';
@@ -17,7 +17,7 @@ export function artsPanel(b: ArtBook, type: PilotType, lock = '', s: Skilled = P
   return `
     <p>元のスキルのレベルを上げると、下につながる派生スキルを覚えられます。</p>
     <div class="art-slots" aria-label="持ち込むスキル">${slots}</div>
-    <p class="art-pts"><span>乗り手 <b>Lv ${b.level}</b>（次まで ${nextExp(b.level) - Math.round(b.exp)}）</span><span>魔導力 <b>${s.magic}</b></span><span>スキルポイント <b>${free}</b></span></p>
+    <p class="art-pts"><span>乗り手 <b>Lv ${b.level}</b>（${b.level < LEVEL_CAP ? `次まで ${nextExp(b.level) - Math.round(b.exp)}` : '上限'}）</span><span>魔導力 <b>${s.magic}</b></span><span>スキルポイント <b>${free}</b></span></p>
     <div class="skills">
       <div class="tree">${mine.filter((id) => !rootOf(id)).map((id) => `<div class="line" style="${colorOf(id)}">${roadOf(id) ? `<span class="road">${roadOf(id)}</span>` : mine.some(roadOf) ? '<span class="road">共通</span>' : ''}${branch(b, id, free)}</div>`).join('')}</div>
       ${detail(b, picked, free, lock, s)}

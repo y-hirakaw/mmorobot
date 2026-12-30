@@ -53,11 +53,14 @@ export const artPower = (level: number) => 1 + cfg.perLevel * (level - 1);
 export const artRadius = (id: ArtId, level: number) => artDef(id).radius * (1 + cfg.radiusPerLevel * (level - 1));
 export const nextExp = (level: number) => Math.round(cfg.exp.first * cfg.exp.growth ** (level - 1));
 
-/** 経験を足す。上がった段階の数を返す */
+/** 乗り手のレベルの上限 */
+export const LEVEL_CAP = cfg.levelCap;
+/** 経験を足す。上がった段階の数を返す。上限に着いたら、それ以上は貯めない */
 export function gainExp(b: ArtBook, amount: number): number {
   const before = b.level;
   b.exp += amount;
-  while (b.exp >= nextExp(b.level)) b.exp -= nextExp(b.level++);
+  while (b.level < LEVEL_CAP && b.exp >= nextExp(b.level)) b.exp -= nextExp(b.level++);
+  if (b.level >= LEVEL_CAP) b.exp = 0;
   return b.level - before;
 }
 
@@ -91,9 +94,10 @@ export function resetArts(b: ArtBook) {
 /** 保存から読んだ内容を整える。無くなった術や、振りすぎた点は取り除く */
 export function fixBook(b: ArtBook | undefined, type: PilotType = 'gravity'): ArtBook {
   if (!b || !Number.isFinite(b.level) || !Number.isFinite(b.exp) || !b.learned || !Array.isArray(b.set)) return createBook(type);
-  const out: ArtBook = { level: b.level, exp: b.exp, learned: {}, set: [], abilities: fixAbilities(b.abilities, b.level) };
+  const level = Math.max(1, Math.min(LEVEL_CAP, Math.floor(b.level)));
+  const out: ArtBook = { level, exp: b.exp, learned: {}, set: [], abilities: fixAbilities(b.abilities, level) };
   for (const a of artsOf(type)) if (artLevel(b, a) > 0) out.learned[a] = Math.min(cfg.maxLevel, artLevel(b, a));
-  if (freePoints(out) < 0) return { ...createBook(type), level: b.level, exp: b.exp, abilities: out.abilities };
+  if (freePoints(out) < 0) return { ...createBook(type), level, exp: b.exp, abilities: out.abilities };
   out.set = Array.from({ length: cfg.slots }, (_, i) => (b.set[i] && artLevel(out, b.set[i]) > 0 && b.set.indexOf(b.set[i]) === i ? b.set[i] : null));
   return out;
 }

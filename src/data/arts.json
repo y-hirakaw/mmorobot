@@ -2,6 +2,7 @@
   "machine": "術甲",
   "machineRead": "じゅっこう",
   "slots": 4,
+  "levelCap": 35,
   "maxLevel": 5,
   "startPoints": 6,
   "perLevel": 0.2,
