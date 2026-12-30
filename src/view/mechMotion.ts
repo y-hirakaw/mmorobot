@@ -12,6 +12,8 @@ export interface Motion {
   grounded: boolean;
   boosting: boolean;
   pitch: number;
+  /** 機体の正面から見た、相手のいる向き。砲塔を回すのに使う */
+  bearing?: number;
   /** 武器を構えるか。省くと構えたまま */
   aiming?: boolean;
   /** 歩調。大きい機体ほど小さくして、重く見せる */

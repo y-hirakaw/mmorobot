@@ -235,11 +235,16 @@ function placeEnemies(map: MapId): Enemy[] {
   const { groups, power } = mapDef(map);
   const list: Enemy[] = [];
   groups.forEach((g, group) => {
-    for (let i = 0; i < g.count; i++) {
-      const a = (i / g.count) * Math.PI * 2;
-      const r = g.count > 1 ? 5 + (i % 2) * 4 : 0;
-      list.push(createEnemy(list.length, g.type as EnemyType, g.x + Math.sin(a) * r, g.z + Math.cos(a) * r, group, power));
-    }
+    const ring = (type: string, count: number, near: number) => Array.from({ length: count }, (_, i) => {
+      const a = (i / count) * Math.PI * 2;
+      const r = count > 1 || near > 5 ? near + (i % 2) * 4 : 0;
+      const e = createEnemy(list.length, type as EnemyType, g.x + Math.sin(a) * r, g.z + Math.cos(a) * r, group, power);
+      list.push(e);
+      return e;
+    });
+    const [mother] = ring(g.type, g.count, 5);
+    // 母機が連れて歩く仲間は、母機の外側に並べる
+    if (g.brood) for (const e of ring(g.brood.type, g.brood.count, 14)) e.nest = mother.id;
   });
   return list;
 }
@@ -337,17 +342,21 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   // 敵
   const seen = { pos: p.pos, vel: p.vel, height: playerCfg.bodyHeight, active: p.down <= 0 };
   for (const e of g.enemies) {
+    // 母機のいる仲間は、ひとりでには出直さない
+    if (e.nest !== undefined && e.mode === 'dead') e.respawn = Math.max(e.respawn, 1);
+    const same = (type: EnemyType) => g.enemies.filter((m) => m.group === e.group && m.type === type && m.mode === 'dead' && m.mem.gone !== 1);
     const { ram } = stepEnemy(e, seen, dt, g.world, g.rng, (s) => g.shots.push({ ...s, id: g.nextShot++ }), events, {
       hurt: (damage, dir, blast) => hurt(g, damage * e.power.damage, dir, events, blast),
       zone: (pos, radius, time, damage) => g.zones.push({ id: g.nextShot++, pos: { ...pos }, radius, left: time, time, damage: damage * e.power.damage }),
       revive: (type, pos) => {
-        const k = g.enemies.find((m) => m.group === e.group && m.type === type && m.mode === 'dead' && m.mem.gone !== 1);
+        const [k] = same(type);
         if (!k) return false;
         const { home } = k;
-        Object.assign(k, createEnemy(k.id, k.type, pos.x, pos.z, k.group, k.power), { home, mode: 'fight', provoked: ruins.grudge, fresh: 1 });
+        Object.assign(k, createEnemy(k.id, k.type, pos.x, pos.z, k.group, k.power), { home, mode: 'fight', provoked: ruins.grudge, fresh: 1, air: Math.max(0, pos.y - floorAt(g.world, vec(pos.x, 0, pos.z))) });
         events.push({ type: 'enemySpawn', enemy: k.id });
         return true;
       },
+      fallen: (type) => same(type).length,
     });
     if (ram) hurt(g, enemyDef(e).attacks.ram.damage * e.power.damage, vec(Math.sin(e.yaw), 0, Math.cos(e.yaw)), events);
   }

@@ -1,0 +1,9 @@
+{
+  "items": {
+    "rayArm": { "name": "光条砲", "slot": "armL", "weight": 6.5, "desc": "高脚楼の腹からもいだ光線砲。撃った瞬間に届く炎の光で、動く相手にも外れない。周りは巻き込めず、機体のエネルギーを割いて灯し続ける", "sell": 1500, "weapon": { "kind": "cannon", "damage": 265, "interval": 2.4, "speed": 620, "spread": 0, "life": 0.3, "homing": 0, "blast": 0, "size": 1, "attr": "fire" }, "armor": { "energy": -20 }, "gear": "ray" },
+    "stiltLegs": { "name": "高脚のすね当て", "slot": "legs", "weight": 3.5, "desc": "長い脚の骨組みを継いだすね当て。浮揚力が高く、重い武器を担いでも足が鈍らない。隙間だらけで脆く、荷もあまり積めない", "sell": 1400, "legs": { "hp": -160, "speed": 1.04, "capacity": 80, "lift": 50 }, "gear": "stilt" }
+  },
+  "chips": {
+    "strider": { "name": "高脚楼のチップ", "bonus": { "fire": 0.3 } }
+  }
+}

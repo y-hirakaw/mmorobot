@@ -1,0 +1,9 @@
+{
+  "items": {
+    "workshop": { "name": "背負い工房", "slot": "back", "weight": 6, "desc": "母工廠の仕事場を背負う。戦利品をばらして詰め込むので、荷台よりずっと多く積める。重く、走りも少し鈍る", "sell": 1600, "armor": { "capacity": 190, "speed": -0.05 }, "gear": "workshop" },
+    "trackChest": { "name": "履帯の胸甲", "slot": "chest", "weight": 8.5, "desc": "母工廠の履帯を胸に巻いた、いちばん厚い胸の装甲。重く、足も鈍る", "sell": 1500, "armor": { "hp": 620, "speed": -0.04 }, "gear": "track" }
+  },
+  "chips": {
+    "carrier": { "name": "母工廠のチップ", "interval": 0.95, "chain": { "radius": 9, "damage": 70 } }
+  }
+}

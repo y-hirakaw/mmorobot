@@ -2,7 +2,7 @@ import cfg from '../data/melee.json';
 import playerCfg from '../data/player.json';
 import { deal, type Attr } from './damage';
 import { enchantHit } from './cast';
-import { alert, alive, enemyDef, PART_IDS, partPos, partRatio, type Enemy, type PartId } from './enemy';
+import { alert, alive, enemyDef, PART_IDS, partPos, partRadius, partRatio, type Enemy, type PartId } from './enemy';
 import type { GameEvent } from './events';
 import type { Game } from './game';
 import type { Blow } from './inventory';
@@ -45,8 +45,15 @@ export function beside(from: Vec3, to: Vec3) {
   return { x: (aim.x - from.x) / l, z: (aim.z - from.z) / l };
 }
 
+/** 地面からの刃が届く部位。胴の高い敵は、跳び上がるか脚を壊すまで、脚にしか当たらない */
+export function reachable(g: Game, e: Enemy, part: PartId): PartId {
+  const high = partPos(e, part).y - partRadius(e, part) - g.player.pos.y;
+  return enemyDef(e).stilts && alive(e, 'legs') && high > cfg.high ? 'legs' : part;
+}
+
 /** 斬る。倒したときは、切り口の向きを倒れた知らせに添える */
 export function slash(g: Game, e: Enemy, part: PartId, damage: number, dir: Vec3, tilt: number, events: GameEvent[], attr: Attr = 'slash') {
+  part = reachable(g, e, part);
   const clean = PART_IDS.every((id) => !enemyDef(e).parts[id] || partRatio(e, id) >= 1);
   alert(e, events);
   deal(g, e, part, damage, attr, dir, events);
@@ -133,7 +140,7 @@ export function stepSwings(g: Game, target: Enemy | null, dt: number, events: Ga
     events.push({ type: 'swingHit', arm, step: s.step, move: blow.move, last: s.step === combo.length - 1, hits: hits.length });
     for (const e of hits) {
       const main = e === target;
-      const part = main && alive(e, g.lock.part) ? g.lock.part : 'core';
+      const part = reachable(g, e, main && alive(e, g.lock.part) ? g.lock.part : 'core');
       events.push({ type: 'slash', by: arm, enemy: e.id, pos: partPos(e, part), dir });
       // 狙った敵には全部、巻き込んだ敵には一部が入る
       slash(g, e, part, g.stats[arm].damage * rate * (main || !target ? 1 : cfg.sweep), dir, arm === 'armL' ? -tilt : tilt, events);

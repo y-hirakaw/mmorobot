@@ -22,6 +22,10 @@
 - 体の形は `view/shapes.ts` の box、armor、tube、axle で作り、`Mech` を返す。`plates` に入れた外装は傷むと剥がれる。`markPlate` と `hurtable` の使い方は `mechModel.ts` にならう。歩き方が違うときは `walk` を付ける
 - 敵の体も `view/foes/forge.ts` を使うと、装備と同じ shell、slab、loft で作れる。色は `look.colors` から取る
 - 握って持つ武器と、腕ごと替わる武器は `view/held.ts` の `held` と `stolenArm`。1回で何発も撃つ武器は `weapon.pellets` に数を書く
+- `special.arms` に部位の名前（空白区切り）を書くと、その部位が残っている間は「まだ撃てる」とみなし、体当たりをしない。止められた（浮いた、凍ったなど）あとは `f.e.mem.held` が 1 になるので、溜めをやり直す
+- 部位の `lost` に、壊したときに出す言葉を書ける
+- `stilts` は胴の高い敵。脚が立っている間、地上の近接は脚にしか届かず、脚を壊すと胴がその長さだけ下がる
+- `maps.json` の `groups` に `brood: { "type", "count" }` を書くと、その敵が母機になり、同じ群れの連れが付く。連れはひとりでには出直さず、母機の special が `f.revive` で送り出す。`f.fallen` で、いま出せる数が分かる
 - 装備の形は `view/sculpt.ts` の shell、slab、loft で作る。箱を並べて済ませない
 
 ## 守ること

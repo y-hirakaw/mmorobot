@@ -43,7 +43,7 @@ export function split(root: THREE.Object3D, at: THREE.Vector3, normal: THREE.Vec
   const nm = new THREE.Matrix3();
   root.updateWorldMatrix(true, true);
   root.traverse((o) => {
-    if (!(o instanceof THREE.Mesh)) return;
+    if (!(o instanceof THREE.Mesh) || o.userData.loose) return;
     const g = o.geometry as THREE.BufferGeometry;
     const mat = o.material as THREE.MeshToonMaterial;
     const pos = g.getAttribute('position');

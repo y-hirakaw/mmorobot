@@ -49,12 +49,13 @@ describe.each(ENEMY_TYPES)('%s のデータ', (t) => {
 it('敵と落とし物の一覧が、データと合っている', async () => {
   const pct = (v: number) => `${Math.round(v * 1000) / 10}%`;
   const parts = (t: (typeof ENEMY_TYPES)[number]) => Object.entries(ENEMIES[t].drops.parts).map(([p, i]) => `${itemDef(i).name}（${ENEMIES[t].parts[p as 'core']!.label}）`).join('、');
+  const broods = (m: MapId, t: string) => mapDef(m).groups.reduce((n, g) => n + (g.brood?.type === t ? g.brood.count * g.count : 0), 0);
   const out = ['# 敵と落とし物の一覧', '', 'データから自動で作っています。手で直さず、`src/data/enemies/` を直して `npm run docs` を動かしてください。'];
   for (const t of ENEMY_TYPES) {
     const e = ENEMIES[t];
     const { shell, missile, ram } = e.attacks;
     out.push('', `## ${e.name}（\`${t}\`）`, '',
-      `- 出る土地：${placed(t).map((m) => `${mapDef(m).name}（${mapDef(m).groups.filter((g) => g.type === t).reduce((n, g) => n + g.count, 0)}体）`).join('、')}`,
+      `- 出る土地：${placed(t).map((m) => `${mapDef(m).name}（${mapDef(m).groups.filter((g) => g.type === t).reduce((n, g) => n + g.count, 0)}体${broods(m, t) ? `、母機の連れ ${broods(m, t)}体` : ''}）`).join('、')}`,
       `- 部位の耐久：${Object.values(e.parts).map((p) => `${p.label} ${p.hp}`).join('、')}`,
       `- 弱点：${Object.entries(e.weak ?? {}).map(([a, v]) => `${attrName(a as (typeof ATTRS)[number])} +${pct(v)}`).join('、') || 'なし'}`,
       `- 攻撃：${[shell && `砲 ${shell.damage}`, missile && `ミサイル ${missile.damage}×${missile.count}`, e.special && String(e.special.label ?? '特別な攻撃'), `体当たり ${ram.damage}`].filter(Boolean).join('、')}`,

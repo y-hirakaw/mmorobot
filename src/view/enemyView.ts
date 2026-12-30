@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { alive, chargeTime, isBig, enemyDef, PART_IDS, partRatio, type Enemy, type PartId } from '../core/enemy';
-import { damp, makeRng, type Vec3 } from '../core/math';
+import { damp, makeRng, wrapAngle, type Vec3 } from '../core/math';
 import { dispose, type Debris } from './debris';
 import type { Effects } from './effects';
 import type { Halves } from './halves';
@@ -68,7 +68,7 @@ export class EnemyView {
     const rng = makeRng(this.enemy.id * 7919 + this.enemy.group * 131 + 5);
     this.mech.root.scale.setScalar(this.scale * (0.96 + rng() * 0.08));
     this.tint.setHSL(0.02 + rng() * 0.13, 0.1 + rng() * 0.28, 0.74 + rng() * 0.22);
-    for (const list of Object.values(this.mech.plates)) for (const m of list) if (rng() < WORN) m.removeFromParent();
+    for (const list of Object.values(this.mech.plates)) for (const m of list) if (rng() < WORN && !m.userData.keep) m.removeFromParent();
     this.mech.root.rotation.order = 'YXZ';
     this.stumps = [];
     this.sag = this.gush = 0;
@@ -156,6 +156,7 @@ export class EnemyView {
     // 機体の外側へ、弾の向きも乗せて飛ばす
     const out = { x: Math.cos(yaw) * side, z: -Math.sin(yaw) * side };
     const obj = part === 'legs' ? m.legL.thigh : m.parts[part];
+    const at = m.stumps?.[part];
     obj.getWorldPosition(tmp);
     this.fx.burst({ ...tmp }, dir, 1.3 * Math.sqrt(this.scale));
     this.fx.spill({ ...tmp }, dir, 34);
@@ -166,14 +167,14 @@ export class EnemyView {
     this.reel.vz += side * 4;
     if (part === 'legs') {
       this.debris.throw(obj, { x: out.x * 9 + dir.x * 6, y: 9, z: out.z * 9 + dir.z * 6 }, 5, 7);
-      this.stump(m.parts.legs, m.spec.hipWidth, 0, 0, 1);
-      this.sag = 1;
+      this.stump(m.parts.legs, ...(at ?? [m.spec.hipWidth, 0, 0] as const), 1);
+      this.sag = m.kneels ? 0 : 1;
     } else if (part === 'head') {
       this.debris.throw(obj, { x: dir.x * 13 + this.r(4), y: 19, z: dir.z * 13 + this.r(4) }, 11, 5);
-      this.stump(m.upper, 0, th * 1.05, 0.1, 0);
+      this.stump(m.upper, ...(at ?? [0, th * 1.05, 0.1] as const), 0);
     } else {
       this.debris.throw(obj, { x: out.x * 11 + dir.x * 8, y: 14, z: out.z * 11 + dir.z * 8 }, 6, 9);
-      this.stump(m.upper, side * m.spec.shoulderWidth * 0.75, th * 0.8, 0, side);
+      this.stump(m.upper, ...(at ?? [side * m.spec.shoulderWidth * 0.75, th * 0.8, 0] as const), side);
     }
     m.crouchVel += 9;
   }
@@ -187,7 +188,7 @@ export class EnemyView {
     this.fx.ring({ x: c.x, y: this.enemy.pos.y, z: c.z }, Math.round(34 * this.scale), 26 * this.scale, 3.4);
     const pieces: THREE.Object3D[] = [];
     for (const id of PART_IDS) for (const p of m.plates[id]) if (this.attached(p)) pieces.push(p);
-    for (const o of [m.parts.head, m.parts.armR, m.parts.armL, m.legL.thigh, m.legR.thigh, m.parts.core]) {
+    for (const o of [m.parts.head, m.parts.armR, m.parts.armL, m.legL.thigh, m.legR.thigh, ...(m.limbs ?? []), m.parts.core]) {
       if (this.attached(o) && hasMesh(o)) pieces.push(o);
     }
     for (const o of pieces) {
@@ -243,6 +244,7 @@ export class EnemyView {
       boosting: false,
       scale: this.scale,
       pitch: e.mode === 'fight' ? Math.atan2(playerPos.y, d) : 0,
+      bearing: e.mode === 'fight' ? wrapAngle(Math.atan2(playerPos.x - e.pos.x, playerPos.z - e.pos.z) - e.yaw) : 0,
     }, dt);
     if (e.air > 0.3) {
       // 宙でもがく
