@@ -32,22 +32,26 @@ function gearModel(id: ItemId): THREE.Object3D {
   return link(r, S, 'reverse', { ...schemes.bone, ...LOOT }).root;
 }
 
+/** 縦に立てた筒。tube は前後に寝ているので、起こして使う */
+const pole = (color: string, r: number, len: number, x = 0, y = 0, z = 0, r2 = r, sides = 8) =>
+  tube(color, r, len, 0, 0, 0, r2, sides).rotateX(-Math.PI / 2).translate(x, y, z);
+
 /** 土地の等級ごとの色。錆、鍛えた鋼、深い色 */
 const GRADE = [['#8c6a50', '#5b4a40', '#c98b52'], ['#8f9aa0', '#4c5559', '#d9d2ba'], ['#3f5f8c', '#262c3a', '#ff5a4a']];
 const MATS: Record<string, (c: string[]) => THREE.BufferGeometry[]> = {
   howitzer: ([a, b, c]) => [axle(a, 0.62, 1.7, 0, 0, 0), axle(b, 0.4, 1.74, 0, 0, 0), axle(c, 0.7, 0.24, 0, 0, 0.45), box(b, 0.5, 0.5, 0.5, 0.5, 0.45, -0.8, 0.4)],
   watcher: ([a, b, c]) => [axle(b, 0.85, 0.5), axle(a, 0.95, 0.2, 0, 0, -0.1), axle(c, 0.62, 0.56), axle('#fff3d8', 0.16, 0.6, -0.24, 0.26, 0)],
   crawler: ([a, b, c]) => [armor(a, 1.7, 0.3, 1.5, 0, 0, 0, 0.8), armor(b, 1, 0.34, 1.1, 0.35, 0.22, -0.2, 0.7), box(c, 0.2, 0.36, 0.2, -0.5, 0.1, 0.3)],
-  colossus: ([a, b, c]) => [tube(a, 0.75, 1.5, 0, 0, 0, 0.6, 6), tube(b, 0.9, 0.3, 0, -0.75, 0, 0.9, 6), tube(b, 0.8, 0.3, 0, 0.75, 0, 0.65, 6), tube(c, 0.82, 0.32, 0, 0, 0, 0.78, 6)],
-  jammer: ([a, b, c]) => [...[-0.5, -0.25, 0, 0.25, 0.5].map((y, i) => tube(i % 2 ? c : a, 0.8 - Math.abs(y) * 0.2, 0.2, 0, y, 0, 0.8 - Math.abs(y) * 0.2, 14)), tube(b, 0.3, 1.7, 0, 0, 0, 0.3, 10)],
+  colossus: ([a, b, c]) => [pole(a, 0.75, 1.5, 0, 0, 0, 0.6, 6), pole(b, 0.9, 0.3, 0, -0.75, 0, 0.9, 6), pole(b, 0.8, 0.3, 0, 0.75, 0, 0.65, 6), pole(c, 0.82, 0.32, 0, 0, 0, 0.78, 6)],
+  jammer: ([a, b, c]) => [...[-0.5, -0.25, 0, 0.25, 0.5].map((y, i) => pole(i % 2 ? c : a, 0.8 - Math.abs(y) * 0.2, 0.2, 0, y, 0, 0.8 - Math.abs(y) * 0.2, 14)), pole(b, 0.3, 1.7, 0, 0, 0, 0.3, 10)],
 };
 const matModel = (id: MatId) => {
   const [type, grade] = id.split('.');
   return solid((MATS[type] ?? MATS.crawler)(GRADE[Number(grade)] ?? GRADE[0]), toon());
 };
 const SUPPLY: Record<SupplyId, () => THREE.BufferGeometry[]> = {
-  patch: () => [tube('#d8d2bd', 0.6, 1.3, 0, 0, 0, 0.6, 14), tube('#d9622b', 0.62, 0.5, 0, 0, 0, 0.62, 14), tube('#3a4140', 0.3, 0.4, 0, 0.8, 0, 0.2, 10)],
-  cell: () => [armor('#3c4a4a', 1.2, 1.5, 0.8), box('#7ff2d8', 0.9, 0.24, 0.84, 0, 0.3, 0), box('#7ff2d8', 0.9, 0.24, 0.84, 0, -0.1, 0), tube('#d8d2bd', 0.16, 0.3, -0.3, 0.88, 0), tube('#d8d2bd', 0.16, 0.3, 0.3, 0.88, 0)],
+  patch: () => [pole('#d8d2bd', 0.6, 1.3, 0, 0, 0, 0.6, 14), pole('#d9622b', 0.62, 0.5, 0, 0, 0, 0.62, 14), pole('#3a4140', 0.3, 0.4, 0, 0.8, 0, 0.2, 10)],
+  cell: () => [armor('#3c4a4a', 1.2, 1.5, 0.8), box('#7ff2d8', 0.9, 0.24, 0.84, 0, 0.3, 0), box('#7ff2d8', 0.9, 0.24, 0.84, 0, -0.1, 0), pole('#d8d2bd', 0.16, 0.3, -0.3, 0.88, 0), pole('#d8d2bd', 0.16, 0.3, 0.3, 0.88, 0)],
 };
 /** チップは種類ごとに、中央の色と切り欠きの数だけを変える */
 const chipModel = (id: ChipId) => {
