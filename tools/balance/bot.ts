@@ -34,7 +34,7 @@ export const CASTERS: Build[] = [
   { name: '器用貧乏・銃 Lv1', picks: {}, type: 'tuner', set: ['volley', 'scan', 'strip', 'rush'] },
   { name: '器用貧乏・剣 Lv10', picks: { armR: 'sword' }, type: 'tuner', set: ['volley', 'scan', 'strip', 'rush'], skills: 10 },
   { name: '攻防一体・銃 Lv1', picks: {}, type: 'bulwark', set: ['brace', 'release', 'onrush', 'ward'] },
-  { name: '攻防一体・盾 Lv10', picks: { armL: 'shield' }, type: 'bulwark', set: ['brace', 'release', 'onrush', 'fissure'], skills: 10 },
+  { name: '攻防一体・盾 Lv10', picks: { armL: 'beamShield' }, type: 'bulwark', set: ['brace', 'release', 'onrush', 'fissure'], skills: 10 },
 ];
 const DT = 1 / 30;
 /** 人が溜めに気づいて避けるまでの遅れ（秒）と、避け損ねる割合 */

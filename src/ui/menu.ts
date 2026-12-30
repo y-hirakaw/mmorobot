@@ -391,6 +391,8 @@ export class Menu {
     this.rail.innerHTML = PAGES.map((k) => `<button data-do="page" data-arg="${k.id}" aria-pressed="${k.id === page}"><b>${k.name}</b><kbd>${k.key}</kbd></button>`).join('') + '<button data-do="settings"><b>設定</b><kbd>O</kbd></button>';
     const s = deriveStats(inv);
     const lock = this.inTown ? '' : 'disabled';
+    // 基板を横に送っているときは、描き直してもその位置を保つ
+    const slid = this.panel.querySelector('.pcb')?.scrollLeft ?? 0;
     this.panel.innerHTML = `
       <header>
         <h2>${PAGES.find((k) => k.id === page)!.name}</h2>
@@ -400,6 +402,7 @@ export class Menu {
       ${page === 'bag' ? this.bag() : page === 'gear' ? this.gear() : page === 'pilots' ? this.pilots() : page === 'arts' ? this.growth(s, lock) : `<p>素体は見た目だけを決めます。性能は変わりません。</p>${bodyPicker(inv.body, lock)}`}
       ${this.showsMech ? `<footer>${loadMeter(s.mass, s.lift)}<span>火力 <b>${Math.round(s.fire.any)}</b></span><span>魔導力 <b>${s.magic}</b></span><span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * loadEffect('speed', s.mass / s.lift) * 100)}%</b></span><span>積載 部品 <b>${roomText(s.capacity)}</b></span></footer>` : ''}`;
     if (top) this.panel.scrollTop = 0;
+    else if (slid) this.panel.querySelector('.pcb')?.scrollTo({ left: slid });
   }
 
   /** 所持品と、街でだけ見える倉庫 */

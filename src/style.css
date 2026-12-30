@@ -619,27 +619,9 @@ body[data-guide='tear'] .fire, body[data-guide='lift'] .art-bar [data-art='lift'
 .garage h3 b.at { color: #c3c0b2; font-weight: 500; }
 
 /* スキルツリー */
-.art-slots button { position: relative; padding: 16px 4px 10px; text-align: center; font-weight: 700; font-size: 17px; background: #1d221f; border: 2px solid var(--c); border-radius: 6px; }
-.garage .art-slots .empty { border: 2px dashed #6d776f; opacity: 0.75; }
 .skills { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-bottom: 14px; }
 .menu-screen.wide .skills { grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); align-items: start; }
 .menu-screen.wide .art-slots { max-width: 640px; }
-.tree { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 18px 8px; background: #1d221f; border-radius: 6px; }
-.twig { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; }
-.kids { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; width: 100%; }
-.req { position: relative; display: grid; place-items: center; width: 100%; height: 46px; font-size: 12px; font-weight: 700; color: #a8b0a9; }
-.req::before { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 3px; margin-left: -1.5px; background: linear-gradient(#56605a 0 0) top / 100% 13px no-repeat, linear-gradient(#56605a 0 0) bottom / 100% 13px no-repeat; }
-.req.met::before { background: linear-gradient(var(--c) 0 0) top / 100% 13px no-repeat, linear-gradient(var(--c) 0 0) bottom / 100% 13px no-repeat; }
-.req.met { color: var(--c); }
-.garage .node { position: relative; display: grid; justify-items: center; gap: 1px; width: 100%; max-width: 116px; padding: 8px 2px 7px; background: #2b322e; border: 2px solid #56605a; border-radius: 8px; }
-.node i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #56605a; color: #1c201b; font-style: normal; font-weight: 800; font-size: 17px; }
-.node b { font-size: 15px; }
-.garage .node.has { border-color: var(--c); }
-.node.has i { background: var(--c); }
-.node.shut { opacity: 0.55; }
-.garage .node.set { background: color-mix(in srgb, var(--c) 26%, #2b322e); }
-.garage .node[aria-pressed='true'] { box-shadow: 0 0 0 3px #f4efe0; opacity: 1; }
-.node.can::after { content: '+'; position: absolute; right: 4px; top: 2px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--hot); color: #1c120a; font-weight: 800; line-height: 1; }
 .skill h3 i { font-style: normal; display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--c); color: #1c201b; font-size: 14px; }
 .garage .skill h3 em { margin-left: auto; color: var(--c); letter-spacing: 1px; font-size: 12px; }
 .skill .fig, .skill .next { font-size: 13px; opacity: 0.9; }
@@ -695,9 +677,6 @@ body.in-garage .supply-bar { visibility: hidden; }
   .detail .what img { width: 60px; height: 60px; }
   .detail p { margin: 2px 0 6px; font-size: 13px; }
   .menu-screen.wide .skills { grid-template-columns: minmax(0, 1fr); }
-  .tree { padding: 12px 4px; gap: 4px; }
-  .req { height: 44px; }
-  .node b { font-size: 14px; }
   .pane[data-at='store'] > h3:first-child { margin-bottom: 10px; }
 }
 @media (max-height: 460px) {
@@ -734,8 +713,6 @@ body.in-garage .supply-bar { visibility: hidden; }
 .clear .fig { font-size: 13px; opacity: 0.9; }
 .garage .cell.going { box-shadow: inset 0 0 0 3px var(--hot); }
 .cell.going img { opacity: 0.5; }
-.menu-screen .tree { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
-.outfitter .tree { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .naming { display: flex; gap: 8px; margin: 0 0 12px; }
 .garage .pilot .naming { margin: 0; padding: 0 14px 12px; }
 .naming input { flex: 1; min-width: 0; min-height: 44px; padding: 6px 12px; border: 2px solid #8a948c; border-radius: 4px; background: #1d221f; color: inherit; font: inherit; font-size: 18px; font-weight: 700; user-select: text; -webkit-user-select: text; touch-action: manipulation; }
@@ -758,29 +735,87 @@ body.in-garage .supply-bar { visibility: hidden; }
 .abilities article { border-top: 4px solid var(--c); }
 .garage .abilities p { margin: 4px 0; font-size: 14px; }
 .garage .sums { margin: 16px 0; padding: 12px 14px; background: #1d221f; border-radius: 6px; }
-.road { display: block; margin: -8px 0 6px; text-align: center; font-size: 12px; font-weight: 700; opacity: 0.8; }
-.garage .node b { overflow-wrap: anywhere; line-height: 1.25; text-align: center; }
-@media (max-width: 760px) {
-  .menu-screen .tree { overflow-x: auto; grid-auto-columns: minmax(76px, 1fr); touch-action: pan-x pan-y; }
-  .node b { font-size: 13px; }
-}
 /* 道が5本に増えるタイプでは、横に並べると説明の表が潰れる */
 @media (max-width: 1240px) { .menu-screen.wide .skills { grid-template-columns: minmax(0, 1fr); } }
-.skill table th:first-child { white-space: nowrap; }
+.skill table th:first-child { min-width: 5em; }
 .garage .tabs + p { margin-top: 12px; }
-/* 覚えているだけで効くスキルは、四角い印にする */
-.node.always i { border-radius: 7px; }
-.garage .node.always { border-style: dashed; }
-.garage .node.always.has { border-style: solid; background: color-mix(in srgb, var(--c) 26%, #2b322e); }
-.twig { align-content: start; }
-.kids { align-items: start; }
 @media (max-width: 760px) {
-  .menu-screen .tree, .outfitter .tree { grid-auto-columns: minmax(min-content, 1fr); overflow-x: auto; }
-  .twig { grid-template-columns: minmax(min-content, 1fr); }
-  .kids { grid-auto-columns: minmax(min-content, 1fr); }
-  .garage .node { min-width: 74px; }
   .skill table th:first-child { white-space: normal; min-width: 6em; }
 }
 .settings .version { margin: 18px 0 0; font-size: 12px; opacity: 0.55; user-select: text; font-variant-numeric: tabular-nums; }
 .art-bar button[data-art='release']::after { content: ''; position: absolute; left: 4px; right: 4px; bottom: 3px; height: 5px; border-radius: 3px; background: linear-gradient(90deg, #e9f7ff calc(var(--store, 0) * 100%), #ffffff2e 0); }
 .art-bar button.charged { box-shadow: 0 0 14px 2px var(--c); }
+
+/* スキルの基板。位置は ui/board.ts が計算する */
+.pcb {
+  --cu: #6b5a35; --silk: #c9d6cd;
+  position: relative; overflow-x: auto; overscroll-behavior-x: contain; touch-action: pan-x pan-y; border-radius: 5px; border: 1px solid #2f4a40;
+  background:
+    radial-gradient(circle at 50% 50%, #26443a 0 1px, transparent 1.4px) 0 0 / 14px 14px,
+    radial-gradient(90% 60% at 50% 0, #15352c, transparent),
+    #0a1613;
+  box-shadow: inset 0 0 0 4px #0a1613, inset 0 0 0 5px #1d362e, inset 0 0 40px #000a;
+}
+.sheet { position: relative; margin: 0 auto; }
+.sheet svg { position: absolute; inset: 0; }
+.sheet svg path { fill: none; stroke-linejoin: round; }
+.sheet .zones path { stroke: #7f9489; stroke-width: 1.5; }
+.sheet .stubs path { stroke: #29483d; stroke-width: 1.5; }
+.sheet .stubs circle { fill: #0a1613; stroke: #3f6152; stroke-width: 1.5; }
+.sheet .cold { stroke: var(--cu); stroke-width: 3; }
+.sheet .halo { stroke: var(--c); stroke-width: 11; opacity: 0.2; }
+.sheet .hot { stroke: var(--c); stroke-width: 3; }
+.sheet .flow { stroke: #fff; stroke-width: 2.5; stroke-linecap: round; stroke-dasharray: 7 83; animation: flow 1.9s linear infinite; }
+@keyframes flow { from { stroke-dashoffset: 90; } to { stroke-dashoffset: 0; } }
+.zone { position: absolute; color: var(--silk); font-size: 12px; font-weight: 700; line-height: 1; padding: 2px 4px; background: #0a1613; }
+.core { position: absolute; translate: -50% 0; display: grid; grid-template-columns: auto auto; place-content: center; align-items: baseline; gap: 0 6px; color: #e9f2ec; border-radius: 3px; background: linear-gradient(160deg, #2b3231, #101514 60%); box-shadow: inset 0 0 0 1px #4a5653, inset 0 0 0 5px #141a19, inset 0 0 0 6px #333d3a, 0 5px 10px #000a; }
+.core::before { content: ''; position: absolute; inset: -6px; background: repeating-linear-gradient(90deg, #b99a55 0 4px, transparent 4px 10px) 7px 0 / calc(100% - 14px) 6px no-repeat, repeating-linear-gradient(90deg, #b99a55 0 4px, transparent 4px 10px) 7px 100% / calc(100% - 14px) 6px no-repeat, repeating-linear-gradient(0deg, #b99a55 0 4px, transparent 4px 10px) 0 7px / 6px calc(100% - 14px) no-repeat, repeating-linear-gradient(0deg, #b99a55 0 4px, transparent 4px 10px) 100% 7px / 6px calc(100% - 14px) no-repeat; }
+.core small { font-size: 12px; }
+.core > b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.core em { grid-column: 1 / 3; text-align: center; font-style: normal; font-size: 12px; opacity: 0.75; }
+.core em.some { color: #ffb05c; opacity: 1; font-weight: 700; }
+.core em b { font-size: 14px; }
+.gate { position: absolute; translate: -50% -50%; padding: 2px 5px; border-radius: 9px; background: #0a1613; border: 1.5px solid var(--cu); color: #b9a87d; font-size: 11px; font-weight: 700; line-height: 1.1; white-space: nowrap; }
+.gate.met { border-color: var(--c); color: var(--c); }
+.garage .chip { position: absolute; width: 92px; height: 88px; min-height: 0; margin: -30px 0 0 -46px; padding: 0; display: grid; justify-items: center; align-content: start; background: none; border: 0; border-radius: 4px; color: #e9f2ec; }
+.chip .body { position: relative; isolation: isolate; display: grid; place-items: center; width: 58px; height: 58px; border-radius: 3px; background: linear-gradient(150deg, #303736, #121716 55%); box-shadow: inset 0 0 0 1px #47514e, 0 4px 7px #000b; }
+.chip .body::before { content: ''; position: absolute; inset: -5px; background: repeating-linear-gradient(90deg, #a78c50 0 4px, transparent 4px 10px) 7px 0 / calc(100% - 14px) 5px no-repeat, repeating-linear-gradient(90deg, #a78c50 0 4px, transparent 4px 10px) 7px 100% / calc(100% - 14px) 5px no-repeat, repeating-linear-gradient(0deg, #a78c50 0 4px, transparent 4px 10px) 0 7px / 5px calc(100% - 14px) no-repeat, repeating-linear-gradient(0deg, #a78c50 0 4px, transparent 4px 10px) 100% 7px / 5px calc(100% - 14px) no-repeat; }
+/* 石の窓。通電すると、中の回路が光る */
+.chip i { position: relative; display: grid; place-items: center; width: 38px; height: 38px; font-style: normal; font-weight: 800; font-size: 20px; color: #7d8985; border: 1px solid #3a4441; background: #0c1110; }
+.chip.on i { color: #fff; border-color: var(--c); text-shadow: 0 0 7px var(--c), 0 0 2px #000; background:
+  repeating-linear-gradient(90deg, color-mix(in srgb, var(--c) 45%, transparent) 0 1px, transparent 1px 5px),
+  repeating-linear-gradient(0deg, color-mix(in srgb, var(--c) 45%, transparent) 0 1px, transparent 1px 5px),
+  radial-gradient(circle, color-mix(in srgb, var(--c) 85%, #000), color-mix(in srgb, var(--c) 30%, #000)); box-shadow: 0 0 12px color-mix(in srgb, var(--c) 60%, transparent); }
+.chip b { margin-top: 6px; font-size: 13px; line-height: 1.1; white-space: nowrap; padding: 0 3px; background: #0a1613; }
+.leds { display: inline-flex; gap: 3px; margin-top: 3px; padding: 1px 3px; }
+.chip .leds { background: #0a1613; }
+.leds s { width: 8px; height: 5px; border-radius: 1px; background: #33403b; }
+.leds .lit { background: var(--c); box-shadow: 0 0 5px var(--c); }
+.garage .skill h3 .leds s { width: 12px; height: 7px; }
+/* 覚えているだけで効くスキルは、両端に銀の端子が付いた小さな部品 */
+.chip.part .body { width: 50px; height: 38px; margin: 10px 0; border-radius: 2px; }
+.chip.part .body::before { inset: 0 -3px; border: solid #b4bdb9; border-width: 0 8px; border-radius: 2px; background: none; }
+.chip.part i { width: 34px; height: 30px; font-size: 16px; }
+.chip.part b { margin-top: -4px; }
+.chip.shut b { color: #93a19a; }
+.chip.shut .body { filter: brightness(0.75); }
+.chip.set .body { box-shadow: inset 0 0 0 1px #47514e, 0 0 0 2px #0a1613, 0 0 0 4px var(--c), 0 0 18px color-mix(in srgb, var(--c) 55%, transparent); }
+.chip u { position: absolute; left: -9px; top: -9px; display: grid; place-items: center; width: 19px; height: 19px; border-radius: 3px; background: var(--c); color: #0a1613; font-size: 13px; font-weight: 800; text-decoration: none; }
+.chip.can::after { content: '+'; position: absolute; left: 64px; top: -8px; display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; background: var(--hot); color: #1c120a; font-weight: 800; line-height: 1; }
+.garage .chip[aria-pressed='true'] { background: none; color: #fff; }
+@media (max-width: 760px) { .garage .chip { width: 86px; margin-left: -43px; } .chip.can::after { left: 61px; } }
+.chip[aria-pressed='true'] .body { outline: 2px solid #fff; outline-offset: 6px; }
+.chip[aria-pressed='true'] b { color: #0a1613; background: #fff; }
+/* 持ち込む4つは、石を差す台 */
+.garage .art-slots button { position: relative; padding: 16px 4px 10px; text-align: center; font-weight: 700; font-size: 17px; color: #fff; background: linear-gradient(160deg, color-mix(in srgb, var(--c) 34%, #101514), #101514); border: 2px solid var(--c); border-radius: 3px; box-shadow: inset 0 0 0 3px #0a1613; }
+.garage .art-slots .empty { color: #a9b7b0; background: #0a1613; border: 2px solid #3f5249; }
+/* 説明は、基板から引き出した1枚 */
+.garage .skill { background: #13201c; border-top: 3px solid var(--c); }
+.garage .skill h3 i { border-radius: 3px; background: #0c1110; color: #fff; box-shadow: inset 0 0 0 2px var(--c); }
+@media (prefers-reduced-motion: reduce) { .sheet .flow { animation: none; stroke: none; } }
+/* 覚えた瞬間、配線を電気が走って石に火が入る */
+.sheet .surge .halo { animation: surge 0.7s ease-out; }
+.chip.surge .body { animation: ignite 0.7s 0.1s ease-out backwards; }
+@keyframes surge { from { stroke-width: 26; opacity: 0.9; } }
+@keyframes ignite { from { filter: brightness(3.2); } }
+@media (prefers-reduced-motion: reduce) { .sheet .surge .halo, .chip.surge .body { animation: none; } }

@@ -1,11 +1,14 @@
 import cfg from '../data/arts.json';
-import { passiveOf, ART_IDS, LEVEL_CAP, needsBlade, artDef, artShort, roadOf, artsOf, type PilotType, artLevel, branchesOf, freePoints, learn, nextExp, resetArts, rootOf, toggleArt, unlocked, type ArtBook, type ArtId } from '../core/arts';
+import { passiveOf, ART_IDS, LEVEL_CAP, needsBlade, artDef, artShort, artsOf, type PilotType, artLevel, branchesOf, freePoints, learn, nextExp, resetArts, rootOf, toggleArt, unlocked, type ArtBook, type ArtId } from '../core/arts';
 import { artFacts } from '../core/describe';
 import { figures, PLAIN, type Skilled } from '../core/tune';
+import { board } from './board';
 import { SCHOOL } from '../view/artView';
 
 /** 説明を開いているスキル */
 let picked: ArtId = 'pull';
+/** いま覚えたスキル。次に描くとき、1回だけ電気を走らせる */
+let fresh: ArtId | null = null;
 const colorOf = (id: ArtId) => `--c:${SCHOOL[artDef(id).school][0]}`;
 
 /** スキルツリーと、持ち込む4つを選ぶ欄。メニューと、機体を作る画面で使う */
@@ -13,30 +16,18 @@ export function artsPanel(b: ArtBook, type: PilotType, lock = '', s: Skilled = P
   const mine = artsOf(type);
   if (!mine.includes(picked)) picked = mine[0];
   const free = freePoints(b);
+  const spark = fresh;
+  fresh = null;
   const slots = b.set.map((a, i) => `<button data-do="artPick" data-arg="${a ?? ''}" class="${a ? '' : 'empty'}" ${a ? `style="${colorOf(a)}"` : 'disabled'}><small>${i + 1}</small>${a ? artShort(a) : '空き'}</button>`).join('');
   return `
-    <p>元のスキルのレベルを上げると、下につながる派生スキルを覚えられます。四角い印は、覚えるだけで効くスキルです。</p>
+    <p>元のスキルのレベルを上げると、配線がつながった先のスキルを覚えられます。銀の端子の小さな部品は、覚えるだけで効きます。</p>
     <div class="art-slots" aria-label="持ち込むスキル">${slots}</div>
-    <p class="art-pts"><span>乗り手 <b>Lv ${b.level}</b>（${b.level < LEVEL_CAP ? `次まで ${nextExp(b.level) - Math.round(b.exp)}` : '上限'}）</span><span>魔導力 <b>${s.magic}</b></span><span>スキルポイント <b>${free}</b></span></p>
+    <p class="art-pts"><span>乗り手 <b>Lv ${b.level}</b>（${b.level < LEVEL_CAP ? `次まで ${nextExp(b.level) - Math.round(b.exp)}` : '上限'}）</span><span>魔導力 <b>${s.magic}</b></span></p>
     <div class="skills">
-      <div class="tree">${mine.filter((id) => !rootOf(id)).map((id) => `<div class="line" style="${colorOf(id)}">${roadOf(id) ? `<span class="road">${roadOf(id)}</span>` : mine.some(roadOf) ? '<span class="road">共通</span>' : ''}${branch(b, id, free)}</div>`).join('')}</div>
+      ${board(b, mine, picked, free, spark)}
       ${detail(b, picked, free, lock, s)}
     </div>
     <button data-do="artReset" ${lock}>ポイントを振り直す</button>`;
-}
-
-function branch(b: ArtBook, id: ArtId, free: number): string {
-  const lv = artLevel(b, id);
-  const open = unlocked(b, id);
-  const root = rootOf(id);
-  const kids = branchesOf(id);
-  return `<div class="twig">
-    ${root ? `<span class="req ${open ? 'met' : ''}">Lv ${root.need}</span>` : ''}
-    <button class="node ${passiveOf(id) ? 'always' : ''} ${lv ? 'has' : ''} ${open ? '' : 'shut'} ${b.set.includes(id) ? 'set' : ''} ${open && free > 0 && lv < cfg.maxLevel ? 'can' : ''}" data-do="artPick" data-arg="${id}" aria-pressed="${picked === id}">
-      <i>${artDef(id).school}</i><b>${artShort(id)}</b><small>${lv ? `Lv ${lv}` : open ? '覚えられる' : '未解放'}</small>
-    </button>
-    ${kids.length ? `<div class="kids">${kids.map((k) => branch(b, k, free)).join('')}</div>` : ''}
-  </div>`;
 }
 
 function detail(b: ArtBook, id: ArtId, free: number, lock: string, s: Skilled): string {
@@ -53,7 +44,7 @@ function detail(b: ArtBook, id: ArtId, free: number, lock: string, s: Skilled): 
   const wait = Math.round(figures(s, id, at).cooldown * 10) / 10;
   const kids = branchesOf(id);
   return `<article class="skill" style="${colorOf(id)}">
-    <h3><i>${d.school}</i>${d.name}<em>${Array.from({ length: cfg.maxLevel }, (_, i) => (i < lv ? '●' : '○')).join('')}</em></h3>
+    <h3><i>${d.school}</i>${d.name}<em><span class="leds" aria-label="レベル${lv}">${Array.from({ length: cfg.maxLevel }, (_, i) => `<s class="${i < lv ? 'lit' : ''}"></s>`).join('')}</span></em></h3>
     <p>${d.desc}</p>
     <table class="grow"><tr><th>レベル</th>${levels.map((n) => `<th class="${n === at ? 'now' : ''}">${n}</th>`).join('')}</tr>
       ${rows.map((k) => `<tr><th>${k.name}</th>${levels.map((n) => `<td class="${n === at ? 'now' : ''}">${k.at(n)}</td>`).join('')}</tr>`).join('')}</table>
@@ -77,7 +68,11 @@ export const pickArt = (id: string) => {
 
 /** 欄のボタンを処理する。変わったら true */
 export function artsAct(b: ArtBook, what: string, arg: string): boolean {
-  if (what === 'artLearn') return learn(b, arg as ArtId);
+  if (what === 'artLearn') {
+    if (!learn(b, arg as ArtId)) return false;
+    fresh = arg as ArtId;
+    return true;
+  }
   if (what === 'artSet') return toggleArt(b, arg as ArtId);
   if (what !== 'artReset') return false;
   resetArts(b);

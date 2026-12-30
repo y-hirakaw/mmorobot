@@ -64,7 +64,7 @@
     "fissure": { "name": "地割れ", "type": "bulwark", "road": "近接", "from": "onrush", "need": 2, "school": "守", "desc": "地面を殴り、狙った向きへ割れ目を走らせる。上に居る敵は足を取られる", "cooldown": 9, "energy": 22, "radius": 6, "damage": 170, "might": 60, "length": 52, "stun": 0.9 },
     "dome": { "name": "結界", "type": "bulwark", "road": "魔導", "from": "ward", "need": 2, "school": "守", "desc": "その場に光の天蓋を張り、外からの弾を防ぐ。中に入った敵は鈍る", "cooldown": 16, "energy": 26, "radius": 12, "time": 6 },
     "reachOut": { "name": "間合い", "type": "tuner", "road": "近接", "from": "feather", "need": 2, "school": "刃", "desc": "斬る間合いを読む", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"bonus": {"slash": 0.05}} },
-    "aimed": { "name": "狙い澄まし", "type": "tuner", "road": "射撃", "from": "scan", "need": 2, "school": "技", "desc": "急所を狙う", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"bonus": {"crit": 0.015}}, "short": "狙い澄ま" },
+    "aimed": { "name": "狙い澄まし", "type": "tuner", "road": "射撃", "from": "scan", "need": 2, "school": "技", "desc": "急所を狙う", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"bonus": {"crit": 0.015}} },
     "thrift": { "name": "やりくり", "type": "tuner", "road": "射撃", "from": "volley", "need": 2, "school": "技", "desc": "少ない力を使い回す", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"energy": 5} },
     "pileOn": { "name": "畳みかけ", "type": "tuner", "road": "付与", "from": "snare", "need": 2, "school": "技", "desc": "弱った敵を逃がさない", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"bonus": {"bare": 0.05, "dull": 0.05}} },
     "knack": { "name": "手際", "type": "tuner", "road": "付与", "from": "strip", "need": 2, "school": "技", "desc": "次の手を早く打つ", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"haste": -0.02} },
