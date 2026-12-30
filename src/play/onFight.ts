@@ -107,6 +107,24 @@ export function onFight(s: Scene) {
       else sound.thud(true, e.pos);
       s.enemies[e.enemy].hit('core', true);
     },
+    arc(e) {
+      artView.arc(e.from, e.to, e.how === 'sky' ? 0.8 : 0.4, e.how === 'sky' ? 0.26 : 0.2);
+      sound.arc(e.how, e.to);
+      fx.light(e.to, e.how === 'sky' ? 7 : 4);
+      for (let i = 0; i < (e.how === 'hop' ? 12 : 26); i++) fx.sparks.emit({ ...e.to, vx: rnd(24), vy: rnd(16) + 8, vz: rnd(24), size: 0.45, grow: 0.2, life: 0.15 + Math.random() * 0.3, color: i % 3 ? '#fff27a' : '#ffffff', gravity: 40 });
+      if (e.how !== 'hop') {
+        rig.shake((e.how === 'sky' ? 0.45 : 0.35) * s.near(e.to));
+        clock.stop(0.04);
+      }
+    },
+    glitch(e) {
+      if (!e.misfire) return;
+      const label = partLabel(s.enemies[e.enemy].enemy, e.part);
+      fx.burst(e.pos, { x: 0, y: 1, z: 0 }, 0.7);
+      sound.misfire(e.pos);
+      rig.shake(0.4 * s.near(e.pos));
+      hud.call('暴発', `${label}が撃てなくなった`);
+    },
     burst(e) {
       // 量が多いほど派手にする
       const k = Math.min(1, e.amount / 700);

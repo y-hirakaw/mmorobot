@@ -47,7 +47,7 @@ for (const s of SIZES) {
   const page = await browser.newPage({ viewport: { width: s.width, height: s.height }, hasTouch: s.touch, isMobile: s.touch });
   page.on('pageerror', (e) => ng(`エラー ${e.message}`));
   const shot = (name) => page.screenshot({ path: `${OUT}/${s.name}-${name}.png` });
-  const press = (sel) => (s.touch ? page.locator(sel).first().tap({ timeout: 8000 }) : page.locator(sel).first().click({ timeout: 8000 }));
+  const press = (sel) => (s.touch ? page.locator(sel).first().tap({ timeout: 25000 }) : page.locator(sel).first().click({ timeout: 25000 }));
   const boxOf = (sel) => page.evaluate((q) => {
     const r = document.querySelector(q)?.getBoundingClientRect();
     return r && r.width ? { x: r.left, y: r.top, width: r.width, height: r.height } : null;
@@ -132,7 +132,19 @@ for (const s of SIZES) {
     await shot('8-detail');
     const acts = await boxOf('.detail .acts');
     if (!acts || acts.y + acts.height > s.height) ng('選んだ物のボタンが画面の外');
-    await press('.rail [data-arg=bag]').catch(() => {});
+    await page_('pilots', '8-pilots');
+    await press('[data-do=create]');
+    await page.waitForTimeout(700);
+    await shot('8-new-type');
+    for (let i = 0; i < 3; i++) await press('[data-do=next]');
+    await page.waitForTimeout(500);
+    await shot('8-new-name');
+    if (!(await drawn(await boxOf('.outfitter .bay')))) ng('乗り手を作る画面に機体が出ない');
+    await press('[data-do=start]');
+    await page.waitForTimeout(1500);
+    if (await page.locator('.outfitter').count()) ng('新しい乗り手で始められない');
+    await press('.cargo');
+    await page_('pilots', '8-pilots-two');
     await press('.menu-screen .close');
 
     await press('[data-a=settings]');

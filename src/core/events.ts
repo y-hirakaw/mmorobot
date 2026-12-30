@@ -68,6 +68,10 @@ export type GameEvent =
   | { type: 'enemyLand'; enemy: number; hard: boolean; pos: Vec3; fall: number; burst: number }
   /** 案内が次へ進んだ。null は終わり */
   | { type: 'guide'; step: Step | null }
+  /** 稲妻が走った。sky は空から、hop は敵から敵へ、surge は部位から噴き出す */
+  | { type: 'arc'; how: 'sky' | 'hop' | 'surge'; from: Vec3; to: Vec3 }
+  /** 雷で部位が狂った。misfire は、撃とうとした腕が暴発したとき */
+  | { type: 'glitch'; enemy: number; part: PartId; pos: Vec3; misfire: boolean }
   | { type: 'castFail' }
   | { type: 'levelUp'; level: number };
 

@@ -5,10 +5,13 @@ import renames from '../data/renames.json';
  * 形を変えるときは VERSION を1つ上げ、STEPS に「その版から次の版へ」の直し方を足す。古い直し方は消さない。
  * 名前だけを変えるときは、VERSION はそのままで renames.json に「前の名前: 新しい名前」を書く。
  */
-export const VERSION = 1;
+export const VERSION = 2;
 type Raw = Record<string, unknown>;
 /** 番号は直す前の版。例: 1 は、版1の保存を版2の形にする */
-const STEPS: Record<number, (inv: Raw) => Raw> = {};
+const STEPS: Record<number, (inv: Raw) => Raw> = {
+  // 乗り手を何人も持てるようにした。それまでの人は、1人目の重力タイプになる
+  1: (inv) => ({ ...inv, type: 'gravity', name: 'ナギ', slot: 0, bench: [null, null, null, null, null] }),
+};
 
 /** 続けて直す。いまの版より新しい保存や、直し方の分からない保存は null */
 export function upgrade(data: { v: number; inv: Raw }, to = VERSION, steps = STEPS): Raw | null {
@@ -32,7 +35,8 @@ export function rename(inv: Raw, table: Renames = renames): Raw {
     p.item = to(table.items, p.item);
     p.chips = p.chips?.map((c) => to(table.chips, c));
   };
-  for (const bag of [inv, inv.cargo] as (Bag | undefined)[]) {
+  const others = ((inv.bench ?? []) as (Raw | null)[]).filter((p): p is Raw => !!p);
+  for (const bag of [inv, ...others].flatMap((p) => [p, p.cargo]) as (Bag | undefined)[]) {
     if (!bag) continue;
     bag.parts?.forEach(part);
     if (bag.hand) part(bag.hand);
@@ -46,8 +50,10 @@ export function rename(inv: Raw, table: Renames = renames): Raw {
   const place = inv.place as { map: string } | undefined;
   if (place) place.map = to(table.maps, place.map);
   if (Array.isArray(inv.sites)) inv.sites = inv.sites.map((m: string) => to(table.maps, m));
-  const arts = inv.arts as { learned?: Record<string, number>; set?: (string | null)[] } | undefined;
-  if (arts?.learned) arts.learned = Object.fromEntries(Object.entries(arts.learned).map(([k, n]) => [to(table.arts, k), n]));
-  if (arts?.set) arts.set = arts.set.map((k) => k && to(table.arts, k));
+  for (const p of [inv, ...others]) {
+    const arts = p.arts as { learned?: Record<string, number>; set?: (string | null)[] } | undefined;
+    if (arts?.learned) arts.learned = Object.fromEntries(Object.entries(arts.learned).map(([k, n]) => [to(table.arts, k), n]));
+    if (arts?.set) arts.set = arts.set.map((k) => k && to(table.arts, k));
+  }
   return inv;
 }

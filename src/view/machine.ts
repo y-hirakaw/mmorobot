@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { isOptional, itemDef, picksOf, SLOTS, type Body, type Inventory, type Picks, type Slot } from '../core/inventory';
+import { pilotType, type PilotType } from '../core/arts';
 import { ENEMIES } from '../core/enemy';
 import pilot from '../data/pilot.json';
 import schemes from '../data/schemes.json';
 import { BENT, buildFrame, link, metaOf, Rig, RISE, shinOf, soleOf, type Shape } from './frame';
 import { GEAR } from './gear';
+import { ORGANS } from './organs';
 import { armOf, poseArm } from './hold';
 import type { Gait, Mech, PartId } from './mechModel';
 import { HIP_AT, legAt, TORSO } from './stance';
@@ -16,9 +18,9 @@ export const LOOT = { loot: ENEMIES.howitzer.look.colors.main, lootMark: ENEMIES
 
 export const outfitOfPicks = (picks: Picks): Outfit =>
   Object.fromEntries(SLOTS.map((s) => [s, picks[s] ? itemDef(picks[s]).gear : undefined]));
-export const outfitOf = (inv: Inventory) => outfitOfPicks(picksOf(inv));
+export const outfitOf = (inv: Pick<Inventory, 'parts' | 'equip'>) => outfitOfPicks(picksOf(inv));
 
-function build(body: Body, outfit: Outfit) {
+function build(body: Body, outfit: Outfit, type?: PilotType) {
   const r = new Rig();
   const S = buildFrame(r, body);
   r.see();
@@ -28,7 +30,8 @@ function build(body: Body, outfit: Outfit) {
     if (isOptional(s)) r.own(s);
     else r.see();
   }
-  return { r, S, ...link(r, S, body.legs, { ...schemes[body.scheme], ...LOOT }) };
+  if (type) ORGANS[type](r, S);
+  return { r, S, ...link(r, S, body.legs, { ...schemes[body.scheme], ...LOOT, ...(type ? { glow: pilotType(type).color } : {}) }) };
 }
 
 const gaitOf = (S: Shape, legs: Body['legs']): Gait => ({
@@ -37,8 +40,8 @@ const gaitOf = (S: Shape, legs: Body['legs']): Gait => ({
 });
 
 /** 格納庫で見せる、立ち姿の1体。aim で武器を構える */
-export function buildStatue(body: Body, outfit: Outfit, aim = false): THREE.Group {
-  const { r, S, root, at } = build(body, outfit);
+export function buildStatue(body: Body, outfit: Outfit, aim = false, type?: PilotType): THREE.Group {
+  const { r, S, root, at } = build(body, outfit, type);
   const gait = gaitOf(S, body.legs);
   const hip = body.legs === 'reverse' ? HIP_AT.idle * 0.86 : aim ? HIP_AT.aim : HIP_AT.idle;
   at.pelvis.rotation.y = TORSO.hip;
@@ -59,8 +62,8 @@ export function buildStatue(body: Body, outfit: Outfit, aim = false): THREE.Grou
 }
 
 /** ゲームで動かす自機。敵と同じ mechMotion で動く */
-export function buildPlayer(body: Body, outfit: Outfit): Mech {
-  const { r, S, root: figure, at, gear, material } = build(body, outfit);
+export function buildPlayer(body: Body, outfit: Outfit, type?: PilotType): Mech {
+  const { r, S, root: figure, at, gear, material } = build(body, outfit, type);
   figure.remove(at.pelvis);
   const root = new THREE.Group();
   const lower = new THREE.Group();

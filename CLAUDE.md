@@ -25,13 +25,14 @@
 自機は素体（顔・体つき・足・配色、`body.json` と `schemes.json`、形は `view/frame.ts`）に、8か所の装備（形は `view/gear.ts`）を付けて組む。素体は性能を変えない。
 部品を足すには `items.json` に1件書き、`src/data/enemies/` の落とす敵の `drops.parts`（部位）か `drops.rare` につなぐ。`gear` に書いた名前の形を `view/gear.ts` の同じ場所に作る（`tests/machine.test.ts` が確かめる）。
 スキル（乗り手の技。コードの中では art）は `arts.json` と `core/arts.ts`（覚える、持ち込む）、`core/cast.ts`（効き目）、見た目は `view/artView.ts`。`from` と `need` で派生元とそのレベルを書くとスキルツリーになる。装備とは独立させる。機体の総称「術甲」は仮の名前で、`arts.json` の `machine` と `main.ts` の説明文にある。
-敵へのダメージは必ず `core/damage.ts` の `deal` を通す。属性（弾・爆・重・斬）と状態（浮遊・重圧・損傷）は `damage.json`、敵の弱点は敵ごとのファイルの `weak`。同じ種類の効果は足し算、状態・属性・弱点・部位は互いに掛け算。
+敵へのダメージは必ず `core/damage.ts` の `deal` を通す。属性（弾・爆・重・斬・雷）と状態（浮遊・重圧・不具合・損傷）は `damage.json`、敵の弱点は敵ごとのファイルの `weak`。同じ種類の効果は足し算、状態・属性・弱点・部位は互いに掛け算。
 チップは `chips.json` に書き、落とす敵の `drops.chips` につなぐ。説明文は書かず、`core/describe.ts` が数値から組み立てる。`trialChips` は試作の間だけ最初に渡す分。
 傷は `view/wounds.ts`。当たった点を機体の表面で探し、装甲（`plate` 属性が 1 の面）に穴を開けて中の骨組みを見せる。自機の装備が外れる残り耐久の割合は `player.json` の `shed`。
 近接武器は `items.json` の `weapon.melee`（間合い、踏み込み、連続で振る動き）、全体の数値は `melee.json`、判定は `core/melee.ts`。振り方は組み合わせで変わり、片手なら `combo`、両手とも近接武器なら `pair`。片方で斬る間はもう片方を止め、両手なら剣のあとに斧がつながる（`mayUse`）。狙った敵が頭上に浮いていると、組み合わせに関係なく跳び上がる切り上げ（`melee.json` の `leap`）になる。全身の形は `view/moves.ts`（溜め、当たる瞬間、振り切り、止まる所の4つ）、つなぎと残像は `view/blade.ts`、足の踏み出しは `view/stance.ts` の `plant`。斬って倒すと `enemyDown` に `cut` が付き、`view/split.ts` が機体の形を本当に2つに切り、`view/halves.ts` が崩す。
 倒した敵の代わりは上空から降りる（`melee.json` の `arrive`）。拾える物だけ、`view/lootView.ts` が色の縁を付ける。残骸には付けない。
 音は録音素材を使わず計算で作る。`src/sound/recipes.ts` に音ごとの作り方、`dsp.ts` に波形の道具、`worker.ts` で起動時に別処理で波形を用意し、`view/audio.ts` が距離と方向を付けて鳴らす。BGMは `music.json` と `src/sound/{music,band}.ts`（1打ずつ予約して鳴らす）。`npm run build:sounds` で聴き比べのページを作る。
 素材（敵ごとの通常ドロップ）は敵ごとのファイルの `material` と `core/materials.ts`。土地の等級は `maps.json` の `power.grade`。収納の許容量は脚などの `capacity`、入らない部品は `cargo.hand` に1つだけ抱える（`actions` の carry）。`drops.json` の `bulky` トン以上は、収納が空でも入らない。
+乗り手（キャラクター）は5人まで。いま乗っている1人の分は `Inventory` に開いてあり、ほかの人は `inv.bench` にしまう（`core/pilots.ts`）。タイプは `arts.json` の `types`、スキルの `type` で使える人を決める（any は全員）。タイプの器官の形は `view/organs.ts`。タイプを足すには、スキルと器官を作って `ready` を true にする。
 持ち物は2か所に分かれる。`inv.cargo` が所持品、`inv` の直下（mats、parts、chips、supplies）が街の倉庫で、装備中の部品も倉庫側の `parts` にある。出し入れと装備は `core/storage.ts`。消耗品は `supplies.json` と `core/supplies.ts`。画面は `ui/menu.ts`（所持品、装備、スキル、素体）、マス目の絵は `view/icons.ts` が3Dの形から1回だけ描く。素材や消耗品を足したら、そこに形も足す。
 重さは `core/weight.ts` と `weight.json`。重さ ÷ 浮揚力を負荷と呼び、負荷ごとの倍率を表で決める。装備を足すときは `weight`（トン）も書く。
 初めての人への案内は `core/guide.ts`（段の進み方）と `ui/guideView.ts`（文）。練習相手は `guide.json`。感想の送り先は `ui/feedback.ts`。

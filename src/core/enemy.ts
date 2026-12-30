@@ -1,4 +1,5 @@
 import melee from '../data/melee.json';
+import arts from '../data/arts.json';
 import data from '../data/enemies';
 import type { MechSpec } from './look';
 import { attack, steer, type Fight, type SteerId } from './attacks';
@@ -111,6 +112,8 @@ export interface Enemy {
   extend: number;
   /** 重圧で押さえ込まれている残り秒数 */
   pin: number;
+  /** 雷で部位が狂っている残り秒数 */
+  glitch: Record<PartId, number>;
   /** 動けない残り秒数 */
   stun: number;
   /** 上空から降りてくる残り秒数。着くまでは狙えず、動かない */
@@ -155,6 +158,7 @@ export function createEnemy(id: number, type: EnemyType, x: number, z: number, g
     burst: 0,
     extend: 0,
     pin: 0,
+    glitch: { core: 0, head: 0, armR: 0, armL: 0, legs: 0 },
     stun: 0,
     arrive: 0,
     fresh: 0,
@@ -229,6 +233,7 @@ export function stepEnemy(
     return { ram: false };
   }
   e.fresh = Math.max(0, e.fresh - dt);
+  for (const id of PART_IDS) e.glitch[id] = Math.max(0, e.glitch[id] - dt);
   if (e.arrive > 0) {
     e.arrive = Math.max(0, e.arrive - dt);
     // 地面に近づくほど噴射で速さを殺す
@@ -252,8 +257,9 @@ export function stepEnemy(
   if (e.mode === 'return' && distXZ(e.pos, e.home) < 6) e.mode = 'idle';
 
   const legs = !def.parts.legs || alive(e, 'legs');
-  const speed = legs ? def.move.speed : def.move.speedNoLegs;
-  const turn = legs ? def.move.turnRate : def.move.turnRateNoLegs;
+  const stuck = e.glitch.legs > 0;
+  const speed = (legs ? def.move.speed : def.move.speedNoLegs) * (stuck ? arts.glitch.legSlow : 1);
+  const turn = (legs ? def.move.turnRate : def.move.turnRateNoLegs) * (stuck ? arts.glitch.turnSlow : 1);
   let vx = 0;
   let vz = 0;
   let ram = false;
@@ -274,7 +280,7 @@ export function stepEnemy(
       e, def, t, dt, d, nx, nz, aim, rng, shoot, events,
       sees: !blocked(world, chest, aim),
       armed: (!!shell && alive(e, 'armR')) || (!!missile && alive(e, 'armL')),
-      spread: !def.parts.head || alive(e, 'head') ? spread : spreadNoHead,
+      spread: !e.glitch.head && (!def.parts.head || alive(e, 'head')) ? spread : spreadNoHead,
     };
     ({ vx, vz } = steer(f, speed));
     ram = attack(f);

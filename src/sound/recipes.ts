@@ -436,6 +436,27 @@ export const RECIPES = {
     add(w, boom(120, 50, 0.05), 0.1, 0.9);
     return level(weigh(w), 0.8);
   } },
+  bolt: { label: '落雷', group: '術', takes: 3, echo: 1, make: (r) => {
+    const w = wave(2);
+    // 間近の落雷。空気が裂ける音が何本も続けて届き、あとから地鳴りが来る
+    add(w, crack(0.0009), 0, 1.6);
+    add(w, blast(0.004), 0, 1.5);
+    add(w, scatter(0.16, r, (t) => 420 * Math.exp(-t / 0.05) + 30, () => filter(decay(noise(0.02, r), 0.0022, 0.0001), 'hp', 1800 + r() * 2500), (t) => Math.exp(-t / 0.06)), 0, 1.7);
+    add(w, filter(decay(noise(0.5, r), 0.06, 0.0004), 'bp', (t) => 2600 * Math.exp(-t / 0.06) + 420, 0.6), 0.002, 2.6);
+    add(w, filter(decay(brown(1.9, r), 0.42, 0.02), 'lp', 190), 0.02, 2.2);
+    add(w, boom(90, 34, 0.2), 0.004, 1.3);
+    return level(drive(weigh(w), 1.8), 1);
+  } },
+  zap: { label: '放電', group: '術', takes: 5, echo: 0.35, make: (r) => {
+    const w = wave(0.5);
+    // 不規則に途切れる、じりじりした放電
+    const buzz = scatter(0.34, r, (t) => 260 * Math.exp(-t / 0.13) + 14, () => filter(decay(noise(0.012, r), 0.0016, 0.0001), 'bp', 2200 + r() * 3600, 0.8), (t) => Math.exp(-t / 0.12));
+    add(w, buzz, 0, 2);
+    const hum = noise(0.3, r).map((_, i) => Math.sign(Math.sin((i / RATE) * Math.PI * 2 * 118)) * (0.4 + 0.6 * r()));
+    add(w, filter(decay(hum, 0.05), 'bp', 900, 0.7), 0, 0.8);
+    add(w, crack(0.0005), 0, 1);
+    return level(drive(w, 1.6), 0.8);
+  } },
   burst: { label: '溜めが弾ける', group: '術', takes: 3, echo: 1, make: (r) => {
     const w = add(wave(2.8), explosion(r, 1.5, 2.4));
     add(w, iron(r, { base: 42, top: 3000, tau: 0.26, sec: 1.4, n: 90, rough: 0.01 }), 0, 0.8);

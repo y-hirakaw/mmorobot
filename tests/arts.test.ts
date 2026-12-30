@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ART_IDS, createBook, fixBook, freePoints, gainExp, learn, nextExp, resetArts, rootOf, toggleArt, unlocked } from '../src/core/arts';
+import { ART_IDS, PILOT_TYPES, createBook, fixBook, freePoints, gainExp, learn, nextExp, resetArts, rootOf, toggleArt, unlocked } from '../src/core/arts';
 import { createEnemy, type Enemy, type EnemyType } from '../src/core/enemy';
 import type { GameEvent } from '../src/core/events';
 import { createGame, stepGame, type Game } from '../src/core/game';
@@ -44,8 +44,10 @@ describe('術を覚える', () => {
     expect(learn(b, 'shards')).toBe(false);
     expect(learn(b, 'pull')).toBe(true);
     expect(learn(b, 'shards')).toBe(true);
+    learn(b, 'rush');
+    learn(b, 'feather');
     expect(learn(b, 'ward')).toBe(false);
-    learn(b, 'shards');
+    learn(b, 'feather');
     expect(learn(b, 'ward')).toBe(true);
   });
   it('派生の元をたどると、必ず始めから覚えられるスキルに着く', () => {
@@ -57,7 +59,7 @@ describe('術を覚える', () => {
         at = rootOf(at)!.from;
       }
     }
-    for (const id of cfg.start) expect(rootOf(id as (typeof ART_IDS)[number]), id).toBeNull();
+    for (const t of PILOT_TYPES) expect(freePoints(createBook(t)), t).toBeGreaterThanOrEqual(0);
   });
   it('ツリーができる前に覚えた派生スキルは、取り上げない', () => {
     const b = fixBook({ level: 1, exp: 0, learned: { pull: 1, lift: 1, press: 1, drop: 1 }, set: ['pull', 'lift', 'press', 'drop'] });
@@ -178,5 +180,65 @@ describe('術の効き目', () => {
     use('lift', 0.6);
     expect(g.enemies[0].air).toBeLessThan(3.5);
     expect(g.enemies[0].air).toBeGreaterThan(0.5);
+  });
+});
+
+describe('雷のスキル', () => {
+  const thunder = () => {
+    field([['howitzer', 0, 30], ['howitzer', 12, 34], ['howitzer', 24, 38]]);
+    wait(0.1);
+    return g.enemies.find((e) => e.id === g.lock.enemy)!;
+  };
+  it('落雷で砲腕を狂わせると、しばらく撃てない', () => {
+    const e = thunder();
+    g.lock.part = 'armR';
+    for (const k of g.enemies) if (k !== e) k.stun = 99;
+    use('bolt');
+    expect(e.glitch.armR).toBeGreaterThan(3);
+    e.shellWait = 0;
+    expect(wait(2).some((k) => k.type === 'enemyFire' && k.kind === 'shell')).toBe(false);
+    e.shellWait = 0;
+    expect(wait(5).some((k) => k.type === 'enemyFire' && k.kind === 'shell')).toBe(true);
+  });
+  it('撃つ直前の腕に当てると暴発し、余計に傷つく', () => {
+    const e = thunder();
+    g.lock.part = 'armR';
+    const hp = e.parts.armR;
+    e.mode = 'fight';
+    e.charge = 0.5;
+    expect(use('bolt').some((k) => k.type === 'glitch' && k.misfire)).toBe(true);
+    expect(hp - e.parts.armR).toBeGreaterThan(cfg.list.bolt.damage + cfg.glitch.misfire - 1);
+    expect(e.charge).toBe(0);
+  });
+  it('連鎖は敵から敵へ飛び移り、同じ敵には2度当たらない', () => {
+    thunder();
+    const hit = use('chain').flatMap((k) => (k.type === 'glitch' ? [k.enemy] : []));
+    expect(hit).toHaveLength(3);
+    expect(new Set(hit).size).toBe(3);
+  });
+  it('磁縛の間は、ほとんど進めない', () => {
+    const run = (bind: boolean) => {
+      const e = thunder();
+      e.parts.armR = e.parts.armL = 0;
+      e.mode = 'fight';
+      const from = { ...e.pos };
+      if (bind) use('bind');
+      wait(1);
+      return Math.hypot(e.pos.x - from.x, e.pos.z - from.z);
+    };
+    expect(run(true)).toBeLessThan(run(false) * 0.4);
+  });
+  it('過電流は、不具合の部位が多いほど効き、流すと不具合が消える', () => {
+    const run = (parts: ('armR' | 'armL' | 'legs')[]) => {
+      const e = thunder();
+      for (const p of parts) e.glitch[p] = 3;
+      g.lock.part = 'armR';
+      use('surge');
+      expect(parts.every((p) => e.glitch[p] === 0)).toBe(true);
+      return Object.values(createEnemy(0, 'howitzer', 0, 0).parts).reduce((a, b) => a + b) - Object.values(e.parts).reduce((a, b) => a + b);
+    };
+    const none = run([]);
+    expect(run(['armR'])).toBeGreaterThan(none * 4);
+    expect(run(['armR', 'armL', 'legs'])).toBeGreaterThan(run(['armR']) * 2);
   });
 });

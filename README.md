@@ -57,6 +57,7 @@ Google アナリティクス（GA4）を使います。測定ID（`G-` で始ま
 | `play_1min` `play_3min` `play_10min` `play_30min` | 遊んだ時間が、その分に着いた。装備と絵柄も付ける |
 | `down` | 大破した |
 | `feedback_x` / `feedback_github` | 感想のリンクを押した |
+| `pilot_new` / `pilot_swap` | 2人目からの乗り手を作った／乗り手を替えた。タイプも付ける |
 | `save_unread` | 昔の保存が読めなかった |
 | `no_webgl` / `js_error` | 3Dが使えなかった／不具合が起きた |
 

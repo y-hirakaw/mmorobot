@@ -10,7 +10,7 @@ const FLICK = 34;
 export class Controls {
   onView = () => {};
   onDrone = () => {};
-  onMenu = (_page: 'bag' | 'gear' | 'arts' | 'body') => {};
+  onMenu = (_page: 'bag' | 'gear' | 'arts' | 'body' | 'pilots') => {};
   /** 開いている画面を閉じる */
   onEscape = () => {};
   onAction = () => {};
@@ -153,11 +153,12 @@ export class Controls {
 
   private bindKeys() {
     addEventListener('keydown', (e) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      // 名前を打っている間は、文字を操作として受け取らない
+      if (e.metaKey || e.ctrlKey || e.altKey || e.target instanceof HTMLInputElement) return;
       if (e.code === 'KeyO') return this.onSettings();
       if (e.code === 'KeyH') return this.onHelp();
       if (this.paused && e.code === 'Escape') return this.onEscape();
-      const page = ({ KeyI: 'bag', KeyG: 'gear', KeyK: 'arts', KeyP: 'body' } as const)[e.code as 'KeyI'];
+      const page = ({ KeyI: 'bag', KeyG: 'gear', KeyK: 'arts', KeyP: 'body', KeyL: 'pilots' } as const)[e.code as 'KeyI'];
       if (page) return e.repeat ? undefined : this.onMenu(page);
       if (this.paused) return;
       this.onFirstInput();

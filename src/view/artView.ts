@@ -6,7 +6,7 @@ import type { Effects } from './effects';
 import { ACTOR } from './layers';
 
 /** 系統ごとの色。見ただけで何が起きたか分かるようにする */
-export const SCHOOL: Record<string, [string, string]> = { 引: ['#c78bff', '#f1dcff'], 浮: ['#6ff0d2', '#e2fff6'], 重: ['#ff9b45', '#ffe2b8'], 刃: ['#7fc4ff', '#eaf6ff'] };
+export const SCHOOL: Record<string, [string, string]> = { 引: ['#c78bff', '#f1dcff'], 浮: ['#6ff0d2', '#e2fff6'], 重: ['#ff9b45', '#ffe2b8'], 刃: ['#7fc4ff', '#eaf6ff'], 雷: ['#ffd21f', '#fffbd6'] };
 const rnd = (a: number) => (Math.random() - 0.5) * 2 * a;
 
 /** 半径1の陣。二重の輪と、内側の多角形、刻みを組み合わせる */
@@ -33,7 +33,35 @@ function sigil(sides: number): THREE.BufferGeometry {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   return g;
 }
-const SIDES: Record<string, number> = { 引: 6, 浮: 5, 重: 4, 刃: 3 };
+const SIDES: Record<string, number> = { 引: 6, 浮: 5, 重: 4, 刃: 3, 雷: 7 };
+
+/** 折れ曲がる帯を、枝分かれ付きで作る。十字に2枚重ね、どこから見ても細くならないようにする */
+function zigzag(a: { mesh: THREE.Mesh; from: Vec3; to: Vec3; width: number }) {
+  const pos: number[] = [];
+  const strip = (p: THREE.Vector3, q: THREE.Vector3, w: number, depth: number) => {
+    const l = p.distanceTo(q);
+    const n = Math.max(3, Math.min(16, Math.round(l / 3)));
+    const list = Array.from({ length: n + 1 }, (_, i) => {
+      const o = p.clone().lerp(q, i / n);
+      const k = i && i < n ? Math.min(2.6, l * 0.09) : 0;
+      return o.add(new THREE.Vector3(rnd(k), rnd(k * 0.6), rnd(k)));
+    });
+    for (let i = 0; i < n; i++) {
+      const s = w * (1 - (i / n) * 0.35) * (depth ? 0.5 : 1);
+      for (const [x, z] of [[s, 0], [0, s]]) {
+        const [b, c] = [list[i], list[i + 1]];
+        // 横に走る稲妻でもつぶれないよう、片方は縦にも広げる
+        const y = z ? s : 0;
+        const v = [[b.x - x, b.y - y, b.z - z], [b.x + x, b.y + y, b.z + z], [c.x + x, c.y + y, c.z + z], [c.x - x, c.y - y, c.z - z]];
+        for (const t of [0, 1, 2, 0, 2, 3]) pos.push(...v[t]);
+      }
+      if (!depth && i > 0 && Math.random() < 0.28) strip(list[i], list[i].clone().add(new THREE.Vector3(rnd(l * 0.16), -Math.random() * l * 0.14, rnd(l * 0.16))), w, 1);
+    }
+  };
+  strip(new THREE.Vector3(a.from.x, a.from.y, a.from.z), new THREE.Vector3(a.to.x, a.to.y, a.to.z), a.width, 0);
+  a.mesh.geometry.dispose();
+  a.mesh.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+}
 
 interface Mark { mesh: THREE.Mesh; left: number; life: number; size: number; spin: number }
 
@@ -41,6 +69,7 @@ interface Mark { mesh: THREE.Mesh; left: number; life: number; size: number; spi
 export class ArtView {
   private marks: Mark[] = [];
   private readonly geo = Object.fromEntries(Object.entries(SIDES).map(([k, n]) => [k, sigil(n)]));
+  private arcs: { mesh: THREE.Mesh; left: number; from: Vec3; to: Vec3; width: number; redraw: number }[] = [];
   private readonly hoops: THREE.Group;
 
   constructor(private readonly scene: THREE.Scene, private readonly fx: Effects) {
@@ -69,6 +98,8 @@ export class ArtView {
   clear() {
     for (const m of this.marks) this.drop(m);
     this.marks = [];
+    for (const a of this.arcs) this.dropArc(a.mesh);
+    this.arcs = [];
   }
   private drop(m: Mark) {
     this.scene.remove(m.mesh);
@@ -81,7 +112,7 @@ export class ArtView {
     const [c, hi] = SCHOOL[school];
     this.add(this.geo[school], c, { ...feet, y: feet.y + 0.25 }, 5, 0.7, 2.4);
     this.fx.light({ ...feet, y: feet.y + 3 }, 2);
-    if (id === 'pull' || id === 'lift' || id === 'press') {
+    if (id === 'pull' || id === 'lift' || id === 'press' || id === 'bind') {
       const y = pos.y + 0.3;
       this.add(this.geo[school], c, { ...pos, y }, radius, id === 'pull' ? 1.3 : 1.5, id === 'press' ? -0.6 : 1.4);
       for (let i = 0; i < 90; i++) {
@@ -101,6 +132,22 @@ export class ArtView {
         this.fx.sparks.emit({ x: feet.x + Math.sin(a) * 3, y: feet.y + Math.random() * 2, z: feet.z + Math.cos(a) * 3, vx: rnd(3), vy: 8 + Math.random() * 12, vz: rnd(3), size: 0.55, grow: 0.2, life: 0.4 + Math.random() * 0.5, color: i % 3 ? c : hi });
       }
     }
+  }
+
+  /** 稲妻。短い間、形を変えながら光る */
+  arc(from: Vec3, to: Vec3, width: number, life = 0.2) {
+    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: SCHOOL['雷'][1], side: THREE.DoubleSide, fog: false }));
+    mesh.frustumCulled = false;
+    mesh.layers.set(ACTOR);
+    this.scene.add(mesh);
+    const a = { mesh, left: life, from: { ...from }, to: { ...to }, width, redraw: 0 };
+    zigzag(a);
+    this.arcs.push(a);
+  }
+  private dropArc(m: THREE.Mesh) {
+    this.scene.remove(m);
+    m.geometry.dispose();
+    (m.material as THREE.Material).dispose();
   }
 
   quake(pos: Vec3, radius: number) {
@@ -136,6 +183,19 @@ export class ArtView {
       // 素早く開き、最後に細く閉じる
       m.mesh.scale.setScalar(m.size * (1 - (1 - Math.min(1, t * 5)) ** 3) * (m.left < 0.18 && m.spin ? 0.7 + (m.left / 0.18) * 0.3 : 1));
       m.mesh.rotation.y += m.spin * dt;
+      return true;
+    });
+    this.arcs = this.arcs.filter((a) => {
+      a.left -= dt;
+      if (a.left <= 0) {
+        this.dropArc(a.mesh);
+        return false;
+      }
+      if ((a.redraw -= dt) <= 0) {
+        a.redraw = 0.05;
+        a.width *= 0.8;
+        zigzag(a);
+      }
       return true;
     });
     const on = casting.ward > 0;

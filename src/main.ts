@@ -5,7 +5,7 @@ import playerCfg from './data/player.json';
 import { alive, enemyDef, isBig, jamAt } from './core/enemy';
 import type { GameEvent } from './core/events';
 import { act, actions, applyLoadout, createGame, droneOn, launchDrone, startAt, stepGame, type Action } from './core/game';
-import { createInventory, deserialize, dressUp, equipped, giveTrial, picksOf, serialize, starters } from './core/inventory';
+import { createInventory, deserialize, dressUp, equipped, giveTrial, picksOf, serialize, starters, startPicks } from './core/inventory';
 import { loadOf } from './core/player';
 import { loadEffect } from './core/weight';
 import { floorAt, mapDef } from './core/world';
@@ -15,6 +15,9 @@ import { DamageText } from './ui/damageText';
 import { Menu, type Page } from './ui/menu';
 import { SupplyButtons } from './ui/supplyButtons';
 import { Hud } from './ui/hud';
+import { createBook, pilotType } from './core/arts';
+import { freshName } from './core/names';
+import { addPilot, namesOf, pilotAt, PILOT_SLOTS } from './core/pilots';
 import { DONE, guidePlace, stepOf, STEPS } from './core/guide';
 import { GuideView } from './ui/guideView';
 import { Title } from './ui/title';
@@ -126,7 +129,7 @@ function loadPlace() {
 
 /** 装備に合わせて自機を組む */
 function assemble() {
-  const m = buildPlayer(game.inv.body, outfitOf(game.inv));
+  const m = buildPlayer(game.inv.body, outfitOf(game.inv), game.inv.type);
   stage.scene.add(asActor(m.root));
   return m;
 }
@@ -217,7 +220,26 @@ hud.onPart = (part) => {
 const garage = new Menu(app, game.inv, new Icons(renderer));
 const booth = new Booth();
 spin(garage.window, booth);
-const dress = () => booth.show(buildStatue(game.inv.body, outfitOf(game.inv)));
+const dress = () => booth.show(buildStatue(game.inv.body, outfitOf(game.inv), false, game.inv.type));
+garage.onLook = (p) => booth.show(buildStatue(p.body, outfitOf(p), false, p.type));
+/** 乗り手が替わったので、街に立たせ直す */
+function board() {
+  startAt(game, game.inv.place);
+  loadPlace();
+  refit();
+  player.hp = player.maxHp;
+  dress();
+  hud.call(game.inv.name);
+  save();
+}
+garage.onSwap = () => {
+  track('pilot_swap', { type: game.inv.type });
+  board();
+};
+garage.onCreate = (slot) => {
+  garage.close();
+  recruit(slot);
+};
 const settings = new Settings(app, () => ({ style: painter.style, sound: !sound.muted, view: rig.mode }));
 controls.onMenu = (page: Page) => {
   if (!settings.isOpen && !maker && !title) garage.open(page, !!game.world.safe);
@@ -330,6 +352,7 @@ if (!game.inv.created) {
       track('start_quick');
       close();
       game.inv.created = true;
+      game.inv.name = freshName([]);
       sortie();
     };
   }
@@ -343,18 +366,54 @@ function make() {
     pool: (s) => [...new Set([...starters(s), ...(worn[s] ? [worn[s]] : [])])],
   });
   maker = ui;
+  ui.type = game.inv.type;
+  if (saved) ui.name = game.inv.name;
   ui.arts = structuredClone(game.inv.arts);
-  ui.onDress = () => booth.show(buildStatue(ui.body, outfitOfPicks(ui.picks), ui.aim));
+  ui.refresh();
+  ui.onDress = () => booth.show(buildStatue(ui.body, outfitOfPicks(ui.picks), ui.aim, ui.type));
   spin(ui.window, booth);
   ui.onDress();
   ui.onStart = () => {
     // 新しく始めるときは、選んだ装備だけを持たせる
-    if (!saved) Object.assign(game.inv, createInventory(ui.body, ui.picks));
+    if (!saved) Object.assign(game.inv, createInventory(ui.body, ui.picks, ui.type));
     dressUp(game.inv, ui.body, ui.picks);
-    game.inv.arts = ui.arts;
+    Object.assign(game.inv, { type: ui.type, arts: ui.arts, name: ui.called });
     ui.root.remove();
     maker = null;
     sortie();
+  };
+}
+/** 空いている所に、2人目からの乗り手を作る */
+function recruit(slot: number) {
+  const rest = (['gravity', 'thunder'] as const).find((t) => !Array.from({ length: PILOT_SLOTS }, (_, i) => pilotAt(game.inv, i)?.type).includes(t));
+  const ui = new Outfitter(app, { ...game.inv.body }, startPicks(), {
+    title: '新しい乗り手', lead: '倉庫とお金は、いまの乗り手と共有します。強い装備は、作ったあとに倉庫から付け替えられます。', finish: 'start', pool: starters,
+  });
+  maker = ui;
+  pause(true);
+  document.body.classList.add('in-garage');
+  if (rest) {
+    ui.type = rest;
+    ui.arts = createBook(rest);
+  }
+  const close = () => {
+    ui.root.remove();
+    maker = null;
+    pause(false);
+    document.body.classList.remove('in-garage');
+  };
+  ui.name = freshName(namesOf(game.inv));
+  ui.onCancel = close;
+  ui.refresh();
+  ui.onDress = () => booth.show(buildStatue(ui.body, outfitOfPicks(ui.picks), ui.aim, ui.type));
+  spin(ui.window, booth);
+  ui.onDress();
+  ui.onStart = () => {
+    if (!addPilot(game.inv, slot, ui.type, ui.body, ui.picks, ui.arts, ui.called)) return;
+    track('pilot_new', { type: ui.type });
+    close();
+    board();
+    hud.call(game.inv.name, `${pilotType(ui.type).name}の乗り手`);
   };
 }
 showCarry();
@@ -520,6 +579,11 @@ function frame(now: number) {
   }
   mech.root.updateWorldMatrix(true, true);
   if (player.down <= 0) thrusters();
+  // 雷の乗り手は、角と角の間でときどき放電する
+  if (game.inv.type === 'thunder' && rig.mode === 'chase' && player.down <= 0 && Math.random() < dt * 1.6) {
+    const tip = (a: 'armL' | 'armR', q: number) => mech.parts[a].localToWorld(tmp.set(0.7 * q, 2.3, -0.96)).clone();
+    artView.arc(tip('armL', 1), tip('armR', -1), 0.07, 0.12);
+  }
   motes();
   battered = Math.max(battered, 1 - player.hp / player.maxHp);
   mech.materials.core.color.setScalar(1).lerp(SOOT, battered * 0.45);

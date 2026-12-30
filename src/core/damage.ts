@@ -10,7 +10,7 @@ export type State = keyof typeof cfg.states;
 export type BonusKey = Exclude<Attr, 'wreck'> | State | 'part' | 'crit';
 /** 効果の増え方。crit だけは確率に足す */
 export type Bonus = Partial<Record<BonusKey, number>>;
-export const ATTRS = ['bullet', 'blast', 'gravity', 'slash'] as const;
+export const ATTRS = ['bullet', 'blast', 'gravity', 'slash', 'thunder'] as const;
 export const STATES = Object.keys(cfg.states) as State[];
 export const attrName = (a: Attr) => cfg.attrs[a];
 export const stateDef = (s: State) => cfg.states[s];
@@ -18,11 +18,12 @@ export const stateDef = (s: State) => cfg.states[s];
 /** 弾の属性。爆発する弾は、直撃も爆として数える */
 export const shotAttr = (s: { kind: ShotKind; blast: number }): Attr => (s.kind === 'blade' ? 'slash' : s.blast > 0 || s.kind === 'missile' ? 'blast' : 'bullet');
 
-/** いまの敵の状態。broken だけは部位ごとに見る */
+/** いまの敵の状態。glitch と broken は部位ごとに見る */
 export function statesOf(e: Enemy, part: PartId): State[] {
   const out: State[] = [];
   if (e.air > 0.5) out.push('float');
   else if (e.pin > 0) out.push('pinned');
+  if (e.glitch[part] > 0) out.push('glitch');
   if (alive(e, part) && partRatio(e, part) <= cfg.brokenAt) out.push('broken');
   return out;
 }

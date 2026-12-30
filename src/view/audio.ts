@@ -277,8 +277,16 @@ export class Sound {
     else if (id === 'rush') this.play('dash', { gain: 0.9, rate: 1.2 });
     else if (id === 'drop') this.play('ignite', { gain: 0.9, rate: 0.8 });
     else if (id === 'shards') this.play('lift', { gain: 0.45, rate: 1.4 });
+    else if (id === 'bolt' || id === 'chain' || id === 'surge') this.play('zap', { gain: 0.5, rate: 1.3 });
+    else if (id === 'bind') this.play('zap', { gain: 1, rate: 0.6, at });
     else this.play('liftOn', { gain: 0.8, rate: id === 'ward' ? 0.8 : 1.3 });
   }
+  /** 稲妻 */
+  arc(how: 'sky' | 'hop' | 'surge', at: Vec3) {
+    if (how === 'sky') this.play('bolt', { gain: 1.15, at });
+    else this.play('zap', { gain: how === 'surge' ? 1 : 0.8, rate: how === 'surge' ? 0.8 : 1.1 + Math.random() * 0.2, at });
+  }
+  misfire(at: Vec3) { this.play('pop', { gain: 1.1, rate: 1.15, at }); }
   reflect() { this.tone(0.22, 0.18, 1900, 900, 'triangle'); }
   levelUp() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => this.tone(0.24, 0.5, f, f, 'triangle'), i * 90)); }
   /** 浮揚器が落ちる、うなりが下がる音 */

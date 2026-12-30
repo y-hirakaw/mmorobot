@@ -1,4 +1,4 @@
-import { equipped, fits, isEquipped, itemDef, room, type Cargo, type ChipId, type Inventory, type Part } from './inventory';
+import { equipped, fits, isEquipped, itemDef, power, room, sell, sellPrice, SLOTS, type Cargo, type ChipId, type Inventory, type Part } from './inventory';
 import { addMat, matIds, type MatId } from './materials';
 import { addSupply, supplyDef, supplyIds, type SupplyId } from './supplies';
 import drops from '../data/drops.json';
@@ -117,4 +117,32 @@ export function sellSupply(inv: Inventory, at: Place, id: SupplyId, want = Infin
   addSupply(s, id, -n);
   inv.money += n * supplyDef(id).sell;
   return true;
+}
+
+/** 並べ替える。場所、種類、性能の順。溜まった順のままだと、同じ物が離れて比べにくい */
+export function tidy(inv: Inventory, at: Place) {
+  const h = holder(inv, at);
+  const names = [...new Set(h.parts.map((p) => p.item))].sort();
+  h.parts.sort((a, b) => SLOTS.indexOf(itemDef(a.item).slot) - SLOTS.indexOf(itemDef(b.item).slot) || names.indexOf(a.item) - names.indexOf(b.item) || power(b) - power(a) || b.sockets - a.sockets || a.uid - b.uid);
+  h.chips.sort();
+}
+
+/**
+ * 売ってよい余り。同じ種類で、性能もチップの枠も上回る（か並ぶ）物をほかに持っているとき。
+ * 装備中の物、強化した物、チップを差した物は選ばない。枠が多い物は、性能が低くても残す
+ */
+export function leftovers(inv: Inventory, at: Place): Part[] {
+  const all = allParts(inv).map((k) => k.part);
+  const used = (p: Part) => isEquipped(inv, p) || p.level > 0 || p.chips.length > 0;
+  const beats = (a: Part, b: Part) => {
+    const d = power(a) - power(b) || a.sockets - b.sockets || Number(used(a)) - Number(used(b)) || b.uid - a.uid;
+    return power(a) >= power(b) && a.sockets >= b.sockets && d > 0;
+  };
+  return holder(inv, at).parts.filter((p) => !used(p) && itemDef(p.item).sell > 0 && all.some((k) => k !== p && k.item === p.item && beats(k, p)));
+}
+export const leftoverPrice = (list: Part[]) => list.reduce((v, p) => v + sellPrice(p), 0);
+export function sellLeftovers(inv: Inventory, at: Place): number {
+  const list = leftovers(inv, at);
+  list.forEach((p) => sell(inv, p));
+  return list.length;
 }

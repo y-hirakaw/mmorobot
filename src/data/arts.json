@@ -9,15 +9,26 @@
   "reach": 26,
   "range": 70,
   "exp": { "first": 50, "growth": 1.28 },
-  "start": ["pull", "lift", "press", "rush"],
+  "types": {
+    "gravity": { "name": "重力", "color": "#c78bff", "ready": true, "desc": "敵を集め、浮かせ、叩き落とす。群れも大物も、まとめて崩す", "start": { "pull": 1, "lift": 1, "press": 1, "rush": 1 } },
+    "thunder": { "name": "雷", "color": "#ffe14d", "ready": true, "desc": "狙った部位に不具合を起こし、狂っているうちに大電流を流す", "start": { "bolt": 1, "bind": 2, "surge": 1, "rush": 1 } },
+    "thermal": { "name": "炎と氷", "color": "#ff8a5c", "ready": false, "desc": "熱してから冷やし、装甲を割る", "start": {} },
+    "bulwark": { "name": "攻防一体", "color": "#7fd0ff", "ready": false, "desc": "受けた攻撃を溜め、重い一撃で返す", "start": {} },
+    "tuner": { "name": "器用貧乏", "color": "#8ff08a", "ready": false, "desc": "自分の武器を強め、敵を弱める", "start": {} }
+  },
+  "glitch": { "legSlow": 0.12, "turnSlow": 0.4, "stun": 0.7, "misfire": 190, "least": 0.45 },
   "list": {
-    "pull": { "name": "引力", "school": "引", "desc": "狙った敵の周りにいる敵を、一か所へ引き寄せる", "cooldown": 7, "energy": 18, "radius": 27, "time": 1.0, "force": 34, "damage": 30 },
-    "lift": { "name": "衝天", "school": "浮", "desc": "敵を宙へ突き上げる。浮いている間に撃ち込むほど高く上がり、落ちた瞬間、溜めた分が周りごと弾ける", "cooldown": 8, "energy": 22, "radius": 11, "time": 2.2, "extend": 1.6, "height": 8, "climb": 7, "climbAt": 1500, "damage": 110, "burst": 0.5, "splash": 0.6, "splashRadius": 13 },
-    "press": { "name": "重圧", "school": "重", "desc": "敵の重さを何倍にもして押さえ込む。浮いた敵に使うと、溜めた分を残らず地面へ叩きつける", "cooldown": 6, "energy": 20, "radius": 13, "time": 1.8, "damage": 90, "crash": 380, "burst": 1 },
-    "drop": { "name": "落星", "from": "press", "need": 2, "school": "重", "desc": "自分の浮揚を切り、敵の頭上へ落ちる。高いほど、機体が重いほど強い", "cooldown": 7, "energy": 24, "radius": 14, "damage": 260, "jump": 34, "rise": 0.42, "dive": 78, "heightBonus": 26, "stun": 0.8 },
-    "rush": { "name": "縮地", "school": "刃", "desc": "狙った部位へ一気に踏み込み、斬り抜ける。部位を落とすのに向く", "cooldown": 4, "energy": 20, "radius": 8, "damage": 270, "reach": 60, "tilt": 0.5 },
-    "shards": { "name": "礫弾", "from": "pull", "need": 2, "school": "引", "desc": "足元の瓦礫を浮かせ、狙った敵へ撃ち出す", "cooldown": 6, "energy": 18, "radius": 0, "count": 6, "damage": 48, "speed": 78, "homing": 6 },
-    "ward": { "name": "反し", "from": "shards", "need": 2, "school": "引", "desc": "しばらくの間、飛んできた弾をつかんで敵へ投げ返す", "cooldown": 13, "energy": 26, "radius": 10, "time": 3.2, "damage": 1 },
-    "feather": { "name": "軽身", "from": "lift", "need": 2, "school": "浮", "desc": "機体を羽のように軽くする。速くなり、エネルギーが減りにくい", "cooldown": 16, "energy": 10, "radius": 0, "time": 7, "lift": 1.8, "speed": 1.22, "thrift": 0.4 }
+    "pull": { "name": "引力", "type": "gravity", "school": "引", "desc": "狙った敵の周りにいる敵を、一か所へ引き寄せる", "cooldown": 7, "energy": 18, "radius": 27, "time": 1.0, "force": 34, "damage": 30 },
+    "lift": { "name": "衝天", "type": "gravity", "school": "浮", "desc": "敵を宙へ突き上げる。浮いている間に撃ち込むほど高く上がり、落ちた瞬間、溜めた分が周りごと弾ける", "cooldown": 8, "energy": 22, "radius": 11, "time": 2.2, "extend": 1.6, "height": 8, "climb": 7, "climbAt": 1500, "damage": 110, "burst": 0.5, "splash": 0.6, "splashRadius": 13 },
+    "press": { "name": "重圧", "type": "gravity", "school": "重", "desc": "敵の重さを何倍にもして押さえ込む。浮いた敵に使うと、溜めた分を残らず地面へ叩きつける", "cooldown": 6, "energy": 20, "radius": 13, "time": 1.8, "damage": 90, "crash": 380, "burst": 1 },
+    "drop": { "name": "落星", "type": "gravity", "from": "press", "need": 2, "school": "重", "desc": "自分の浮揚を切り、敵の頭上へ落ちる。高いほど、機体が重いほど強い", "cooldown": 7, "energy": 24, "radius": 14, "damage": 260, "jump": 34, "rise": 0.42, "dive": 78, "heightBonus": 26, "stun": 0.8 },
+    "rush": { "name": "縮地", "type": "any", "school": "刃", "desc": "狙った部位へ一気に踏み込み、斬り抜ける。部位を落とすのに向く", "cooldown": 4, "energy": 20, "radius": 8, "damage": 270, "reach": 60, "tilt": 0.5 },
+    "shards": { "name": "礫弾", "type": "gravity", "from": "pull", "need": 2, "school": "引", "desc": "足元の瓦礫を浮かせ、狙った敵へ撃ち出す", "cooldown": 6, "energy": 18, "radius": 0, "count": 6, "damage": 48, "speed": 78, "homing": 6 },
+    "ward": { "name": "反し", "type": "any", "from": "feather", "need": 2, "school": "引", "desc": "しばらくの間、飛んできた弾をつかんで敵へ投げ返す", "cooldown": 13, "energy": 26, "radius": 10, "time": 3.2, "damage": 1 },
+    "feather": { "name": "軽身", "type": "any", "from": "rush", "need": 2, "school": "浮", "desc": "機体を羽のように軽くする。速くなり、エネルギーが減りにくい", "cooldown": 16, "energy": 10, "radius": 0, "time": 7, "lift": 1.8, "speed": 1.22, "thrift": 0.4 },
+    "bolt": { "name": "落雷", "type": "thunder", "school": "雷", "desc": "狙った部位へ雷を落とし、不具合を起こす。撃とうとしている腕に当てると暴発する", "cooldown": 3.5, "energy": 14, "radius": 6, "damage": 170, "time": 3.5 },
+    "chain": { "name": "連鎖", "type": "thunder", "from": "bolt", "need": 2, "school": "雷", "desc": "近くの敵から敵へ、雷が次々と飛び移る", "cooldown": 8, "energy": 22, "radius": 24, "damage": 120, "time": 1.8, "count": 5, "fade": 0.85 },
+    "bind": { "name": "磁縛", "type": "thunder", "school": "雷", "desc": "辺りの敵の脚を狂わせ、その場に縛りつける。その間も撃ってはくる", "cooldown": 9, "energy": 20, "radius": 15, "damage": 50, "time": 3.4 },
+    "surge": { "name": "過電流", "type": "thunder", "from": "bind", "need": 2, "school": "雷", "desc": "不具合を起こしている部位すべてに大電流を流す。不具合がなければ、ほとんど効かない", "cooldown": 9, "energy": 24, "radius": 20, "damage": 380, "dry": 60 }
   }
 }

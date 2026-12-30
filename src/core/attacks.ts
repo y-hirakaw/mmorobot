@@ -41,7 +41,7 @@ export type SteerId = keyof typeof STEERS;
 /** 溜めてから撃つ砲。右腕を落とすと止まる */
 function shell({ e, def, t, dt, d, aim, sees, spread, rng, shoot, events }: Fight) {
   const s = def.attacks.shell;
-  if (!s || !alive(e, 'armR')) return;
+  if (!s || !alive(e, 'armR') || e.glitch.armR > 0) return;
   if (e.charge > 0) {
     e.charge -= dt;
     if (e.charge > 0) return;
@@ -59,11 +59,11 @@ function shell({ e, def, t, dt, d, aim, sees, spread, rng, shoot, events }: Figh
 /** 続けて撃つ誘導弾。左腕を落とすと止まる */
 function missile({ e, def, dt, d, aim, sees, rng, shoot, events }: Fight) {
   const m = def.attacks.missile;
-  if (!m || !alive(e, 'armL') || (e.missileWait -= dt) > 0 || !((sees && d < def.attacks.range) || e.missilesLeft > 0)) return;
+  if (!m || !alive(e, 'armL') || e.glitch.armL > 0 || (e.missileWait -= dt) > 0 || !((sees && d < def.attacks.range) || e.missilesLeft > 0)) return;
   if (e.missilesLeft === 0) e.missilesLeft = m.count;
   const from = place(e, m.muzzle);
   const up = vec(aim.x, aim.y + d * 0.45, aim.z);
-  shoot({ kind: 'missile', pos: from, vel: velocityTo(from, up, m.speed, 0.16, rng), life: m.life, damage: m.damage * e.power.damage, aim: null, homing: alive(e, 'head') ? m.homing : m.homing * 0.35, size: 1, arm: null, blast: 0 });
+  shoot({ kind: 'missile', pos: from, vel: velocityTo(from, up, m.speed, 0.16, rng), life: m.life, damage: m.damage * e.power.damage, aim: null, homing: alive(e, 'head') && !e.glitch.head ? m.homing : m.homing * 0.35, size: 1, arm: null, blast: 0 });
   events.push({ type: 'enemyFire', enemy: e.id, kind: 'missile', pos: from });
   e.missilesLeft--;
   e.missileWait = e.missilesLeft > 0 ? m.gap : m.interval;

@@ -8,7 +8,9 @@ import weightCfg from '../data/weight.json';
 import starterData from '../data/starter.json';
 import type { Bonus, BonusKey } from './damage';
 import type { ShotKind } from './events';
-import { createBook, fixBook, type ArtBook } from './arts';
+import { createBook, fixBook, PILOT_TYPES, type ArtBook, type PilotType } from './arts';
+import { cleanName, nameIdea } from './names';
+import { emptyBench, PILOT_SLOTS, type Pilot } from './pilots';
 import { addMat, isMat, matIds, matPrice, matTotal, type MatId, type Mats } from './materials';
 import { addSupply, SUPPLY_IDS, supplyWeight, type Supplies } from './supplies';
 import { rename, upgrade as migrate, VERSION } from './migrate';
@@ -130,6 +132,12 @@ export interface Inventory {
   created: boolean;
   /** 乗り手が覚えた術 */
   arts: ArtBook;
+  /** いま乗っている人のタイプと、置き場の番号。body、equip、cargo、arts もこの人の物 */
+  type: PilotType;
+  name: string;
+  slot: number;
+  /** ほかの乗り手。空きと、いま乗っている人の所は null */
+  bench: (Pilot | null)[];
   /** 初めての案内の、いまの段。無ければ終わっている */
   guide?: number;
   /** 試作用のチップを渡した枚数。初めの版では true だけを残していた */
@@ -151,15 +159,15 @@ export const starters = (s: Slot) => (starterData as ItemId[]).filter((i) => ite
 /** 必ず持っている、付け替え用の標準品 */
 const STANDARD: ItemId[] = ['rifle', 'cannon', 'head', 'legs'];
 
-export function createInventory(body = startBody(), picks = startPicks()): Inventory {
+export function createInventory(body = startBody(), picks = startPicks(), type: PilotType = 'gravity'): Inventory {
   const items = [...new Set([...SLOTS.flatMap((s) => picks[s] ?? []), ...STANDARD])];
   const parts = items.map((item, i): Part => ({ uid: i + 1, item, roll: 0, level: 0, sockets: itemDef(item).weapon ? 1 : 0, chips: [] }));
   const equip = Object.fromEntries(SLOTS.map((s) => [s, parts.find((p) => p.item === picks[s])?.uid ?? 0])) as Inventory['equip'];
-  return { money: 0, mats: {}, parts, chips: [], supplies: {}, body: { ...body }, equip, cargo: { ...emptyCargo(), supplies: { ...drops.startSupplies } }, sites: [], place: townPlace(), nextUid: parts.length + 1, created: false, arts: createBook() };
+  return { money: 0, mats: {}, parts, chips: [], supplies: {}, body: { ...body }, equip, cargo: { ...emptyCargo(), supplies: { ...drops.startSupplies } }, sites: [], place: townPlace(), nextUid: parts.length + 1, created: false, arts: createBook(type), type, name: nameIdea(0), slot: 0, bench: emptyBench() };
 }
 
 /** いま付けている装備を、機体を作る画面の形で返す */
-export const picksOf = (inv: Inventory) => Object.fromEntries(SLOTS.map((s) => [s, equipped(inv, s)?.item ?? null])) as Picks;
+export const picksOf = (inv: Pick<Inventory, 'parts' | 'equip'>) => Object.fromEntries(SLOTS.map((s) => [s, equipped(inv, s)?.item ?? null])) as Picks;
 
 /** 試作の間だけ、組み合わせを試せるチップを1枚ずつ渡し、両腕に差し込む枠を1つ用意する */
 export function giveTrial(inv: Inventory) {
@@ -193,7 +201,7 @@ export function rollPart(inv: Inventory, item: ItemId, rng: () => number, bonus 
   return { uid: inv.nextUid++, item, roll: Math.round((bonus + rng() ** 1.6 * drops.rollMax) * 100) / 100, level: 0, sockets, chips: [] };
 }
 
-export const equipped = (inv: Inventory, slot: Slot) => inv.parts.find((p) => p.uid === inv.equip[slot]);
+export const equipped = (inv: Pick<Inventory, 'parts' | 'equip'>, slot: Slot) => inv.parts.find((p) => p.uid === inv.equip[slot]);
 export const isEquipped = (inv: Inventory, p: Part) => inv.equip[itemDef(p.item).slot] === p.uid;
 export const power = (p: Part) => (1 + p.roll) * (1 + p.level * drops.level.bonus);
 
@@ -288,9 +296,9 @@ export function sell(inv: Inventory, p: Part): boolean {
   return true;
 }
 
-/** 同じ種類で、p より弱く、手を入れていない余り。まとめて売る対象 */
+/** 同じ種類で、性能もチップの枠も p 以下の、手を入れていない余り。まとめて売る対象 */
 export const spares = (inv: Inventory, p: Part) =>
-  [...inv.parts, ...inv.cargo.parts].filter((k) => k !== p && k.item === p.item && !isEquipped(inv, k) && k.level === 0 && !k.chips.length && power(k) <= power(p) && itemDef(k.item).sell > 0);
+  [...inv.parts, ...inv.cargo.parts].filter((k) => k !== p && k.item === p.item && !isEquipped(inv, k) && k.level === 0 && !k.chips.length && power(k) <= power(p) && k.sockets <= p.sockets && itemDef(k.item).sell > 0);
 export function sellSpares(inv: Inventory, p: Part): boolean {
   const list = spares(inv, p);
   list.forEach((k) => sell(inv, k));
@@ -370,6 +378,34 @@ export function loseCargo(inv: Inventory, rng: () => number): Cargo {
 
 export const serialize = (inv: Inventory) => JSON.stringify({ v: VERSION, inv });
 
+const okChip = (c: ChipId) => c in chipData;
+const okPart = (p: Part) => p.item in itemData && Number.isFinite(p.roll) && Number.isFinite(p.level);
+const fixParts = (list: Part[]) => list.filter(okPart).map((p) => Object.assign(p, { chips: p.chips.filter(okChip) }));
+/** 無くなった種類の物を取り除く */
+function fixBag(c: Pick<Cargo, 'mats' | 'parts' | 'chips' | 'supplies'>) {
+  c.mats = Object.fromEntries(Object.entries(c.mats ?? {}).filter(([k, n]) => isMat(k) && Number.isFinite(n)));
+  c.parts = fixParts(c.parts);
+  c.chips = c.chips.filter(okChip);
+  c.supplies = Object.fromEntries(SUPPLY_IDS.flatMap((k) => (Number(c.supplies?.[k]) > 0 ? [[k, c.supplies[k]]] : [])));
+}
+/** 乗り手1人分を整える。必ず要る装備が欠けていれば、標準品で補う */
+function fixPilot(p: Pick<Pilot, 'type' | 'name' | 'arts' | 'body' | 'parts' | 'equip'>, uid: () => number) {
+  p.name = cleanName(p.name) ?? nameIdea(0);
+  p.arts = fixBook(p.arts, p.type);
+  p.body = { ...startBody(), ...p.body };
+  for (const k of BODY_KEYS) if (!(p.body[k] in BODY_OPTIONS[k])) Object.assign(p.body, { [k]: startBody()[k] });
+  for (const s of SLOTS) {
+    const now = p.parts.find((k) => k.uid === p.equip[s]);
+    if (now && itemDef(now.item).slot === s) continue;
+    p.equip[s] = 0;
+    const item = STANDARD.find((i) => itemDef(i).slot === s);
+    if (!item) continue;
+    const first: Part = { uid: uid(), item, roll: 0, level: 0, sockets: 0, chips: [] };
+    p.parts.push(first);
+    p.equip[s] = first.uid;
+  }
+}
+
 /** 保存した内容を読む。形が合わなければ null。消えた種類の部品やチップは取り除く */
 export function deserialize(text: string | null): Inventory | null {
   if (!text) return null;
@@ -380,35 +416,20 @@ export function deserialize(text: string | null): Inventory | null {
     // 場所の仕組みができる前の保存も読めるようにする
     inv.sites = (inv.sites ?? []).filter((m) => mapDef(m)?.site);
     if (!inv.place || !mapDef(inv.place.map) || inv.place.at?.length !== 3) inv.place = townPlace();
-    const okChip = (c: ChipId) => c in chipData;
-    const okPart = (p: Part) => p.item in itemData && Number.isFinite(p.roll) && Number.isFinite(p.level);
-    for (const c of [inv, inv.cargo]) {
-      c.mats = Object.fromEntries(Object.entries(c.mats ?? {}).filter(([k, n]) => isMat(k) && Number.isFinite(n)));
-      c.parts = c.parts.filter(okPart);
-      c.chips = c.chips.filter(okChip);
-      c.supplies = Object.fromEntries(SUPPLY_IDS.flatMap((k) => (Number(c.supplies?.[k]) > 0 ? [[k, c.supplies[k]]] : [])));
-      for (const p of c.parts) p.chips = p.chips.filter(okChip);
-    }
-    inv.cargo.hand = inv.cargo.hand && okPart(inv.cargo.hand) ? inv.cargo.hand : null;
+    if (!PILOT_TYPES.includes(inv.type)) inv.type = 'gravity';
+    if (!(inv.slot >= 0 && inv.slot < PILOT_SLOTS)) inv.slot = 0;
+    inv.bench = Array.from({ length: PILOT_SLOTS }, (_, i) => (i !== inv.slot && PILOT_TYPES.includes(inv.bench?.[i]?.type as PilotType) ? inv.bench[i] : null));
+    const others = inv.bench.flatMap((p) => p ?? []);
+    for (const c of [inv, inv.cargo, ...others.map((p) => p.cargo)]) fixBag(c);
+    for (const p of others) p.parts = fixParts(p.parts);
+    for (const p of [inv, ...others]) p.cargo.hand = p.cargo.hand && okPart(p.cargo.hand) ? p.cargo.hand : null;
     // 素材に分かれる前の「ジャンク」は、同じ値打ちの通貨に替える
     const old = inv as unknown as { junk?: number };
     if (inv.money === undefined) inv.money = (old.junk ?? 0) * 10;
     delete old.junk;
     if (!Number.isFinite(inv.money)) return null;
     inv.created ??= false;
-    inv.arts = fixBook(inv.arts);
-    inv.body = { ...startBody(), ...inv.body };
-    for (const k of BODY_KEYS) if (!(inv.body[k] in BODY_OPTIONS[k])) Object.assign(inv.body, { [k]: startBody()[k] });
-    for (const s of SLOTS) {
-      const p = equipped(inv, s);
-      if (p && itemDef(p.item).slot === s) continue;
-      inv.equip[s] = 0;
-      const item = STANDARD.find((i) => itemDef(i).slot === s);
-      if (!item) continue;
-      const first: Part = { uid: inv.nextUid++, item, roll: 0, level: 0, sockets: 0, chips: [] };
-      inv.parts.push(first);
-      inv.equip[s] = first.uid;
-    }
+    for (const p of [inv, ...others]) fixPilot(p, () => inv.nextUid++);
     return inv;
   } catch {
     return null;

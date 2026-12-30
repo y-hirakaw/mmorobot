@@ -3,11 +3,15 @@ import {
   type Body, type ChipId, type Inventory, type Part, type Slot,
 } from '../core/inventory';
 import { currency, matName, matPrice, matValue, money } from '../core/materials';
-import { allParts, buySupply, cells, countOf, holder, other, sellSupply, transfer, transferAll, wear, type Cell, type Kind, type Place } from '../core/storage';
+import { armsOf, pilotAt, PILOT_SLOTS, removePilot, renamePilot, swapPilot, type Pilot } from '../core/pilots';
+import { pilotType } from '../core/arts';
+import { allParts, buySupply, cells, countOf, holder, leftoverPrice, leftovers, other, sellLeftovers, tidy, sellSupply, transfer, transferAll, wear, type Cell, type Kind, type Place } from '../core/storage';
 import { SUPPLY_IDS, supplyDef, supplyLine, type SupplyId } from '../core/supplies';
 import { loadEffect } from '../core/weight';
 import { attrName, ATTRS, shotAttr, STATES, stateDef } from '../core/damage';
 import { bonusLines, chipLines } from '../core/describe';
+import { NAME_MAX } from '../core/names';
+import { esc } from './escape';
 import type { Icons } from '../view/icons';
 import { loadMeter } from './loadMeter';
 import { artsAct, artsPanel, pickArt } from './artsPanel';
@@ -16,9 +20,9 @@ import dmg from '../data/damage.json';
 import drops from '../data/drops.json';
 
 /** メニューの大項目。キーは PC のショートカット */
-export type Page = 'bag' | 'gear' | 'arts' | 'body';
+export type Page = 'bag' | 'gear' | 'arts' | 'body' | 'pilots';
 const PAGES: { id: Page; name: string; key: string }[] = [
-  { id: 'bag', name: '所持品', key: 'I' }, { id: 'gear', name: '装備', key: 'G' }, { id: 'arts', name: 'スキル', key: 'K' }, { id: 'body', name: '素体', key: 'P' },
+  { id: 'bag', name: '所持品', key: 'I' }, { id: 'gear', name: '装備', key: 'G' }, { id: 'arts', name: 'スキル', key: 'K' }, { id: 'body', name: '見た目', key: 'P' }, { id: 'pilots', name: '乗り手', key: 'L' },
 ];
 const KINDS: { id: Kind; name: string }[] = [{ id: 'supply', name: '消耗品' }, { id: 'gear', name: '装備' }, { id: 'mat', name: '素材' }];
 const PLACE_NAME: Record<Place, string> = { bag: '所持品', store: '倉庫' };
@@ -71,6 +75,10 @@ export class Menu {
   onSell = () => {};
   onToggle = (_open: boolean) => {};
   onSettings = () => {};
+  /** 乗り手を替えた、空きに新しく作る、機体の窓に見せる人を選んだ */
+  onSwap = () => {};
+  onCreate = (_slot: number) => {};
+  onLook = (_p: Pilot) => {};
   isOpen = false;
   page: Page = 'bag';
   private kind: Kind = 'gear';
@@ -86,6 +94,11 @@ export class Menu {
   private inTown = false;
   /** 同じ物の余りを広げて見せている種類 */
   private shown = '';
+  /** 一覧で見ている乗り手と、消してよいか確かめている所 */
+  private seat = 0;
+  private sure = -1;
+  /** 余りを売ってよいか確かめている側 */
+  private clearing: Place | null = null;
   /** チップの候補を開いている部品 */
   private picking = 0;
   private readonly root = document.createElement('section');
@@ -104,6 +117,9 @@ export class Menu {
     close.dataset.do = 'close';
     close.textContent = '閉じる';
     this.root.append(this.rail, this.window, this.panel, close);
+    this.root.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.isComposing && (e.target as HTMLInputElement).name === 'pilot') this.panel.querySelector<HTMLButtonElement>('[data-do=rename]')?.click();
+    });
     app.append(this.root);
     // 移動や攻撃の操作に渡さない
     for (const t of ['pointerdown', 'pointermove', 'pointerup'] as const) this.root.addEventListener(t, (e) => e.stopPropagation());
@@ -115,7 +131,7 @@ export class Menu {
 
   /** 機体を見せているページか */
   get showsMech() {
-    return this.page === 'gear' || this.page === 'body';
+    return this.page === 'gear' || this.page === 'body' || this.page === 'pilots';
   }
 
   /** そのページを開く。もう開いていれば閉じる */
@@ -126,10 +142,13 @@ export class Menu {
     this.inTown = inTown;
     this.page = page;
     if (slot) this.slot = slot;
-    this.pick = null;
+    this.pick = this.clearing = null;
+    this.sure = -1;
+    this.seat = this.inv.slot;
     this.root.hidden = false;
     this.draw(true);
     if (first) this.onToggle(true);
+    else if (this.showsMech) this.onLook(pilotAt(this.inv, this.seat)!);
   }
   close() {
     if (!this.isOpen) return;
@@ -156,17 +175,40 @@ export class Menu {
     }
     if (what === 'kind') {
       this.kind = arg as Kind;
-      this.pick = null;
+      this.pick = this.clearing = null;
       return this.draw(true);
     }
     if (what === 'side') {
       this.side = arg as Place;
-      this.pick = null;
+      this.pick = this.clearing = null;
       return this.draw();
     }
     if (what === 'cell') {
       const at = key as Place;
       this.pick = this.pick?.key === arg && this.pick.at === at ? null : { at, key: arg };
+      return this.draw();
+    }
+    if (what === 'tidy') {
+      tidy(inv, arg as Place);
+      this.pick = null;
+      this.clearing = leftovers(inv, arg as Place).length && this.inTown ? (arg as Place) : null;
+      this.onSell();
+      return this.draw();
+    }
+    if (what === 'keep') {
+      this.clearing = null;
+      return this.draw();
+    }
+    if (what === 'rename') {
+      const input = this.panel.querySelector<HTMLInputElement>('input[name=pilot]');
+      if (input && renamePilot(inv, Number(arg), input.value)) this.onSell();
+      return this.draw();
+    }
+    if (what === 'seat') {
+      this.seat = Number(arg);
+      this.sure = -1;
+      const p = pilotAt(inv, this.seat);
+      if (p) this.onLook(p);
       return this.draw();
     }
     if (what === 'artPick') {
@@ -183,6 +225,28 @@ export class Menu {
     }
     // ここから先は、持ち物が変わる操作。街だけでできる
     if (!this.inTown) return;
+    if (what === 'create') return this.onCreate(Number(arg));
+    if (what === 'swap') {
+      if (!swapPilot(inv, Number(arg))) return;
+      this.seat = inv.slot;
+      this.onSwap();
+      return this.draw(true);
+    }
+    if (what === 'retire') {
+      if (this.sure !== Number(arg)) {
+        this.sure = Number(arg);
+        return this.draw();
+      }
+      this.sure = -1;
+      this.seat = inv.slot;
+      if (removePilot(inv, Number(arg))) this.onChange();
+      return this.draw();
+    }
+    if (what === 'clear') {
+      this.clearing = null;
+      if (sellLeftovers(inv, arg as Place)) this.onSell();
+      return this.draw();
+    }
     const cap = this.capacity;
     const c = this.chosen();
     const p = allParts(inv).find((k) => k.part.uid === uid)?.part ?? (c?.kind === 'part' ? c.part : undefined);
@@ -290,8 +354,8 @@ export class Menu {
         <h2>${PAGES.find((k) => k.id === page)!.name}</h2>
         <span><b>${inv.money.toLocaleString('ja-JP')}</b> ${currency}</span>
       </header>
-      ${this.inTown ? '' : `<p class="note">${page === 'bag' ? '売る、装備する、倉庫に入れるのは、街に戻るとできます。' : '変えられるのは街だけです。'}</p>`}
-      ${page === 'bag' ? this.bag() : page === 'gear' ? this.gear() : page === 'arts' ? artsPanel(inv.arts, lock) : `<p>素体は見た目だけを決めます。性能は変わりません。</p>${bodyPicker(inv.body, lock)}`}
+      ${this.inTown ? '' : `<p class="note">${page === 'bag' ? '売る、装備する、倉庫に入れるのは、街に戻るとできます。' : page === 'pilots' ? '乗り手を替えられるのは街だけです。' : '変えられるのは街だけです。'}</p>`}
+      ${page === 'bag' ? this.bag() : page === 'gear' ? this.gear() : page === 'pilots' ? this.pilots() : page === 'arts' ? artsPanel(inv.arts, inv.type, lock) : `<p>素体は見た目だけを決めます。性能は変わりません。</p>${bodyPicker(inv.body, lock)}`}
       ${this.showsMech ? `<footer>${loadMeter(s.mass, s.lift)}<span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * loadEffect('speed', s.mass / s.lift) * 100)}%</b></span><span>積載 部品 <b>${roomText(s.capacity)}</b></span></footer>` : ''}`;
     if (top) this.panel.scrollTop = 0;
   }
@@ -317,27 +381,33 @@ export class Menu {
     const free = at === 'bag' && kind === 'gear' ? Math.floor(left / drops.partWeight + 1e-6) : 0;
     const blank = Math.max(Math.min(free, MOST - list.length), FEWEST - list.length);
     const value = kind === 'mat' ? matValue(holder(inv, at).mats) : 0;
-    const acts = !this.inTown ? '' : `<div class="acts">
-      ${list.length ? `<button data-do="moveAll" data-arg="${at}">${at === 'bag' ? 'すべて倉庫へ' : '入るだけ所持品へ'}</button>` : ''}
+    const rest = this.clearing === at && kind === 'gear' ? leftovers(inv, at) : [];
+    const names = [...new Set(rest.map((p) => p.item))].map((i) => `${itemDef(i).name}${rest.filter((p) => p.item === i).length > 1 ? ` ×${rest.filter((p) => p.item === i).length}` : ''}`);
+    // 整理のついでに、性能で負けている余りをまとめて売るか聞く
+    const ask = rest.length ? `<div class="clear"><p>同じ装備でもっと良い物があります。余り<b>${rest.length}個</b>を売りますか？</p><p class="fig">${names.join('、')}</p><p class="fig">強化した物、チップを差した物、チップの枠が多い物は残します。</p>
+      <div class="acts"><button class="go" data-do="clear" data-arg="${at}">売る +${money(leftoverPrice(rest))}</button><button data-do="keep">売らない</button></div></div>` : '';
+    const sort = kind === 'gear' && list.length > 1 ? `<button data-do="tidy" data-arg="${at}">整理する</button>` : '';
+    const acts = !this.inTown ? (sort ? `<div class="acts">${sort}</div>` : '') : `<div class="acts">
+      ${sort}${list.length ? `<button data-do="moveAll" data-arg="${at}">${at === 'bag' ? 'すべて倉庫へ' : '入るだけ所持品へ'}</button>` : ''}
       ${value ? `<button class="go" data-do="sellAll" data-arg="${at}">すべて売る +${money(value)}</button>` : ''}</div>`;
     const shop = this.inTown && kind === 'supply' && at === 'store'
       ? `<h3 class="sub">街で買う</h3><div class="shop">${SUPPLY_IDS.map((id) => `<button data-do="buy" data-arg="${id}" ${inv.money < supplyDef(id).price ? 'disabled' : ''}><b>${supplyDef(id).name}</b><small>${supplyLine(id)}</small><em>${money(supplyDef(id).price)}</em></button>`).join('')}</div>` : '';
     return `<section class="pane" data-at="${at}">
       <h3>${PLACE_NAME[at]}${at === 'bag' ? `<span>${kind === 'gear' ? `あと ${free}個　` : ''}収納 <b>${full}%</b></span>` : ''}</h3>
       ${at === 'bag' ? `<div class="fill ${full >= 100 ? 'over' : full >= 80 ? 'near' : ''}"><i style="scale:${full / 100} 1"></i></div>` : ''}
-      ${acts}
-      <div class="grid">${list.map((c) => this.cell(c, at)).join('')}${Array.from({ length: blank }, (_, i) => `<i class="blank ${at === 'bag' && kind === 'gear' && i >= free ? 'none' : ''}"></i>`).join('')}</div>
+      ${acts}${ask}
+      <div class="grid">${list.map((c) => this.cell(c, at, c.kind === 'part' && rest.includes(c.part))).join('')}${Array.from({ length: blank }, (_, i) => `<i class="blank ${at === 'bag' && kind === 'gear' && i >= free ? 'none' : ''}"></i>`).join('')}</div>
       ${shop}
     </section>`;
   }
 
   private nameOf = (c: Cell) => (c.kind === 'part' ? itemDef(c.part.item).name : c.kind === 'chip' ? chipDef(c.id).name : c.kind === 'mat' ? matName(c.id) : supplyDef(c.id).name);
 
-  private cell(c: Cell, at: Place): string {
+  private cell(c: Cell, at: Place, going = false): string {
     const on = this.pick?.key === c.key && this.pick.at === at;
     const num = c.kind === 'part' ? (c.part.roll > 0 ? `+${Math.round(c.part.roll * 100)}%` : '') : c.n.toLocaleString('ja-JP');
     const tag = c.kind !== 'part' ? '' : c.hand ? '抱え' : c.part.level ? `強${c.part.level}` : '';
-    return `<button class="cell ${c.kind}" data-do="cell" data-body="${at}" data-arg="${c.key}" aria-pressed="${on}" aria-label="${this.nameOf(c)} ${num}"><img alt="" src="${this.icons.of(c)}">${tag ? `<small>${tag}</small>` : ''}${num ? `<b>${num}</b>` : ''}</button>`;
+    return `<button class="cell ${c.kind} ${going ? 'going' : ''}" data-do="cell" data-body="${at}" data-arg="${c.key}" aria-pressed="${on}" aria-label="${this.nameOf(c)} ${num}"><img alt="" src="${this.icons.of(c)}">${tag ? `<small>${tag}</small>` : ''}${num ? `<b>${num}</b>` : ''}</button>`;
   }
 
   /** 選んだマスの説明と、できること */
@@ -372,6 +442,23 @@ export class Menu {
       ${body}${inTown ? `<div class="acts">${acts}</div>` : ''}</aside>`;
   }
 
+  /** 乗り手の一覧。倉庫とお金は共有し、ほかは1人ずつ持つ */
+  private pilots(): string {
+    const { inv, inTown } = this;
+    const lock = inTown ? '' : 'disabled';
+    const cards = Array.from({ length: PILOT_SLOTS }, (_, i) => {
+      const p = pilotAt(inv, i);
+      if (!p) return `<article class="pilot free"><h3>空き</h3><div class="acts"><button data-do="create" data-arg="${i}" ${lock}>新しい乗り手を作る</button></div></article>`;
+      const t = pilotType(p.type);
+      const on = i === inv.slot;
+      return `<article class="pilot ${i === this.seat ? 'on' : ''}" style="--c:${t.color}">
+        <button class="who" data-do="seat" data-arg="${i}"><i></i><span><b>${esc(p.name)}</b><em>${t.name} Lv ${p.arts.level}</em>${on ? '<u>搭乗中</u>' : ''}<small>${armsOf(p).join('・')}</small></span></button>
+        ${i === this.seat ? `<p>${t.desc}</p><div class="naming"><input name="pilot" type="text" value="${esc(p.name)}" maxlength="${NAME_MAX}" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="乗り手の名前"><button data-do="rename" data-arg="${i}">名前を変える</button></div>${on ? '' : `<div class="acts"><button class="go" data-do="swap" data-arg="${i}" ${lock}>この人に替える</button><button data-do="retire" data-arg="${i}" ${lock}>${this.sure === i ? 'もう一度押すと消えます' : '引退させる'}</button></div>`}` : ''}
+      </article>`;
+    }).join('');
+    return `<p>倉庫、お金、帰還ポイントは全員で共有します。レベル、スキル、付けている装備、所持品は1人ずつ持ちます。引退した人の装備と所持品は倉庫に戻ります。</p><div class="pilots">${cards}</div>`;
+  }
+
   private gear(): string {
     const { inv } = this;
     const all = allParts(inv).filter((k) => itemDef(k.part.item).slot === this.slot);
@@ -388,7 +475,7 @@ export class Menu {
       <h3 class="sub">いま効いている効果</h3>
       ${total.length ? `<ul class="lines total">${total.map((t) => `<li>${t}</li>`).join('')}</ul>` : '<p class="none">まだありません。両腕などの空き枠にチップを差すと増えます。</p>'}
       <details class="rules"><summary>属性と状態のしくみ</summary>
-        <p>属性は${ATTRS.map((a) => `「${attrName(a)}」`).join('')}の4つ。敵ごとに弱点があり、狙うと画面の上に出ます。</p>
+        <p>属性は${ATTRS.map((a) => `「${attrName(a)}」`).join('')}の${ATTRS.length}つ。敵ごとに弱点があり、狙うと画面の上に出ます。</p>
         <ul>${STATES.map((k) => `<li><b>${stateDef(k).name}</b> ${stateDef(k).desc}${stateDef(k).base ? `。チップがなくてもダメージ +${Math.round(stateDef(k).base * 100)}%` : ''}</li>`).join('')}</ul>
         <p>状態どうしの効果は足し算です。状態、属性、弱点、部位の4つは、互いに掛け算になります。違う種類をそろえるほど大きく伸びます。</p>
         <p>クリティカルは${Math.round(dmg.crit.chance * 100)}%の確率で出て、ダメージが${dmg.crit.rate}倍になります。損傷した部位では、確率が${Math.round(dmg.crit.broken * 100)}%上がります。</p>

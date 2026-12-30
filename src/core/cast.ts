@@ -4,7 +4,7 @@ import playerCfg from '../data/player.json';
 import weightCfg from '../data/weight.json';
 import { artDef, artLevel, artPower, artRadius, type ArtId } from './arts';
 import { deal, type Attr } from './damage';
-import { alert, alive, enemyDef, partPos, type Enemy, type PartId } from './enemy';
+import { alert, alive, enemyDef, PART_IDS, partPos, type Enemy, type PartId } from './enemy';
 import type { GameEvent } from './events';
 import type { Game } from './game';
 import { beside, slash } from './melee';
@@ -32,6 +32,21 @@ function strike(g: Game, e: Enemy, part: PartId, damage: number, events: GameEve
   alert(e, events);
   deal(g, e, part, damage, attr, dir, events);
 }
+
+/** 部位を狂わせる。撃つ直前の腕なら暴発し、胴体なら少しの間動きが止まる */
+function glitch(g: Game, e: Enemy, part: PartId, time: number, power: number, events: GameEvent[]) {
+  if (e.mode === 'dead' || !(alive(e, part) || part === 'legs')) return;
+  const k = Math.max(cfg.glitch.least, grip(e));
+  const misfire = (part === 'armR' && e.charge > 0) || (part === 'armL' && e.missilesLeft > 0);
+  e.glitch[part] = Math.max(e.glitch[part], time * k);
+  if (part === 'armR') e.charge = 0;
+  if (part === 'armL') e.missilesLeft = 0;
+  if (part === 'core') e.stun = Math.max(e.stun, cfg.glitch.stun * k);
+  events.push({ type: 'glitch', enemy: e.id, part, pos: partPos(e, part), misfire });
+  if (misfire) strike(g, e, part, cfg.glitch.misfire * power, events, UP, 'thunder');
+}
+/** 飛び移った先で狂わせる部位。撃つ腕を優先する */
+const weakSpot = (e: Enemy) => (['armR', 'armL', 'head', 'legs'] as PartId[]).find((p) => alive(e, p)) ?? 'core';
 
 /** 使えない理由。使えるなら null */
 export function whyNot(g: Game, id: ArtId): 'wait' | 'energy' | null {
@@ -109,6 +124,53 @@ export function cast(g: Game, id: ArtId, events: GameEvent[]): boolean {
         homing: target ? a.homing : 0, blast: 0, size: 1, aim: target ? { enemy: target.id, part: g.lock.part } : null,
       });
     }
+  } else if (id === 'bolt') {
+    const a = cfg.list.bolt;
+    const e = target ?? within(g, at, radius)[0];
+    const part = target && alive(target, g.lock.part) ? g.lock.part : 'core';
+    const to = e ? partPos(e, part) : at;
+    events.push({ type: 'arc', how: 'sky', from: vec(to.x + 6, to.y + 70, to.z + 10), to });
+    if (e) {
+      glitch(g, e, part, a.time * (1 + (power - 1) * 0.5), power, events);
+      strike(g, e, part, a.damage * power, events, UP, 'thunder');
+    }
+  } else if (id === 'chain') {
+    const a = cfg.list.chain;
+    const hit = new Set<Enemy>();
+    let from = vec(p.pos.x, p.pos.y + 6, p.pos.z);
+    let e = target ?? within(g, at, radius)[0];
+    for (let i = 0; e && i < a.count; i++) {
+      const part = i === 0 && target && alive(e, g.lock.part) ? g.lock.part : weakSpot(e);
+      const to = partPos(e, part);
+      events.push({ type: 'arc', how: 'hop', from, to });
+      hit.add(e);
+      glitch(g, e, part, a.time * power, power, events);
+      strike(g, e, part, a.damage * power * a.fade ** i, events, UP, 'thunder');
+      from = to;
+      e = within(g, to, radius).filter((k) => !hit.has(k)).sort((x, y) => distXZ(x.pos, to) - distXZ(y.pos, to))[0];
+    }
+  } else if (id === 'bind') {
+    const a = cfg.list.bind;
+    for (const e of within(g, at, radius)) {
+      glitch(g, e, 'legs', a.time * (1 + (power - 1) * 0.5), power, events);
+      strike(g, e, alive(e, 'legs') ? 'legs' : 'core', a.damage * power, events, UP, 'thunder');
+    }
+  } else if (id === 'surge') {
+    const a = cfg.list.surge;
+    let any = false;
+    for (const e of within(g, at, radius)) {
+      // 先に数えてから流す。途中で部位がもげても、数は変えない
+      const parts = PART_IDS.filter((k) => e.glitch[k] > 0);
+      for (const part of parts) {
+        const spot = alive(e, part) ? part : 'core';
+        const to = partPos(e, spot);
+        any = true;
+        events.push({ type: 'arc', how: 'surge', from: vec(to.x, to.y + 9, to.z), to });
+        strike(g, e, spot, a.damage * power, events, UP, 'thunder');
+        e.glitch[part] = 0;
+      }
+    }
+    if (!any && target) strike(g, target, alive(target, g.lock.part) ? g.lock.part : 'core', a.dry * power, events, UP, 'thunder');
   } else if (id === 'ward') {
     c.ward = cfg.list.ward.time * power;
   } else if (id === 'feather') {

@@ -43,6 +43,10 @@ export function artLines(id: ArtId, level: number): string[] {
     case 'rush': return [`届く距離 ${l.rush.reach}m`, d(l.rush.damage, 'slash')];
     case 'shards': return [`${attrName('bullet')}ダメージ ${Math.round(l.shards.damage * k)} × ${l.shards.count}発`];
     case 'ward': return [r, `続く時間 ${n(l.ward.time * k)}秒`];
+    case 'bolt': return [d(l.bolt.damage, 'thunder'), `不具合 ${n(l.bolt.time * (1 + (k - 1) * 0.5))}秒（頭は狙いが乱れ、腕は撃てず、脚は止まる）`, `暴発で${d(artCfg.glitch.misfire, 'thunder')}`];
+    case 'chain': return [`最大${l.chain.count}体。${n(artRadius(id, level))}m以内へ飛び移る`, `${d(l.chain.damage, 'thunder')}（1体ごとに${Math.round((1 - l.chain.fade) * 100)}%減る）`, `不具合 ${n(l.chain.time * k)}秒`];
+    case 'bind': return [r, `脚の不具合 ${n(l.bind.time * (1 + (k - 1) * 0.5))}秒`, d(l.bind.damage, 'thunder')];
+    case 'surge': return [r, `不具合の部位1つごとに${d(l.surge.damage, 'thunder')}`, '流したあと、不具合は消える'];
     case 'feather': return [`続く時間 ${n(l.feather.time * k)}秒`, `速さ ${pct(l.feather.speed - 1)}`, `浮揚力 ${pct(l.feather.lift - 1)}`, `エネルギー消費 ${pct(l.feather.thrift - 1)}`];
   }
 }

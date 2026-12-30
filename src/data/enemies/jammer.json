@@ -1,6 +1,6 @@
 {
   "name": "妨害機",
-  "weak": { "bullet": 0.4 },
+  "weak": { "thunder": 0.5, "bullet": 0.4 },
   "scale": 0.95,
   "size": "medium",
   "radius": 2.5,

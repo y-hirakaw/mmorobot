@@ -276,6 +276,18 @@ export class EnemyView {
       m.parts[id].rotation.z = side * bad * (0.26 + Math.sin(time * 5 + e.id) * 0.05);
     }
 
+    // 雷で狂った部位は、放電しながら引きつる
+    for (const id of PART_IDS) {
+      if (e.glitch[id] <= 0) continue;
+      const o = m.parts[id];
+      if (id !== 'core') o.rotation.z += Math.sin(time * 47 + e.id) * 0.09 * (Math.random() < 0.6 ? 1 : 0);
+      if (Math.random() < dt * 26) {
+        o.getWorldPosition(tmp);
+        const y = id === 'legs' ? -1.6 : 0.4;
+        this.fx.sparks.emit({ x: tmp.x + this.r(1.5 * this.scale), y: tmp.y + (y + this.r(1.2)) * this.scale, z: tmp.z + this.r(1.5 * this.scale), vx: this.r(7), vy: this.r(8), vz: this.r(7), size: 0.55, grow: 0.1, life: 0.1 + Math.random() * 0.12, color: Math.random() < 0.6 ? '#fff27a' : '#ffffff' });
+      }
+    }
+
     // 溜めている間は砲腕が明るくなる
     for (const id of PART_IDS) {
       this.flash[id] *= 1 - damp(14, dt);

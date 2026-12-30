@@ -1,14 +1,16 @@
 import cfg from '../data/arts.json';
-import { ART_IDS, artDef, artLevel, branchesOf, freePoints, learn, nextExp, resetArts, rootOf, toggleArt, unlocked, type ArtBook, type ArtId } from '../core/arts';
+import { ART_IDS, artDef, artsOf, type PilotType, artLevel, branchesOf, freePoints, learn, nextExp, resetArts, rootOf, toggleArt, unlocked, type ArtBook, type ArtId } from '../core/arts';
 import { artLines } from '../core/describe';
 import { SCHOOL } from '../view/artView';
 
 /** 説明を開いているスキル */
-let picked: ArtId = cfg.start[0] as ArtId;
+let picked: ArtId = 'pull';
 const colorOf = (id: ArtId) => `--c:${SCHOOL[artDef(id).school][0]}`;
 
 /** スキルツリーと、持ち込む4つを選ぶ欄。メニューと、機体を作る画面で使う */
-export function artsPanel(b: ArtBook, lock = ''): string {
+export function artsPanel(b: ArtBook, type: PilotType, lock = ''): string {
+  const mine = artsOf(type);
+  if (!mine.includes(picked)) picked = mine[0];
   const free = freePoints(b);
   const slots = b.set.map((a, i) => `<button data-do="artPick" data-arg="${a ?? ''}" class="${a ? '' : 'empty'}" ${a ? `style="${colorOf(a)}"` : 'disabled'}><small>${i + 1}</small>${a ? artDef(a).name : '空き'}</button>`).join('');
   return `
@@ -16,7 +18,7 @@ export function artsPanel(b: ArtBook, lock = ''): string {
     <div class="art-slots" aria-label="持ち込むスキル">${slots}</div>
     <p class="art-pts"><span>乗り手 <b>Lv ${b.level}</b>（次まで ${nextExp(b.level) - Math.round(b.exp)}）</span><span>スキルポイント <b>${free}</b></span></p>
     <div class="skills">
-      <div class="tree">${ART_IDS.filter((id) => !rootOf(id)).map((id) => `<div class="line" style="${colorOf(id)}">${branch(b, id, free)}</div>`).join('')}</div>
+      <div class="tree">${mine.filter((id) => !rootOf(id)).map((id) => `<div class="line" style="${colorOf(id)}">${branch(b, id, free)}</div>`).join('')}</div>
       ${detail(b, picked, free, lock)}
     </div>
     <button data-do="artReset" ${lock}>ポイントを振り直す</button>`;
@@ -50,6 +52,7 @@ function detail(b: ArtBook, id: ArtId, free: number, lock: string): string {
     <h3><i>${d.school}</i>${d.name}<em>${Array.from({ length: cfg.maxLevel }, (_, i) => (i < lv ? '●' : '○')).join('')}</em></h3>
     <p>${d.desc}</p>
     <ul class="lines">${now.map((t) => `<li>${t}</li>`).join('')}</ul>
+    ${d.type === 'any' ? '<p class="next">どのタイプでも覚えられます</p>' : ''}
     <p class="fig">待ち ${d.cooldown}秒・消費 ${d.energy}</p>
     ${next.length ? `<p class="next">Lv ${lv + 1} にすると　${next.join('、')}</p>` : ''}
     ${open || !root ? '' : `<p class="next">「${artDef(root.from).name}」を Lv ${root.need} にすると覚えられます（いま Lv ${artLevel(b, root.from)}）</p>`}
@@ -75,7 +78,8 @@ export function artsAct(b: ArtBook, what: string, arg: string): boolean {
   return true;
 }
 
-export type Tab = 'body' | 'gear' | 'arts';
-/** 機体を作る画面の、素体、装備、スキルの切り替え */
+export type Tab = 'type' | 'body' | 'gear' | 'arts' | 'name';
+export const TAB_NAME: Record<Tab, string> = { type: 'タイプ', body: '見た目', gear: '装備', arts: 'スキル', name: '名前' };
+/** 機体を作る画面の、タイプ、素体、装備、スキルの切り替え */
 export const tabs = (now: Tab, list: Tab[] = ['body', 'gear', 'arts']) =>
-  `<div class="tabs">${list.map((t) => `<button data-do="tab" data-arg="${t}" aria-pressed="${t === now}">${{ body: '素体', gear: '装備', arts: 'スキル' }[t]}</button>`).join('')}</div>`;
+  `<div class="tabs">${list.map((t) => `<button data-do="tab" data-arg="${t}" aria-pressed="${t === now}">${TAB_NAME[t]}</button>`).join('')}</div>`;

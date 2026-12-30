@@ -4,7 +4,7 @@ import type { GameEvent } from '../core/events';
 import type { Vec3 } from '../core/math';
 
 /** 属性の色。暗い縁の上に置いて読める明るさにそろえる */
-export const ATTR_COLOR: Record<Attr, string> = { bullet: '#fff7e2', blast: '#ffa64d', gravity: '#d9a8ff', slash: '#8fd3ff', wreck: '#ff8a7a' };
+export const ATTR_COLOR: Record<Attr, string> = { bullet: '#fff7e2', blast: '#ffa64d', gravity: '#d9a8ff', slash: '#8fd3ff', thunder: '#fff04a', wreck: '#ff8a7a' };
 /** 続けて当たった分を1つにまとめる間隔と、まとめ続ける長さ（秒） */
 const JOIN = 0.3;
 const HOLD = 1.1;
