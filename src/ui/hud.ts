@@ -100,18 +100,18 @@ export class Hud {
   private showCargo(g: Game) {
     const { cargo } = g.inv;
     const w = cargoWeight(cargo);
-    const more = [cargo.parts.length ? `部品 ${cargo.parts.length}` : '', cargo.chips.length ? `チップ ${cargo.chips.length}` : ''].filter(Boolean).join('・');
+    const more = [cargo.junk ? `素材 ${cargo.junk.toLocaleString('ja-JP')}` : '', cargo.parts.length ? `部品 ${cargo.parts.length}` : '', cargo.chips.length ? `チップ ${cargo.chips.length}` : ''].filter(Boolean).join('・');
     const { name } = mapDef(g.map);
     const mass = g.world.safe ? totalMass(g.stats, cargo) : g.player.mass;
     const over = mass > g.stats.lift;
     const html = g.world.safe
       ? `<b>格納庫を開く</b>ジャンク ${g.inv.junk}`
-      : `<b>積荷 ${w} / ${g.stats.capacity}</b>${more || name}<small>${over ? '重すぎる ' : ''}${mass.toFixed(1)} / ${g.stats.lift} t</small>`;
+      : `<b>積荷 ${Math.min(100, Math.floor((w / g.stats.capacity) * 100 + 0.01))}%</b>${more || name}<small>${over ? '重すぎる ' : ''}${mass.toFixed(1)} / ${g.stats.lift} t</small>`;
     if (this.cargoHtml === html) return;
     this.cargoHtml = html;
     this.el.cargo.innerHTML = html;
     this.el.cargo.classList.toggle('ready', !!g.world.safe);
-    this.el.cargo.classList.toggle('full', !g.world.safe && (over || w >= g.stats.capacity));
+    this.el.cargo.classList.toggle('full', !g.world.safe && (over || w > g.stats.capacity - 0.02));
   }
 
   /** その場でできることをボタンで出す */

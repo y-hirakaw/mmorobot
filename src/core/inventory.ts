@@ -115,8 +115,8 @@ export interface Inventory {
   created: boolean;
   /** 乗り手が覚えた術 */
   arts: ArtBook;
-  /** 試作用のチップを渡したか */
-  trial?: boolean;
+  /** 試作用のチップを渡した枚数。初めの版では true だけを残していた */
+  trial?: number | boolean;
 }
 
 export const townPlace = (): Inventory['place'] => ({ map: 'town', at: mapDef('town').arrive! });
@@ -145,9 +145,9 @@ export const picksOf = (inv: Inventory) => Object.fromEntries(SLOTS.map((s) => [
 /** 試作の間だけ、組み合わせを試せるチップを1枚ずつ渡し、両腕に差し込む枠を1つ用意する */
 export function giveTrial(inv: Inventory) {
   for (const p of inv.parts) if (itemDef(p.item).weapon) p.sockets = Math.max(1, p.sockets);
-  if (inv.trial) return;
-  inv.trial = true;
-  inv.chips.push(...(drops.trialChips as ChipId[]));
+  const got = inv.trial === true ? 7 : Number(inv.trial ?? 0);
+  inv.chips.push(...(drops.trialChips as ChipId[]).slice(got));
+  inv.trial = drops.trialChips.length;
 }
 
 /** 作った機体を持ち物に反映する。すでにある物は減らさず、持っていない装備だけ渡す */
@@ -260,6 +260,15 @@ export function sell(inv: Inventory, p: Part): boolean {
   return true;
 }
 
+/** 同じ種類で、p より弱く、手を入れていない余り。まとめて売る対象 */
+export const spares = (inv: Inventory, p: Part) =>
+  inv.parts.filter((k) => k !== p && k.item === p.item && !isEquipped(inv, k) && k.level === 0 && !k.chips.length && power(k) <= power(p) && itemDef(k.item).sell > 0);
+export function sellSpares(inv: Inventory, p: Part): boolean {
+  const list = spares(inv, p);
+  list.forEach((k) => sell(inv, k));
+  return list.length > 0;
+}
+
 export const upgradeCost = (p: Part) => Math.round(drops.level.cost * drops.level.growth ** p.level);
 
 export function upgrade(inv: Inventory, p: Part): boolean {
@@ -285,8 +294,8 @@ export function removeChip(inv: Inventory, p: Part, index: number): boolean {
   return true;
 }
 
-/** 積荷の重さ。ジャンクは1つ1、部品は1つ partWeight、チップは0 */
-export const cargoWeight = (c: Cargo) => c.junk + c.parts.length * drops.partWeight;
+/** 積荷の量。小さく畳んで積むので、ジャンクは1つ junkWeight、部品は1つ partWeight、チップは0 */
+export const cargoWeight = (c: Cargo) => c.junk * drops.junkWeight + c.parts.length * drops.partWeight;
 
 /** 積荷も含めた、いまの重さ（トン） */
 export const totalMass = (s: Stats, c: Cargo) => s.mass + cargoWeight(c) * weightCfg.cargo;

@@ -9,7 +9,10 @@ export const ATTR_COLOR: Record<Attr, string> = { bullet: '#fff7e2', blast: '#ff
 const JOIN = 0.3;
 const HOLD = 1.1;
 const LIFE = 0.9;
-const BIG = 60;
+/** これより小さい分は、部位ごとに1つの数字へ足していく */
+const BIG = 240;
+/** これより大きい一撃は、クリティカルでなくても派手に出す */
+const LOUD = 600;
 
 interface Num {
   node: HTMLElement;
@@ -48,15 +51,16 @@ export class DamageText {
 
   add(e: Extract<GameEvent, { type: 'damage' }>) {
     if (e.amount < 0.5) return;
-    const key = `${e.enemy}:${e.part}:${e.attr}`;
-    const joins = e.amount < BIG;
+    const key = `${e.enemy}:${e.part}`;
+    const joins = !e.crit && e.amount < BIG;
+    const loud = e.crit || e.amount >= LOUD;
     let k = joins ? this.list.find((q) => q.joins && q.key === key && q.idle < JOIN && q.age < HOLD) : undefined;
     if (!k) {
       if (this.list.length >= 26) this.drop(this.list.shift()!);
       k = this.free.pop() ?? this.make();
       // 連射は左、重い一発は右の段に積み、互いに重ならないようにする
       this.row = joins ? this.row : (this.row + 1) % 3;
-      Object.assign(k, { key, joins, total: 0, age: 0, dx: joins ? -34 : 44, dy: joins ? -12 : -46 - this.row * 40, drift: joins ? -14 : 18 });
+      Object.assign(k, { key, joins, total: 0, age: 0, dx: joins ? -30 : 40, dy: joins ? -8 : -40 - this.row * 34, drift: joins ? -14 : 18 });
       this.list.push(k);
       this.root.append(k.node);
     }
@@ -64,14 +68,17 @@ export class DamageText {
     k.idle = 0;
     k.pos = e.pos;
     k.main.textContent = Math.round(k.total).toLocaleString('ja-JP');
-    k.sub.textContent = e.attr === 'wreck' ? '誘爆' : e.rate > 1.01 ? `${e.why.join('・')} ×${e.rate.toFixed(2)}` : '';
-    // 大きいダメージほど大きな字。桁が変わったと分かる差をつける
-    const size = Math.min(76, 15 + Math.max(0, Math.log10(k.total / 12)) * 17 * (joins ? 0.75 : 1));
+    // 小さい弾のクリティカルは、色と形だけで伝える
+    k.sub.textContent = !loud || k.total < 100 ? '' : [...(e.crit ? ['クリティカル'] : []), ...e.why].join('・') + (e.rate > 1.01 ? ` ×${e.rate.toFixed(1)}` : '');
+    // ふだんは小さく控えめに。クリティカルと大きな一撃だけ、桁に応じて大きくする
+    const tens = Math.max(0, Math.log10(k.total / 12));
+    const size = loud ? Math.min(60, 22 + tens * 13) : Math.min(21, 14 + tens * 3.5);
     k.node.style.fontSize = `${size}px`;
     k.node.style.color = ATTR_COLOR[e.attr];
-    k.node.classList.toggle('huge', k.total >= 800);
-    if (!joins || k.age === 0) {
-      k.node.classList.remove('pop');
+    k.node.classList.toggle('loud', loud);
+    k.node.classList.toggle('crit', e.crit);
+    k.node.classList.remove('pop');
+    if (loud) {
       void k.node.offsetWidth;
       k.node.classList.add('pop');
     }

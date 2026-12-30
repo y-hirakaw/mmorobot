@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import { isOptional, itemDef, picksOf, SLOTS, type Body, type Inventory, type Picks, type Slot } from '../core/inventory';
 import mechs from '../data/mechs.json';
 import schemes from '../data/schemes.json';
-import { BENT, buildFrame, link, metaOf, Rig, RISE, shinOf, soleOf } from './frame';
+import { BENT, buildFrame, link, metaOf, Rig, RISE, shinOf, soleOf, type Shape } from './frame';
 import { GEAR } from './gear';
 import { armOf, poseArm } from './hold';
-import type { Mech, PartId } from './mechModel';
+import type { Gait, Mech, PartId } from './mechModel';
+import { HIP_AT, legAt, TORSO } from './stance';
 
 export type Outfit = Partial<Record<Slot, string>>;
 /** ゲームの中の大きさ。胴を敵と同じ寸法に合わせる */
@@ -29,24 +30,25 @@ function build(body: Body, outfit: Outfit) {
   return { r, S, ...link(r, S, body.legs, { ...schemes[body.scheme], ...LOOT }) };
 }
 
-type Pair = [number, number, number][];
-/** 立ち姿。左、右の順。x は前後、y はひねり、z は開き */
-const STAND = { hip: [[-0.16, 0.14, 0.13], [0.1, -0.22, -0.15]] as Pair, knee: [0.3, 0.24] };
+const gaitOf = (S: Shape, legs: Body['legs']): Gait => ({
+  thigh: S.thigh, shin: shinOf(S, legs), meta: metaOf(S, legs), sole: soleOf(S, legs) + 0.05, rise: RISE,
+  bend: legs === 'reverse' ? BENT : { thigh: 0.06, shin: -0.13, foot: 0 },
+});
 
 /** 格納庫で見せる、立ち姿の1体。aim で武器を構える */
 export function buildStatue(body: Body, outfit: Outfit, aim = false): THREE.Group {
   const { r, S, root, at } = build(body, outfit);
-  const rev = body.legs === 'reverse';
-  at.chest.rotation.set(0.05, -0.16, 0);
-  at.head.rotation.set(0.02, 0.22, 0);
-  (['L', 'R'] as const).forEach((q, i) => {
-    const [x, y, z] = STAND.hip[i];
-    const thigh = x + (rev ? BENT.thigh : 0);
-    const shin = STAND.knee[i] + (rev ? BENT.shin : 0);
-    at[`thigh${q}`].rotation.set(thigh, y, z);
-    at[`shin${q}`].rotation.x = shin;
-    at[`foot${q}`].rotation.x = (rev ? BENT.foot : 0) - thigh - shin;
-    at[`toe${q}`].rotation.set(rev ? -BENT.foot : 0, 0, -z);
+  const gait = gaitOf(S, body.legs);
+  const hip = body.legs === 'reverse' ? HIP_AT.idle * 0.86 : aim ? HIP_AT.aim : HIP_AT.idle;
+  at.pelvis.rotation.y = TORSO.hip;
+  at.chest.rotation.set(TORSO.lean, TORSO.twist, 0);
+  at.head.rotation.set(-TORSO.lean * 0.6, TORSO.head + 0.12, 0);
+  (['L', 'R'] as const).forEach((q) => {
+    const p = legAt(gait, q, hip);
+    at[`thigh${q}`].rotation.set(p.thigh, p.turn, p.open);
+    at[`shin${q}`].rotation.x = p.shin;
+    at[`foot${q}`].rotation.x = gait.bend.foot - p.thigh - p.shin;
+    at[`toe${q}`].rotation.set(-gait.bend.foot, 0, -p.open);
     poseArm(armOf(S, at, q, r.hold[q]), aim ? 1 : 0);
   });
   root.updateMatrixWorld(true);
@@ -80,7 +82,6 @@ export function buildPlayer(body: Body, outfit: Outfit): Mech {
   };
   const ids: PartId[] = ['core', 'head', 'armR', 'armL', 'legs'];
   const leg = (q: 'L' | 'R') => ({ thigh: at[`thigh${q}`], shin: at[`shin${q}`], foot: at[`foot${q}`], toe: at[`toe${q}`] });
-  const rev = body.legs === 'reverse';
   return {
     root, lower, upper,
     parts: { core: at.chest, head: at.head, armR: at.shoulderR, armL: at.shoulderL, legs: at.pelvis },
@@ -92,12 +93,9 @@ export function buildPlayer(body: Body, outfit: Outfit): Mech {
     muzzleR: point(at.gripR, r.muzzles.R), muzzleL: point(at.gripL, r.muzzles.L),
     nozzles: r.nozzles.map((n) => point(at[n.joint], n.p)),
     spec: mechs.player,
-    gait: {
-      thigh: S.thigh, shin: shinOf(S, body.legs), meta: metaOf(S, body.legs), sole: soleOf(S, body.legs) + 0.05, rise: RISE,
-      bend: rev ? BENT : { thigh: 0.06, shin: -0.13, foot: 0 },
-    },
+    gait: gaitOf(S, body.legs),
     skirt: at.skirt,
     arms, aim: 1,
-    phase: 0, crouch: 0, crouchVel: 0, recoilR: 0, recoilL: 0,
+    phase: 0, crouch: 0, crouchVel: 0, recoilR: 0, recoilL: 0, still: 1, breath: 0,
   };
 }

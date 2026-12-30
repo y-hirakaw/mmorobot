@@ -7,7 +7,8 @@ import type { Vec3 } from './math';
 export type Attr = keyof typeof cfg.attrs;
 export type State = keyof typeof cfg.states;
 /** 効果が増える条件。part は胴体以外の部位 */
-export type BonusKey = Exclude<Attr, 'wreck'> | State | 'part';
+export type BonusKey = Exclude<Attr, 'wreck'> | State | 'part' | 'crit';
+/** 効果の増え方。crit だけは確率に足す */
 export type Bonus = Partial<Record<BonusKey, number>>;
 export const ATTRS = ['bullet', 'blast', 'gravity', 'slash'] as const;
 export const STATES = Object.keys(cfg.states) as State[];
@@ -51,10 +52,13 @@ export function rateOf(bonus: Bonus, e: Enemy, part: PartId, attr: Attr): Rate {
 }
 
 /** 倍率を掛けて敵を傷つける。浮いている間に与えた分は溜まる。与えた量を返す */
-export function deal(g: { stats: { bonus: Bonus } }, e: Enemy, part: PartId, base: number, attr: Attr, dir: Vec3, events: GameEvent[], pos?: Vec3): number {
+export function deal(g: { stats: { bonus: Bonus }; rng?: () => number }, e: Enemy, part: PartId, base: number, attr: Attr, dir: Vec3, events: GameEvent[], pos?: Vec3): number {
   if (e.mode === 'dead' || !alive(e, part)) return 0;
   const { rate, why } = rateOf(g.stats.bonus, e, part, attr);
-  const amount = base * rate;
+  const { crit } = cfg;
+  const chance = attr === 'wreck' ? 0 : crit.chance + (g.stats.bonus.crit ?? 0) + (partRatio(e, part) <= cfg.brokenAt ? crit.broken : 0);
+  const lucky = !!g.rng && g.rng() < chance;
+  const amount = base * rate * (lucky ? crit.rate : 1);
   if (e.air > 0.5) {
     e.stored += amount;
     // 撃ち込むほど長く、高く浮く
@@ -62,6 +66,6 @@ export function deal(g: { stats: { bonus: Bonus } }, e: Enemy, part: PartId, bas
     e.extend -= more;
     if (e.float > 0) e.float += more;
   }
-  damagePart(e, part, amount, dir, events, { attr, rate, why, pos });
+  damagePart(e, part, amount, dir, events, { attr, rate: rate * (lucky ? crit.rate : 1), why, pos, crit: lucky });
   return amount;
 }

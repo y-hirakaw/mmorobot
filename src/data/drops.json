@@ -1,6 +1,6 @@
 {
   "chipRate": 0.02,
-  "trialChips": ["airShot", "pinShot", "finisher", "piercer", "powder", "gravity", "edge"],
+  "trialChips": ["airShot", "pinShot", "finisher", "piercer", "powder", "gravity", "edge", "keen"],
   "rollMax": 0.3,
   "socketRates": [0.45, 0.4, 0.15],
   "life": 90,
@@ -8,10 +8,11 @@
   "magnetRange": 20,
   "magnetSpeed": 34,
   "lostRate": 0.5,
-  "partWeight": 15,
+  "partWeight": 2.5,
+  "junkWeight": 0.02,
   "level": { "max": 10, "bonus": 0.06, "cost": 12, "growth": 1.35 },
   "enemies": {
-    "watcher": { "chips": ["watcher", "piercer"], "junk": 6, "partRate": 0.2, "parts": { "armR": "smg" }, "rareRate": 0.08, "rare": ["harness", "pods", "cowl", "heelJets"] },
+    "watcher": { "chips": ["watcher", "piercer", "keen"], "junk": 6, "partRate": 0.2, "parts": { "armR": "smg" }, "rareRate": 0.08, "rare": ["harness", "pods", "cowl", "heelJets"] },
     "crawler": { "chips": ["crawler", "airShot"], "junk": 2, "partRate": 0, "parts": {}, "rareRate": 0.02, "rare": ["heelJets", "pods", "lames"] },
     "howitzer": { "chips": ["howitzer", "powder", "pinShot"], "junk": 20, "partRate": 0.35, "parts": { "armR": "howitzerArm", "armL": "missileArm", "legs": "heavyLegs", "head": "scope" }, "rareRate": 0.2, "rare": ["prow", "wings", "skirt", "helm", "feeder", "lames"] },
     "jammer": { "chips": ["jammer", "edge"], "junk": 12, "partRate": 0.4, "parts": { "head": "wiredHead", "armR": "smg" }, "rareRate": 0.2, "rare": ["mantle", "rack", "jetShoulder", "cowl"] },

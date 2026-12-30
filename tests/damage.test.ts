@@ -41,10 +41,24 @@ describe('倍率', () => {
   });
 });
 
-describe('打ち上げの溜め', () => {
+it('クリティカルで2倍になり、損傷した部位では出やすい', () => {
+  const hit = (roll: number, broken: boolean) => {
+    const e = createEnemy(0, 'howitzer', 0, 0);
+    if (broken) e.parts.armR *= 0.3;
+    const events: GameEvent[] = [];
+    deal({ stats: { bonus: {} }, rng: () => roll }, e, 'armR', 10, 'bullet', up, events);
+    return events[0];
+  };
+  expect(hit(0.01, false)).toMatchObject({ amount: 20, crit: true });
+  expect(hit(0.1, false)).toMatchObject({ amount: 10, crit: false });
+  expect(hit(0.1, true)).toMatchObject({ amount: 20, crit: true });
+});
+
+describe('衝天の溜め', () => {
   const run = (shots: number, press: boolean) => {
     const g = createGame(2, createInventory());
     g.world = { radius: 999, blocks: [] };
+    g.rng = () => 0.9; // クリティカルを出さない
     g.enemies = [createEnemy(0, 'howitzer', 0, 40), createEnemy(1, 'howitzer', 8, 40)];
     for (const e of g.enemies) e.stun = 99;
     g.player.pos = vec();

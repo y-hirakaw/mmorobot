@@ -73,6 +73,9 @@ export interface Mech {
   crouchVel: number;
   recoilR: number;
   recoilL: number;
+  /** 立ち止まっている度合い（0〜1）と、息をする揺れの位相 */
+  still: number;
+  breath: number;
 }
 
 /** 数値だけから機体を組む。右手側は -X、正面は +Z */
@@ -285,6 +288,6 @@ export function buildMech(spec: MechSpec): Mech {
     parts: { core, head, armR: R.arm, armL: Lf.arm, legs },
     plates, materials, glow, legR, legL,
     muzzleR: R.muzzle, muzzleL: Lf.muzzle, nozzles,
-    spec, aim: 1, gait: { thigh: L / 2, shin: L / 2, meta: 0, sole: 0.05, rise: 0.35, bend: { thigh: 0, shin: 0, foot: 0 } }, phase: 0, crouch: 0, crouchVel: 0, recoilR: 0, recoilL: 0,
+    spec, aim: 1, gait: { thigh: L / 2, shin: L / 2, meta: 0, sole: 0.05, rise: 0.35, bend: { thigh: 0, shin: 0, foot: 0 } }, phase: 0, crouch: 0, crouchVel: 0, recoilR: 0, recoilL: 0, still: 1, breath: 0,
   };
 }

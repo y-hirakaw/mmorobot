@@ -7,7 +7,7 @@ import type { GameEvent } from '../src/core/events';
 import { applyLoadout, createGame, stepGame, type Game } from '../src/core/game';
 import { emptyInput, type Input } from '../src/core/input';
 import {
-  cargoWeight, chipDef, createInventory, deriveStats, deserialize, equip, insertChip, itemDef, loseCargo, removeChip, rollPart, sell, serialize, upgrade,
+  cargoWeight, chipDef, createInventory, deriveStats, deserialize, equip, insertChip, itemDef, loseCargo, removeChip, rollPart, sell, sellSpares, serialize, upgrade,
   type ChipId, type ItemId,
 } from '../src/core/inventory';
 import { dropFromKill, dropFromPart, type LootContent } from '../src/core/loot';
@@ -101,19 +101,32 @@ describe('積載', () => {
   const drop = (g: Game, l: LootContent) => g.loot.push({ ...l, id: 99 + g.loot.length, pos: vec(), life: 50 });
   it('上限までしか拾えず、残りは地面に残る', () => {
     const g = arena();
-    drop(g, { kind: 'junk', amount: g.stats.capacity + 30 });
+    drop(g, { kind: 'junk', amount: g.stats.capacity / drops.junkWeight + 30 });
     const events = run(g, 0.2);
-    expect(g.inv.cargo.junk).toBe(g.stats.capacity);
+    expect(g.inv.cargo.junk).toBe(g.stats.capacity / drops.junkWeight);
     expect(g.loot[0]).toMatchObject({ amount: 30 });
     expect(events.filter((e) => e.type === 'cargoFull')).toHaveLength(1);
   });
   it('いっぱいのときに部品を拾うと、ジャンクを捨てて場所を空ける', () => {
     const g = arena();
-    g.inv.cargo.junk = g.stats.capacity;
+    g.inv.cargo.junk = g.stats.capacity / drops.junkWeight;
     drop(g, { kind: 'part', part: rollPart(g.inv, 'smg', makeRng(1)) });
     run(g, 0.1);
     expect(g.inv.cargo.parts).toHaveLength(1);
-    expect(cargoWeight(g.inv.cargo)).toBe(g.stats.capacity);
+    expect(cargoWeight(g.inv.cargo)).toBeCloseTo(g.stats.capacity);
+  });
+  it('30分こもれるよう、部品25個と素材2000個を一度に積める', () => {
+    const s = deriveStats(createInventory());
+    const parts = Array.from({ length: 25 }, () => rollPart(createInventory(), 'smg', makeRng(1)));
+    expect(cargoWeight({ junk: 2000, parts, chips: [] })).toBeLessThanOrEqual(s.capacity);
+  });
+  it('同じ物の余りはまとめて売れ、良い物と手を入れた物は残る', () => {
+    const inv = createInventory();
+    const add = (roll: number, more = {}) => inv.parts.push({ uid: inv.nextUid++, item: 'missileArm', roll, level: 0, sockets: 0, chips: [], ...more });
+    add(0.2); add(0.05); add(0.1); add(0, { level: 2 });
+    const best = inv.parts.find((p) => p.roll === 0.2)!;
+    expect(sellSpares(inv, best)).toBe(true);
+    expect(inv.parts.filter((p) => p.item === 'missileArm').map((p) => p.roll)).toEqual([0.2, 0]);
   });
 });
 
@@ -163,6 +176,7 @@ describe('装備の効果', () => {
   it('群れのチップがあると、1体の撃破から連鎖して複数を倒せる', () => {
     const kills = (chips: ChipId[]) => {
       const g = arena(['crawler', 0, 30], ['crawler', 4, 32], ['crawler', -4, 32], ['crawler', 0, 35], ['crawler', 4, 36]);
+      g.rng = () => 0.9; // クリティカルを出さない
       give(g, 'howitzerArm', chips);
       let n = 0;
       for (let i = 0; i < 40; i++) n += stepGame(g, { ...emptyInput(), fire: true }, 1 / 60).filter((e) => e.type === 'enemyDown').length;

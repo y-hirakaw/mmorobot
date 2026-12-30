@@ -1,5 +1,5 @@
 import {
-  chipDef, deriveStats, equip, equipped, insertChip, isEquipped, itemDef, power, removeChip, sell, setBody, unequip, isOptional, sellPrice, SLOTS, upgrade, upgradeCost,
+  chipDef, deriveStats, equip, equipped, insertChip, isEquipped, itemDef, power, removeChip, sell, sellSpares, setBody, spares, unequip, isOptional, sellPrice, SLOTS, upgrade, upgradeCost,
   type Body, type ChipId, type Inventory, type Part, type Slot,
 } from '../core/inventory';
 import { loadEffect } from '../core/weight';
@@ -8,9 +8,13 @@ import { bonusLines, chipLines } from '../core/describe';
 import { loadMeter } from './loadMeter';
 import { artsAct, artsPanel, tabs, type Tab } from './artsPanel';
 import { bodyPicker } from './bodyPicker';
+import dmg from '../data/damage.json';
 import drops from '../data/drops.json';
 
 export const SLOT_NAME: Record<Slot, string> = { armR: '右腕', armL: '左腕', head: '頭', shoulder: '肩', chest: '胴', waist: '腰', back: '背中', legs: 'すね' };
+
+/** 積める量を、部品の数に直す。素材だけなら、部品1個ぶんの場所に125個入る */
+export const room = (capacity: number) => `${Math.floor(capacity / drops.partWeight)}個`;
 
 /** その部品の性能を、比べやすい短い項目にする */
 function facts(p: Part): [string, string][] {
@@ -25,12 +29,12 @@ function ability(p: Part): [string, string][] {
     if (w.blast) list.push(['爆発', `${w.blast} m`]);
     return list;
   }
-  if (d.legs) return [['耐久', String(Math.round((1000 + d.legs.hp) * k))], ['速さ', `${Math.round(d.legs.speed * 100)}%`], ['積載', String(d.legs.capacity)], ['浮揚力', `${d.legs.lift} t`]];
+  if (d.legs) return [['耐久', String(Math.round((1000 + d.legs.hp) * k))], ['速さ', `${Math.round(d.legs.speed * 100)}%`], ['積載', room(d.legs.capacity)], ['浮揚力', `${d.legs.lift} t`]];
   const a = d.armor;
   const extra: [string, string][] = [];
   if (a?.hp) extra.push(['耐久', `+${Math.round(a.hp * k)}`]);
   if (a?.speed) extra.push(['速さ', `${a.speed > 0 ? '+' : ''}${Math.round(a.speed * 100)}%`]);
-  if (a?.capacity) extra.push(['積載', `+${a.capacity}`]);
+  if (a?.capacity) extra.push(['積載', `+${room(a.capacity)}`]);
   if (a?.interval) extra.push(['撃つ間隔', `${Math.round((a.interval - 1) * 100)}%`]);
   if (a?.cannon) extra.push(['左腕の威力', `+${Math.round((a.cannon - 1) * 100)}%`]);
   const h = d.head;
@@ -54,6 +58,8 @@ export class Garage {
   private readonly panel = document.createElement('div');
   private inTown = false;
   private confirmReset = false;
+  /** 同じ物の余りを広げて見せている種類 */
+  private shown = '';
   /** チップの候補を開いている部品 */
   private picking = 0;
   private readonly root = document.createElement('section');
@@ -120,12 +126,17 @@ export class Garage {
       this.picking = this.picking === uid ? 0 : uid;
       return this.draw();
     }
+    if (what === 'more') {
+      this.shown = this.shown === arg ? '' : arg;
+      return this.draw();
+    }
     const p = inv.parts.find((k) => k.uid === uid);
     if (!p || !this.inTown) return;
     const done =
       what === 'equip' ? equip(inv, p)
       : what === 'off' ? unequip(inv, p)
       : what === 'sell' ? sell(inv, p)
+      : what === 'spares' ? sellSpares(inv, p)
       : what === 'up' ? upgrade(inv, p)
       : what === 'chip' ? insertChip(inv, p, arg as ChipId)
       : what === 'unchip' ? removeChip(inv, p, Number(arg))
@@ -136,7 +147,29 @@ export class Garage {
     }
   }
 
-  private card(p: Part): string {
+  /** 同じ物の余りは、いちばん良い1つの下にまとめる */
+  private stacks(list: Part[]): string {
+    const { inv } = this;
+    const hidden = new Set<Part>();
+    const best = new Set<Part>();
+    for (const p of [...list].sort((a, b) => Number(isEquipped(inv, b)) - Number(isEquipped(inv, a)) || power(b) - power(a))) {
+      if (hidden.has(p)) continue;
+      const rest = spares(inv, p);
+      if (rest.length) best.add(p);
+      rest.forEach((k) => hidden.add(k));
+    }
+    return list.map((p) => {
+      if (hidden.has(p)) return this.shown === p.item ? this.card(p) : '';
+      if (!best.has(p)) return this.card(p);
+      const rest = spares(inv, p);
+      const sum = rest.reduce((v, k) => v + sellPrice(k), 0);
+      return this.card(p, `<p class="stack">同じ物の余り ${rest.length}個
+        <button data-do="more" data-arg="${p.item}">${this.shown === p.item ? 'たたむ' : '見る'}</button>
+        <button data-do="spares" data-uid="${p.uid}" ${this.inTown ? '' : 'disabled'}>まとめて売る +${sum}</button></p>`);
+    }).join('');
+  }
+
+  private card(p: Part, foot = ''): string {
     const { inv } = this;
     const on = isEquipped(inv, p);
     const d = itemDef(p.item);
@@ -169,6 +202,7 @@ export class Garage {
         ${p.level < drops.level.max ? `<button data-do="up" data-uid="${p.uid}" ${lock || (inv.junk < cost ? 'disabled' : '')}>強化 ${cost}</button>` : ''}
         ${on || d.sell === 0 ? '' : `<button data-do="sell" data-uid="${p.uid}" ${lock}>売る +${sellPrice(p)}</button>`}
       </div>
+      ${foot}
       ${insert ? `<div class="acts pick">${insert}</div>` : ''}
     </article>`;
   }
@@ -190,7 +224,7 @@ export class Garage {
       ${tab !== 'gear' ? '' : `<nav>${SLOTS.map((s) => `<button data-do="slot" data-arg="${s}" aria-pressed="${s === this.slot}">${SLOT_NAME[s]}<small>${equipped(inv, s) ? itemDef(equipped(inv, s)!.item).name : 'なし'}</small></button>`).join('')}</nav>`}
       ${tab === 'arts' ? artsPanel(inv.arts, this.inTown ? '' : 'disabled') : tab === 'body' ? `<p>素体は見た目だけを決めます。性能は変わりません。</p>${bodyPicker(inv.body, this.inTown ? '' : 'disabled')}` : this.shelf(list)}
       <button class="reset" data-do="reset">${this.confirmReset ? 'もう一度押すと、装備とジャンクがすべて消えます' : '最初からやり直す'}</button>
-      ${tab === 'arts' ? '' : `<footer>${loadMeter(s.mass, s.lift)}<span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * loadEffect('speed', s.mass / s.lift) * 100)}%</b></span><span>積載 <b>${s.capacity}</b></span></footer>`}`;
+      ${tab === 'arts' ? '' : `<footer>${loadMeter(s.mass, s.lift)}<span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * loadEffect('speed', s.mass / s.lift) * 100)}%</b></span><span>積載 部品 <b>${room(s.capacity)}</b></span></footer>`}`;
   }
 
   private shelf(list: Part[]): string {
@@ -198,13 +232,14 @@ export class Garage {
     const kinds = [...new Set(inv.chips)];
     const total = bonusLines(deriveStats(inv).bonus);
     return `${list.length ? '' : '<p class="none">ここに付ける装備はまだありません。敵がまれに落とします。</p>'}
-      <div class="cards">${list.map((p) => this.card(p)).join('')}</div>
+      <div class="cards">${this.stacks(list)}</div>
       <h3 class="sub">いま効いている効果</h3>
       ${total.length ? `<ul class="lines total">${total.map((t) => `<li>${t}</li>`).join('')}</ul>` : '<p class="none">まだありません。両腕などの空き枠にチップを差すと増えます。</p>'}
       <details class="rules"><summary>属性と状態のしくみ</summary>
         <p>属性は${ATTRS.map((a) => `「${attrName(a)}」`).join('')}の4つ。敵ごとに弱点があり、狙うと画面の上に出ます。</p>
         <ul>${STATES.map((k) => `<li><b>${stateDef(k).name}</b> ${stateDef(k).desc}${stateDef(k).base ? `。チップがなくてもダメージ +${Math.round(stateDef(k).base * 100)}%` : ''}</li>`).join('')}</ul>
         <p>状態どうしの効果は足し算です。状態、属性、弱点、部位の4つは、互いに掛け算になります。違う種類をそろえるほど大きく伸びます。</p>
+        <p>クリティカルは${Math.round(dmg.crit.chance * 100)}%の確率で出て、ダメージが${dmg.crit.rate}倍になります。損傷した部位では、確率が${Math.round(dmg.crit.broken * 100)}%上がります。</p>
       </details>
       <h3 class="sub">手持ちのICチップ</h3>
       ${kinds.length

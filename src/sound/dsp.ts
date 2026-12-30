@@ -117,8 +117,8 @@ export function loop(w: Wave, fade: number): Wave {
   return out;
 }
 
-/** 低音をいくらか倍音に置き換える。低い音の出ないスマホの小さなスピーカーでも、重さが伝わる */
-export function weigh(w: Wave, keep = 0.5, harm = 0.5): Wave {
+/** 低音に倍音を添える。低い音の出ないスマホの小さなスピーカーでも、重さが伝わる。良いイヤホンで軽くならないよう、元の低音は残す */
+export function weigh(w: Wave, keep = 0.95, harm = 0.4): Wave {
   const low = filter(w.slice(), 'lp', 125);
   const up = filter(low.map((v) => Math.tanh(v * 3.2) + 0.35 * Math.abs(v)), 'bp', 260, 0.5);
   return w.map((v, i) => v - low[i] * (1 - keep) + up[i] * harm);

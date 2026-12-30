@@ -46,17 +46,19 @@ export function stepLoot(list: Loot[], p: Player, inv: Inventory, capacity: numb
       const { cargo } = inv;
       const room = capacity - cargoWeight(cargo);
       if (l.kind === 'junk') {
-        const take = Math.min(room, l.amount);
+        // 小数の誤差で1つ少なく数えないよう、わずかに足す
+        const space = Math.floor(room / drops.junkWeight + 1e-6);
+        const take = Math.min(space, l.amount);
         if (take <= 0) return l.life > 0;
         cargo.junk += take;
         l.amount -= take;
         events.push({ type: 'pickup', loot: { ...l, amount: take } });
-        if (take === room) events.push({ type: 'cargoFull' });
+        if (take === space) events.push({ type: 'cargoFull' });
         return l.amount > 0 && l.life > 0;
       }
       if (l.kind === 'part') {
         // 部品のほうが値打ちがあるので、足りない分はジャンクを捨てて場所を空ける
-        const over = drops.partWeight - room;
+        const over = Math.ceil((drops.partWeight - room) / drops.junkWeight - 1e-6);
         if (over > cargo.junk) return l.life > 0;
         if (over > 0) cargo.junk -= over;
         cargo.parts.push(l.part);
@@ -64,11 +66,11 @@ export function stepLoot(list: Loot[], p: Player, inv: Inventory, capacity: numb
         cargo.chips.push(l.chip);
       }
       events.push({ type: 'pickup', loot: l });
-      if (l.kind === 'part' && cargoWeight(cargo) >= capacity) events.push({ type: 'cargoFull' });
+      if (l.kind === 'part' && cargoWeight(cargo) > capacity - drops.junkWeight) events.push({ type: 'cargoFull' });
       return false;
     }
     // 積めない物は引き寄せない
-    const full = l.kind === 'junk' ? cargoWeight(inv.cargo) >= capacity : false;
+    const full = l.kind === 'junk' ? cargoWeight(inv.cargo) > capacity - drops.junkWeight : false;
     if (d < drops.magnetRange && !full) {
       const k = Math.min(1, (drops.magnetSpeed * dt) / d);
       l.pos.x += (p.pos.x - l.pos.x) * k;

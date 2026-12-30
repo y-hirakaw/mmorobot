@@ -265,7 +265,7 @@ export class Sound {
   burst(at: Vec3, k: number) { this.play('burst', { gain: 0.6 + 0.7 * k, rate: 1.15 - 0.25 * k, at }); }
   slash(at: Vec3) { this.play('slash', { gain: 0.9, at }); }
   land(p: number) { this.play('step', { gain: 0.6 + p * 0.6, rate: 0.8 }); if (p > 0.45) this.play('slam', { gain: p * 0.45, rate: 1.3 }); }
-  tick() { this.tone(0.12, 0.05, 1500, 1200, 'square'); }
+  tick() { this.play('pick', { gain: 0.35, rate: 1.3 }); }
   alert() { this.tone(0.2, 0.28, 330, 660, 'square'); }
   hurt(damage: number) { this.play('hurt', { gain: Math.min(1.15, 0.45 + damage / 220), rate: damage > 200 ? 0.85 : 1.05 }); }
   /** 敵の砲撃。scale が大きいほど重い砲 */
@@ -273,15 +273,12 @@ export class Sound {
   charge(at?: Vec3) { this.play('charge', { gain: 1.1, at }); }
   stomp(k: number, at: Vec3) { this.play('step', { gain: 1.4 * k, rate: 0.55, at }); }
   pick(kind: 'junk' | 'part' | 'chip') {
-    if (kind === 'junk') this.tone(0.12, 0.07, 880, 1250, 'triangle');
-    else {
-      this.tone(0.35, 0.5, 520, 1050, 'triangle');
-      this.tone(0.25, 0.9, kind === 'chip' ? 1560 : 780, kind === 'chip' ? 3100 : 1560, 'sine');
-    }
+    if (kind === 'junk') this.play('pick', { gain: 0.45 });
+    else this.play('pickPart', { gain: 0.6, rate: kind === 'chip' ? 1.5 : 1 });
   }
-  travel() { this.hiss(0.4, 0.9, 400, 4200, 'bandpass', 1.2); this.tone(0.25, 0.9, 180, 720, 'sine'); }
+  travel() { this.play('liftOn', { gain: 0.5 }); }
   deny() { this.tone(0.2, 0.18, 220, 150, 'square'); }
-  bank() { this.tone(0.3, 0.35, 392, 784, 'triangle'); }
+  bank() { this.play('latch', { gain: 0.6 }); }
   blast(at: Vec3) { this.play('blast', { gain: 1, at, late: true }); }
   jam(on: boolean) { this.hiss(0.3, 0.5, on ? 6000 : 900, on ? 700 : 5000, 'bandpass', 2); }
   missile(at?: Vec3) { this.play('missile', { gain: 0.7, at }); }

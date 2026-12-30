@@ -10,5 +10,6 @@
   "piercer": { "name": "徹甲のチップ", "bonus": { "bullet": 0.3 } },
   "powder": { "name": "炸薬のチップ", "bonus": { "blast": 0.35 } },
   "gravity": { "name": "重力のチップ", "bonus": { "gravity": 0.4 } },
+  "keen": { "name": "急所のチップ", "bonus": { "crit": 0.12 } },
   "edge": { "name": "研ぎのチップ", "bonus": { "slash": 0.5 } }
 }

@@ -13,7 +13,7 @@ export interface Recipe {
 const vary = (r: Rng, k: number) => 1 + (r() * 2 - 1) * k;
 
 /** 火砲。size 1 が30mm級の機関砲、4 で大型の榴弾砲 */
-function gun(r: Rng, size: number, o: { sec: number; snap: number; action: number }): Wave {
+function gun(r: Rng, size: number, o: { sec: number; snap: number; action: number; body?: number }): Wave {
   const out = wave(o.sec);
   const s = size ** 0.7;
   // 弾の衝撃波。銃口の音より先に届く
@@ -28,7 +28,16 @@ function gun(r: Rng, size: number, o: { sec: number; snap: number; action: numbe
   add(out, filter(decay(noise(0.2 * s, r), 0.026 * s ** 0.7), 'bp', 1050 / s ** 0.4, 0.6), 0.001, 2.6);
   add(out, filter(decay(noise(0.4 * s, r), 0.05 * s, 0.001), 'lp', (t) => 5200 / s * Math.exp(-t / (0.045 * s)) + 240), 0.001, 2.2);
   add(out, boom(150 / s, 52 / s ** 0.6, 0.06 * s), 0.001, 0.95);
-  const hot = weigh(drive(out, 1.25), 0.55, 0.45);
+  if (o.body) {
+    // 口径の大きな砲を速く撃つ。1発ずつが小さな爆発で、腹に来る低い圧が付く
+    add(out, blast(0.0085 * s), 0.001, 1.5 * o.body);
+    add(out, boom(118, 41, 0.052), 0.001, 2.3 * o.body);
+    add(out, filter(decay(noise(0.4, r), 0.05), 'lp', (t) => 2600 * Math.exp(-t / 0.03) + 170, 0.8), 0.001, 3.2 * o.body);
+    add(out, filter(decay(brown(0.4, r), 0.07), 'lp', 110), 0.001, 1.6 * o.body);
+    // 胸に当たる高さ。低音だけだと、鳴っているのに押されない
+    add(out, filter(decay(noise(0.3, r), 0.034), 'bp', 210, 0.7), 0.001, 5.5 * o.body);
+  }
+  const hot = drive(level(weigh(drive(out, 1.25), 0.95, 0.45), 1), o.body ? 1.9 : 1);
   // 機関部。遊底が下がり、戻って閉じる
   if (o.action > 0) {
     for (const [t, base, g] of [[0.026, 1450, 0.5], [0.052, 1050, 0.75]] as const) {
@@ -53,7 +62,7 @@ function explosion(r: Rng, size: number, sec: number): Wave {
   add(out, boom(88 / s, 34 / s ** 0.5, 0.2 * s, sec), 0.002, 1.5);
   add(out, shape(filter(brown(sec, r), 'lp', 130), (t) => Math.min(1, t / 0.06) * Math.exp(-t / (0.42 * s))), 0, 0.85);
   add(out, filter(decay(noise(0.6 * s, r), 0.07 * s), 'bp', 900, 0.6), 0.001, 2.4);
-  const hot = weigh(drive(out, 1.3), 0.6, 0.4);
+  const hot = weigh(drive(out, 1.3), 0.95, 0.4);
   // 遅れて落ちてくる破片
   const bits = scatter(sec, r, (t) => (t < 0.2 ? 0 : 34 * size * Math.exp(-(t - 0.2) / (0.55 * s))), () => {
     const k = r();
@@ -141,8 +150,8 @@ function rotors(r: Rng, sec: number, speed: (t: number) => number): Wave {
 }
 
 export const RECIPES = {
-  rifle: { label: '機関砲（標準ライフル）', group: '撃つ', takes: 6, echo: 0.3, make: (r) => level(lower(gun(r, 1.15, { sec: 0.42, snap: 1, action: 1 }), 0.84), 0.8) },
-  smg: { label: '軽機関銃', group: '撃つ', takes: 6, echo: 0.2, make: (r) => level(lower(gun(r, 0.62, { sec: 0.26, snap: 1.15, action: 1.35 }), 0.8), 0.7) },
+  rifle: { label: '機関砲（標準ライフル）', group: '撃つ', takes: 6, echo: 0.3, make: (r) => level(lower(gun(r, 1.7, { sec: 0.5, snap: 0.8, action: 0.8, body: 1 }), 0.86), 0.95) },
+  smg: { label: '軽機関銃', group: '撃つ', takes: 6, echo: 0.2, make: (r) => level(lower(gun(r, 1.05, { sec: 0.38, snap: 0.9, action: 1.1, body: 0.8 }), 0.88), 0.9) },
   cannon: { label: '標準キャノン', group: '撃つ', takes: 3, echo: 0.7, make: (r) => {
     const w = add(wave(1.7), lower(gun(r, 4.6, { sec: 1.3, snap: 0.8, action: 0 }), 0.86));
     // 閉鎖機が開き、空の薬莢が落ちる
@@ -171,7 +180,7 @@ export const RECIPES = {
     add(w, iron(r, { base: 135 * vary(r, 0.25), top: 5200, tau: 0.05 + r() * 0.03, sec: 0.35, n: 90 }), 0, 0.95);
     add(w, boom(170, 75, 0.022), 0, 0.8);
     add(w, rubble(r, 0.3, 0.05, 0.7), 0.012, 0.28);
-    return level(weigh(drive(w, 1.5), 0.6, 0.5), 0.65);
+    return level(weigh(drive(w, 1.5), 0.95, 0.5), 0.65);
   } },
   heavyHit: { label: '砲弾が当たる', group: '当たる', takes: 4, echo: 0.35, make: (r) => {
     const w = wave(1.2);
@@ -191,7 +200,7 @@ export const RECIPES = {
     add(w, boom(88, 36, 0.1), 0, 1.3);
     add(w, iron(r, { base: 90, top: 1700, tau: 0.08, sec: 0.5, rough: 0.008 }), 0.1 * vary(r, 0.3), 0.5);
     add(w, rubble(r, 0.8, 0.16, 1.2), 0.05, 0.4);
-    return level(weigh(drive(filter(w, 'lp', 2600), 1.4), 0.45, 0.7), 0.9);
+    return level(weigh(drive(filter(w, 'lp', 2600), 1.4), 0.95, 0.7), 0.9);
   } },
   tear: { label: '装甲が剥がれる', group: '壊れる', takes: 4, echo: 0.25, make: (r) => {
     const w = wave(1.1);
@@ -267,7 +276,7 @@ export const RECIPES = {
     add(w, shape(comb(filter(noise(1, r), 'bp', (t) => 3400 * Math.exp(-t / 0.5) + 500, 0.6), (t) => 0.0008 + 0.007 * t, 0.7), (t) => Math.min(1, t / 0.03) * Math.exp(-t / 0.17)), 0.02, 1.1);
     // 加速で骨組みがきしむ
     add(w, iron(r, { base: 62, top: 1500, tau: 0.1, sec: 0.6, rough: 0.01 }), 0.05, 0.4);
-    return level(weigh(drive(w, 1.4), 0.6, 0.5), 0.9);
+    return level(weigh(drive(w, 1.4), 0.95, 0.5), 0.9);
   } },
   ignite: { label: 'ブースト点火', group: '機体', takes: 3, echo: 0.35, make: (r) => {
     const w = wave(1);
@@ -275,7 +284,7 @@ export const RECIPES = {
     add(w, filter(decay(noise(0.25, r), 0.045), 'bp', 480, 0.6), 0.01, 2.0);
     add(w, boom(84, 40, 0.09), 0.01, 1.1);
     add(w, shape(filter(rocket(r, 0.95, 1), 'lp', (t) => 300 + 3600 * Math.min(1, t / 0.12)), (t) => Math.min(1, t / 0.09) * Math.exp(-t / 0.24)), 0.01, 1.1);
-    return level(weigh(w, 0.6, 0.5), 0.75);
+    return level(weigh(w, 0.95, 0.5), 0.75);
   } },
   liftOff: { label: '浮揚が切れる', group: '機体', takes: 1, echo: 0.4, make: (r) => {
     const w = wave(1.7);
@@ -300,7 +309,7 @@ export const RECIPES = {
     add(w, iron(r, { base: 110 * vary(r, 0.2), top: 1800, tau: 0.035, sec: 0.25, n: 26 }), 0.012, 0.28);
     // 関節の電動機
     add(w, shape(turbine(r, 0.2, (t) => 210 - t * 400, 0.5), (t) => Math.sin(Math.PI * Math.min(1, t / 0.2))), 0.12, 0.06);
-    return level(weigh(w, 0.5, 0.7), 0.5);
+    return level(weigh(w, 0.95, 0.7), 0.5);
   } },
   slam: { label: '重い着地', group: '機体', takes: 2, echo: 0.7, make: (r) => {
     const w = wave(2.2);
@@ -363,6 +372,30 @@ export const RECIPES = {
     add(w, crush(r, 0.5, 70), 0.02, 0.5);
     add(w, rubble(r, 2.2, 0.6, 2), 0.05, 0.6);
     return level(drive(w, 1.3), 1);
+  } },
+  pick: { label: 'ジャンクを拾う', group: '操作', takes: 6, echo: 0, make: (r) => {
+    const w = wave(0.045);
+    add(w, filter(decay(noise(0.03, r), 0.0035), 'bp', 3000 * vary(r, 0.2), 0.9), 0, 1.4);
+    add(w, iron(r, { base: 900 * vary(r, 0.2), top: 6000, tau: 0.006, sec: 0.04, n: 20, rough: 0.001 }), 0, 0.5);
+    return level(w, 0.5);
+  } },
+  pickPart: { label: '部品・チップを拾う', group: '操作', takes: 3, echo: 0, make: (r) => {
+    const w = wave(0.16);
+    add(w, filter(decay(noise(0.03, r), 0.004), 'bp', 2400, 0.8), 0, 1.2);
+    add(w, iron(r, { base: 420, top: 5500, tau: 0.016, sec: 0.1, n: 36, rough: 0.0015 }), 0.034, 0.9);
+    add(w, boom(190, 120, 0.014), 0.034, 0.5);
+    return level(w, 0.6);
+  } },
+  latch: { label: '装備を付け替える', group: '操作', takes: 4, echo: 0, make: (r) => {
+    // かちゃ。差し込んで、留め具が掛かる
+    const w = wave(0.3);
+    add(w, filter(decay(noise(0.04, r), 0.005), 'bp', 1900, 0.8), 0, 1);
+    add(w, iron(r, { base: 330, top: 5000, tau: 0.014, sec: 0.12, n: 40, rough: 0.002 }), 0, 0.7);
+    const t = 0.078 * vary(r, 0.12);
+    add(w, filter(decay(noise(0.03, r), 0.003), 'bp', 3300, 0.8), t, 1.1);
+    add(w, iron(r, { base: 260, top: 6500, tau: 0.024, sec: 0.2, n: 50, rough: 0.0012 }), t, 1);
+    add(w, boom(165, 90, 0.02), t, 0.7);
+    return level(w, 0.7);
   } },
 } satisfies Record<string, Recipe>;
 export type SoundId = keyof typeof RECIPES;

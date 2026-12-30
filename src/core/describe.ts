@@ -1,4 +1,5 @@
 import artCfg from '../data/arts.json';
+import dmg from '../data/damage.json';
 import { artPower, artRadius, type ArtId } from './arts';
 import { attrName, ATTRS, stateDef, STATES, type Attr, type Bonus, type BonusKey, type State } from './damage';
 import { enemyDef, type Enemy } from './enemy';
@@ -12,6 +13,7 @@ const isState = (k: string): k is State => (STATES as string[]).includes(k);
 export const bonusLine = (k: BonusKey, v: number) =>
   k === 'broken' ? `${stateDef(k).name}した部位へのダメージ ${pct(v)}`
   : isState(k) ? `${stateDef(k).name}中の敵へのダメージ ${pct(v)}`
+  : k === 'crit' ? `クリティカルの確率 ${pct(v)}（ダメージ${dmg.crit.rate}倍）`
   : k === 'part' ? `胴体以外の部位へのダメージ ${pct(v)}`
   : `${attrName(k)}属性のダメージ ${pct(v)}`;
 export const bonusLines = (b: Bonus) => (Object.entries(b) as [BonusKey, number][]).map(([k, v]) => bonusLine(k, v));
