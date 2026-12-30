@@ -33,14 +33,14 @@ describe('術を覚える', () => {
   it('最初に4つ覚えていて、点が余っている', () => {
     const b = createBook();
     expect(b.set.every(Boolean)).toBe(true);
-    expect(freePoints(b)).toBe(2);
+    expect(freePoints(b)).toBe(1);
   });
   it('点が無いと覚えられず、段階が上がると点が増える', () => {
     const b = createBook();
-    expect(learn(b, 'rush') && learn(b, 'rush')).toBe(true);
-    expect(learn(b, 'rush')).toBe(false);
+    expect(learn(b, 'lift')).toBe(true);
+    expect(learn(b, 'lift')).toBe(false);
     expect(gainExp(b, nextExp(1) + nextExp(2))).toBe(2);
-    expect(learn(b, 'rush')).toBe(true);
+    expect(learn(b, 'lift')).toBe(true);
   });
   it('レベルには上限があり、着いたら経験を貯めない', () => {
     const b = createBook();
@@ -52,14 +52,22 @@ describe('術を覚える', () => {
   it('派生スキルは、元のスキルのレベルが足りると覚えられる', () => {
     const b = createBook();
     b.level = 9;
+    resetArts(b);
+    learn(b, 'pull');
     expect(learn(b, 'shards')).toBe(false);
-    expect(learn(b, 'pull')).toBe(true);
+    learn(b, 'pull');
     expect(learn(b, 'shards')).toBe(true);
-    learn(b, 'rush');
-    learn(b, 'feather');
-    expect(learn(b, 'ward')).toBe(false);
-    learn(b, 'feather');
-    expect(learn(b, 'ward')).toBe(true);
+    expect(learn(b, 'gather')).toBe(false);
+    learn(b, 'shards');
+    expect(learn(b, 'gather')).toBe(true);
+  });
+  it('縮地、軽身、反しは、いまあるタイプでは覚えられない', () => {
+    for (const t of PILOT_TYPES.filter((k) => cfg.types[k].ready)) for (const id of ['rush', 'feather', 'ward'] as const) expect(artsOf(t), t).not.toContain(id);
+    // 前に覚えていた人は、振った点が戻り、枠が空く
+    const old = { ...createBook(), learned: { pull: 1, lift: 1, press: 1, rush: 3 }, set: ['pull', 'lift', 'press', 'rush'] as const };
+    const now = fixBook({ ...old, set: [...old.set], level: 9 });
+    expect(now.set).toEqual(['pull', 'lift', 'press', null]);
+    expect(freePoints(now)).toBe(cfg.startPoints + 8 - 3);
   });
   it('派生の元をたどると、必ず始めから覚えられるスキルに着く', () => {
     for (const id of ART_IDS) {
@@ -79,13 +87,14 @@ describe('術を覚える', () => {
   });
   it('持ち込めるのは4つまでで、振り直すと点が戻る', () => {
     const b = createBook();
-    learn(b, 'pull');
-    learn(b, 'shards');
-    expect(toggleArt(b, 'shards')).toBe(false);
+    b.level = 5;
+    learn(b, 'press');
+    learn(b, 'drop');
+    expect(toggleArt(b, 'drop')).toBe(false);
     toggleArt(b, 'pull');
-    expect(toggleArt(b, 'shards')).toBe(true);
+    expect(toggleArt(b, 'drop')).toBe(true);
     resetArts(b);
-    expect(freePoints(b)).toBe(cfg.startPoints);
+    expect(freePoints(b)).toBe(cfg.startPoints + 4);
   });
   it('術が無かったころの保存や、おかしな値でも読める', () => {
     const { arts: _, ...old } = createInventory();
@@ -471,7 +480,7 @@ describe('覚えているだけで効くスキル', () => {
   it('枠に入らず、持ち込めず、使えない', () => {
     const b = createBook();
     b.level = LEVEL_CAP;
-    toggleArt(b, 'rush');
+    toggleArt(b, 'shards');
     learn(b, 'lift');
     expect(learn(b, 'weightless')).toBe(true);
     expect(b.set).toContain(null);
@@ -495,7 +504,7 @@ describe('覚えているだけで効くスキル', () => {
       const mine = artsOf(t);
       expect(mine.filter(passiveOf).length, t).toBeGreaterThan(0);
       const points = cfg.startPoints + LEVEL_CAP - 1;
-      expect(points / (mine.length * cfg.maxLevel), t).toBeLessThan(0.75);
+      expect(points / (mine.length * cfg.maxLevel), t).toBeLessThan(0.9);
     }
   });
 });

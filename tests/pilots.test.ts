@@ -24,7 +24,7 @@ describe('乗り手', () => {
   it('新しい乗り手はタイプのスキルを持ち、倉庫とお金は共有、所持品は別', () => {
     const inv = two();
     expect(inv.type).toBe('thunder');
-    expect(artLevel(inv.arts, 'bolt')).toBe(1);
+    expect(artLevel(inv.arts, 'bolt')).toBe(2);
     expect(artLevel(inv.arts, 'pull')).toBe(0);
     expect(inv.money).toBe(500);
     expect(inv.cargo.mats).toEqual({});

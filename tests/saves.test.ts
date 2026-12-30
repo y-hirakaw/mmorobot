@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ART_IDS } from '../src/core/arts';
+import { artsOf } from '../src/core/arts';
 import { deserialize, serialize, type Inventory, type Part } from '../src/core/inventory';
 import { rename, upgrade } from '../src/core/migrate';
 
@@ -21,7 +21,9 @@ describe('昔の保存', () => {
     expect(total(now.cargo.mats)).toBe(total(was.cargo.mats));
     expect(now.equip).toMatchObject(was.equip);
     expect(now.sites).toHaveLength(was.sites.length);
-    expect(Object.keys(now.arts.learned).filter((a) => (ART_IDS as string[]).includes(a))).toHaveLength(Object.keys(was.arts.learned).length);
+    // ほかのタイプへ移したスキルは外れる。点は戻る
+    const mine = artsOf(now.type) as string[];
+    expect(Object.keys(now.arts.learned).sort()).toEqual(Object.keys(was.arts.learned).filter((a) => mine.includes(a)).sort());
     expect(now.guide).toBe(was.guide);
     // もう一度保存しても変わらない
     expect(deserialize(serialize(now))).toEqual(now);
