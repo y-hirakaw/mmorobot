@@ -164,6 +164,29 @@ export function onFight(s: Scene) {
       });
       for (let i = 0; i < 7; i++) debris.chips({ x: b.x + rnd(b.hx), y: b.h * Math.random(), z: b.z + rnd(b.hz) }, { x: 0, y: 0, z: 0 }, i % 2 ? '#7d745c' : '#5f6257', 1, 2.6);
     },
+    release(e) {
+      artView.release(e.pos, e.radius, e.power);
+      sound.release(e.pos, e.power);
+      fx.ring(e.pos, 34, e.radius * 1.6, 3.6);
+      fx.light({ ...e.pos, y: e.pos.y + 4 }, 5 + 6 * e.power);
+      rig.shake(0.5 + 0.5 * e.power);
+      rig.punch(8 + 10 * e.power);
+      clock.stop(0.05 + 0.07 * e.power);
+    },
+    fissure(e) {
+      artView.fissure(e.from, e.to, (t, run) => clock.after(t, run));
+      sound.fissure(e.from);
+      rig.shake(0.55);
+      rig.punch(9);
+    },
+    domeHit(e) {
+      fx.light(e.pos, 3);
+      artView.hex('strip', e.pos);
+      sound.guard(true, 80);
+    },
+    hex(e) {
+      artView.hex(e.how, e.pos);
+    },
     wallHit(e) {
       fx.light(e.pos, 3);
       artView.temper('ice', 'tick', e.pos, 2);

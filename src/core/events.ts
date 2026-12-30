@@ -78,6 +78,13 @@ export type GameEvent =
   | { type: 'temper'; attr: 'fire' | 'ice'; how: 'burst' | 'tick' | 'sweep'; pos: Vec3; radius: number }
   /** 温度差で装甲が割れた */
   | { type: 'shock'; enemy: number; part: PartId; pos: Vec3 }
+  /** 溜めた力を返した。power は溜まり具合（0〜1） */
+  | { type: 'release'; pos: Vec3; radius: number; power: number }
+  | { type: 'fissure'; from: Vec3; to: Vec3 }
+  /** 結界が弾を止めた */
+  | { type: 'domeHit'; pos: Vec3 }
+  /** 敵を看破した、剥がした、鈍らせた */
+  | { type: 'hex'; how: 'scan' | 'strip' | 'snare'; enemy: number; pos: Vec3 }
   /** 氷の壁が弾を止めた */
   | { type: 'wallHit'; pos: Vec3 }
   /** 街で乗り手が交代した */

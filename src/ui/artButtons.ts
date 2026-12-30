@@ -1,5 +1,5 @@
 import { artDef, artShort, type ArtId } from '../core/arts';
-import { whyNot } from '../core/cast';
+import { storeMax, whyNot } from '../core/cast';
 import { figures } from '../core/tune';
 import type { Game } from '../core/game';
 import { SCHOOL } from '../view/artView';
@@ -41,6 +41,9 @@ export class ArtButtons {
       }
       if (!id) return;
       k.veil.style.scale = `1 ${Math.min(1, (g.casting.wait[id] ?? 0) / figures(g.stats, id, 1).cooldown)}`;
+      // 倍返しは、溜まった力をボタンの下の帯で見せる
+      if (id === 'release') k.b.style.setProperty('--store', String(Math.min(1, g.casting.store / storeMax(g))));
+      k.b.classList.toggle('charged', id === 'release' && g.casting.store > storeMax(g) * 0.95);
       k.b.classList.toggle('dry', ['energy', 'blade'].includes(whyNot(g, id) ?? ''));
     });
   }

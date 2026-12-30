@@ -232,6 +232,9 @@ export interface Stats {
   /** 武器の火力。1秒あたりの威力で数え、強いほうの腕を使う。melee は剣と斧だけ、0 なら持っていない */
   fire: { any: number; melee: number };
   guard: ItemDef['guard'] | null;
+  /** 受けるダメージを減らす割合と、受けた攻撃を溜める量に足す割合 */
+  ease: number;
+  keep: number;
   /** 能力値によるクリティカルの倍率の上乗せ */
   critRate: number;
   maxHp: number;
@@ -301,10 +304,12 @@ export function deriveStats(inv: Inventory): Stats {
     fire: { any: Math.max(perSecond(armR), perSecond(armL)), melee: Math.max(0, ...[armR, armL].filter((w) => w.melee).map(perSecond)) },
     critRate: own.critRate,
     guard: guards[0] ?? null,
+    ease: skill.ease,
+    keep: skill.keep,
     magic,
     tune: skill.tune,
-    haste: [...armor, ...staffs].reduce((v, c) => v * (c.haste ?? 1), 1),
-    maxHp: Math.round((playerCfg.hp + l.hp) * power(legs) + armorHp + own.hp),
+    haste: [...armor, ...staffs].reduce((v, c) => v * (c.haste ?? 1), 1 + skill.haste),
+    maxHp: Math.round((playerCfg.hp + l.hp) * power(legs) + armorHp + own.hp + skill.hp),
     speed: armor.reduce((v, c) => v + (c.speed ?? 0), l.speed),
     capacity: armor.reduce((v, c) => v + (c.capacity ?? 0), l.capacity),
     mass: worn.reduce((v, p) => v + itemDef(p.item).weight, weightCfg.frame),

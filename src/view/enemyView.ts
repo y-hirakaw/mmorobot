@@ -298,6 +298,10 @@ export class EnemyView {
       this.fx.sparks.emit({ x: tmp.x + this.r(1.6 * this.scale), y: tmp.y + (y + this.r(1)) * this.scale, z: tmp.z + this.r(1.6 * this.scale), vx: this.r(1.5), vy: hot ? 7 : -3, vz: this.r(1.5), size: hot ? 0.9 : 0.55, grow: 0.2, life: 0.5, color: hot ? '#ff8a3c' : '#d6f7ff' });
     }
 
+    // 看破、剥離、鈍化は、緑の光が体にまとわりつく
+    const weak = (e.mark > 0 ? 1 : 0) + (e.bare > 0 ? 1 : 0) + (e.dull > 0 ? 1 : 0);
+    if (weak && Math.random() < dt * 12 * weak) this.fx.sparks.emit({ x: e.pos.x + this.r(2.4 * this.scale), y: e.pos.y + (e.dull > 0 ? 1 : 3 + Math.random() * 5) * this.scale, z: e.pos.z + this.r(2.4 * this.scale), vx: this.r(2), vy: e.bare > 0 ? -5 : 3, vz: this.r(2), size: 0.7, grow: 0.2, life: 0.4, color: '#8ff08a' });
+
     // 溜めている間は砲腕が明るくなる
     for (const id of PART_IDS) {
       this.flash[id] *= 1 - damp(14, dt);

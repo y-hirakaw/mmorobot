@@ -30,7 +30,7 @@
     "partRate": 0.4,
     "parts": { "head": "wiredHead", "armR": "smg" },
     "rareRate": 0.2,
-    "rare": ["mantle", "rack", "jetShoulder", "cowl", "sword", "hornLong", "hornStore", "ringEcho", "jamWand", "beamShield", "ventFrost", "reservoir"]
+    "rare": ["mantle", "rack", "jetShoulder", "cowl", "sword", "hornLong", "hornStore", "ringEcho", "jamWand", "beamShield", "ventFrost", "reservoir", "bitLens", "slabWide"]
   },
   "look": {
     "colors": { "main": "#5d7079", "sub": "#c7bd5a", "frame": "#2e3438", "dark": "#1a1d20", "glow": "#c8f05a" },

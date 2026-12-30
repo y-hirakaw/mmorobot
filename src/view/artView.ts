@@ -6,7 +6,7 @@ import type { Effects } from './effects';
 import { ACTOR } from './layers';
 
 /** 系統ごとの色。見ただけで何が起きたか分かるようにする */
-export const SCHOOL: Record<string, [string, string]> = { 引: ['#c78bff', '#f1dcff'], 浮: ['#6ff0d2', '#e2fff6'], 重: ['#ff9b45', '#ffe2b8'], 刃: ['#7fc4ff', '#eaf6ff'], 雷: ['#ffd21f', '#fffbd6'], 炎: ['#ff7a3c', '#ffe0a0'], 氷: ['#8fe4ff', '#f2fdff'] };
+export const SCHOOL: Record<string, [string, string]> = { 引: ['#c78bff', '#f1dcff'], 浮: ['#6ff0d2', '#e2fff6'], 重: ['#ff9b45', '#ffe2b8'], 刃: ['#7fc4ff', '#eaf6ff'], 雷: ['#ffd21f', '#fffbd6'], 炎: ['#ff7a3c', '#ffe0a0'], 氷: ['#8fe4ff', '#f2fdff'], 技: ['#8ff08a', '#eaffe6'], 守: ['#7fd0ff', '#e9f7ff'] };
 const rnd = (a: number) => (Math.random() - 0.5) * 2 * a;
 
 /** 半径1の陣。二重の輪と、内側の多角形、刻みを組み合わせる */
@@ -33,7 +33,7 @@ function sigil(sides: number): THREE.BufferGeometry {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   return g;
 }
-const SIDES: Record<string, number> = { 引: 6, 浮: 5, 重: 4, 刃: 3, 雷: 7, 炎: 3, 氷: 6 };
+const SIDES: Record<string, number> = { 引: 6, 浮: 5, 重: 4, 刃: 3, 雷: 7, 炎: 3, 氷: 6, 技: 8, 守: 4 };
 
 /** 折れ曲がる帯を、枝分かれ付きで作る。十字に2枚重ね、どこから見ても細くならないようにする */
 function zigzag(a: { mesh: THREE.Mesh; from: Vec3; to: Vec3; width: number }) {
@@ -145,6 +145,38 @@ export class ArtView {
     if (how !== 'tick') this.fx.ring({ ...pos, y: pos.y + 0.3 }, 26, radius * 1.3, 2.6, attr === 'fire' ? '#6b4a38' : '#dff6fb');
   }
 
+  /** 溜めた力を返す。地面から光の柱が立ち、輪になって広がる */
+  release(pos: Vec3, radius: number, power: number) {
+    const [c, hi] = SCHOOL['守'];
+    this.add(this.geo['守'], c, { ...pos, y: pos.y + 0.3 }, radius, 1.1, 2.2);
+    for (let k = 0; k < 2 + Math.round(power * 3); k++) for (let i = 0; i < 44; i++) {
+      const a = (i / 44) * Math.PI * 2 + k * 0.07;
+      const v = radius * (2.4 + k * 0.7);
+      this.fx.sparks.emit({ x: pos.x + Math.sin(a) * 2, y: pos.y + 0.6 + k * 1.5, z: pos.z + Math.cos(a) * 2, vx: Math.sin(a) * v, vy: 3 + k * 5, vz: Math.cos(a) * v, size: 1 + power * 1.3, grow: 0.3, life: 0.35 + Math.random() * 0.2, color: i % 3 ? c : hi, drag: 1.5 });
+    }
+  }
+  /** 地面の割れ目が走る */
+  fissure(from: Vec3, to: Vec3, after: (t: number, run: () => void) => void) {
+    const [c, hi] = SCHOOL['守'];
+    const n = 13;
+    for (let i = 1; i <= n; i++) after(i * 0.022, () => {
+      const p = { x: from.x + ((to.x - from.x) * i) / n + rnd(1.4), y: 0.3, z: from.z + ((to.z - from.z) * i) / n + rnd(1.4) };
+      this.fx.ring(p, 7, 7, 2.6, '#7d6f55');
+      for (let k = 0; k < 12; k++) this.fx.sparks.emit({ ...p, x: p.x + rnd(2.6), z: p.z + rnd(2.6), vx: rnd(5), vy: 14 + Math.random() * 26, vz: rnd(5), size: 0.7 + Math.random() * 0.8, grow: 0.2, life: 0.25 + Math.random() * 0.35, color: k % 3 ? c : hi, gravity: 30 });
+    });
+  }
+  /** 敵に印が付く、装甲が浮く、足に絡む */
+  hex(how: 'scan' | 'strip' | 'snare', pos: Vec3) {
+    const [c, hi] = SCHOOL['技'];
+    const n = 30;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const at = how === 'scan' ? { x: pos.x + Math.sin(a) * 5, y: pos.y + Math.cos(a) * 5, z: pos.z } : { x: pos.x + Math.sin(a) * 3.2, y: pos.y + (how === 'snare' ? -3.5 : rnd(3)), z: pos.z + Math.cos(a) * 3.2 };
+      const v = how === 'scan' ? { vx: -Math.sin(a) * 14, vy: -Math.cos(a) * 14, vz: 0 } : how === 'strip' ? { vx: Math.sin(a) * 12, vy: 6 + rnd(6), vz: Math.cos(a) * 12 } : { vx: Math.cos(a) * 9, vy: 1.5, vz: -Math.sin(a) * 9 };
+      this.fx.sparks.emit({ ...at, ...v, size: 0.6, grow: 0.3, life: 0.32, color: i % 3 ? c : hi });
+    }
+  }
+
   /** 装甲が割れた。破片のような光が四方へ飛ぶ */
   shock(pos: Vec3) {
     this.fx.sparks.emit({ ...pos, size: 7, grow: 0.5, life: 0.12, color: '#ffffff' });
@@ -165,7 +197,7 @@ export class ArtView {
     const [c, hi] = SCHOOL[school];
     this.add(this.geo[school], c, { ...feet, y: feet.y + 0.25 }, 5, 0.7, 2.4);
     this.fx.light({ ...feet, y: feet.y + 3 }, 2);
-    if (id === 'pull' || id === 'lift' || id === 'press' || id === 'bind' || id === 'freeze' || id === 'flare' || id === 'pillar') {
+    if (id === 'pull' || id === 'lift' || id === 'press' || id === 'bind' || id === 'freeze' || id === 'flare' || id === 'pillar' || id === 'strip' || id === 'snare') {
       const y = pos.y + 0.3;
       this.add(this.geo[school], c, { ...pos, y }, radius, id === 'pull' ? 1.3 : 1.5, id === 'press' ? -0.6 : 1.4);
       for (let i = 0; i < 90; i++) {

@@ -638,6 +638,42 @@ const BASE = {
     add(w, shape(filter(brown(3.8, r), 'lp', 150), swell(0.35, 0.7, 0.7)), 0, 2.2);
     return level(drive(weigh(w, 0.75, 0.6), 1.3), 0.95);
   } },
+  brace: { label: '踏みしめる、光の壁を張る', group: '術', takes: 3, echo: 0.5, make: (r) => {
+    const w = wave(1.3);
+    // 重い板が次々と噛み合い、力がみなぎる
+    for (const [t, g] of [[0, 0.8], [0.07, 0.7], [0.16, 1]]) {
+      add(w, iron(r, { base: 70 * vary(r, 0.15), top: 2400, tau: 0.09, sec: 0.5, n: 80, rough: 0.007 }), t, g);
+      add(w, boom(105, 42, 0.08), t, g * 1.3);
+    }
+    add(w, shape(growl(r, 1, (t) => 52 + 30 * Math.min(1, t / 0.3), (t) => 260 + 900 * Math.exp(-(((t - 0.22) / 0.12) ** 2))), swell(0.18, 0.12, 0.25)), 0.02, 1.4);
+    return level(drive(weigh(w, 0.6, 0.8), 1.5), 0.82);
+  } },
+  release: { label: '倍返し', group: '術', takes: 3, echo: 1, make: (r) => {
+    const w = wave(2.8);
+    // 溜めた力が一瞬しぼんでから、地面ごと弾ける
+    add(w, shape(growl(r, 0.14, (t) => 60 + 700 * t, () => 1100), (t) => (t / 0.12) ** 2 * (t < 0.12 ? 1 : 0)), 0, 0.8);
+    add(w, blast(0.026), 0.12, 2.8);
+    add(w, explosion(r, 2, 2.6, 0), 0.12, 1.4);
+    add(w, boom(92, 23, 0.4), 0.12, 2.8);
+    add(w, iron(r, { base: 40, top: 2200, tau: 0.28, sec: 1.4, n: 110, rough: 0.012 }), 0.12, 1.5);
+    add(w, bite(r, 1100, 0.06), 0.12, 2.6);
+    add(w, rubble(r, 2.2, 0.55, 2.2), 0.16, 0.9);
+    return level(drive(weigh(w, 0.6, 0.85), 1.6), 0.95);
+  } },
+  tinker: { label: '細工（早業、看破、はがし、足絡め）', group: '術', takes: 4, echo: 0.35, make: (r) => {
+    const w = wave(1);
+    // 小さな機械が素早く組み替わる、乾いた作動音の連なり
+    let t = 0;
+    for (let i = 0; i < 7; i++) {
+      add(w, iron(r, { base: 190 + r() * 240, top: 3600, tau: 0.022, sec: 0.16, n: 46, rough: 0.0028 }), t, 0.55 + 0.4 * r());
+      add(w, boom(190, 82, 0.022), t, 0.6);
+      t += 0.028 + r() * 0.035;
+    }
+    add(w, iron(r, { base: 88, top: 2300, tau: 0.09, sec: 0.5, n: 70, rough: 0.006 }), t + 0.03, 1.3);
+    add(w, boom(112, 46, 0.09), t + 0.03, 1.5);
+    add(w, shape(filter(noise(0.4, r), 'bp', 1700, 0.8), (u) => Math.min(1, u / 0.02) * Math.exp(-u / 0.07)), t + 0.04, 0.5);
+    return level(drive(weigh(w, 0.75, 0.6), 1.4), 0.78);
+  } },
   burst: { label: '溜めが弾ける', group: '術', takes: 3, echo: 1, make: (r) => {
     const w = add(wave(2.8), explosion(r, 1.5, 2.4));
     add(w, iron(r, { base: 42, top: 3000, tau: 0.26, sec: 1.4, n: 90, rough: 0.01 }), 0, 0.8);

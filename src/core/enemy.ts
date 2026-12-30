@@ -124,6 +124,12 @@ export interface Enemy {
   heat: Record<PartId, number>;
   chill: Record<PartId, number>;
   rest: Record<PartId, number>;
+  /** 看破、剥離、鈍化の残り秒数と、看破と剥離で増えるダメージの割合 */
+  mark: number;
+  markBy: number;
+  bare: number;
+  bareBy: number;
+  dull: number;
   /** 動けない残り秒数 */
   stun: number;
   /** 上空から降りてくる残り秒数。着くまでは狙えず、動かない */
@@ -179,6 +185,11 @@ export function createEnemy(id: number, type: EnemyType, x: number, z: number, g
     heat: { core: 0, head: 0, armR: 0, armL: 0, legs: 0 },
     chill: { core: 0, head: 0, armR: 0, armL: 0, legs: 0 },
     rest: { core: 0, head: 0, armR: 0, armL: 0, legs: 0 },
+    mark: 0,
+    markBy: 0,
+    bare: 0,
+    bareBy: 0,
+    dull: 0,
     stun: 0,
     arrive: 0,
     fresh: 0,
@@ -259,6 +270,7 @@ export function stepEnemy(
   }
   e.fresh = Math.max(0, e.fresh - dt);
   for (const k of ['glitch', 'heat', 'chill', 'rest'] as const) for (const id of PART_IDS) e[k][id] = Math.max(0, e[k][id] - dt);
+  for (const k of ['mark', 'bare', 'dull'] as const) e[k] = Math.max(0, e[k] - dt);
   if (e.arrive > 0) {
     e.arrive = Math.max(0, e.arrive - dt);
     // 地面に近づくほど噴射で速さを殺す
@@ -291,7 +303,7 @@ export function stepEnemy(
   const legs = !def.parts.legs || alive(e, 'legs');
   const stuck = e.glitch.legs > 0;
   // どこかが冷えていると、動きも攻撃も遅くなる
-  const cold = PART_IDS.some((id) => e.chill[id] > 0);
+  const cold = e.dull > 0 || PART_IDS.some((id) => e.chill[id] > 0);
   const speed = (legs ? def.move.speed : def.move.speedNoLegs) * (stuck ? arts.glitch.legSlow : 1) * (cold ? arts.temper.slow : 1);
   const turn = (legs ? def.move.turnRate : def.move.turnRateNoLegs) * (stuck ? arts.glitch.turnSlow : 1) * (cold ? arts.temper.turn : 1);
   let vx = 0;
@@ -323,7 +335,7 @@ export function stepEnemy(
       zone: reach.zone ?? (() => {}),
       revive: reach.revive ?? (() => false),
       cue: (cue, pos, to, size) => events.push({ type: 'foe', enemy: e.id, cue, pos, to, size }),
-      spread: !e.glitch.head && (!def.parts.head || alive(e, 'head')) ? spread : spreadNoHead,
+      spread: !e.glitch.head && e.dull <= 0 && (!def.parts.head || alive(e, 'head')) ? spread : spreadNoHead,
     };
     ({ vx, vz } = steer(f, speed));
     ram = attack(f);

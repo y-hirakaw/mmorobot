@@ -285,7 +285,9 @@ export class Sound {
     else if (id === 'chain' || id === 'surge') this.play('zap', { gain: 0.6 });
     else if (id === 'fireEnchant') this.play('flame', { gain: 0.6, rate: 1.2 });
     else if (id === 'iceEnchant') { this.play('frost', { gain: 0.45, rate: 1.1 }); this.play('iceCrack', { gain: 0.6 }); }
-    else if (id === 'ward') this.play('pull', { gain: 0.55, rate: 1.25 });
+    else if (id === 'ward' || id === 'brace' || id === 'dome') this.play('brace', { gain: 0.95, rate: id === 'dome' ? 0.86 : id === 'ward' ? 1.12 : 1 });
+    else if (id === 'onrush') { this.play('dash', { gain: 0.85, rate: 0.85 }); this.play('brace', { gain: 0.6, rate: 1.1 }); }
+    else if (id === 'volley' || id === 'scan' || id === 'strip' || id === 'snare') this.play('tinker', { gain: 0.9, rate: { volley: 1.12, scan: 1.25, strip: 0.95, snare: 0.82 }[id] });
     else if (id === 'feather') this.play('liftOn', { gain: 0.8, rate: 1.15 });
   }
   /** スキルや付与が当たった。量が多いほど大きく、低く鳴る */
@@ -297,6 +299,9 @@ export class Sound {
     const gust = id === 'iceHit' && !!this.ctx && this.ctx.currentTime - (this.last.frost ?? -9) < 0.05;
     this.play(id, { gain: 0.3 + 0.75 * k, rate: 1.16 - 0.24 * k, at, wait: gust ? 0.3 : 0 });
   }
+  /** 溜めた力を返した */
+  release(at: Vec3, k: number) { this.play('release', { gain: 0.7 + 0.45 * k, rate: 1.14 - 0.2 * k, at }); }
+  fissure(at: Vec3) { this.play('press', { gain: 0.75, rate: 1.15, at }); this.play('collapse', { gain: 0.35, rate: 1.5, at }); }
   /** 稲妻 */
   arc(how: 'sky' | 'hop' | 'surge', at: Vec3) {
     if (how === 'sky') this.play('bolt', { gain: 1.15, at });

@@ -5,7 +5,7 @@ import weightCfg from '../data/weight.json';
 import weapons from '../data/weapons.json';
 import { alert, alive, createEnemy, enemyDef, PART_IDS, partPos, partRadius, separate, stepEnemy, type Enemy, type EnemyType, type PartId } from './enemy';
 import { gainExp } from './arts';
-import { afterMove, beforeMove, cast, burst, createCasting, enchantHit, landed, type Casting } from './cast';
+import { absorb, afterMove, beforeMove, cast, burst, createCasting, enchantHit, landed, type Casting } from './cast';
 import { deal, shotAttr } from './damage';
 import type { GameEvent } from './events';
 import ruins from '../data/ruins.json';
@@ -309,7 +309,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   // 自機の射撃
   for (const arm of ['armR', 'armL'] as const) {
     const w = g.stats[arm];
-    g.wait[arm] = Math.max(input.fire ? -dt : 0, g.wait[arm] - dt);
+    g.wait[arm] = Math.max(input.fire ? -dt : 0, g.wait[arm] - dt * (g.casting.volley?.rate ?? 1));
     // 左手がふさがっていると、左腕の武器は撃てない
     if (!input.fire || g.wait[arm] > 0 || (arm === 'armL' && g.inv.cargo.hand) || !mayUse(g, arm)) continue;
     if (w.melee) {
@@ -511,7 +511,8 @@ function guard(g: Game, damage: number, dir: Vec3, blast: boolean, events: GameE
 function hurt(g: Game, raw: number, dir: Vec3, events: GameEvent[], blast = false) {
   const p = g.player;
   if (p.down > 0) return;
-  const damage = guard(g, raw, dir, blast, events);
+  const past = guard(g, raw, dir, blast, events);
+  const damage = absorb(g, past, raw - past, dir, events);
   p.hp = Math.max(0, p.hp - damage);
   push(p, dir, Math.min(damage, weightCfg.staggerMax) * weightCfg.stagger);
   events.push({ type: 'playerHit', damage, dir });

@@ -33,7 +33,7 @@ export const artShort = (id: ArtId) => (cfg.list[id] as { short?: string }).shor
 export const roadOf = (id: ArtId) => (cfg.list[id] as { road?: string }).road ?? null;
 
 /** 覚えているだけで効くスキルの、1レベルごとの効き目。持ち込む枠は使わない */
-export interface Passive { bonus?: Bonus; tune?: Tunes; energy?: number }
+export interface Passive { bonus?: Bonus; tune?: Tunes; energy?: number; hp?: number; /** スキルの待ち時間に足す割合 */ haste?: number; /** 受けるダメージを減らす割合 */ ease?: number; /** 受けた攻撃を溜める量に足す割合 */ keep?: number }
 export const passiveOf = (id: ArtId) => (cfg.list[id] as { passive?: Passive }).passive ?? null;
 
 export interface ArtBook {
@@ -112,16 +112,16 @@ export function fixBook(b: ArtBook | undefined, type: PilotType = 'gravity'): Ar
 export function passives(b: ArtBook) {
   const bonus: Bonus = {};
   const tune: Tunes = {};
-  let energy = 0;
+  const sum = { energy: 0, hp: 0, haste: 0, ease: 0, keep: 0 };
   for (const id of ART_IDS) {
     const p = passiveOf(id);
     const lv = artLevel(b, id);
     if (!p || !lv) continue;
-    energy += (p.energy ?? 0) * lv;
+    for (const k of ['energy', 'hp', 'haste', 'ease', 'keep'] as const) sum[k] += (p[k] ?? 0) * lv;
     addTo(bonus, p.bonus, lv);
     for (const [k, t] of Object.entries(p.tune ?? {}) as [keyof Tunes, Tunes[keyof Tunes]][]) addTo((tune[k] ??= {}), t, lv);
   }
-  return { bonus, tune, energy };
+  return { bonus, tune, ...sum };
 }
 /** 同じ名前の数値どうしを足す */
 export function addTo<T extends Partial<Record<string, number>>>(to: T, from: T | undefined, times = 1): T {

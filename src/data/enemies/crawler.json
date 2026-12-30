@@ -14,7 +14,7 @@
   "move": { "armed": "keep", "unarmed": "close", "range": 4, "speed": 21, "speedNoLegs": 4, "turnRate": 4, "turnRateNoLegs": 0.8, "wander": 12 },
   "attacks": { "range": 0, "spread": 0, "spreadNoHead": 0, "ram": {"range": 6, "cooldown": 1.3, "damage": 26} },
   "material": { "names": ["錆びた甲片", "硬い甲片", "黒い甲片"], "price": 20, "count": 1 },
-  "drops": { "chips": ["crawler", "airShot"], "partRate": 0, "parts": {}, "rareRate": 0.02, "rare": ["heelJets", "pods", "lames", "ringWide", "hornFork", "ventHeat", "wand"] },
+  "drops": { "chips": ["crawler", "airShot"], "partRate": 0, "parts": {}, "rareRate": 0.02, "rare": ["heelJets", "pods", "lames", "ringWide", "hornFork", "ventHeat", "wand", "bitHook", "slabWide"] },
   "look": {
     "colors": { "main": "#8a4f3c", "sub": "#2f3334", "frame": "#3a3330", "dark": "#1c1918", "glow": "#ff6a3d" },
     "legLength": 3.4,

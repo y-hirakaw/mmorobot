@@ -55,6 +55,23 @@ export function side(r: Rig, kind: 'hot' | 'cold', a: V, b: V, w: number) {
   }
 }
 
+/** 浮いている厚い板。k は大きさ、out は外への張り出し */
+export function slabs(r: Rig, k: number, out: number, y = 0.35, z = -1.35) {
+  const pts: [number, number][] = ([[-0.32, 0.95], [0.18, 1.12], [0.42, 0.7], [0.42, -0.55], [0.12, -1.15], [-0.36, -0.9]] as [number, number][]).map(([a, b]) => [a * k, b * k]);
+  const x = 1.25 + out;
+  r.add('chest', ...pair(move(slab('dark', pts, 0.24, [0.12, 0.05], 0.05), x, y, z, 0, Math.PI / 2 + 0.7, 0)), ...pair(move(slab('metal', pts.map(([a, b]) => [a * 0.62, b * 0.66]), 0.1, [0.12, 0.05]), x + 0.13, y, z - 0.12, 0, Math.PI / 2 + 0.7, 0)));
+  for (const s of [-1, 1]) {
+    r.streak('chest', [s * (x + 0.24), y - 0.62 * k, z - 0.2], [s * (x + 0.24), y + 0.7 * k, z - 0.2], 0.08);
+    r.streak('chest', [s * (x + 0.02), y + 0.95 * k, z + 0.12], [s * (x + 0.3), y + 0.75 * k, z - 0.3], 0.06);
+  }
+}
+/** 小さな子機。角ばった胴に、目が1つ */
+export function bit(r: Rig, p: V, k: number, turn: number, tone: 'dark' | 'metal' = 'dark') {
+  const body: [number, number][] = [[-0.9, 0.35], [-0.3, 0.8], [0.5, 0.8], [1.1, 0.1], [0.5, -0.6], [-0.6, -0.6]];
+  r.add('chest', move(slab(tone, body.map(([a, b]) => [a * k, b * k]), k * 1.1, [0.2, 0.2], 0.03), p[0], p[1], p[2], 0.1, turn, 0.12), move(slab('metal', [[-k * 1.5, k * 0.2], [-k * 0.3, k * 0.35], [-k * 0.3, -k * 0.1]], 0.04), p[0], p[1] + k * 0.4, p[2] - k * 0.3, 0, turn, 0.4));
+  r.glow('chest', [p[0] + Math.sin(turn) * k * 0.75, p[1] + k * 0.1, p[2] + Math.cos(turn) * k * 0.75], [k * 0.5, k * 0.5, 0.06]);
+}
+
 export const ORGANS: Record<PilotType, (r: Rig, S: Shape) => void> = {
   // 背中に浮かぶ輪。どこにもつながっていない
   gravity: (r) => ring(r, 1.5, 15, 0.12, 5, 'dark'),
@@ -71,6 +88,12 @@ export const ORGANS: Record<PilotType, (r: Rig, S: Shape) => void> = {
     side(r, 'cold', [0.38, 0.75, -0.78], [1.35, 1.5, -1.8], 0.22);
     side(r, 'cold', [0.36, 0.5, -0.78], [1.1, 0.75, -1.75], 0.18);
   },
-  bulwark: () => {},
-  tuner: () => {},
+  // 腰の左右に浮く、分厚い盾の板。割れ目から光が漏れる
+  bulwark: (r) => slabs(r, 1, 0),
+  // 背中の後ろに並ぶ3つの子機。大きさも向きもそろわない
+  tuner: (r) => {
+    bit(r, [0.95, 2.05, -1.5], 0.26, 0.3);
+    bit(r, [-1.15, 1.75, -1.6], 0.22, -0.5);
+    bit(r, [-0.35, 2.55, -1.75], 0.18, 0.1);
+  },
 };

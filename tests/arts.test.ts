@@ -7,6 +7,8 @@ import { applyLoadout, createGame, stepGame, type Game } from '../src/core/game'
 import { emptyInput, type Input } from '../src/core/input';
 import { createInventory, deriveStats, deserialize, dressUp, equip, picksOf, startBody, type ItemId } from '../src/core/inventory';
 import { artFacts, focusLines } from '../src/core/describe';
+import { absorb } from '../src/core/cast';
+import { rateOf } from '../src/core/damage';
 import { figures } from '../src/core/tune';
 import items from '../src/data/items';
 import cfg from '../src/data/arts.json';
@@ -61,8 +63,11 @@ describe('術を覚える', () => {
     learn(b, 'shards');
     expect(learn(b, 'gather')).toBe(true);
   });
-  it('縮地、軽身、反しは、いまあるタイプでは覚えられない', () => {
-    for (const t of PILOT_TYPES.filter((k) => cfg.types[k].ready)) for (const id of ['rush', 'feather', 'ward'] as const) expect(artsOf(t), t).not.toContain(id);
+  it('縮地と軽身は器用貧乏、反しは攻防一体だけが覚えられる', () => {
+    for (const t of PILOT_TYPES.filter((k) => cfg.types[k].ready)) for (const id of ['rush', 'feather', 'ward'] as const) {
+      const owner = id === 'ward' ? 'bulwark' : 'tuner';
+      if (t !== owner) expect(artsOf(t), t).not.toContain(id);
+    }
     // 前に覚えていた人は、振った点が戻り、枠が空く
     const old = { ...createBook(), learned: { pull: 1, lift: 1, press: 1, rush: 3 }, set: ['pull', 'lift', 'press', 'rush'] as const };
     const now = fixBook({ ...old, set: [...old.set], level: 9 });
@@ -506,5 +511,108 @@ describe('覚えているだけで効くスキル', () => {
       const points = cfg.startPoints + LEVEL_CAP - 1;
       expect(points / (mine.length * cfg.maxLevel), t).toBeLessThan(0.9);
     }
+  });
+});
+
+describe('器用貧乏', () => {
+  const dress = (picks: Record<string, ItemId>, type: 'tuner' | 'bulwark' = 'tuner') => {
+    dressUp(g.inv, startBody(), { ...picksOf(g.inv), ...picks });
+    g.inv.type = type;
+    applyLoadout(g);
+  };
+  it('早業の間は、同じ時間で多く撃てる', () => {
+    const shots = (on: boolean) => {
+      field([]);
+      dress({ armR: 'rifle' });
+      if (on) use('volley');
+      return wait(4, { fire: true }).filter((e) => e.type === 'fire' && e.arm === 'armR').length;
+    };
+    expect(shots(true)).toBeGreaterThan(shots(false) * 1.15);
+  });
+  it('看破と剥離は、武器のダメージを増やし、時間がたつと消える', () => {
+    field([['howitzer', 0, 25]]);
+    g.lock.enemy = 0;
+    const base = rateOf({}, g.enemies[0], 'core', 'bullet').rate;
+    use('scan');
+    use('strip');
+    const up = rateOf({}, g.enemies[0], 'core', 'bullet').rate;
+    expect(up).toBeCloseTo(base + 0.22 + 0.18);
+    wait(12);
+    expect(rateOf({}, g.enemies[0], 'core', 'bullet').rate).toBeCloseTo(base);
+  });
+  it('足絡めで、敵は遅くなる', () => {
+    const run = (dull: boolean) => {
+      field([['jammer', 0, 60]]);
+      g.enemies[0].mode = 'fight';
+      if (dull) g.enemies[0].dull = 9;
+      wait(2);
+      return Math.hypot(g.enemies[0].pos.x, g.enemies[0].pos.z - 60);
+    };
+    expect(run(true)).toBeLessThan(run(false) * 0.8);
+  });
+  it('縮地は、魔導力と装備の火力の両方で伸びる', () => {
+    const hit = (armR: ItemId) => {
+      field([['colossus', 0, 20]]);
+      dress({ armR });
+      g.lock.enemy = 0;
+      return use('rush', 0.8).filter((e) => e.type === 'damage' && e.attr === 'slash').reduce((n, e) => n + (e.type === 'damage' ? e.amount / (e.crit ? 2 : 1) : 0), 0);
+    };
+    expect(hit('sword')).toBeGreaterThan(hit('wand') * 1.3);
+  });
+});
+
+describe('攻防一体', () => {
+  const enemyHit = (dir = { x: 0, y: 0, z: -1 }, amount = 300) => {
+    const events: GameEvent[] = [];
+    return absorb(g, amount, 0, dir, events);
+  };
+  beforeEach(() => {
+    field([['howitzer', 0, 9]]);
+    g.inv.type = 'bulwark';
+    applyLoadout(g);
+  });
+  it('受けた攻撃が力として溜まり、ほかのタイプでは溜まらない', () => {
+    enemyHit();
+    expect(g.casting.store).toBeGreaterThan(100);
+    g.casting.store = 0;
+    g.inv.type = 'gravity';
+    enemyHit();
+    expect(g.casting.store).toBe(0);
+  });
+  it('不動は全方向から減らし、止めた分まで溜まる', () => {
+    use('brace');
+    expect(enemyHit({ x: 0, y: 0, z: 1 })).toBeCloseTo(300 * 0.45 * (1 - g.stats.ease), 0);
+    expect(g.casting.store).toBeGreaterThan(200);
+    wait(4);
+    expect(enemyHit()).toBeCloseTo(300 * (1 - g.stats.ease), 0);
+  });
+  it('倍返しは溜まっているほど強く、使うと空になる', () => {
+    const blow = (store: number) => {
+      field([['colossus', 0, 12]]);
+      g.inv.type = 'bulwark';
+      applyLoadout(g);
+      g.casting.store = store;
+      return use('release').filter((e) => e.type === 'damage').reduce((n, e) => n + (e.type === 'damage' ? e.amount / (e.crit ? 2 : 1) : 0), 0);
+    };
+    expect(blow(500)).toBeGreaterThan(blow(0) + 700);
+    expect(g.casting.store).toBe(0);
+  });
+  it('結界は敵の弾だけを縁で止める', () => {
+    field([]);
+    use('dome');
+    const shot = { id: 1, kind: 'shell', pos: { x: 0, y: 4, z: 30 }, vel: { x: 0, y: 0, z: -90 }, damage: 50, life: 3, blast: 0, homing: 0, size: 1, aim: null } as unknown as Game['shots'][number];
+    g.shots = [{ ...shot, arm: null }, { ...shot, id: 2, arm: 'armR', pos: { x: 0, y: 4, z: 2 }, vel: { x: 0, y: 0, z: 90 } }];
+    const ev = wait(0.35);
+    expect(ev.filter((e) => e.type === 'domeHit')).toHaveLength(1);
+    expect(g.shots).toHaveLength(1);
+  });
+  it('突貫と地割れは、向いた先の敵を止める', () => {
+    g.lock.enemy = 0;
+    use('onrush', 0.4);
+    expect(g.enemies[0].stun).toBeGreaterThan(0);
+    field([['howitzer', 0, 30], ['howitzer', 30, 0]]);
+    use('fissure');
+    expect(worn(g.enemies[0])).toBeGreaterThan(100);
+    expect(worn(g.enemies[1])).toBe(0);
   });
 });

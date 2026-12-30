@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import { cable, disc, flip, join, loft, move, nozzle, pair, rod, shell, slab, along, type V } from './sculpt';
 import type { Slot } from '../core/inventory';
 import { FOE_GEAR } from './foes';
-import { ring, side, vane } from './organs';
+import { bit, ring, side, slabs, vane } from './organs';
 import type { Rig, Shape, Side } from './frame';
 
 /** 重ねた細い板。甲冑の袖や草摺の作り */
@@ -165,6 +165,23 @@ export const GEAR: Record<Slot, Record<string, (r: Rig, S: Shape) => void>> = {
   },
   // 触媒。タイプの器官に重ねて付ける
   focus: {
+    twin: (r) => {
+      bit(r, [1.45, 1.35, -1.55], 0.24, 0.6);
+      bit(r, [0.45, 2.85, -1.8], 0.2, -0.2);
+    },
+    lens: (r) => {
+      bit(r, [1.2, 2.75, -1.55], 0.36, 0.15, 'metal');
+      r.streak('chest', [1.2, 2.45, -1.5], [0.5, 1.2, -1.0], 0.03);
+    },
+    hook: (r) => {
+      for (const [x, y] of [[1.55, 1.5], [-1.65, 1.2]] as const) {
+        bit(r, [x, y, -1.5], 0.22, x > 0 ? 0.5 : -0.5);
+        r.add('chest', move(slab('metal', [[-0.05, 0], [0.12, 0.02], [0.3, -0.35], [0.12, -0.75], [0.14, -0.4]], 0.06), x, y - 0.12, -1.4, 0, x > 0 ? 0.5 : -0.5), move(slab('metal', [[-0.12, 0.02], [0.05, 0], [-0.14, -0.4], [-0.12, -0.75], [-0.3, -0.35]], 0.06), x, y - 0.12, -1.4, 0, x > 0 ? 0.5 : -0.5));
+      }
+    },
+    slab: (r) => slabs(r, 0.78, 0.42, 1.5, -1.2),
+    spread: (r) => slabs(r, 0.62, 0.95, 0.1, -0.95),
+    ram: (r) => slabs(r, 0.7, 0.3, 0.05, 0.35),
     heavy: (r) => {
       ring(r, 1.05, 8, 0.1, 0, 'metal');
       // 輪から吊るした錘

@@ -14,9 +14,11 @@
     "gravity": { "name": "重力", "attr": "gravity", "color": "#c78bff", "glow": "#c78bff", "ready": true, "desc": "敵を集め、浮かせ、叩き落とす。群れも大物も、まとめて崩す", "start": { "pull": 2, "lift": 1, "press": 1, "shards": 1 } },
     "thunder": { "name": "雷", "attr": "thunder", "color": "#ffe14d", "glow": "#fff4a6", "ready": true, "desc": "狙った部位に不具合を起こし、狂っているうちに大電流を流す", "start": { "bolt": 2, "bind": 2, "surge": 1, "chain": 1 } },
     "thermal": { "name": "炎と氷", "attr": "fire", "color": "#ff8a5c", "glow": "#ff8a4a", "ready": true, "desc": "熱した所を冷やす、冷えた所を熱する。温度差で装甲を割る。魔導、近接、付与の3つの道がある", "start": { "flare": 2, "freeze": 1, "pillar": 1, "fireEnchant": 1 } },
-    "bulwark": { "name": "攻防一体", "attr": "gravity", "color": "#7fd0ff", "glow": "#7fd0ff", "ready": false, "desc": "受けた攻撃を溜め、重い一撃で返す", "start": {} },
-    "tuner": { "name": "器用貧乏", "attr": "bullet", "color": "#8ff08a", "glow": "#8ff08a", "ready": false, "desc": "自分の武器を強め、敵を弱める", "start": {} }
+    "bulwark": { "name": "攻防一体", "attr": "gravity", "color": "#7fd0ff", "glow": "#7fd0ff", "ready": true, "desc": "受けた攻撃を力として溜め、重い一撃で返す。撃たれるほど強くなる", "start": { "brace": 2, "release": 1, "onrush": 1, "ward": 1 } },
+    "tuner": { "name": "器用貧乏", "attr": "bullet", "color": "#8ff08a", "glow": "#8ff08a", "ready": true, "desc": "自分の武器を速く鋭くし、敵の装甲と足を奪う。スキルだけでは倒せないが、どんな武器とも合う", "start": { "rush": 1, "volley": 2, "scan": 1, "strip": 1 } }
   },
+  "brace": { "most": 0.88, "slow": 0.55 },
+  "store": { "taken": 0.6, "most": 0.7, "ram": 0.35 },
   "temper": { "damage": 170, "rest": 1.2, "slow": 0.5, "turn": 0.6 },
   "glitch": { "legSlow": 0.12, "turnSlow": 0.4, "stun": 0.7, "misfire": 190, "least": 0.45 },
   "list": {
@@ -24,10 +26,10 @@
     "lift": { "name": "衝天", "type": "gravity", "school": "浮", "desc": "敵を宙へ突き上げる。浮いている間に撃ち込むほど高く上がり、落ちた瞬間、溜めた分が周りごと弾ける", "cooldown": 8, "energy": 22, "radius": 11, "time": 2.2, "extend": 1.6, "height": 8, "climb": 7, "climbAt": 1500, "damage": 110, "burst": 0.5, "splash": 0.6, "splashRadius": 13 },
     "press": { "name": "重圧", "type": "gravity", "school": "重", "desc": "敵の重さを何倍にもして押さえ込む。浮いた敵に使うと、溜めた分を残らず地面へ叩きつける", "cooldown": 6, "energy": 20, "radius": 13, "time": 1.8, "damage": 90, "crash": 380, "burst": 1 },
     "drop": { "name": "落星", "type": "gravity", "from": "press", "need": 2, "school": "重", "desc": "自分の浮揚を切り、敵の頭上へ落ちる。高いほど、機体が重いほど強い", "cooldown": 7, "energy": 24, "radius": 14, "damage": 260, "jump": 34, "rise": 0.42, "dive": 78, "heightBonus": 26, "stun": 0.8 },
-    "rush": { "name": "縮地", "type": "tuner", "school": "刃", "desc": "狙った部位へ一気に踏み込み、斬り抜ける。部位を落とすのに向く", "cooldown": 4, "energy": 20, "radius": 8, "damage": 270, "reach": 60, "tilt": 0.5 },
+    "rush": { "name": "縮地", "type": "tuner", "road": "近接", "school": "刃", "desc": "狙った部位へ一気に踏み込み、斬り抜ける。部位を落とすのに向く", "cooldown": 4, "energy": 20, "radius": 8, "damage": 110, "might": 130, "reach": 60, "tilt": 0.5 },
     "shards": { "name": "礫弾", "type": "gravity", "from": "pull", "need": 2, "school": "引", "desc": "足元の瓦礫を浮かせ、狙った敵へ撃ち出す", "cooldown": 6, "energy": 18, "radius": 0, "count": 6, "damage": 48, "speed": 78, "homing": 6 },
-    "ward": { "name": "反し", "type": "bulwark", "school": "引", "desc": "しばらくの間、飛んできた弾をつかんで敵へ投げ返す", "cooldown": 13, "energy": 26, "radius": 10, "time": 3.2, "damage": 1 },
-    "feather": { "name": "軽身", "type": "tuner", "from": "rush", "need": 2, "school": "浮", "desc": "機体を羽のように軽くする。速くなり、エネルギーが減りにくい", "cooldown": 16, "energy": 10, "radius": 0, "time": 7, "lift": 1.8, "speed": 1.22, "thrift": 0.4 },
+    "ward": { "name": "反し", "type": "bulwark", "road": "魔導", "school": "守", "desc": "しばらくの間、飛んできた弾をつかんで敵へ投げ返す", "cooldown": 13, "energy": 26, "radius": 10, "time": 3.2, "damage": 1 },
+    "feather": { "name": "軽身", "type": "tuner", "road": "近接", "from": "rush", "need": 2, "school": "浮", "desc": "機体を羽のように軽くする。速くなり、エネルギーが減りにくい", "cooldown": 16, "energy": 10, "radius": 0, "time": 7, "lift": 1.8, "speed": 1.22, "thrift": 0.4 },
     "bolt": { "name": "落雷", "type": "thunder", "school": "雷", "desc": "狙った部位へ雷を落とし、不具合を起こす。撃とうとしている腕に当てると暴発する", "cooldown": 3.5, "energy": 14, "radius": 6, "damage": 170, "time": 3.5 },
     "chain": { "name": "連鎖", "type": "thunder", "from": "bolt", "need": 2, "school": "雷", "desc": "近くの敵から敵へ、雷が次々と飛び移る", "cooldown": 8, "energy": 22, "radius": 24, "damage": 120, "time": 1.8, "count": 5, "fade": 0.85 },
     "bind": { "name": "磁縛", "type": "thunder", "school": "雷", "desc": "辺りの敵の脚を狂わせ、その場に縛りつける。その間も撃ってはくる", "cooldown": 9, "energy": 20, "radius": 15, "damage": 50, "time": 3.4 },
@@ -51,6 +53,24 @@
     "dynamo": { "name": "発電", "type": "thunder", "from": "bind", "need": 2, "school": "雷", "desc": "余った電気を蓄える", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"energy": 6} },
     "shatter": { "name": "シャッター", "type": "thermal", "road": "魔導", "from": "pillar", "need": 2, "school": "炎", "desc": "装甲が割れたときの威力を高める", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"tune": {"shock": {"damage": 0.1}}} },
     "melt": { "name": "メルト", "type": "thermal", "road": "近接", "from": "cross", "need": 2, "school": "炎", "desc": "熱くなった所を、さらに柔らかくする。武器にも効く", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"bonus": {"hot": 0.05}} },
-    "brittle": { "name": "フロストバイト", "type": "thermal", "short": "バイト", "road": "付与", "from": "iceEnchant", "need": 2, "school": "氷", "desc": "冷えた所を、さらにもろくする。武器にも効く", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"bonus": {"cold": 0.05}} }
+    "brittle": { "name": "フロストバイト", "type": "thermal", "short": "バイト", "road": "付与", "from": "iceEnchant", "need": 2, "school": "氷", "desc": "冷えた所を、さらにもろくする。武器にも効く", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"bonus": {"cold": 0.05}} },
+    "volley": { "name": "早業", "type": "tuner", "road": "射撃", "school": "技", "desc": "しばらくの間、撃つのも振るのも速くなる", "cooldown": 14, "energy": 16, "radius": 0, "time": 7, "speed": 25 },
+    "scan": { "name": "看破", "type": "tuner", "road": "射撃", "from": "volley", "need": 2, "school": "技", "desc": "狙った敵の弱い所を見抜く。その敵へのダメージが増え、クリティカルも出やすくなる", "cooldown": 10, "energy": 12, "radius": 0, "time": 9, "soft": 22, "crit": 0.12 },
+    "strip": { "name": "装甲はがし", "short": "はがし", "type": "tuner", "road": "付与", "school": "技", "desc": "狙った敵の周りで、装甲の留め具を外して柔らかくする", "cooldown": 11, "energy": 18, "radius": 13, "time": 8, "soft": 18 },
+    "snare": { "name": "足絡め", "type": "tuner", "road": "付与", "from": "strip", "need": 2, "school": "技", "desc": "敵の駆動を鈍らせる。動きと攻撃が遅くなり、狙いも乱れる", "cooldown": 12, "energy": 18, "radius": 15, "time": 6 },
+    "brace": { "name": "不動", "type": "bulwark", "road": "守り", "school": "守", "desc": "足を踏みしめ、全方向からの攻撃を受け止める。受けた分は力として溜まる", "cooldown": 10, "energy": 14, "radius": 0, "time": 3, "stop": 55 },
+    "release": { "name": "倍返し", "type": "bulwark", "road": "守り", "from": "brace", "need": 2, "school": "守", "desc": "溜めた力をすべて、周りへ叩き返す", "cooldown": 7, "energy": 20, "radius": 15, "damage": 130, "might": 60, "back": 160, "stun": 0.7 },
+    "onrush": { "name": "突貫", "type": "bulwark", "road": "近接", "school": "守", "desc": "光の壁を前に張ったまま突っ込み、当たった敵を吹き飛ばして止める", "cooldown": 7, "energy": 18, "radius": 9, "damage": 80, "might": 110, "reach": 42, "shield": 0.7, "stun": 1 },
+    "fissure": { "name": "地割れ", "type": "bulwark", "road": "近接", "from": "onrush", "need": 2, "school": "守", "desc": "地面を殴り、狙った向きへ割れ目を走らせる。上に居る敵は足を取られる", "cooldown": 9, "energy": 22, "radius": 6, "damage": 170, "might": 60, "length": 52, "stun": 0.9 },
+    "dome": { "name": "結界", "type": "bulwark", "road": "魔導", "from": "ward", "need": 2, "school": "守", "desc": "その場に光の天蓋を張り、外からの弾を防ぐ。中に入った敵は鈍る", "cooldown": 16, "energy": 26, "radius": 12, "time": 6 },
+    "reachOut": { "name": "間合い", "type": "tuner", "road": "近接", "from": "feather", "need": 2, "school": "刃", "desc": "斬る間合いを読む", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"bonus": {"slash": 0.05}} },
+    "aimed": { "name": "狙い澄まし", "type": "tuner", "road": "射撃", "from": "scan", "need": 2, "school": "技", "desc": "急所を狙う", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"bonus": {"crit": 0.015}}, "short": "狙い澄ま" },
+    "thrift": { "name": "やりくり", "type": "tuner", "road": "射撃", "from": "volley", "need": 2, "school": "技", "desc": "少ない力を使い回す", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"energy": 5} },
+    "pileOn": { "name": "畳みかけ", "type": "tuner", "road": "付与", "from": "snare", "need": 2, "school": "技", "desc": "弱った敵を逃がさない", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"bonus": {"bare": 0.05, "dull": 0.05}} },
+    "knack": { "name": "手際", "type": "tuner", "road": "付与", "from": "strip", "need": 2, "school": "技", "desc": "次の手を早く打つ", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"haste": -0.02} },
+    "hoard": { "name": "溜め込み", "type": "bulwark", "road": "守り", "from": "release", "need": 2, "school": "守", "desc": "受けた攻撃を、より多く力に変える", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"keep": 0.1} },
+    "parry": { "name": "受け流し", "type": "bulwark", "road": "守り", "from": "brace", "need": 2, "school": "守", "desc": "攻撃を斜めに受けて弱める", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"ease": 0.015} },
+    "plated": { "name": "重装", "type": "bulwark", "road": "近接", "from": "fissure", "need": 2, "school": "守", "desc": "機体を厚くする", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"hp": 45} },
+    "bastion": { "name": "堅陣", "type": "bulwark", "road": "魔導", "from": "dome", "need": 2, "school": "守", "desc": "守りのスキルが長く続く", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"tune": {"dome": {"time": 0.06}, "ward": {"time": 0.06}, "brace": {"time": 0.04}}} }
   }
 }

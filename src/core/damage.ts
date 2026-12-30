@@ -1,3 +1,4 @@
+import arts from '../data/arts.json';
 import cfg from '../data/damage.json';
 import { alive, damagePart, enemyDef, partPos, partRatio, type Enemy, type PartId } from './enemy';
 import { CRIT_MAX } from './abilities';
@@ -27,6 +28,9 @@ export function statesOf(e: Enemy, part: PartId): State[] {
   if (e.glitch[part] > 0) out.push('glitch');
   if (e.heat[part] > 0) out.push('hot');
   else if (e.chill[part] > 0) out.push('cold');
+  if (e.mark > 0) out.push('marked');
+  if (e.bare > 0) out.push('bare');
+  if (e.dull > 0) out.push('dull');
   if (alive(e, part) && partRatio(e, part) <= cfg.brokenAt) out.push('broken');
   return out;
 }
@@ -46,7 +50,7 @@ export function rateOf(bonus: Bonus, e: Enemy, part: PartId, attr: Attr): Rate {
   const why: string[] = [];
   let state = 1;
   for (const s of statesOf(e, part)) {
-    const add = cfg.states[s].base + (bonus[s] ?? 0);
+    const add = (s === 'marked' ? e.markBy : s === 'bare' ? e.bareBy : cfg.states[s].base) + (bonus[s] ?? 0);
     if (add > 0) why.push(cfg.states[s].name);
     state += add;
   }
@@ -70,7 +74,7 @@ export function deal(g: { stats: { bonus: Bonus; critRate?: number }; rng?: () =
   }
   const { rate, why } = rateOf(g.stats.bonus, e, part, attr);
   const { crit } = cfg;
-  const chance = attr === 'wreck' ? 0 : Math.min(CRIT_MAX, crit.chance + (g.stats.bonus.crit ?? 0) + (partRatio(e, part) <= cfg.brokenAt ? crit.broken : 0));
+  const chance = attr === 'wreck' ? 0 : Math.min(CRIT_MAX, crit.chance + (e.mark > 0 ? arts.list.scan.crit : 0) + (g.stats.bonus.crit ?? 0) + (partRatio(e, part) <= cfg.brokenAt ? crit.broken : 0));
   const times = crit.rate + (g.stats.critRate ?? 0);
   const lucky = !!g.rng && g.rng() < chance;
   const amount = base * rate * (lucky ? times : 1);

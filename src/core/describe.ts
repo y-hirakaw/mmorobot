@@ -42,6 +42,10 @@ const passiveFacts = (p: Passive): ArtFacts => ({
   rows: [
     ...(Object.entries(p.bonus ?? {}) as [BonusKey, number][]).map(([k, v]) => ({ name: bonusName(k), at: (lv: number) => pct(v * lv) })),
     ...Object.entries(p.tune ?? {}).flatMap(([id, t]) => (Object.entries(t) as [keyof Tune, number][]).map(([k, v]) => ({ name: `${tuneName(id)}の${TUNE_WORD[k]}`, at: (lv: number) => pct(v * lv) }))),
+    ...(p.hp ? [{ name: '耐久', at: (lv: number) => `+${p.hp! * lv}` }] : []),
+    ...(p.haste ? [{ name: 'すべてのスキルの待ち時間', at: (lv: number) => pct(p.haste! * lv) }] : []),
+    ...(p.ease ? [{ name: '受けるダメージ', at: (lv: number) => `-${n(p.ease! * lv * 100)}%` }] : []),
+    ...(p.keep ? [{ name: '溜まる力', at: (lv: number) => pct(p.keep! * lv) }] : []),
     ...(p.energy ? [{ name: '最大エネルギー', at: (lv: number) => `+${p.energy! * lv}` }] : []),
   ],
   notes: ['覚えているだけで効く。持ち込む枠は使わない'],
@@ -67,7 +71,7 @@ export function artFacts(id: ArtId, s: Skilled = PLAIN): ArtFacts {
     case 'lift': return { rows: [dmg(l.lift.damage, '落下のダメージ'), long('浮く時間', l.lift.time, true), area], notes: [during('float'), `撃ち込むと最大 +${l.lift.extend}秒浮く`, `浮いている間に与えた分の${l.lift.burst * 100}%が落ちたときに弾け、周り${l.lift.splashRadius}mにもその${l.lift.splash * 100}%`] };
     case 'press': return { rows: [dmg(l.press.damage), dmg(l.press.damage + l.press.crash, '浮いた敵には'), long('押さえる時間', l.press.time), area], notes: [during('pinned'), `浮いた敵に使うと、溜めた分が ${l.press.burst * 100}% 弾ける`] };
     case 'drop': return { rows: [dmg(l.drop.damage), area], notes: ['機体が重いほど、高くから落ちるほど増える'] };
-    case 'rush': return { rows: [dmg(l.rush.damage, `${attrName('slash')}ダメージ`)], notes: [`${l.rush.reach}m先まで届く`] };
+    case 'rush': return { rows: [both(l.rush.damage, l.rush.might, `${attrName('slash')}ダメージ`)], notes: ['火力は、付けている武器なら何でも数える', `${l.rush.reach}m先まで届く`] };
     case 'shards': return { rows: [dmg(l.shards.damage, `${attrName('bullet')}ダメージ（1発）`), { name: '数', at: (lv) => `${f(lv).count(l.shards.count)}発` }], notes: [] };
     case 'ward': return { rows: [long('続く時間', l.ward.time), area], notes: ['つかんだ弾は、元の威力のまま敵へ返る'] };
     case 'bolt': return { rows: [dmg(l.bolt.damage, thunder), dmg(artCfg.glitch.misfire, '暴発のダメージ'), long('不具合', l.bolt.time, true)], notes: ['頭は狙いが乱れ、腕は撃てず、脚は止まる', '撃つ直前の腕に当てると暴発する', ...(tuneOf(s, 'bolt', 'blast') ? [`暴発が周り${tuneOf(s, 'bolt', 'blast')}mにも広がる`] : []), during('glitch')] };
@@ -82,6 +86,15 @@ export function artFacts(id: ArtId, s: Skilled = PLAIN): ArtFacts {
     case 'cross': return { rows: [both(l.cross.damage, l.cross.might, `${fire}と${ice}`), area], notes: ['剣か斧を付けているときだけ使える', crack] };
     case 'fireEnchant': case 'iceEnchant': return { rows: [dmg(l[id].damage, '毎秒の上乗せ（片腕）'), long('続く時間', l[id].time, true)], notes: ['連射の速さに関係なく、どの武器でも同じだけ上乗せされる', id === 'fireEnchant' ? during('hot') : '冷えた敵は、動きも攻撃も半分の速さになる', crack] };
     case 'feather': return { rows: [long('続く時間', l.feather.time)], notes: [`速さ ${pct(l.feather.speed - 1)}`, `浮揚力 ${pct(l.feather.lift - 1)}`, `エネルギー消費 ${pct(l.feather.thrift - 1)}`] };
+    case 'volley': return { rows: [{ name: '撃つ・振る速さ', at: (lv) => `+${Math.round(f(lv).rate(l.volley.speed))}%` }, long('続く時間', l.volley.time, true)], notes: ['スキルの待ち時間は変わらない'] };
+    case 'scan': return { rows: [{ name: 'その敵へのダメージ', at: (lv) => `+${Math.round(f(lv).rate(l.scan.soft))}%` }, long('続く時間', l.scan.time, true)], notes: [`クリティカルの確率も +${Math.round(l.scan.crit * 100)}%`, '武器にもスキルにも効く'] };
+    case 'strip': return { rows: [{ name: '敵へのダメージ', at: (lv) => `+${Math.round(f(lv).rate(l.strip.soft))}%` }, long('続く時間', l.strip.time, true), area], notes: ['看破と合わせると、さらに増える'] };
+    case 'snare': return { rows: [long('続く時間', l.snare.time, true), area], notes: ['動きも攻撃も半分の速さになり、弾が散らばる', '大きな敵には短くなる'] };
+    case 'brace': return { rows: [{ name: '減らすダメージ', at: (lv) => `${Math.round(Math.min(artCfg.brace.most * 100, f(lv).rate(l.brace.stop)))}%` }, long('続く時間', l.brace.time, true)], notes: ['受け止めている間は、歩くのが遅くなる', '止めた分も、受けた分の一部も、力として溜まる'] };
+    case 'release': return { rows: [both(l.release.damage, l.release.might, `${attrName('blast')}ダメージ`), { name: '溜めた力の上乗せ', at: (lv) => `${Math.round(f(lv).rate(l.release.back))}%` }, area], notes: [`力は耐久の${artCfg.store.most * 100}%まで溜まる。盾で止めた分も数える`, '溜まっているほど、敵を長く止める'] };
+    case 'onrush': return { rows: [both(l.onrush.damage, l.onrush.might, `${attrName('blast')}ダメージ`), area], notes: [`${l.onrush.reach}m先まで届く。武器は何でもよい`, `突っ込んでいる間、正面からのダメージを${l.onrush.shield * 100}%減らす`] };
+    case 'fissure': return { rows: [both(l.fissure.damage, l.fissure.might, `${attrName('blast')}ダメージ`), { name: '幅', at: (lv) => `${n(f(lv).radius * 2)}m` }], notes: [`${l.fissure.length}m先まで走り、脚を傷つける`, '飛んでいる敵には届かない'] };
+    case 'dome': return { rows: [long('続く時間', l.dome.time, true), area], notes: ['自分の弾は通る', '中に入った敵は、動きも攻撃も遅くなる'] };
     default: throw new Error(`${id} の説明がない`);
   }
 }
