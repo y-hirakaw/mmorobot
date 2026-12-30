@@ -25,7 +25,11 @@
       { "type": "howitzer", "x": 150, "z": -45, "count": 1 },
       { "type": "howitzer", "x": -95, "z": 150, "count": 1 },
       { "type": "jammer", "x": -120, "z": 128, "count": 1 },
-      { "type": "colossus", "x": 20, "z": -185, "count": 1 }
+      { "type": "colossus", "x": 20, "z": -185, "count": 1 },
+      { "type": "hornet", "x": 115, "z": -130, "count": 5 },
+      { "type": "hornet", "x": -190, "z": 75, "count": 4 },
+      { "type": "hound", "x": -110, "z": -150, "count": 2 },
+      { "type": "hound", "x": 190, "z": 95, "count": 2 }
     ],
     "portals": [
       { "x": 0, "z": -20, "to": "town", "at": [0, 44, 3.1416] },
@@ -45,7 +49,11 @@
       { "type": "jammer", "x": 0, "z": -10, "count": 1 },
       { "type": "crawler", "x": 130, "z": 70, "count": 8 },
       { "type": "howitzer", "x": -130, "z": 60, "count": 2 },
-      { "type": "colossus", "x": -40, "z": 165, "count": 1 }
+      { "type": "colossus", "x": -40, "z": 165, "count": 1 },
+      { "type": "hornet", "x": -200, "z": -40, "count": 6 },
+      { "type": "hornet", "x": 155, "z": -150, "count": 5 },
+      { "type": "hound", "x": 200, "z": 0, "count": 3 },
+      { "type": "hound", "x": -170, "z": 150, "count": 2 }
     ],
     "portals": [
       { "x": 0, "z": -252, "to": "waste", "at": [-20, 248, 3.1416] },

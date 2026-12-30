@@ -1,0 +1,52 @@
+{
+  "name": "追い牙",
+  "weak": { "ice": 0.5 },
+  "scale": 0.8,
+  "size": "medium",
+  "radius": 3.0,
+  "parts": {
+    "core": { "label": "胴体", "hp": 780, "offset": [0, 4.6, -0.4], "radius": 2.0 },
+    "head": { "label": "頭部", "hp": 260, "offset": [0, 5.8, 5.2], "radius": 1.2 },
+    "legs": { "label": "前脚", "hp": 380, "offset": [0, 3.1, 2.4], "radius": 1.6 }
+  },
+  "aimOrder": ["legs", "core"],
+  "breakCoreDamage": 0.3,
+  "repair": 0.25,
+  "respawn": 20,
+  "exp": 24,
+  "sense": { "aggroRange": 66, "giveUpRange": 140, "leash": 170 },
+  "move": { "armed": "prowl", "unarmed": "prowl", "range": 21, "speed": 27, "speedNoLegs": 7, "turnRate": 4, "turnRateNoLegs": 1.2, "wander": 26, "hover": 0.01 },
+  "attacks": { "range": 60, "spread": 0, "spreadNoHead": 0, "ram": { "range": 6.5, "cooldown": 1.7, "damage": 34 } },
+  "special": {
+    "id": "pounce", "label": "伏せてから飛びかかる 110",
+    "wait": 3, "crouch": 0.85, "lock": 0.18, "read": 0.85, "far": 36,
+    "pace": 52, "over": 4, "short": 0.34, "long": 0.8, "height": 4, "reachUp": 14,
+    "damage": 110, "reach": 4.6, "tall": 5.5,
+    "rest": 1.5, "stagger": 0.9, "swerve": 6, "square": 7, "grip": 9
+  },
+  "material": { "names": ["欠けた牙", "研いだ牙", "漆黒の牙"], "price": 75, "count": 1 },
+  "drops": {
+    "chips": ["hound", "finisher", "edge"],
+    "partRate": 0.25,
+    "parts": { "legs": "houndClaw", "head": "cowl" },
+    "rareRate": 0.14,
+    "rare": ["houndGreave", "sword", "skirt", "sideShield", "ringHeavy", "hornFork", "ventFrost", "cooler"]
+  },
+  "look": {
+    "shape": "hound",
+    "colors": { "main": "#cbccc6", "sub": "#2c414d", "frame": "#3a3c3f", "dark": "#17181a", "glow": "#ff4a2a" },
+    "legLength": 4.9,
+    "legWidth": 0.8,
+    "footLength": 1.4,
+    "hipWidth": 1.25,
+    "torso": [2.6, 0.9, 7],
+    "shoulderWidth": 1.4,
+    "shoulderSize": 1.2,
+    "armLength": 1,
+    "armWidth": 0.6,
+    "headSize": 1.2,
+    "armR": "none",
+    "armL": "none",
+    "back": "none"
+  }
+}

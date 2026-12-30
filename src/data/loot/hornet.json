@@ -1,0 +1,9 @@
+{
+  "items": {
+    "hornetGun": {"name": "羽音の針銃", "slot": "armR", "weight": 0.6, "desc": "羽音の機関砲。とても軽く、細い針を途切れず撃つ。針はすぐ失速し、遠くには届かない", "sell": 160, "weapon": {"kind": "rifle", "damage": 8.2, "interval": 0.042, "speed": 230, "spread": 0.022, "life": 0.24, "homing": 0, "blast": 0, "size": 0.6}, "gear": "needle"},
+    "hornetWing": {"name": "薄羽の噴射翼", "slot": "back", "weight": 0.8, "desc": "震える羽で機体を押す。主噴射器より軽くて速いが、羽を動かす分だけ装甲を削り、エネルギーの上限も下がる", "sell": 520, "armor": {"speed": 0.07, "hp": -90, "energy": -8}, "gear": "vibe"}
+  },
+  "chips": {
+    "hornet": { "name": "羽音のチップ", "interval": 0.94, "bonus": { "crit": 0.06 } }
+  }
+}
