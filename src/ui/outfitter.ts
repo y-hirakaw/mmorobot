@@ -1,0 +1,91 @@
+import {
+  BODY_KEYS, BODY_OPTIONS, createInventory, deriveStats, isOptional, itemDef, SLOTS,
+  type Body, type ItemId, type Picks, type Slot,
+} from '../core/inventory';
+import { bodyPicker } from './bodyPicker';
+import { SLOT_NAME } from './garage';
+
+interface Options {
+  title: string;
+  lead: string;
+  /** その場所で選べる装備 */
+  pool: (s: Slot) => ItemId[];
+  /** 決定のボタン。コピー用なら copy、ゲーム開始なら start */
+  finish: 'copy' | 'start';
+}
+const pick = <T>(list: T[]) => list[Math.floor(Math.random() * list.length)];
+
+/** 素体と装備を選んで1体を作る画面。ゲームの最初と、試着ページで使う */
+export class Outfitter {
+  onDress = () => {};
+  onStart = () => {};
+  aim = false;
+  /** 機体が見える窓 */
+  readonly window = document.createElement('div');
+  readonly root = document.createElement('section');
+  private readonly panel = document.createElement('div');
+  private slot: Slot | 'body' = 'body';
+  private note = '';
+
+  constructor(app: HTMLElement, public body: Body, public picks: Picks, private readonly opt: Options) {
+    this.root.className = 'garage outfitter';
+    this.root.setAttribute('aria-label', opt.title);
+    this.window.className = 'bay';
+    this.window.setAttribute('aria-label', '機体。横になぞると回る');
+    this.panel.className = 'panel';
+    this.root.append(this.window, this.panel);
+    app.append(this.root);
+    for (const t of ['pointerdown', 'pointermove', 'pointerup'] as const) this.root.addEventListener(t, (e) => e.stopPropagation());
+    this.root.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-do]');
+      if (b) this.act(b.dataset.do!, b.dataset.arg ?? '', b.dataset.body as keyof Body);
+    });
+    this.draw();
+  }
+
+  private act(what: string, arg: string, key: keyof Body) {
+    this.note = '';
+    if (what === 'start') return this.onStart();
+    if (what === 'copy') return this.copy();
+    if (what === 'slot') {
+      this.slot = arg as Slot | 'body';
+      this.panel.scrollTop = 0;
+      return this.draw();
+    }
+    if (what === 'body') this.body = { ...this.body, [key]: arg };
+    if (what === 'wear') this.picks = { ...this.picks, [this.slot]: arg || null };
+    if (what === 'aim') this.aim = !this.aim;
+    if (what === 'random') {
+      this.body = Object.fromEntries(BODY_KEYS.map((k) => [k, pick(Object.keys(BODY_OPTIONS[k]))])) as unknown as Body;
+      this.picks = Object.fromEntries(SLOTS.map((s) => [s, pick(this.choices(s))])) as Picks;
+    }
+    this.draw();
+    this.onDress();
+  }
+
+  private choices = (s: Slot): (ItemId | null)[] => [...(isOptional(s) ? [null] : []), ...this.opt.pool(s)];
+  private nameOf = (s: Slot) => (this.picks[s] ? itemDef(this.picks[s]!).name : 'なし');
+
+  private copy() {
+    const text = `素体: ${BODY_KEYS.map((k) => BODY_OPTIONS[k][this.body[k]]).join('・')}\n装備: ${SLOTS.map((s) => `${SLOT_NAME[s]}=${this.nameOf(s)}`).join('、')}`;
+    navigator.clipboard.writeText(text).then(() => (this.note = 'コピーしました'), () => (this.note = 'コピーできませんでした')).then(() => this.draw());
+  }
+
+  private draw() {
+    const { slot, opt, panel } = this;
+    const s = deriveStats(createInventory(this.body, this.picks));
+    const card = (id: ItemId | null) => {
+      const on = slot !== 'body' && this.picks[slot] === id;
+      return `<button data-do="wear" data-arg="${id ?? ''}" aria-pressed="${on}"><b>${id ? itemDef(id).name : 'なし'}</b><small>${id ? itemDef(id).desc : '素体のまま'}</small></button>`;
+    };
+    const last = opt.finish === 'start'
+      ? '<button class="go" data-do="start">この機体で始める</button>'
+      : `<button data-do="copy">${this.note || 'この組み合わせをコピー'}</button>`;
+    panel.innerHTML = `
+      <header><h2>${opt.title}</h2><button data-do="aim" aria-pressed="${this.aim}">${this.aim ? '下ろす' : '構える'}</button><button data-do="random">おまかせ</button></header>
+      ${opt.lead ? `<p>${opt.lead}</p>` : ''}
+      <nav><button data-do="slot" data-arg="body" aria-pressed="${slot === 'body'}">素体<small>顔・体・足</small></button>${SLOTS.map((k) => `<button data-do="slot" data-arg="${k}" aria-pressed="${k === slot}">${SLOT_NAME[k]}<small>${this.nameOf(k)}</small></button>`).join('')}</nav>
+      ${slot === 'body' ? bodyPicker(this.body) : `<div class="wear">${this.choices(slot).map(card).join('')}</div>`}
+      <footer><span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * 100)}%</b></span><span>積載 <b>${s.capacity}</b></span>${last}</footer>`;
+  }
+}

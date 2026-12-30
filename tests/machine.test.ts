@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
-  BODY_OPTIONS, createInventory, deriveStats, deserialize, equip, equipped, isOptional, itemDef, rollPart, setBody, SLOTS, startBody, unequip,
+  BODY_OPTIONS, createInventory, deriveStats, deserialize, dressUp, picksOf, starters, startPicks, equip, equipped, isOptional, itemDef, rollPart, setBody, SLOTS, startBody, unequip,
   type Body, type ItemId,
 } from '../src/core/inventory';
 import { makeRng } from '../src/core/math';
@@ -76,25 +76,42 @@ describe('増えた装備の場所', () => {
     expect(ids.filter((i) => !got.has(i))).toEqual([]);
   });
   it('素体が無かったころの保存も、持ち物を残して読める', () => {
-    const { body: _, kit: __, ...old } = createInventory();
+    const { body: _, created: __, ...old } = createInventory();
     old.parts = old.parts.filter((p) => !isOptional(itemDef(p.item).slot));
     const { armR, armL, legs, head } = old.equip;
     const back = deserialize(JSON.stringify({ v: 1, inv: { ...old, junk: 9, equip: { armR, armL, legs, head } } }))!;
     expect(back.junk).toBe(9);
     expect(back.body).toEqual(startBody());
-    expect(equipped(back, 'waist')).toBeDefined();
+    expect(back.created).toBe(false);
     expect(new Set(back.parts.map((p) => p.uid)).size).toBe(back.parts.length);
     expect(SLOTS.every((s) => Number.isFinite(back.equip[s]))).toBe(true);
   });
-  it('初期の機体が変わっても、自分で選んだ物は残る', () => {
-    const { kit: _, ...old } = createInventory();
-    old.body = { ...startBody(), head: 'twin' };
-    const mine = { ...rollPart(old as ReturnType<typeof createInventory>, 'missileArm', makeRng(1)) };
-    old.parts.push(mine);
-    old.equip.armR = mine.uid;
-    const back = deserialize(JSON.stringify({ v: 1, inv: old }))!;
-    expect(back.body.head).toBe('twin');
-    expect(equipped(back, 'armR')!.item).toBe('missileArm');
+  it('最初に選んだ装備だけを持って始まり、標準品は必ず持っている', () => {
+    const picks = { ...startPicks(), armR: 'rifle' as const, shoulder: null };
+    const inv = createInventory(startBody(), picks);
+    dressUp(inv, startBody(), picks);
+    expect(picksOf(inv)).toEqual(picks);
+    expect(inv.parts.some((p) => p.item === 'wings')).toBe(false);
+    for (const i of ['rifle', 'cannon', 'head', 'legs']) expect(inv.parts.filter((p) => p.item === i)).toHaveLength(1);
+    expect(deserialize(JSON.stringify({ v: 1, inv }))).toEqual(inv);
+  });
+  it('続きから機体を作り直しても、持ち物は減らない', () => {
+    const inv = createInventory();
+    inv.junk = 5;
+    const mine = { ...rollPart(inv, 'missileArm', makeRng(1)), level: 3 };
+    inv.parts.push(mine);
+    equip(inv, mine);
+    const n = inv.parts.length;
+    dressUp(inv, startBody(), { ...picksOf(inv), back: 'rack' });
+    expect(equipped(inv, 'armR')).toBe(mine);
+    expect(inv.parts).toHaveLength(n + 1);
+    expect(inv.junk).toBe(5);
+  });
+  it('最初に選べる装備は、どの場所にもあり、奪う大物は入らない', () => {
+    for (const s of SLOTS) expect(starters(s).length, s).toBeGreaterThan(0);
+    const all = SLOTS.flatMap(starters);
+    for (const i of ['missileArm', 'howitzerArm', 'colossusArm', 'colossusLegs'] as const) expect(all).not.toContain(i);
+    for (const s of SLOTS) if (startPicks()[s]) expect(starters(s)).toContain(startPicks()[s]);
   });
   it('構えると銃口が正面を向き、休めでは外れる', () => {
     const m = buildPlayer(startBody(), { armR: 'rifle', armL: 'cannon' });

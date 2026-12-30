@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { equipped, itemDef, SLOTS, type Body, type Inventory, type Slot } from '../core/inventory';
+import { itemDef, picksOf, SLOTS, type Body, type Inventory, type Picks, type Slot } from '../core/inventory';
 import mechs from '../data/mechs.json';
 import schemes from '../data/schemes.json';
 import { BENT, buildFrame, link, metaOf, Rig, RISE, shinOf, soleOf } from './frame';
@@ -12,8 +12,9 @@ export type Outfit = Partial<Record<Slot, string>>;
 const SCALE = 1.12;
 const LOOT = { loot: mechs.howitzer.colors.main, lootMark: mechs.howitzer.colors.sub };
 
-export const outfitOf = (inv: Inventory): Outfit =>
-  Object.fromEntries(SLOTS.map((s) => [s, equipped(inv, s)]).map(([s, p]) => [s, p && itemDef((p as { item: Parameters<typeof itemDef>[0] }).item).gear]));
+export const outfitOfPicks = (picks: Picks): Outfit =>
+  Object.fromEntries(SLOTS.map((s) => [s, picks[s] ? itemDef(picks[s]).gear : undefined]));
+export const outfitOf = (inv: Inventory) => outfitOfPicks(picksOf(inv));
 
 function build(body: Body, outfit: Outfit) {
   const r = new Rig();

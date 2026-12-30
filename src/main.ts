@@ -4,11 +4,12 @@ import playerCfg from './data/player.json';
 import { alive, enemyDef, isDeadly, jamAt, partLabel } from './core/enemy';
 import type { GameEvent } from './core/events';
 import { act, actions, applyLoadout, createGame, droneOn, launchDrone, stepGame, type Action } from './core/game';
-import { chipDef, createInventory, deserialize, itemDef, serialize } from './core/inventory';
+import { chipDef, createInventory, deserialize, dressUp, itemDef, picksOf, serialize, starters } from './core/inventory';
 import { floorAt, mapDef } from './core/world';
 import { Controls } from './input/controls';
 import { Garage } from './ui/garage';
 import { Hud } from './ui/hud';
+import { Outfitter } from './ui/outfitter';
 import { Settings } from './ui/settings';
 import { Sound } from './view/audio';
 import { CameraRig } from './view/cameraRig';
@@ -19,7 +20,7 @@ import { EnemyView } from './view/enemyView';
 import { asActor } from './view/layers';
 import { LootView } from './view/lootView';
 import { Booth, spin } from './view/booth';
-import { buildPlayer, buildStatue, outfitOf } from './view/machine';
+import { buildPlayer, buildStatue, outfitOf, outfitOfPicks } from './view/machine';
 import { animateMech } from './view/mechMotion';
 import { ShotsView } from './view/shotsView';
 import { Painter, STYLE_IDS, STYLE_INFO, type StyleId } from './view/painter';
@@ -48,7 +49,8 @@ function save() {
   }
 }
 
-const game = createGame(Date.now(), load() ?? createInventory());
+const saved = load();
+const game = createGame(Date.now(), saved ?? createInventory());
 const player = game.player;
 const stage = createStage();
 const rig = new CameraRig(stage.scene);
@@ -142,10 +144,10 @@ spin(garage.window, booth);
 const dress = () => booth.show(buildStatue(game.inv.body, outfitOf(game.inv)));
 const settings = new Settings(app, () => ({ style: painter.style, sound: !sound.muted, view: rig.mode }));
 controls.onGarage = hud.onGarage = () => {
-  if (!settings.isOpen) garage.toggle(!!game.world.safe);
+  if (!settings.isOpen && !maker) garage.toggle(!!game.world.safe);
 };
 controls.onSettings = hud.onSettings = () => {
-  if (!garage.isOpen) settings.toggle();
+  if (!garage.isOpen && !maker) settings.toggle();
 };
 controls.onEscape = () => {
   if (garage.isOpen) garage.toggle(!!game.world.safe);
@@ -169,11 +171,15 @@ settings.onChange = (c) => {
   if (c.view) rig.mode = c.view;
   if (c.sound !== undefined && c.sound === sound.muted) sound.toggle();
 };
-garage.onChange = () => {
+/** 付け替えた装備を、性能と見た目に反映する */
+function refit() {
   applyLoadout(game);
   stage.scene.remove(mech.root);
   dispose(mech.root);
   mech = assemble();
+}
+garage.onChange = () => {
+  refit();
   dress();
   sound.bank();
   save();
@@ -186,6 +192,38 @@ garage.onReset = () => {
   }
   location.reload();
 };
+// 初めて遊ぶときは、機体を作るところから始める
+let maker: Outfitter | null = null;
+if (!game.inv.created) {
+  const worn = picksOf(game.inv);
+  const ui = new Outfitter(app, game.inv.body, worn, {
+    title: '機体をつくる',
+    lead: saved ? '持ち物はそのまま残ります。' : '素体と、最初に持っていく装備を選んでください。素体は見た目だけで、街の格納庫でいつでも変えられます。選ばなかった装備は、敵が落とすまで手に入りません。',
+    finish: 'start',
+    pool: (s) => [...new Set([...starters(s), ...(worn[s] ? [worn[s]] : [])])],
+  });
+  maker = ui;
+  ui.onDress = () => booth.show(buildStatue(ui.body, outfitOfPicks(ui.picks), ui.aim));
+  spin(ui.window, booth);
+  ui.onDress();
+  pause(true);
+  document.body.classList.add('in-garage');
+  ui.onStart = () => {
+    // 新しく始めるときは、選んだ装備だけを持たせる
+    if (!saved) Object.assign(game.inv, createInventory(ui.body, ui.picks));
+    dressUp(game.inv, ui.body, ui.picks);
+    refit();
+    player.hp = player.maxHp;
+    save();
+    ui.root.remove();
+    maker = null;
+    pause(false);
+    document.body.classList.remove('in-garage');
+    sound.start();
+    sound.bank();
+    hud.call(mapDef(game.map).name);
+  };
+}
 let helpTimer = 0;
 controls.onFirstInput = () => {
   sound.start();
@@ -432,8 +470,9 @@ let time = 0;
 function frame(now: number) {
   const real = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
   last = now;
-  if (garage.isOpen) {
-    booth.render(renderer, painter, garage.window.getBoundingClientRect());
+  const bay = maker ?? (garage.isOpen ? garage : null);
+  if (bay) {
+    booth.render(renderer, painter, bay.window.getBoundingClientRect());
     return;
   }
   const dt = settings.isOpen ? 0 : real * timeScale(real);

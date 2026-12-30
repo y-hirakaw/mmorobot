@@ -1,7 +1,0 @@
-#workshop { position: fixed; inset: 0; user-select: none; -webkit-user-select: none; }
-.wear { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
-.garage .wear button { text-align: left; padding: 10px 12px; }
-.wear b, .wear small { display: block; }
-.wear small { font-size: 13px; font-weight: 500; opacity: 0.8; }
-.garage .wear [aria-pressed='true'] { background: #e6dfca; color: #1c201b; }
-.garage .copy { margin-top: 18px; width: 100%; }
