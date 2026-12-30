@@ -4,7 +4,7 @@ import playerCfg from '../data/player.json';
 import weightCfg from '../data/weight.json';
 import { artDef, artLevel, needsBlade, type ArtId } from './arts';
 import { deal, type Attr } from './damage';
-import { alert, alive, enemyDef, PART_IDS, partPos, type Enemy, type PartId } from './enemy';
+import { alert, alive, enemyDef, PART_IDS, partPos, weakOf, type Enemy, type PartId } from './enemy';
 import type { GameEvent } from './events';
 import type { Game } from './game';
 import { meanBlow } from './inventory';
@@ -267,6 +267,7 @@ export function cast(g: Game, id: ArtId, events: GameEvent[]): boolean {
       alert(e, events);
       e.mark = time(cfg.list.scan.time, true);
       e.markBy = rate(cfg.list.scan.soft) / 100;
+      for (const a of weakOf(e.type)) knowWeak(g, e, a, events);
       events.push({ type: 'hex', how: 'scan', enemy: e.id, pos: partPos(e, 'core') });
     }
   } else if (id === 'strip' || id === 'snare') {
@@ -441,6 +442,14 @@ export function afterMove(g: Game, dt: number, events: GameEvent[]) {
   }
   c.pulls = c.pulls.filter((f) => f.left > 0);
   if (c.ward > 0) turnShots(g, events);
+}
+
+/** 敵の弱点を1つ覚える。もう知っていれば何もしない */
+export function knowWeak(g: Game, e: Enemy, attr: Attr, events: GameEvent[]) {
+  const list = (g.inv.known[e.type] ??= []);
+  if (list.includes(attr)) return;
+  list.push(attr);
+  events.push({ type: 'weakFound', enemy: e.id, attr });
 }
 
 /** 溜められる力の上限 */

@@ -540,6 +540,15 @@ describe('器用貧乏', () => {
     wait(12);
     expect(rateOf({}, g.enemies[0], 'core', 'bullet').rate).toBeCloseTo(base);
   });
+  it('看破は、その敵の弱点をすべて明かし、2回目は知らせない', () => {
+    field([['jammer', 0, 25]]);
+    g.lock.enemy = 0;
+    const found = (list: GameEvent[]) => list.filter((e) => e.type === 'weakFound').length;
+    expect(found(use('scan'))).toBe(2);
+    expect([...g.inv.known.jammer!].sort()).toEqual(['bullet', 'thunder']);
+    g.casting.wait = {};
+    expect(found(use('scan'))).toBe(0);
+  });
   it('足絡めで、敵は遅くなる', () => {
     const run = (dull: boolean) => {
       field([['jammer', 0, 60]]);

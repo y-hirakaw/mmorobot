@@ -87,7 +87,7 @@ export function artFacts(id: ArtId, s: Skilled = PLAIN): ArtFacts {
     case 'fireEnchant': case 'iceEnchant': return { rows: [dmg(l[id].damage, '毎秒の上乗せ（片腕）'), long('続く時間', l[id].time, true)], notes: ['連射の速さに関係なく、どの武器でも同じだけ上乗せされる', id === 'fireEnchant' ? during('hot') : '冷えた敵は、動きも攻撃も半分の速さになる', crack] };
     case 'feather': return { rows: [long('続く時間', l.feather.time)], notes: [`速さ ${pct(l.feather.speed - 1)}`, `浮揚力 ${pct(l.feather.lift - 1)}`, `エネルギー消費 ${pct(l.feather.thrift - 1)}`] };
     case 'volley': return { rows: [{ name: '撃つ・振る速さ', at: (lv) => `+${Math.round(f(lv).rate(l.volley.speed))}%` }, long('続く時間', l.volley.time, true)], notes: ['スキルの待ち時間は変わらない'] };
-    case 'scan': return { rows: [{ name: 'その敵へのダメージ', at: (lv) => `+${Math.round(f(lv).rate(l.scan.soft))}%` }, long('続く時間', l.scan.time, true)], notes: [`クリティカルの確率も +${Math.round(l.scan.crit * 100)}%`, '武器にもスキルにも効く'] };
+    case 'scan': return { rows: [{ name: 'その敵へのダメージ', at: (lv) => `+${Math.round(f(lv).rate(l.scan.soft))}%` }, long('続く時間', l.scan.time, true)], notes: [`クリティカルの確率も +${Math.round(l.scan.crit * 100)}%`, '武器にもスキルにも効く', 'その敵の弱点が、すべて分かる'] };
     case 'strip': return { rows: [{ name: '敵へのダメージ', at: (lv) => `+${Math.round(f(lv).rate(l.strip.soft))}%` }, long('続く時間', l.strip.time, true), area], notes: ['看破と合わせると、さらに増える'] };
     case 'snare': return { rows: [long('続く時間', l.snare.time, true), area], notes: ['動きも攻撃も半分の速さになり、弾が散らばる', '大きな敵には短くなる'] };
     case 'brace': return { rows: [{ name: '減らすダメージ', at: (lv) => `${Math.round(Math.min(artCfg.brace.most * 100, f(lv).rate(l.brace.stop)))}%` }, long('続く時間', l.brace.time, true)], notes: ['受け止めている間は、歩くのが遅くなる', '止めた分も、受けた分の一部も、力として溜まる'] };

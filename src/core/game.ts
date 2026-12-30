@@ -5,7 +5,7 @@ import weightCfg from '../data/weight.json';
 import weapons from '../data/weapons.json';
 import { alert, alive, createEnemy, enemyDef, PART_IDS, partPos, partRadius, separate, stepEnemy, weakOf, type Enemy, type EnemyType, type PartId } from './enemy';
 import { gainExp } from './arts';
-import { absorb, afterMove, beforeMove, cast, burst, createCasting, enchantHit, landed, type Casting } from './cast';
+import { knowWeak, absorb, afterMove, beforeMove, cast, burst, createCasting, enchantHit, landed, type Casting } from './cast';
 import { deal, shotAttr } from './damage';
 import type { GameEvent } from './events';
 import ruins from '../data/ruins.json';
@@ -426,10 +426,8 @@ export function learnWeak(g: Game, events: GameEvent[]): GameEvent[] {
   const out: GameEvent[] = [];
   for (const e of events) {
     if (e.type !== 'damage' || e.amount <= 0) continue;
-    const { type } = g.enemies[e.enemy];
-    if (!weakOf(type).includes(e.attr) || g.inv.known[type]?.includes(e.attr)) continue;
-    (g.inv.known[type] ??= []).push(e.attr);
-    out.push({ type: 'weakFound', enemy: e.enemy, attr: e.attr });
+    const enemy = g.enemies[e.enemy];
+    if (weakOf(enemy.type).includes(e.attr)) knowWeak(g, enemy, e.attr, out);
   }
   return out;
 }

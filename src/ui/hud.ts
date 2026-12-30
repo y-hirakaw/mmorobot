@@ -291,13 +291,13 @@ export class Hud {
     const key = `${type}:${known.join()}`;
     if (key === this.nameKey) return;
     // 同じ敵を狙ったまま増えたときだけ、新しい印を弾ませる
-    const fresh = this.nameKey.startsWith(`${type}:`) ? known[known.length - 1] : null;
+    const before = this.nameKey.startsWith(`${type}:`) ? this.nameKey.slice(type.length + 1).split(',') : null;
     this.nameKey = key;
     name.textContent = enemyDef({ type }).name;
     const all = weakOf(type);
     const found = ATTRS.filter((a) => all.includes(a) && known.includes(a));
     weak.innerHTML = `弱点${found.map(attrIcon).join('')}${unknownIcon.repeat(all.length - found.length)}`;
-    if (fresh) weak.querySelectorAll('.attr')[found.findIndex((a) => a === fresh)]?.classList.add('fresh');
+    if (before) weak.querySelectorAll('.attr:not(.unknown)').forEach((n, i) => n.classList.toggle('fresh', !before.includes(found[i])));
   }
 
   update(g: Game, target: Enemy | null, cam: THREE.Camera, dt: number) {

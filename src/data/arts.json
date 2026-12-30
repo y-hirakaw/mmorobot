@@ -55,7 +55,7 @@
     "melt": { "name": "メルト", "type": "thermal", "road": "近接", "from": "cross", "need": 2, "school": "炎", "desc": "熱くなった所を、さらに柔らかくする。武器にも効く", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"bonus": {"hot": 0.05}} },
     "brittle": { "name": "フロストバイト", "type": "thermal", "short": "バイト", "road": "付与", "from": "iceEnchant", "need": 2, "school": "氷", "desc": "冷えた所を、さらにもろくする。武器にも効く", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"bonus": {"cold": 0.05}} },
     "volley": { "name": "早業", "type": "tuner", "road": "射撃", "school": "技", "desc": "しばらくの間、撃つのも振るのも速くなる", "cooldown": 14, "energy": 16, "radius": 0, "time": 7, "speed": 25 },
-    "scan": { "name": "看破", "type": "tuner", "road": "射撃", "from": "volley", "need": 2, "school": "技", "desc": "狙った敵の弱い所を見抜く。その敵へのダメージが増え、クリティカルも出やすくなる", "cooldown": 10, "energy": 12, "radius": 0, "time": 9, "soft": 22, "crit": 0.12 },
+    "scan": { "name": "看破", "type": "tuner", "road": "射撃", "from": "volley", "need": 2, "school": "技", "desc": "狙った敵の弱い所を見抜く。弱点の属性がすべて分かり、その敵へのダメージが増え、クリティカルも出やすくなる", "cooldown": 10, "energy": 12, "radius": 0, "time": 9, "soft": 22, "crit": 0.12 },
     "strip": { "name": "装甲はがし", "short": "はがし", "type": "tuner", "road": "付与", "school": "技", "desc": "狙った敵の周りで、装甲の留め具を外して柔らかくする", "cooldown": 11, "energy": 18, "radius": 13, "time": 8, "soft": 18 },
     "snare": { "name": "足絡め", "type": "tuner", "road": "付与", "from": "strip", "need": 2, "school": "技", "desc": "敵の駆動を鈍らせる。動きと攻撃が遅くなり、狙いも乱れる", "cooldown": 12, "energy": 18, "radius": 15, "time": 6 },
     "brace": { "name": "不動", "type": "bulwark", "road": "守り", "school": "守", "desc": "足を踏みしめ、全方向からの攻撃を受け止める。受けた分は力として溜まる", "cooldown": 10, "energy": 14, "radius": 0, "time": 3, "stop": 55 },
