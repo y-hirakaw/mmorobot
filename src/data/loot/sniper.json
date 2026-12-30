@@ -1,0 +1,9 @@
+{
+  "items": {
+    "longRifle": {"name": "長銃", "slot": "armR", "weight": 5, "desc": "遠くの部位を1発ずつ撃ち抜く。弾が速く、まず外れない。間が空くので、群れには向かない", "sell": 560, "weapon": {"kind": "rifle", "damage": 165, "interval": 1.1, "speed": 430, "spread": 0.001, "life": 0.45, "homing": 0, "blast": 0, "size": 1.5}, "gear": "longRifle"},
+    "farSight": {"name": "遠見の照準器", "slot": "head", "weight": 0.9, "desc": "ロックがいちばん遠くまで届く。像を保つために機体の力を使う。無線ドローン", "sell": 620, "head": {"lock": 170, "droneHeight": 330, "wired": false, "energy": -12}, "gear": "farSight"}
+  },
+  "chips": {
+    "sniper": {"name": "遠鷺のチップ", "bonus": {"crit": 0.07, "bullet": 0.12}}
+  }
+}

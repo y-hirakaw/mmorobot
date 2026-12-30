@@ -10,6 +10,7 @@ import { track, trackOnce } from '../track';
 import { woundSize } from '../view/wounds';
 import { rnd, type Handlers, type Scene } from './scene';
 import schemes from '../data/schemes.json';
+import weapons from '../data/weapons.json';
 
 const tmp = new THREE.Vector3();
 
@@ -201,7 +202,11 @@ export function onFight(s: Scene) {
       } else {
         if (e.kind === 'missile') sound.missile();
         else sound.gun(equipped(game.inv, 'armR')!.item);
-        rig.shake(0.035);
+        // 重い一発や散弾は、右腕でも手応えを出す
+        const { damage, pellets = 1 } = game.stats.armR;
+        const big = e.kind === 'rifle' && damage * pellets >= weapons.heavyDamage;
+        rig.shake(big ? 0.18 : 0.035);
+        if (big) rig.punch(1.5);
         s.mech.recoilR = 1;
         rig.recoilR = 1;
       }
@@ -252,7 +257,7 @@ export function onFight(s: Scene) {
     },
     partBreak(e) {
       const jammer = enemyDef(s.enemies[e.enemy].enemy).jam && e.part === 'head';
-      const effect = jammer ? 'ドローンの映像が戻った' : { armR: '砲撃が止まった', armL: 'ミサイルが止まった', head: '照準が乱れた', legs: '動きが鈍った', core: '' }[e.part];
+      const effect = enemyDef(s.enemies[e.enemy].enemy).parts[e.part]?.lost ?? (jammer ? 'ドローンの映像が戻った' : { armR: '砲撃が止まった', armL: 'ミサイルが止まった', head: '照準が乱れた', legs: '動きが鈍った', core: '' }[e.part]);
       s.enemies[e.enemy].break(e.part, e.dir);
       sound.breakOff(e.pos);
       rig.shake(0.75);

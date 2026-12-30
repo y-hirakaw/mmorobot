@@ -50,7 +50,7 @@ function ability(p: Part): [string, string][] {
   }
   if (d.weapon) {
     const w = d.weapon;
-    const list: [string, string][] = [['属性', attrName(shotAttr(w))], ['威力', String(Math.round(w.damage * k))], ['毎秒', String(Math.round((w.damage * k) / w.interval))]];
+    const list: [string, string][] = [['属性', attrName(shotAttr(w))], ['威力', `${Math.round(w.damage * k)}${w.pellets ? ` ×${w.pellets}` : ''}`], ['毎秒', String(Math.round((w.damage * k * (w.pellets ?? 1)) / w.interval))]];
     if (w.melee) {
       const { combo, reach, lunge } = w.melee;
       const mean = combo.reduce((v, c) => v + c.rate, 0) / combo.length;

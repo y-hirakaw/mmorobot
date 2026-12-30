@@ -1,0 +1,9 @@
+{
+  "items": {
+    "scatterArm": {"name": "散弾砲", "slot": "armR", "weight": 4, "desc": "一度に8発を散らす。近くで撃つほど重く、離れると当たらない", "sell": 480, "weapon": {"kind": "rifle", "damage": 22, "interval": 0.85, "speed": 230, "spread": 0.06, "life": 0.2, "homing": 0, "blast": 0, "size": 0.8, "pellets": 8}, "gear": "scatter"},
+    "wardPlate": {"name": "重ね楯の肩", "slot": "shoulder", "weight": 6, "desc": "楯守の盾を切り出した肩。肩の装備でいちばん硬いが、重く、足も鈍る", "sell": 900, "armor": {"hp": 430, "speed": -0.03}, "gear": "ward"}
+  },
+  "chips": {
+    "warden": {"name": "楯守のチップ", "bonus": {"part": 0.2, "broken": 0.3}}
+  }
+}

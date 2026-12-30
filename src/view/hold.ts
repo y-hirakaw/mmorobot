@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import type { Joints, Shape, Side } from './frame';
 import type { V } from './sculpt';
 
-/** 武器の持ち方。gun は銃床を肩に寄せる、cannon は脇に抱える、mount は腕そのものが武器、huge は下ろすと地面に届くほど長い腕、sword と axe は休めで肩に担ぐ */
-export type Hold = 'gun' | 'cannon' | 'mount' | 'huge' | 'sword' | 'axe';
+/** 武器の持ち方。gun は銃床を肩に寄せる、cannon は脇に抱える、mount は腕そのものが武器、huge は下ろすと地面に届くほど長い腕、sword と axe は休めで肩に担ぐ、long は長い銃身を空へ向けて立てる */
+export type Hold = 'gun' | 'cannon' | 'mount' | 'huge' | 'sword' | 'axe' | 'long';
 interface Stance {
   /** 肩から見たこぶしの位置。x は外側が + */
   fist: V;
@@ -34,6 +34,10 @@ const STANCES: Record<Hold, { aim: Stance; rest: Stance }> = {
   sword: {
     aim: { fist: [0.1, -1.25, 1.35], elbow: [0.8, -0.3, -1], down: -0.5, inward: 0.25 },
     rest: { fist: [0.42, -0.85, 0.85], elbow: [0.4, -1, -0.3], down: -2.35, inward: 0 },
+  },
+  long: {
+    aim: { fist: [0.16, -0.42, 1.2], elbow: [1, -0.6, -0.25], down: 0, inward: 0 },
+    rest: { fist: [0.3, -1.55, 0.95], elbow: [0.5, -0.6, -1], down: -1.2, inward: 0.1 },
   },
   axe: {
     aim: { fist: [0.3, -0.7, 1.25], elbow: [0.6, -0.8, -0.5], down: -1.25, inward: -0.1 },

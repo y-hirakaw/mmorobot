@@ -23,5 +23,20 @@
   "win": 1,
   "time": 2,
   "hurt": 0
+ },
+ "mortar": {
+  "win": 1,
+  "time": 4.9,
+  "hurt": 0
+ },
+ "warden": {
+  "win": 1,
+  "time": 8.8,
+  "hurt": 0
+ },
+ "sniper": {
+  "win": 1,
+  "time": 3.1,
+  "hurt": 0
  }
 }

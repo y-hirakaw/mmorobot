@@ -1,0 +1,9 @@
+{
+  "items": {
+    "mortarArm": {"name": "三連臼砲", "slot": "armL", "weight": 6.5, "desc": "3発の榴弾をまとめて放り込む。広い範囲を何度も巻き込むが、弾が遅く、動く敵には外れやすい", "sell": 520, "weapon": {"kind": "cannon", "damage": 76, "interval": 2.6, "speed": 95, "spread": 0.05, "life": 1.5, "homing": 0, "blast": 9, "size": 1.2, "pellets": 3}, "gear": "mortar"},
+    "trackLegs": {"name": "履帯のすね当て", "slot": "legs", "weight": 6.5, "desc": "すねの外に小さな履帯を付ける。重い装備でも沈まないが、速さは出ない", "sell": 650, "legs": {"hp": 180, "speed": 0.9, "capacity": 150, "lift": 51}, "gear": "track"}
+  },
+  "chips": {
+    "mortar": {"name": "臼轢のチップ", "blast": 2, "bonus": {"blast": 0.2}}
+  }
+}

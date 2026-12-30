@@ -1,4 +1,7 @@
 import type { Fight, Steer } from '../attacks';
+import { mortar, mortarSteer } from './mortar';
+import { sniper, sniperSteer } from './sniper';
+import { warden, wardenSteer } from './warden';
 
 /** 敵のデータの special に書いた数値 */
 export type Params = Record<string, number>;
@@ -6,6 +9,6 @@ export type Params = Record<string, number>;
 export type Special = (f: Fight, p: Params) => void;
 
 /** 敵ごとの特別な攻撃。special.id で選ぶ。中身は <敵>.ts に書き、ここに足す */
-export const SPECIALS: Record<string, Special> = {};
+export const SPECIALS: Record<string, Special> = { mortar, warden, sniper };
 /** 敵ごとの動き方。move.armed と move.unarmed で選ぶ */
-export const FOE_STEERS: Record<string, Steer> = {};
+export const FOE_STEERS: Record<string, Steer> = { mortar: mortarSteer, warden: wardenSteer, sniper: sniperSteer };

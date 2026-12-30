@@ -16,8 +16,12 @@
 
 - 攻撃：`shell`（溜めて撃つ。右腕）、`missile`（誘導弾。左腕）、`ram`（体当たり。必須）。それ以外は `special` に `{ "id": "…", "label": "一覧に出す名前", 数値… }`
 - `special` の中では `Fight` を使う。`f.hurt`（じかに当てる）、`f.zone`（地面に予告を出してから爆発。0.7秒より長く）、`f.shoot`（弾）、`f.revive`（同じ群れの倒れた仲間を出す）、`f.cue`（演出を起こす）、`f.e.mem`（覚えておく数）
+- `special` に `"arm": "armR"` のように撃つ部位を書くと、その部位が残っている間は撃ち合いの動き（`move.armed`）をし、体当たりに来ない。撃つ前の溜めは `special.charge` に秒数を書き、`e.charge` を減らして使う。止められたり暴発したりすると 0 に戻るので、そのときは撃ち直しにする
+- 部位に `lost` を書くと、壊したときに画面へ出る一言になる
 - `move.hover`（m）を書くと飛ぶ。`shield` を書くと、その部位が正面を守る
 - 体の形は `view/shapes.ts` の box、armor、tube、axle で作り、`Mech` を返す。`plates` に入れた外装は傷むと剥がれる。`markPlate` と `hurtable` の使い方は `mechModel.ts` にならう。歩き方が違うときは `walk` を付ける
+- 敵の体も `view/foes/forge.ts` を使うと、装備と同じ shell、slab、loft で作れる。色は `look.colors` から取る
+- 握って持つ武器と、腕ごと替わる武器は `view/held.ts` の `held` と `stolenArm`。1回で何発も撃つ武器は `weapon.pellets` に数を書く
 - 装備の形は `view/sculpt.ts` の shell、slab、loft で作る。箱を並べて済ませない
 
 ## 守ること
