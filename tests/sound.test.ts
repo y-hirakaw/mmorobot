@@ -16,9 +16,10 @@ describe('音の波形', () => {
     if (id !== 'jet' && id !== 'hover') expect(Math.abs(w[w.length - 1])).toBeLessThan(0.001);
   });
   it('銃声は鳴り始めが最も強く、すぐに落ちる', () => {
-    for (const id of ['smg', 'rifle', 'cannon'] as const) {
+    // 大きい砲ほど余韻が長い
+    for (const [id, t] of [['smg', 0.18], ['rifle', 0.18], ['cannon', 0.33]] as const) {
       const w = RECIPES[id].make(makeRng(5));
-      expect(rms(w, 0, 0.02)).toBeGreaterThan(rms(w, 0.18, 0.2) * 3);
+      expect(rms(w, 0, 0.02)).toBeGreaterThan(rms(w, t, t + 0.02) * 3);
     }
   });
   it('同じ音でも、1つずつ少し違う', () => {
