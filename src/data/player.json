@@ -24,7 +24,7 @@
     "regenGround": 58,
     "regenAir": 6,
     "regenDelay": 0.35,
-    "overheatRecoverAt": 45
+    "overheatRecoverAt": 90
   },
   "stickTurnRate": 1.1,
   "keyTurnRate": 2.3,

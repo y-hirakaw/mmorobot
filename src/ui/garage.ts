@@ -1,7 +1,9 @@
 import {
-  chipDef, equip, equipped, insertChip, isEquipped, itemDef, power, removeChip, sell, setBody, unequip, isOptional, sellPrice, SLOTS, upgrade, upgradeCost,
+  chipDef, deriveStats, equip, equipped, insertChip, isEquipped, itemDef, power, removeChip, sell, setBody, unequip, isOptional, sellPrice, SLOTS, upgrade, upgradeCost,
   type Body, type ChipId, type Inventory, type Part, type Slot,
 } from '../core/inventory';
+import { loadEffect } from '../core/weight';
+import { loadMeter } from './loadMeter';
 import { bodyPicker } from './bodyPicker';
 import drops from '../data/drops.json';
 
@@ -9,6 +11,9 @@ export const SLOT_NAME: Record<Slot, string> = { armR: '右腕', armL: '左腕',
 
 /** その部品の性能を、比べやすい短い項目にする */
 function facts(p: Part): [string, string][] {
+  return [...ability(p), ['重さ', `${itemDef(p.item).weight} t`]];
+}
+function ability(p: Part): [string, string][] {
   const d = itemDef(p.item);
   const k = power(p);
   if (d.weapon) {
@@ -17,7 +22,7 @@ function facts(p: Part): [string, string][] {
     if (w.blast) list.push(['爆発', `${w.blast} m`]);
     return list;
   }
-  if (d.legs) return [['耐久', String(Math.round((1000 + d.legs.hp) * k))], ['速さ', `${Math.round(d.legs.speed * 100)}%`], ['積載', String(d.legs.capacity)]];
+  if (d.legs) return [['耐久', String(Math.round((1000 + d.legs.hp) * k))], ['速さ', `${Math.round(d.legs.speed * 100)}%`], ['積載', String(d.legs.capacity)], ['浮揚力', `${d.legs.lift} t`]];
   const a = d.armor;
   const extra: [string, string][] = [];
   if (a?.hp) extra.push(['耐久', `+${Math.round(a.hp * k)}`]);
@@ -120,8 +125,8 @@ export class Garage {
     const now = worn ? facts(worn) : [];
     const stat = facts(p).map(([k, v]) => {
       const old = now.find(([n]) => n === k)?.[1] ?? '';
-      // 撃つ間隔は短いほどよい
-      const diff = (parseFloat(v) - (parseFloat(old) || 0)) * (k === '撃つ間隔' ? -1 : 1);
+      // 撃つ間隔と重さは小さいほどよい
+      const diff = (parseFloat(v) - (parseFloat(old) || 0)) * (k === '撃つ間隔' || k === '重さ' ? -1 : 1);
       return `<div><dt>${k}</dt><dd class="${on || !diff ? '' : diff > 0 ? 'up' : 'down'}">${v}</dd></div>`;
     }).join('');
     const sockets = Array.from({ length: p.sockets }, (_, i) =>
@@ -152,6 +157,7 @@ export class Garage {
     const list = inv.parts.filter((p) => itemDef(p.item).slot === this.slot);
     list.sort((a, b) => Number(isEquipped(inv, b)) - Number(isEquipped(inv, a)) || b.uid - a.uid);
     const { slot } = this;
+    const s = deriveStats(inv);
     this.panel.innerHTML = `
       <header>
         <h2>格納庫</h2>
@@ -161,7 +167,8 @@ export class Garage {
       ${this.inTown ? '' : '<p class="note">付け替えは街でできます。拾った物も、街へ戻ると倉庫に入ります。</p>'}
       <nav><button data-do="slot" data-arg="body" aria-pressed="${slot === 'body'}">素体<small>顔・体・足</small></button>${SLOTS.map((s) => `<button data-do="slot" data-arg="${s}" aria-pressed="${s === this.slot}">${SLOT_NAME[s]}<small>${equipped(inv, s) ? itemDef(equipped(inv, s)!.item).name : 'なし'}</small></button>`).join('')}</nav>
       ${slot === 'body' ? `<p>素体は見た目だけを決めます。性能は変わりません。</p>${bodyPicker(inv.body, this.inTown ? '' : 'disabled')}` : this.shelf(list)}
-      <button class="reset" data-do="reset">${this.confirmReset ? 'もう一度押すと、装備とジャンクがすべて消えます' : '最初からやり直す'}</button>`;
+      <button class="reset" data-do="reset">${this.confirmReset ? 'もう一度押すと、装備とジャンクがすべて消えます' : '最初からやり直す'}</button>
+      <footer>${loadMeter(s.mass, s.lift)}<span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * loadEffect('speed', s.mass / s.lift) * 100)}%</b></span><span>積載 <b>${s.capacity}</b></span></footer>`;
   }
 
   private shelf(list: Part[]): string {

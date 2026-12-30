@@ -4,6 +4,7 @@ import drops from '../data/drops.json';
 import itemData from '../data/items.json';
 import playerCfg from '../data/player.json';
 import schemeData from '../data/schemes.json';
+import weightCfg from '../data/weight.json';
 import starterData from '../data/starter.json';
 import type { ShotKind } from './events';
 import { mapDef, type MapId } from './world';
@@ -53,9 +54,11 @@ export interface ItemDef {
   name: string;
   slot: Slot;
   desc: string;
+  /** 重さ（トン） */
+  weight: number;
   sell: number;
   weapon?: Weapon;
-  legs?: { hp: number; speed: number; capacity: number };
+  legs?: { hp: number; speed: number; capacity: number; lift: number };
   head?: { lock: number; droneHeight: number; wired: boolean };
   /** 場所を問わず足される効果。speed は足し算、interval と cannon は掛け算 */
   armor?: { hp?: number; speed?: number; capacity?: number; interval?: number; cannon?: number };
@@ -163,6 +166,9 @@ export interface Stats {
   maxHp: number;
   speed: number;
   capacity: number;
+  /** 装備込みの重さと、浮揚器が打ち消せる重さ（トン）。積荷は含まない */
+  mass: number;
+  lift: number;
   lock: number;
   droneHeight: number;
   wired: boolean;
@@ -196,6 +202,8 @@ export function deriveStats(inv: Inventory): Stats {
     maxHp: Math.round((playerCfg.hp + l.hp) * power(legs) + armorHp),
     speed: armor.reduce((v, c) => v + (c.speed ?? 0), l.speed),
     capacity: armor.reduce((v, c) => v + (c.capacity ?? 0), l.capacity),
+    mass: worn.reduce((v, p) => v + itemDef(p.item).weight, weightCfg.frame),
+    lift: l.lift,
     lock: h.lock * (1 + (power(head) - 1) * 0.4),
     droneHeight: h.droneHeight,
     wired: h.wired,
@@ -258,6 +266,9 @@ export function removeChip(inv: Inventory, p: Part, index: number): boolean {
 
 /** 積荷の重さ。ジャンクは1つ1、部品は1つ partWeight、チップは0 */
 export const cargoWeight = (c: Cargo) => c.junk + c.parts.length * drops.partWeight;
+
+/** 積荷も含めた、いまの重さ（トン） */
+export const totalMass = (s: Stats, c: Cargo) => s.mass + cargoWeight(c) * weightCfg.cargo;
 
 export const cargoCount = (c: Cargo) => c.junk + c.parts.length + c.chips.length;
 

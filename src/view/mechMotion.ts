@@ -15,12 +15,15 @@ export interface Motion {
   aiming?: boolean;
   /** 歩調。大きい機体ほど小さくして、重く見せる */
   tempo?: number;
+  /** 体にかかる重さ。0 で平常、1 で浮揚が止まった状態。腰が落ち、一歩ごとに沈む */
+  burden?: number;
 }
 
 /** 歩行、滑走、空中の姿勢を速度から決める。戻り値は足が地面についた瞬間 true */
 export function animateMech(m: Mech, s: Motion, dt: number): boolean {
   const speed = Math.hypot(s.right, s.forward);
   const amount = clamp(speed / s.walkSpeed, 0, 1);
+  const burden = s.burden ?? 0;
   const glide = s.boosting || !s.grounded || speed > s.walkSpeed * 1.5;
 
   // 脚は進む向きへ。後退するときは反対を向いて後ろ歩きにする
@@ -35,6 +38,9 @@ export function animateMech(m: Mech, s: Motion, dt: number): boolean {
   const before = m.phase;
   if (!glide) m.phase += dt * sign * (3.2 + 5.2 * amount) * (s.tempo ?? 1) * (amount > 0.05 ? 1 : 0);
   const stepped = !glide && amount > 0.2 && Math.floor(before / Math.PI) !== Math.floor(m.phase / Math.PI);
+
+  // 一歩ごとに、重さが膝へ乗る
+  if (stepped) m.crouchVel += 5.5 * burden;
 
   // 着地や発砲で沈むバネ
   m.crouchVel += (-m.crouch * 130 - m.crouchVel * 13) * dt;
@@ -51,8 +57,8 @@ export function animateMech(m: Mech, s: Motion, dt: number): boolean {
       thigh = s.grounded ? -0.5 + side * 0.28 : -0.15 + side * 0.22;
       shin = s.grounded ? 0.95 : 0.7;
     }
-    thigh += gait.bend.thigh - m.crouch * 0.95;
-    shin += gait.bend.shin + m.crouch * 1.75;
+    thigh += gait.bend.thigh - m.crouch * 0.95 - burden * 0.3;
+    shin += gait.bend.shin + m.crouch * 1.75 + burden * 0.58;
     leg.thigh.rotation.x += (thigh - leg.thigh.rotation.x) * k;
     leg.shin.rotation.x += (shin - leg.shin.rotation.x) * k;
     const a = leg.thigh.rotation.x;
@@ -71,7 +77,7 @@ export function animateMech(m: Mech, s: Motion, dt: number): boolean {
 
   // 進む向きへ体を倒す
   const lean = glide ? 0.3 : 0.1;
-  const tx = clamp(s.forward / 46, -1, 1) * lean;
+  const tx = clamp(s.forward / 46, -1, 1) * lean + burden * 0.13;
   const tz = clamp(s.right / 46, -1, 1) * lean;
   m.root.rotation.x += (tx - m.root.rotation.x) * damp(8, dt);
   m.root.rotation.z += (tz - m.root.rotation.z) * damp(8, dt);
@@ -84,7 +90,7 @@ export function animateMech(m: Mech, s: Motion, dt: number): boolean {
 
   m.recoilR *= 1 - damp(16, dt);
   m.recoilL *= 1 - damp(7, dt);
-  const sway = Math.sin(m.phase) * 0.05 * amount * (glide ? 0 : 1);
+  const sway = Math.sin(m.phase) * (0.05 + burden * 0.09) * amount * (glide ? 0 : 1);
   m.upper.rotation.y = sway - m.recoilL * 0.12 + m.recoilR * 0.03;
   const { arms } = m;
   if (arms) {

@@ -3,6 +3,8 @@ import {
   type Body, type ItemId, type Picks, type Slot,
 } from '../core/inventory';
 import { bodyPicker } from './bodyPicker';
+import { loadEffect } from '../core/weight';
+import { loadMeter } from './loadMeter';
 import { SLOT_NAME } from './garage';
 
 interface Options {
@@ -76,7 +78,7 @@ export class Outfitter {
     const s = deriveStats(createInventory(this.body, this.picks));
     const card = (id: ItemId | null) => {
       const on = slot !== 'body' && this.picks[slot] === id;
-      return `<button data-do="wear" data-arg="${id ?? ''}" aria-pressed="${on}"><b>${id ? itemDef(id).name : 'なし'}</b><small>${id ? itemDef(id).desc : '素体のまま'}</small></button>`;
+      return `<button data-do="wear" data-arg="${id ?? ''}" aria-pressed="${on}"><b>${id ? itemDef(id).name : 'なし'}</b><small>${id ? itemDef(id).desc : '素体のまま'}</small>${id ? `<small class="t">${itemDef(id).weight} t${itemDef(id).legs ? `・浮揚力 ${itemDef(id).legs!.lift} t` : ''}</small>` : ''}</button>`;
     };
     const last = opt.finish === 'start'
       ? '<button class="go" data-do="start">この機体で始める</button>'
@@ -86,6 +88,6 @@ export class Outfitter {
       ${opt.lead ? `<p>${opt.lead}</p>` : ''}
       <nav><button data-do="slot" data-arg="body" aria-pressed="${slot === 'body'}">素体<small>顔・体・足</small></button>${SLOTS.map((k) => `<button data-do="slot" data-arg="${k}" aria-pressed="${k === slot}">${SLOT_NAME[k]}<small>${this.nameOf(k)}</small></button>`).join('')}</nav>
       ${slot === 'body' ? bodyPicker(this.body) : `<div class="wear">${this.choices(slot).map(card).join('')}</div>`}
-      <footer><span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * 100)}%</b></span><span>積載 <b>${s.capacity}</b></span>${last}</footer>`;
+      <footer>${loadMeter(s.mass, s.lift)}<span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * loadEffect('speed', s.mass / s.lift) * 100)}%</b></span><span>積載 <b>${s.capacity}</b></span>${last}</footer>`;
   }
 }

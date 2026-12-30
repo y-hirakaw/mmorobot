@@ -1,10 +1,11 @@
 import drone from '../data/drone.json';
 import drops from '../data/drops.json';
 import playerCfg from '../data/player.json';
+import weightCfg from '../data/weight.json';
 import weapons from '../data/weapons.json';
 import { alert, alive, createEnemy, damagePart, enemyDef, PART_IDS, partPos, partRadius, separate, stepEnemy, type Enemy, type EnemyType, type PartId } from './enemy';
 import type { GameEvent } from './events';
-import { bank, cargoCount, createInventory, deriveStats, loseCargo, townPlace, type Inventory, type Stats } from './inventory';
+import { bank, cargoCount, createInventory, deriveStats, loseCargo, totalMass, townPlace, type Inventory, type Stats } from './inventory';
 import { emptyInput, type Input } from './input';
 import { dropFromKill, dropFromPart, stepLoot, type Loot, type LootContent } from './loot';
 import { clamp, dist, lerp, makeRng, toWorld, vec, type Vec3 } from './math';
@@ -200,6 +201,8 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
     aim = { yaw: Math.atan2(to.x - from.x, to.z - from.z), pitch: Math.atan2(to.y - from.y, Math.hypot(to.x - from.x, to.z - from.z)) };
   }
 
+  p.mass = totalMass(g.stats, g.inv.cargo);
+  p.lift = g.stats.lift;
   stepPlayer(p, input, dt, g.world, events, aim);
   if (down) {
     p.down -= dt;
@@ -233,6 +236,8 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
       life: w.life, damage: w.damage, homing: w.homing, size: w.size,
       aim: target ? { enemy: target.id, part: g.lock.part } : null,
     });
+    // 重い一発ほど反動で押し戻され、軽い機体ほど大きく下がる
+    if (arm === 'armL') push(p, vec(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)), weightCfg.recoil * Math.sqrt(w.damage / weapons.heavyDamage));
     events.push({ type: 'fire', arm, kind: w.kind });
   }
 
@@ -348,9 +353,16 @@ function steer(s: Shot, to: Vec3, dt: number) {
   s.vel = vec(n.x * l, n.y * l, n.z * l);
 }
 
+/** 横へ押す。重い機体ほど動かない */
+function push(p: Player, dir: Vec3, force: number) {
+  p.vel.x += (dir.x * force) / p.mass;
+  p.vel.z += (dir.z * force) / p.mass;
+}
+
 function hurt(p: Player, damage: number, dir: Vec3, events: GameEvent[]) {
   if (p.down > 0) return;
   p.hp = Math.max(0, p.hp - damage);
+  push(p, dir, Math.min(damage, weightCfg.staggerMax) * weightCfg.stagger);
   events.push({ type: 'playerHit', damage, dir });
   if (p.hp === 0) {
     p.down = playerCfg.downTime;

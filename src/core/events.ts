@@ -7,8 +7,11 @@ import type { MapId } from './world';
 /** ルール側で起きたこと。描画、音、HUDはこれを受けて演出する */
 export type GameEvent =
   | { type: 'dash'; dirX: number; dirZ: number }
-  | { type: 'land'; impact: number }
+  | { type: 'land'; impact: number; slam: boolean }
+  /** エネルギーが切れて浮揚が止まった */
   | { type: 'overheat' }
+  /** 浮揚が戻った */
+  | { type: 'liftBack' }
   | { type: 'fire'; arm: 'armR' | 'armL'; kind: ShotKind }
   | { type: 'hit'; enemy: number; part: PartId; heavy: boolean; pos: Vec3; dir: Vec3 }
   | { type: 'blast'; pos: Vec3; radius: number }

@@ -84,6 +84,12 @@ export class Sound {
   }
   explode() { this.hiss(1.3, 2.1, 2800, 35); this.tone(1.3, 1.6, 95, 18); }
   thud(heavy: boolean) { this.tone(heavy ? 0.6 : 0.2, 0.22, heavy ? 95 : 240, 38); this.hiss(heavy ? 0.4 : 0.15, 0.25, 1600, 150); }
+  /** 浮揚器が落ちる、うなりが下がる音 */
+  liftOff() { this.tone(0.55, 0.9, 420, 28, 'sawtooth'); this.hiss(0.5, 0.7, 3000, 70); }
+  liftOn() { this.tone(0.3, 0.7, 60, 520); this.tone(0.14, 0.8, 120, 1040, 'triangle'); }
+  heavyStep() { this.tone(0.85, 0.34, 66, 20); this.hiss(0.32, 0.3, 900, 60); this.tone(0.07, 0.2, 310, 170, 'sawtooth'); }
+  slam() { this.tone(1.3, 0.8, 80, 16); this.hiss(1, 0.9, 1800, 40); }
+  scrape() { this.hiss(0.16, 0.12, 2600, 1300, 'bandpass', 3); }
   step() { this.tone(0.28, 0.13, 78, 34); this.hiss(0.07, 0.08, 900, 200); }
   dash() { this.hiss(0.65, 0.4, 5200, 260, 'bandpass', 0.7); this.tone(0.3, 0.25, 210, 50); }
   land(p: number) { this.tone(0.45 + p * 0.7, 0.32, 85, 24); this.hiss(0.2 + p * 0.5, 0.35, 1300, 100); }

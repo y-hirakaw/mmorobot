@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import cfg from '../data/player.json';
 import { enemyDef, isDeadly, PART_IDS, partLabel, partPos, partRadius, partRatio, type Enemy, type PartId } from '../core/enemy';
 import { actions, droneOn, type Action, type Game } from '../core/game';
-import { cargoWeight } from '../core/inventory';
+import { cargoWeight, totalMass } from '../core/inventory';
 import { mapDef } from '../core/world';
 import { clamp, wrapAngle, type Vec3 } from '../core/math';
 
@@ -56,6 +56,7 @@ export class Hud {
       <p class="help keys">WASD 移動　Shift ブースト　Space 上昇<br>クリックか J 攻撃　Q E・矢印 部位と敵を選ぶ<br>F ロック入切　V 視点切替<br>C ドローン　G 格納庫　R 建設・帰還　B 絵柄　O 設定</p>
       <p class="help fingers">左半分をなぞって移動<br>右側をフリックで部位と敵を選ぶ</p>
       <div class="status">
+        <em class="lift" data-e="lift" hidden>浮揚停止</em>
         <div class="speed"><b data-e="speed">0</b> km/h</div>
         <div class="bar hp"><i data-e="hp"></i></div>
         <div class="bar energy" data-e="energyBar"><i data-e="energy"></i></div>
@@ -99,14 +100,16 @@ export class Hud {
     const w = cargoWeight(cargo);
     const more = [cargo.parts.length ? `部品 ${cargo.parts.length}` : '', cargo.chips.length ? `チップ ${cargo.chips.length}` : ''].filter(Boolean).join('・');
     const { name } = mapDef(g.map);
+    const mass = totalMass(g.stats, cargo);
+    const over = mass > g.stats.lift;
     const html = g.world.safe
       ? `<b>格納庫を開く</b>ジャンク ${g.inv.junk}`
-      : `<b>積荷 ${w} / ${g.stats.capacity}</b>${more || name}`;
+      : `<b>積荷 ${w} / ${g.stats.capacity}</b>${more || name}<small>${over ? '重すぎる ' : ''}${mass.toFixed(1)} / ${g.stats.lift} t</small>`;
     if (this.cargoHtml === html) return;
     this.cargoHtml = html;
     this.el.cargo.innerHTML = html;
     this.el.cargo.classList.toggle('ready', !!g.world.safe);
-    this.el.cargo.classList.toggle('full', !g.world.safe && w >= g.stats.capacity);
+    this.el.cargo.classList.toggle('full', !g.world.safe && (over || w >= g.stats.capacity));
   }
 
   /** その場でできることをボタンで出す */
@@ -249,6 +252,7 @@ export class Hud {
     e.speed.textContent = String(Math.round(Math.hypot(p.vel.x, p.vel.y, p.vel.z) * 3.6));
     e.energy.style.scale = `${p.energy / cfg.energy.max} 1`;
     e.energyBar.classList.toggle('hot', p.overheated);
+    e.lift.hidden = !p.overheated;
     e.hp.style.scale = `${p.hp / p.maxHp} 1`;
     this.root.querySelector('[data-a=lock]')!.classList.toggle('off', !g.lock.enabled);
     if (this.callTimer > 0 && (this.callTimer -= dt) <= 0) e.call.classList.remove('show');

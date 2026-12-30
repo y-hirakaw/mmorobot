@@ -5,6 +5,8 @@ import { alive, enemyDef, isDeadly, jamAt, partLabel } from './core/enemy';
 import type { GameEvent } from './core/events';
 import { act, actions, applyLoadout, createGame, droneOn, launchDrone, stepGame, type Action } from './core/game';
 import { chipDef, createInventory, deserialize, dressUp, itemDef, picksOf, serialize, starters } from './core/inventory';
+import { loadOf } from './core/player';
+import { loadEffect } from './core/weight';
 import { floorAt, mapDef } from './core/world';
 import { Controls } from './input/controls';
 import { Garage } from './ui/garage';
@@ -241,6 +243,37 @@ const muzzle = { armR: new THREE.Vector3(), armL: new THREE.Vector3() };
 const tmp = new THREE.Vector3();
 const rnd = (a: number) => (Math.random() - 0.5) * 2 * a;
 
+/** 歩きより速く滑っている目安（m/s） */
+const SCRAPE_SPEED = 12;
+/** 浮揚器が効いている間、足元の砂粒がゆっくり浮き上がる */
+function motes() {
+  // 止まれないほどの勢いで切れたときは、足が地面を削る
+  const slide = Math.hypot(player.vel.x, player.vel.z);
+  if (player.overheated && player.grounded && slide > SCRAPE_SPEED) {
+    for (let i = 0; i < 4; i++) {
+      fx.sparks.emit({
+        x: player.pos.x + rnd(1.3), y: player.pos.y + 0.2, z: player.pos.z + rnd(1.3),
+        vx: player.vel.x * 0.35 + rnd(5), vy: 3 + Math.random() * 7, vz: player.vel.z * 0.35 + rnd(5),
+        size: 0.7, grow: 0, life: 0.2 + Math.random() * 0.3, color: i % 2 ? '#ffb45a' : '#fff0c0',
+      });
+    }
+    fx.ring(player.pos, 1, 5, 2.4);
+    if (Math.random() < 0.2) sound.scrape();
+    rig.shake(0.16);
+  }
+  if (player.overheated || !player.grounded || player.down > 0 || Math.random() > (player.boosting ? 0.5 : 0.14)) return;
+  mote();
+}
+function mote(rise = 0) {
+  const a = Math.random() * Math.PI * 2;
+  const r = 1 + Math.random() * 2.4;
+  fx.sparks.emit({
+    x: player.pos.x + Math.sin(a) * r, y: player.pos.y + 0.2, z: player.pos.z + Math.cos(a) * r,
+    vx: player.vel.x * 0.6, vy: 2.5 + rise + Math.random() * (3 + rise), vz: player.vel.z * 0.6,
+    size: 0.35, grow: 0, life: 0.5 + Math.random() * 0.5, color: '#b9f5e4',
+  });
+}
+
 function thrusters() {
   const power = player.dashTime > 0 ? 3 : player.boosting ? 1 : 0;
   if (power === 0 && !player.rising) return;
@@ -297,6 +330,16 @@ function handle(e: GameEvent) {
       if (player.grounded) fx.ring(player.pos, 12, 13, 2.2);
       break;
     case 'land':
+      if (e.slam) {
+        // 浮揚なしの着地。地面が割れるほどの重さで落ちる
+        rig.punch(24 + e.impact * 14);
+        rig.shake(0.55 + e.impact * 0.45);
+        sound.slam();
+        mech.crouchVel += 20;
+        fx.ring(player.pos, 44, 24, 4);
+        fx.ring(player.pos, 16, 9, 3, '#5f5746');
+        break;
+      }
       rig.punch(4 + e.impact * 17);
       rig.shake(e.impact * 0.75);
       sound.land(e.impact);
@@ -304,7 +347,19 @@ function handle(e: GameEvent) {
       fx.ring(player.pos, 8 + Math.round(e.impact * 24), 8 + e.impact * 16, 2.4);
       break;
     case 'overheat':
-      sound.alert();
+      sound.liftOff();
+      rig.punch(player.grounded ? 13 : 5);
+      rig.shake(0.35);
+      if (player.grounded) {
+        mech.crouchVel += 13;
+        fx.ring(player.pos, 18, 13, 2.8);
+      }
+      break;
+    case 'liftBack':
+      sound.liftOn();
+      rig.punch(-6);
+      mech.crouchVel -= 5;
+      for (let i = 0; i < 26; i++) mote(5);
       break;
     case 'fire': {
       const heavy = e.arm === 'armL';
@@ -465,6 +520,8 @@ function handle(e: GameEvent) {
 /** 撃ったあと、しばらく構えを保つ残り秒数 */
 const AIM_HOLD = 1.6;
 let aimLeft = 0;
+/** 体にかかる重さ。浮揚が止まると 1 に近づく */
+let burden = 0;
 let last = performance.now();
 let time = 0;
 function frame(now: number) {
@@ -491,22 +548,33 @@ function frame(now: number) {
   const s = Math.sin(player.yaw);
   const c = Math.cos(player.yaw);
   aimLeft = input.fire || game.lock.enemy !== null ? AIM_HOLD : aimLeft - dt;
+  burden += ((player.overheated ? 1 : Math.min(0.6, Math.max(0, loadOf(player) - 1))) - burden) * Math.min(1, dt * 7);
   const stepped = animateMech(mech, {
     forward: player.vel.x * s + player.vel.z * c,
     right: -player.vel.x * c + player.vel.z * s,
-    walkSpeed: playerCfg.walkSpeed * player.speed,
+    // 遅くなっても歩幅は縮めず、一歩ずつ踏みしめる
+    walkSpeed: playerCfg.walkSpeed * player.speed * loadEffect('speed', loadOf(player)),
     grounded: player.grounded,
     boosting: player.boosting,
     pitch: player.pitch,
     aiming: aimLeft > 0,
+    // 打ち消しきれない重さがあるほど、足取りが重くなる
+    tempo: Math.min(1.08, Math.max(0.62, 1.35 - loadOf(player) * 0.42)),
+    burden,
   }, dt);
-  if (stepped) {
+  if (stepped && burden > 0.4) {
+    rig.punch(3 + burden * 5);
+    rig.shake(0.12 + burden * 0.22);
+    sound.heavyStep();
+    fx.ring(player.pos, 9, 8, 2.4);
+  } else if (stepped) {
     rig.punch(0.9);
     sound.step();
     fx.ring(player.pos, 2, 3, 1.4);
   }
   mech.root.updateWorldMatrix(true, true);
   if (player.down <= 0) thrusters();
+  motes();
 
   for (const v of enemies) {
     const aimed = v.enemy.id === game.lock.enemy ? game.lock.part : null;
