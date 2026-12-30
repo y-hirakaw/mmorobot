@@ -2,19 +2,15 @@ import './style.css';
 import { track, trackOnce, trackPlay } from './track';
 import * as THREE from 'three';
 import playerCfg from './data/player.json';
-import { alive, enemyDef, isDeadly, jamAt, partLabel } from './core/enemy';
-import type { Cut, GameEvent } from './core/events';
-import type { Vec3 } from './core/math';
+import { alive, enemyDef, isBig, jamAt } from './core/enemy';
+import type { GameEvent } from './core/events';
 import { act, actions, applyLoadout, createGame, droneOn, launchDrone, startAt, stepGame, type Action } from './core/game';
-import { chipDef, createInventory, deserialize, dressUp, equipped, giveTrial, itemDef, picksOf, serialize, starters, type Cargo, type Slot } from './core/inventory';
+import { createInventory, deserialize, dressUp, equipped, giveTrial, picksOf, serialize, starters } from './core/inventory';
 import { loadOf } from './core/player';
 import { loadEffect } from './core/weight';
 import { floorAt, mapDef } from './core/world';
 import { Controls } from './input/controls';
 import { ArtButtons } from './ui/artButtons';
-import { artDef } from './core/arts';
-import { matName, matTotal } from './core/materials';
-import { chipLines } from './core/describe';
 import { DamageText } from './ui/damageText';
 import { Garage } from './ui/garage';
 import { Hud } from './ui/hud';
@@ -23,6 +19,11 @@ import { GuideView } from './ui/guideView';
 import { Title } from './ui/title';
 import { Outfitter } from './ui/outfitter';
 import { Settings } from './ui/settings';
+import { Clock } from './play/clock';
+import { onFight } from './play/onFight';
+import { onGoods } from './play/onGoods';
+import { onMove } from './play/onMove';
+import { rnd, type Handlers, type Scene } from './play/scene';
 import { Sound } from './view/audio';
 import { CameraRig } from './view/cameraRig';
 import { Debris, dispose } from './view/debris';
@@ -33,10 +34,9 @@ import { buildCarried } from './view/carried';
 import { asActor } from './view/layers';
 import { LootView, setRim } from './view/lootView';
 import { ArtView } from './view/artView';
-import { Fencer, type Stroke } from './view/blade';
+import { Fencer } from './view/blade';
 import { Halves } from './view/halves';
-import { Wounds, woundSize } from './view/wounds';
-import schemes from './data/schemes.json';
+import { Wounds } from './view/wounds';
 import { Booth, spin } from './view/booth';
 import { buildPlayer, buildStatue, outfitOf, outfitOfPicks } from './view/machine';
 import { animateMech } from './view/mechMotion';
@@ -94,16 +94,7 @@ const player = game.player;
 const stage = createStage();
 const rig = new CameraRig(stage.scene);
 const fx = new Effects(stage.scene);
-/** 少しあとに起きること。止まっている間は進まない */
-let later: { t: number; run: () => void }[] = [];
-const after = (t: number, run: () => void) => later.push({ t, run });
-function runLater(dt: number) {
-  for (const k of later) k.t -= dt;
-  const due = later.filter((k) => k.t <= 0);
-  later = later.filter((k) => k.t > 0);
-  due.forEach((k) => k.run());
-}
-
+const clock = new Clock();
 const sound = new Sound();
 const painter = new Painter(renderer);
 const drone = new DroneView(stage.scene);
@@ -112,15 +103,12 @@ const artView = new ArtView(stage.scene, fx);
 const debris = new Debris(stage.scene, fx, (p) => floorAt(game.world, p));
 const halves = new Halves(stage.scene, fx);
 const fencer = new Fencer(stage.scene);
-/** 縮地の刃 */
-const RUSH: Stroke = { move: 'rise', side: 'R', color: 'art', span: [1.4, 7.9], art: true };
 const shotsView = new ShotsView(stage.scene, fx);
-let enemies: EnemyView[] = [];
 const lootView = new LootView(stage.scene);
 
 /** いまいる場所の地形、敵、目印を並べる */
 function loadPlace() {
-  enemies.forEach((v) => v.dispose());
+  scene.enemies.forEach((v) => v.dispose());
   debris.clear();
   halves.clear();
   fencer.clear();
@@ -128,12 +116,11 @@ function loadPlace() {
   fx.sparks.clear();
   drone.clear();
   artView.clear();
-  later.length = 0;
+  clock.clear();
   stage.load(game.map, game.world);
   lootView.load(game.world, game.inv.sites.includes(game.map));
-  enemies = game.enemies.map((e) => new EnemyView(stage.scene, fx, debris, e));
+  scene.enemies = game.enemies.map((e) => new EnemyView(stage.scene, fx, debris, e));
 }
-loadPlace();
 
 /** 装備に合わせて自機を組む */
 function assemble() {
@@ -143,22 +130,41 @@ function assemble() {
 }
 /** 左肩に担いでいる部品。敵からもいだ形のまま見せる */
 let carried: THREE.Object3D | null = null;
-let mech = assemble();
-let wounds = new Wounds(mech.root);
 /** 街を出てから、いちばん傷んだときの度合い。回復しても傷は残る */
 let battered = 0;
 
-/** 自機からの近さ。遠くの音と揺れを弱める */
-const near = (p: { x: number; z: number }) => Math.max(0, 1 - Math.hypot(p.x - player.pos.x, p.z - player.pos.z) / 150);
 halves.onThud = debris.onThud = (p, heavy) => {
   sound.thud(heavy, p);
   fx.ring(p, heavy ? 8 : 2, heavy ? 8 : 4, heavy ? 1.8 : 1);
-  if (heavy) rig.shake(0.15 * near(p));
+  if (heavy) rig.shake(0.15 * scene.near(p));
 };
 
 const controls = new Controls(app);
 const nums = new DamageText(app);
 const hud = new Hud(app);
+/** 出来事の演出が触る物。演出は play/ の3つに分けてある */
+const firstMech = assemble();
+const scene: Scene = {
+  game, player, fx, rig, sound, hud, nums, debris, halves, fencer, artView, lootView, clock,
+  muzzle: { armR: new THREE.Vector3(), armL: new THREE.Vector3() },
+  mech: firstMech,
+  wounds: new Wounds(firstMech.root),
+  enemies: [],
+  severed: new Set(),
+  near: (p) => Math.max(0, 1 - Math.hypot(p.x - player.pos.x, p.z - player.pos.z) / 150),
+  mote, save, refit, showCarry,
+  showGuide: () => showGuide(),
+  enter() {
+    loadPlace();
+    fade.classList.remove('show');
+    void fade.offsetWidth;
+    fade.classList.add('show');
+  },
+};
+const { muzzle } = scene;
+const handlers: Handlers = { ...onMove(scene), ...onFight(scene), ...onGoods(scene) };
+const handle = (e: GameEvent) => (handlers[e.type] as (e: GameEvent) => void)(e);
+loadPlace();
 const artButtons = new ArtButtons(app);
 artButtons.onPress = (i) => controls.pressArt(i);
 controls.onView = hud.onView = () => {
@@ -240,10 +246,10 @@ settings.onChange = (c) => {
 /** 付け替えた装備を、性能と見た目に反映する */
 function refit() {
   applyLoadout(game);
-  stage.scene.remove(mech.root);
-  dispose(mech.root);
-  mech = assemble();
-  wounds = new Wounds(mech.root);
+  stage.scene.remove(scene.mech.root);
+  dispose(scene.mech.root);
+  scene.mech = assemble();
+  scene.wounds = new Wounds(scene.mech.root);
   battered = 0;
   carried = null;
   showCarry();
@@ -357,9 +363,7 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-const muzzle = { armR: new THREE.Vector3(), armL: new THREE.Vector3() };
 const tmp = new THREE.Vector3();
-const rnd = (a: number) => (Math.random() - 0.5) * 2 * a;
 
 /** 歩きより速く滑っている目安（m/s） */
 const SCRAPE_SPEED = 12;
@@ -395,7 +399,7 @@ function mote(rise = 0) {
 function thrusters() {
   const power = player.dashTime > 0 ? 3 : player.boosting ? 1 : 0;
   if (power === 0 && !player.rising) return;
-  for (const n of mech.nozzles) {
+  for (const n of scene.mech.nozzles) {
     n.getWorldPosition(tmp);
     const down = player.rising ? -26 : -5;
     const back = power * -9;
@@ -419,108 +423,10 @@ function findMuzzles() {
     muzzle.armR.set(0, 0.02, -1).applyMatrix4(rig.gunR.matrixWorld);
     muzzle.armL.set(0, 0, -0.75).applyMatrix4(rig.gunL.matrixWorld);
   } else {
-    mech.muzzleR.getWorldPosition(muzzle.armR);
-    mech.muzzleL.getWorldPosition(muzzle.armL);
+    scene.mech.muzzleR.getWorldPosition(muzzle.armR);
+    scene.mech.muzzleL.getWorldPosition(muzzle.armL);
   }
 }
-
-// 部位が外れた瞬間に時間を止め、そのあと少しだけゆっくりにする
-let freeze = 0;
-let slow = 0;
-function timeScale(dt: number): number {
-  if (freeze > 0) {
-    freeze -= dt;
-    return 0.03;
-  }
-  if (slow > 0) {
-    slow -= dt;
-    return 0.35;
-  }
-  return 1;
-}
-
-/** 倒した機体の弾薬と燃料が、時間差で誘爆して燃え残る */
-function cookOff(p: { x: number; y: number; z: number }, scale: number) {
-  const at = { ...p };
-  const ground = floorAt(game.world, at);
-  const n = scale < 0.9 ? 1 : scale > 1.5 ? 7 : 3;
-  for (let i = 0; i < n; i++) {
-    after(0.22 + i * 0.24 + Math.random() * 0.2, () => {
-      const q = { x: at.x + rnd(4 * scale), y: ground + 1 + Math.random() * 4 * scale, z: at.z + rnd(4 * scale) };
-      fx.burst(q, { x: 0, y: 1, z: 0 }, (0.35 + Math.random() * 0.4) * Math.min(1.8, scale));
-      debris.chips(q, { x: 0, y: -1, z: 0 }, '#4a443c', 3, 0.8 * Math.min(1.5, scale));
-      if (scale > 0.9) sound.play('pop', { gain: 0.6, at: q, late: true });
-      rig.shake(0.16 * near(q));
-    });
-  }
-  if (scale < 0.9) return;
-  for (let i = 0; i < 46; i++) {
-    after(0.5 + i * 0.11, () => {
-      const k = 1 - i / 46;
-      const q = { x: at.x + rnd(1.6 * scale), y: ground + 0.6, z: at.z + rnd(1.6 * scale) };
-      fx.sparks.emit({ ...q, vx: rnd(1.5), vy: 5 + Math.random() * 6, vz: rnd(1.5), size: (1.6 + Math.random() * 1.8) * k * Math.min(1.6, scale), grow: 0.2, life: 0.45, color: i % 3 ? '#ff7a2b' : '#ffd27a' });
-      if (i % 3 === 0) fx.puffs({ ...q, y: ground + 4 }, 1, 1, 1.7 * scale, '#2b2826', 1.9);
-    });
-  }
-}
-
-/** 自機の、弾が来た側に傷を付ける */
-function woundPlayer(damage: number, dir: { x: number; y: number; z: number }) {
-  const n = damage > 100 ? 3 : 1;
-  for (let i = 0; i < n; i++) {
-    const at = { x: player.pos.x + rnd(1.5), y: player.pos.y + 2 + Math.random() * 6, z: player.pos.z + rnd(1.5) };
-    const p = wounds.strike(at, dir, woundSize(damage) * (i ? 0.6 : 1));
-    if (!p || rig.mode === 'cockpit') continue;
-    fx.hit(p, dir, damage > 60);
-    debris.chips(p, dir, schemes[game.inv.body.scheme].main, damage > 60 ? 5 : 2, 0.6);
-  }
-}
-
-/** 壊れた装備を機体から外して飛ばす */
-function loseGear(slot: Slot, dir: { x: number; y: number; z: number }) {
-  const part = equipped(game.inv, slot);
-  const list = mech.gear?.[slot] ?? [];
-  for (const m of list) {
-    m.getWorldPosition(tmp);
-    const side = { x: Math.cos(player.yaw), z: -Math.sin(player.yaw) };
-    const out = Math.sign((tmp.x - player.pos.x) * side.x + (tmp.z - player.pos.z) * side.z) || rnd(1);
-    if (rig.mode === 'cockpit') m.parent?.remove(m);
-    else debris.throw(m, { x: dir.x * 9 + side.x * out * 9, y: 13 + Math.random() * 5, z: dir.z * 9 + side.z * out * 9 }, 7, 0.45);
-  }
-  mech.gear![slot] = [];
-  for (let i = 0; i < 26; i++) fx.sparks.emit({ x: player.pos.x + rnd(1.5), y: player.pos.y + 4 + rnd(2.5), z: player.pos.z + rnd(1.5), vx: rnd(18), vy: rnd(12) + 6, vz: rnd(18), size: 0.4, grow: 0.3, life: 0.3 + Math.random() * 0.4, color: i % 3 ? '#ffb347' : '#fff6d8', gravity: 34 });
-  sound.breakOff();
-  rig.shake(0.6);
-  slow = Math.max(slow, 0.25);
-  if (part) hud.call(`${itemDef(part.item).name}が吹き飛んだ`, `${itemDef(part.item).weight} t 軽くなった。街で直せる`);
-}
-
-/** このコマに斬って倒した敵。外装は剥がさず、割れた形のまま見せる */
-let severed = new Set<number>();
-/** 斬って倒した。上下か左右に分かれて崩れ、少し遅れて燃える */
-function cutDown(id: number, pos: Vec3, cut: Cut) {
-  const v = enemies[id];
-  const { scale } = enemyDef(v.enemy);
-  const big = scale > 0.9;
-  const tiny = scale < 0.6;
-  v.bisect(cut.dir, cut.tilt, halves, floorAt(game.world, v.enemy.pos));
-  sound.shed(pos);
-  rig.shake(big ? 0.7 : 0.35);
-  // 小さい敵を続けて斬るときは、流れを止めない
-  freeze = Math.max(freeze, big ? 0.13 : 0.08);
-  slow = Math.max(slow, big ? 0.7 : tiny ? 0.12 : 0.4);
-  if (cut.clean && !tiny) hud.call('一刀両断', big ? '機体を修復した' : '');
-  else if (big) hud.call('撃破', '機体を修復した');
-  after(0.95, () => {
-    sound.explode(pos, big);
-    fx.burst({ ...pos, y: pos.y - 2 * scale }, { x: 0, y: 1, z: 0 }, big ? 0.9 : 0.4);
-    rig.shake((big ? 0.5 : 0.2) * near(pos));
-    cookOff(pos, scale);
-  });
-}
-
-const cargoText = (c: Cargo) =>
-  [matTotal(c.mats) ? `素材 ${matTotal(c.mats)}` : '', c.parts.length ? `部品 ${c.parts.length}` : '', c.chips.length ? `チップ ${c.chips.length}` : '', c.hand ? itemDef(c.hand.item).name : ''].filter(Boolean).join('・');
 
 function showCarry() {
   if (carried) {
@@ -531,345 +437,7 @@ function showCarry() {
   const part = game.inv.cargo.hand;
   if (!part) return;
   carried = asActor(buildCarried(part.item));
-  mech.upper.add(carried);
-}
-
-function handle(e: GameEvent) {
-  switch (e.type) {
-    case 'dash':
-      rig.kickFov(13);
-      rig.shake(0.22);
-      sound.dash();
-      if (player.grounded) fx.ring(player.pos, 12, 13, 2.2);
-      break;
-    case 'land':
-      if (e.slam) {
-        // 浮揚なしの着地。地面が割れるほどの重さで落ちる
-        rig.punch(24 + e.impact * 14);
-        rig.shake(0.55 + e.impact * 0.45);
-        sound.slam();
-        mech.crouchVel += 20;
-        fx.ring(player.pos, 44, 24, 4);
-        fx.ring(player.pos, 16, 9, 3, '#5f5746');
-        break;
-      }
-      rig.punch(4 + e.impact * 17);
-      rig.shake(e.impact * 0.75);
-      sound.land(e.impact);
-      mech.crouchVel += 6 + e.impact * 15;
-      fx.ring(player.pos, 8 + Math.round(e.impact * 24), 8 + e.impact * 16, 2.4);
-      break;
-    case 'overheat':
-      sound.liftOff();
-      rig.punch(player.grounded ? 13 : 5);
-      rig.shake(0.35);
-      if (player.grounded) {
-        mech.crouchVel += 13;
-        fx.ring(player.pos, 18, 13, 2.8);
-      }
-      break;
-    case 'liftBack':
-      sound.liftOn();
-      rig.punch(-6);
-      mech.crouchVel -= 5;
-      for (let i = 0; i < 26; i++) mote(5);
-      break;
-    case 'cast': {
-      const { school } = artDef(e.art);
-      artView.cast(e.art, e.pos, e.radius, player.pos);
-      sound.art(e.art, e.pos);
-      rig.shake(school === '重' ? 0.3 : 0.12);
-      if (e.art === 'rush') {
-        rig.kickFov(16);
-        fencer.ready(RUSH);
-      }
-      if (e.art === 'drop' && player.vel.y > 5) fx.ring(player.pos, 20, 14, 2.6);
-      if (e.art === 'press') rig.punch(6);
-      mech.crouchVel += 5;
-      break;
-    }
-    case 'guide':
-      // できた段の名前で送る。どの段でやめた人が多いかを見る
-      track(`guide_${STEPS[(e.step ? STEPS.indexOf(e.step) : STEPS.length) - 1]}`);
-      showGuide();
-      sound.guide(!e.step);
-      if (!e.step) hud.call('これで一人前', '腕を担いだら、また狩りに出よう。設定から感想を送れます');
-      save();
-      break;
-    case 'castFail':
-      sound.deny();
-      break;
-    case 'quake':
-      artView.quake(e.pos, e.radius);
-      rig.shake(0.7);
-      freeze = Math.max(freeze, 0.05);
-      break;
-    case 'slash':
-      if (e.by === 'rush') {
-        fencer.strike(mech, true);
-        sound.slash(e.pos);
-        freeze = Math.max(freeze, 0.07);
-      }
-      // 群れを剣で薙いだとき、煙で切り口が隠れないようにする
-      fx.hit(e.pos, e.dir, e.by === 'armL');
-      enemies[e.enemy].hit(game.lock.part, true);
-      enemies[e.enemy].wound(game.lock.part, e.pos, e.dir, 60);
-      break;
-    case 'swing': {
-      const heavy = e.arm === 'armL';
-      fencer.ready({ move: e.move as Stroke['move'], side: heavy ? 'L' : 'R', color: heavy ? 'heavy' : 'steel', span: heavy ? [2.6, 5.4] : [1, 6.2], wind: e.time });
-      if (player.dashTime > 0) rig.kickFov(8);
-      break;
-    }
-    case 'swingHit': {
-      const heavy = e.arm === 'armL';
-      const { last } = e;
-      fencer.strike(mech, e.hits > 0);
-      sound.swing(heavy, e.hits > 0, e.move === 'chop');
-      if (e.move === 'chop') {
-        // 空振りしても、斧は地面を叩く
-        rig.shake(0.5);
-        rig.punch(8);
-        mech.crouchVel += 10;
-        fx.ring({ x: player.pos.x + Math.sin(player.yaw) * 7, y: player.pos.y, z: player.pos.z + Math.cos(player.yaw) * 7 }, 16, 11, 2.6);
-      } else if (e.hits) rig.shake(heavy ? 0.45 : last ? 0.35 : 0.2);
-      if (e.hits) freeze = Math.max(freeze, heavy ? 0.13 : last ? 0.09 : 0.05);
-      break;
-    }
-    case 'reflect':
-      sound.reflect();
-      fx.light(e.pos, 2);
-      fx.sparks.emit({ ...e.pos, size: 4, grow: 0.4, life: 0.14, color: '#f1dcff' });
-      break;
-    case 'enemyLand':
-      fx.ring(e.pos, e.hard ? 22 : 9, e.hard ? 16 : 8, e.hard ? 3 : 2);
-      rig.shake((e.hard ? 0.5 : 0.2) * near(e.pos));
-      if (e.hard) sound.slam(e.pos);
-      else sound.thud(true, e.pos);
-      enemies[e.enemy].hit('core', true);
-      break;
-    case 'burst': {
-      // 量が多いほど派手にする
-      const k = Math.min(1, e.amount / 700);
-      artView.burst(e.pos, 6 + 9 * k, k);
-      fx.burst({ ...e.pos, y: e.pos.y + 2 }, { x: 0, y: 1, z: 0 }, 0.4 + k);
-      rig.shake((0.2 + 0.5 * k) * near(e.pos));
-      freeze = Math.max(freeze, 0.03 + 0.07 * k);
-      if (k > 0.4) slow = Math.max(slow, 0.3);
-      sound.burst(e.pos, k);
-      break;
-    }
-    case 'levelUp':
-      sound.levelUp();
-      hud.call(`乗り手 Lv ${e.level}`, '術の点を1つ得た。街の格納庫で振れる');
-      save();
-      break;
-    case 'fire': {
-      const heavy = e.arm === 'armL';
-      const v = muzzle[e.arm];
-      if (rig.mode === 'chase') fx.muzzle(v, player.yaw, heavy);
-      else fx.light(v, heavy ? 5 : 1);
-      if (heavy) {
-        sound.gun(equipped(game.inv, 'armL')!.item);
-        rig.shake(0.3);
-        rig.punch(2.5);
-        mech.recoilL = 1;
-        rig.recoilL = 1;
-      } else {
-        if (e.kind === 'missile') sound.missile();
-        else sound.gun(equipped(game.inv, 'armR')!.item);
-        rig.shake(0.035);
-        mech.recoilR = 1;
-        rig.recoilR = 1;
-      }
-      break;
-    }
-    case 'hit': {
-      const { heavy } = e;
-      fx.hit(e.pos, e.dir, heavy);
-      enemies[e.enemy].hit(e.part, heavy);
-      enemies[e.enemy].wound(e.part, e.pos, e.dir, e.damage);
-      if (heavy) {
-        sound.heavyHit(e.pos);
-        freeze = Math.max(freeze, 0.03);
-      } else {
-        sound.hit(e.pos);
-      }
-      break;
-    }
-    case 'damage':
-      nums.add(e);
-      if (e.crit) {
-        // 当たった所で鋭く光る。文字の飾りではなく、当たりの手応えで伝える
-        for (let i = 0; i < 9; i++) {
-          const a = Math.random() * Math.PI * 2;
-          fx.sparks.emit({ ...e.pos, vx: Math.cos(a) * (14 + Math.random() * 16), vy: rnd(18) + 4, vz: Math.sin(a) * (14 + Math.random() * 16), size: 0.5, grow: 0.1, life: 0.16 + Math.random() * 0.14, color: i % 3 ? '#ffe9a0' : '#ffffff' });
-        }
-        sound.crit(e.pos);
-      }
-      break;
-    case 'spark':
-      // 自機に当たったときは、壊れた所が見えるよう煙を抑える
-      if (Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) < 5 && e.kind !== 'rifle') fx.light(e.pos, 3);
-      else fx.impact(e.pos, e.kind);
-      if (e.kind === 'shell') {
-        sound.heavyHit(e.pos);
-        rig.shake(0.5 * near(e.pos));
-      }
-      break;
-    case 'blast':
-      fx.burst(e.pos, { x: 0, y: 1, z: 0 }, Math.min(1.5, e.radius / 11));
-      sound.blast(e.pos);
-      rig.shake(0.3 * near(e.pos));
-      break;
-    case 'loot':
-      if (e.loot.kind !== 'mat') sound.drop(e.loot.kind, e.loot.pos);
-      if (e.loot.kind === 'chip') {
-        const { pos } = e.loot;
-        hud.call('ICチップが出た', chipDef(e.loot.chip).name);
-        slow = Math.max(slow, 0.5);
-        fx.light({ ...pos, y: pos.y + 3 }, 6);
-        for (let i = 0; i < 60; i++) {
-          const a = (i / 60) * Math.PI * 2;
-          fx.sparks.emit({ ...pos, y: pos.y + 0.5, vx: Math.sin(a) * 13, vy: 8 + Math.random() * 26, vz: Math.cos(a) * 13, size: 0.6, grow: 0.2, life: 0.5 + Math.random() * 0.6, color: i % 3 ? '#4fe3ff' : '#ffffff', gravity: 22 });
-        }
-      }
-      break;
-    case 'pickup': {
-      const l = e.loot;
-      sound.pick(l.kind);
-      if (l.kind === 'mat') hud.note(`${matName(l.mat)} ×${l.amount}`);
-      else if (l.kind === 'part') hud.note(`部品 ${itemDef(l.part.item).name}${l.part.roll ? ` +${Math.round(l.part.roll * 100)}%` : ''}`, 'part');
-      else hud.call(chipDef(l.chip).name, chipLines(l.chip).join('、'));
-      save();
-      break;
-    }
-    case 'carry':
-      showCarry();
-      if (e.item) hud.call(`${itemDef(e.item).name}を抱えた`, `${itemDef(e.item).weight} t。左腕の武器は使えない`);
-      save();
-      break;
-    case 'cargoFull':
-      sound.deny();
-      hud.call('収納がいっぱい', '部品は、あと1つだけ手で持てる');
-      break;
-    case 'built':
-      sound.breakOff();
-      fx.ring(player.pos, 40, 22, 3);
-      lootView.load(game.world, true);
-      hud.call('帰還ポイントを建てた', '街といつでも行き来できる');
-      save();
-      break;
-    case 'travel':
-      trackOnce(`visit_${e.map}`);
-      loadPlace();
-      nums.clear();
-      sound.travel();
-      fade.classList.remove('show');
-      void fade.offsetWidth;
-      fade.classList.add('show');
-      hud.call(mapDef(e.map).name);
-      save();
-      break;
-    case 'bank':
-      sound.bank();
-      hud.note(`倉庫へ ${cargoText(e.cargo)}`, 'part');
-      showCarry();
-      save();
-      break;
-    case 'cargoLost':
-      hud.note(`失った ${cargoText(e.cargo)}`);
-      showCarry();
-      save();
-      break;
-    case 'damageStage':
-      if (severed.has(e.enemy)) break;
-      enemies[e.enemy].shed(e.part, e.stage, e.dir);
-      sound.shed(enemies[e.enemy].enemy.pos);
-      break;
-    case 'partBreak': {
-      const jammer = enemyDef(enemies[e.enemy].enemy).jam && e.part === 'head';
-      const effect = jammer ? 'ドローンの映像が戻った' : { armR: '砲撃が止まった', armL: 'ミサイルが止まった', head: '照準が乱れた', legs: '動きが鈍った', core: '' }[e.part];
-      enemies[e.enemy].break(e.part, e.dir);
-      sound.breakOff(e.pos);
-      rig.shake(0.75);
-      rig.punch(5);
-      hud.call(`${partLabel(enemies[e.enemy].enemy, e.part)} 破壊`, effect);
-      freeze = 0.09;
-      slow = 0.42;
-      break;
-    }
-    case 'enemyDown':
-      trackOnce('first_kill');
-      if (e.cut) trackOnce('first_cut');
-      if (e.cut) {
-        cutDown(e.enemy, e.pos, e.cut);
-        break;
-      }
-      enemies[e.enemy].explode();
-      sound.explode(e.pos, enemyDef(enemies[e.enemy].enemy).scale > 0.9);
-      cookOff(e.pos, enemyDef(enemies[e.enemy].enemy).scale);
-      // 小さい敵は続けて倒すので、演出を短くして流れを止めない
-      if (enemyDef(enemies[e.enemy].enemy).scale < 0.9) {
-        rig.shake(0.24);
-        freeze = Math.max(freeze, 0.025);
-      } else {
-        rig.shake(1);
-        hud.call('撃破', '機体を修復した');
-        freeze = 0.12;
-        slow = 0.6;
-      }
-      break;
-    case 'enemySpawn':
-      enemies[e.enemy].reset();
-      break;
-    case 'enemyAlert':
-      if (!e.quiet) sound.alert();
-      if (isDeadly(enemies[e.enemy].enemy, player.maxHp)) hud.call('格上に見つかった', '一撃で大破する。離れれば振り切れる');
-      break;
-    case 'enemyArrive':
-      fx.ring(enemies[e.enemy].enemy.pos, 8, 7, 1.8);
-      break;
-    case 'enemyGiveUp':
-      if (player.down <= 0 && !game.enemies.some((k) => k.mode === 'fight')) hud.call('振り切った');
-      break;
-    case 'enemyCharge':
-      if (isDeadly(enemies[e.enemy].enemy, player.maxHp)) sound.charge(enemies[e.enemy].enemy.pos);
-      break;
-    case 'enemyFire':
-      if (e.kind === 'shell') {
-        sound.incoming(e.pos, enemyDef(enemies[e.enemy].enemy).scale);
-        fx.burst(e.pos, { x: 0, y: 0, z: 0 }, enemyDef(enemies[e.enemy].enemy).scale > 0.9 ? 0.3 : 0.08);
-      } else {
-        sound.missile(e.pos);
-        fx.puffs(e.pos, 4, 3, 1.2, '#cfc3a5', 0.7);
-      }
-      break;
-    case 'enemyRam':
-      break;
-    case 'playerHit':
-      sound.hurt(e.damage);
-      mech.crouchVel += Math.min(14, e.damage / 22);
-      hud.hurt(e.damage);
-      woundPlayer(e.damage, e.dir);
-      rig.shake(0.18 + e.damage / 220);
-      rig.punch(Math.min(4, 0.6 + e.damage / 40));
-      break;
-    case 'playerDown':
-      track('down', { map: game.map });
-      sound.explode();
-      fx.burst({ x: player.pos.x, y: player.pos.y + 5, z: player.pos.z }, { x: 0, y: 1, z: 0 }, 1.6);
-      hud.call('大破', '街へ運ばれる');
-      slow = 0.8;
-      break;
-    case 'playerSpawn':
-    case 'repaired':
-      refit();
-      break;
-    case 'gearLost':
-      loseGear(e.slot, e.dir);
-      break;
-  }
+  scene.mech.upper.add(carried);
 }
 
 /** 拾える物の縁の太さ（ドット） */
@@ -889,12 +457,13 @@ function frame(now: number) {
   last = now;
   const bay = title ?? maker ?? (garage.isOpen ? garage : null);
   if (bay) {
+    sound.music({ on: garage.isOpen && !game.world.safe, quiet: true });
     sound.hold('jet', 0);
     sound.hold('hover', 0);
     booth.render(renderer, painter, bay.window.getBoundingClientRect());
     return;
   }
-  const dt = settings.isOpen ? 0 : real * timeScale(real);
+  const dt = settings.isOpen ? 0 : real * clock.scale(real);
   if (!settings.isOpen) trackPlay(real, () => ({ map: game.map, right: equipped(game.inv, 'armR')?.item ?? '', left: equipped(game.inv, 'armL')?.item ?? '', style: painter.style }));
   time += dt;
 
@@ -903,9 +472,10 @@ function frame(now: number) {
   const input = controls.read(real);
   const events = settings.isOpen ? [] : stepGame(game, input, dt);
   if (part !== game.lock.part && (input.partX || input.partY)) sound.tick();
-  severed = new Set(events.flatMap((e) => (e.type === 'enemyDown' && e.cut ? [e.enemy] : [])));
+  scene.severed = new Set(events.flatMap((e) => (e.type === 'enemyDown' && e.cut ? [e.enemy] : [])));
   events.forEach(handle);
 
+  const { mech, wounds } = scene;
   mech.root.visible = rig.mode === 'chase' && player.down <= 0;
   mech.root.position.set(player.pos.x, player.pos.y, player.pos.z);
   mech.root.rotation.y = player.yaw;
@@ -962,18 +532,19 @@ function frame(now: number) {
   thrustWas = thrust;
   sound.hold('jet', thrust * 0.42, thrust);
   sound.hold('hover', game.drone.left > 0 && !settings.isOpen ? 0.03 : 0, 0.6);
-  runLater(dt);
+  sound.music({ on: !game.world.safe, tense: game.enemies.some((e) => e.mode === 'fight'), quiet: settings.isOpen });
+  clock.run(dt);
   artView.update(dt, game.casting, player.pos, time);
   artButtons.update(game);
 
-  for (const v of enemies) {
+  for (const v of scene.enemies) {
     const aimed = v.enemy.id === game.lock.enemy ? game.lock.part : null;
     if (!v.update(dt, time, aimed, player.pos)) continue;
-    const { scale } = enemyDef(v.enemy);
-    if (scale > 0.9) fx.ring(v.enemy.pos, 3 * scale, 4 * scale, 1.6);
+    const { scale, size } = enemyDef(v.enemy);
+    if (isBig(v.enemy)) fx.ring(v.enemy.pos, 3 * scale, 4 * scale, 1.6);
     // 大きい敵は、姿が霧に隠れていても足音と揺れで分かる
-    const k = near(v.enemy.pos);
-    if (scale > 2 && k > 0) {
+    const k = scene.near(v.enemy.pos);
+    if (size === 'large' && k > 0) {
       sound.stomp(k, v.enemy.pos);
       rig.shake(0.3 * k);
     }
@@ -1002,4 +573,4 @@ function frame(now: number) {
 renderer.setAnimationLoop(frame);
 
 // 開発中だけ、確認用にコンソールから触れるようにする
-if (import.meta.env.DEV) Object.assign(window, { game, renderer, garage, painter, booth, save, frame, sound, controls, rig, hud, refit, loadPlace, stage, player, fx, halves, fencer });
+if (import.meta.env.DEV) Object.assign(window, { game, renderer, garage, painter, booth, save, frame, sound, controls, rig, hud, refit, scene, loadPlace, stage, player, fx, halves, fencer });

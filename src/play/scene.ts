@@ -1,0 +1,51 @@
+import type * as THREE from 'three';
+import type { GameEvent } from '../core/events';
+import type { Game } from '../core/game';
+import type { DamageText } from '../ui/damageText';
+import type { Hud } from '../ui/hud';
+import type { ArtView } from '../view/artView';
+import type { Sound } from '../view/audio';
+import type { Fencer } from '../view/blade';
+import type { CameraRig } from '../view/cameraRig';
+import type { Debris } from '../view/debris';
+import type { Effects } from '../view/effects';
+import type { EnemyView } from '../view/enemyView';
+import type { Halves } from '../view/halves';
+import type { LootView } from '../view/lootView';
+import type { buildPlayer } from '../view/machine';
+import type { Wounds } from '../view/wounds';
+import type { Clock } from './clock';
+
+/** 出来事の演出が触る物。入れ替わる物（mech など）は、分けて取り出さずに s.mech と書いて読む */
+export interface Scene {
+  game: Game;
+  player: Game['player'];
+  fx: Effects;
+  rig: CameraRig;
+  sound: Sound;
+  hud: Hud;
+  nums: DamageText;
+  debris: Debris;
+  halves: Halves;
+  fencer: Fencer;
+  artView: ArtView;
+  lootView: LootView;
+  clock: Clock;
+  muzzle: { armR: THREE.Vector3; armL: THREE.Vector3 };
+  mech: ReturnType<typeof buildPlayer>;
+  wounds: Wounds;
+  enemies: EnemyView[];
+  /** このコマに斬って倒した敵。外装は剥がさず、割れた形のまま見せる */
+  severed: Set<number>;
+  /** 自機からの近さ。遠くの音と揺れを弱める */
+  near: (p: { x: number; z: number }) => number;
+  mote: (rise?: number) => void;
+  save: () => void;
+  refit: () => void;
+  showCarry: () => void;
+  showGuide: () => void;
+  /** 土地を移ったあと、並べ直して暗転から戻す */
+  enter: () => void;
+}
+export type Handlers = { [T in GameEvent['type']]: (e: Extract<GameEvent, { type: T }>) => void };
+export const rnd = (a: number) => (Math.random() - 0.5) * 2 * a;

@@ -1,3 +1,4 @@
+import { musicOn, setMusic } from '../sound/musicSwitch';
 import { STYLE_IDS, STYLE_INFO, type StyleId } from '../view/painter';
 import { canTrack, setTracking, tracking } from '../track';
 import { FEEDBACK } from './feedback';
@@ -33,6 +34,7 @@ export class Settings {
       this.sure = k === 'reset';
       if (k === 'style') this.onChange({ style: v as StyleId });
       if (k === 'sound') this.onChange({ sound: v === 'on' });
+      if (k === 'music') setMusic(v === 'on');
       if (k === 'track') setTracking(v === 'on');
       if (k === 'view') this.onChange({ view: v as ViewMode });
       this.draw();
@@ -59,6 +61,8 @@ export class Settings {
       <div class="opts">${row('view', 'chase', c.view === 'chase', '機体の後ろ')}${row('view', 'cockpit', c.view === 'cockpit', '操縦席')}</div>
       <h3>音</h3>
       <div class="opts">${row('sound', 'on', c.sound, '出す')}${row('sound', 'off', !c.sound, '消す')}</div>
+      <h3>音楽</h3>
+      <div class="opts">${row('music', 'on', musicOn(), '流す', c.sound ? '' : '音を消している間は鳴りません')}${row('music', 'off', !musicOn(), '消す')}</div>
       <h3>感想を送る</h3>
       <div class="opts links"><a data-feedback="x" href="${FEEDBACK.x}" target="_blank" rel="noopener">Xに書く</a><a data-feedback="github" href="${FEEDBACK.github}" target="_blank" rel="noopener">GitHubに書く</a></div>
       ${canTrack() ? `<h3>遊ばれ方の統計</h3>

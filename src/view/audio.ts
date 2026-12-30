@@ -1,7 +1,10 @@
 import type { ArtId } from '../core/arts';
 import type { Vec3 } from '../core/math';
+import cfg from '../data/music.json';
+import { Band, type Mood } from '../sound/band';
 import { Bank } from '../sound/bank';
 import { RATE } from '../sound/dsp';
+import { musicOn } from '../sound/musicSwitch';
 import { RECIPES, SOUND_IDS, type SoundId } from '../sound/recipes';
 
 interface Play {
@@ -35,6 +38,22 @@ export class Sound {
   private room: ConvolverNode | null = null;
   private readonly ear = { x: 0, y: 0, z: 0, yaw: 0 };
   private readonly loops: Partial<Record<SoundId, { vol: GainNode; tone: BiquadFilterNode; src: AudioBufferSourceNode }>> = {};
+
+  private band: Band | null = null;
+  /** 直前のコマで、BGMを流す場所にいたか */
+  private field = false;
+  /** 音楽を流す設定か。試聴のページでは、設定によらず流す */
+  wantMusic = musicOn;
+
+  /** 敵のいる場所のBGM。毎コマ呼ぶ */
+  music(mood: Mood) {
+    const on = mood.on && !this.muted && this.wantMusic() && !document.hidden;
+    if (!this.band || (on && (this.ctx!.state !== 'running' || !this.band.ready))) return;
+    // 場所が変わったときはゆっくり、設定やタブの切り替えには素早く応える
+    const moved = mood.on !== this.field;
+    this.field = mood.on;
+    this.band.update({ ...mood, on }, !moved ? cfg.fade.cut : mood.on ? cfg.fade.in : cfg.fade.out);
+  }
 
   /** 聞く人の位置と向き */
   listen(p: Vec3, yaw: number) {
@@ -175,6 +194,12 @@ export class Sound {
     down.gain.value = 0.62;
     this.out.connect(comp).connect(down).connect(soft).connect(c.destination);
     this.master = soft;
+    // BGMは圧縮のあとに混ぜる。効果音を押し下げず、銃声のたびに拍がうねることもない
+    this.band = new Band(c, down, this.bank_.hits);
+    // 隠れたタブではコマが進まないので、ここで止める。戻ると次のコマから流れる
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.band!.stop(cfg.fade.cut);
+    });
     this.bank_.onEcho = () => this.setEcho();
     this.setEcho();
     this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
@@ -185,6 +210,7 @@ export class Sound {
   toggle(): boolean {
     this.muted = !this.muted;
     if (this.ctx) this.out.gain.value = this.muted ? 0 : 0.75;
+    if (this.muted) this.band?.stop(cfg.fade.cut);
     return this.muted;
   }
 
@@ -278,7 +304,7 @@ export class Sound {
   alert() { this.tone(0.2, 0.28, 330, 660, 'square'); }
   hurt(damage: number) { this.play('hurt', { gain: Math.min(1.15, 0.45 + damage / 220), rate: damage > 200 ? 0.85 : 1.05 }); }
   /** 敵の砲撃。scale が大きいほど重い砲 */
-  incoming(at: Vec3, scale: number) { this.play(scale > 1.5 ? 'howitzer' : scale > 0.9 ? 'cannon' : 'rifle', { gain: 1, rate: scale > 0.9 ? 1 : 0.78, at }); }
+  incoming(at: Vec3, size: string) { this.play(size === 'large' ? 'howitzer' : size === 'medium' ? 'cannon' : 'rifle', { gain: 1, rate: size === 'large' || size === 'medium' ? 1 : 0.78, at }); }
   charge(at?: Vec3) { this.play('charge', { gain: 1.1, at }); }
   stomp(k: number, at: Vec3) { this.play('step', { gain: 1.4 * k, rate: 0.55, at }); }
   pick(kind: 'mat' | 'part' | 'chip') {
