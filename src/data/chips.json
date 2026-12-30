@@ -1,7 +1,14 @@
 {
-  "watcher": { "name": "見張りのチップ", "desc": "両腕の連射間隔を12%縮める", "interval": 0.88 },
-  "crawler": { "name": "群れのチップ", "desc": "倒した敵が爆発し、近くの敵を巻き込む", "chain": { "radius": 14, "damage": 100 } },
-  "howitzer": { "name": "砲腕のチップ", "desc": "爆発する弾の範囲を4m広げる", "blast": 4 },
-  "jammer": { "name": "妨害機のチップ", "desc": "ジャミング中もドローンの映像が消えない", "antiJam": true },
-  "colossus": { "name": "巨砲のチップ", "desc": "胴体以外の部位へのダメージを40%増やす", "partDamage": 1.4 }
+  "watcher": { "name": "見張りのチップ", "interval": 0.88 },
+  "crawler": { "name": "群れのチップ", "chain": { "radius": 14, "damage": 100 } },
+  "howitzer": { "name": "砲腕のチップ", "blast": 4 },
+  "jammer": { "name": "妨害機のチップ", "antiJam": true },
+  "colossus": { "name": "巨砲のチップ", "bonus": { "part": 0.4 } },
+  "airShot": { "name": "浮き打ちのチップ", "bonus": { "float": 0.6 } },
+  "pinShot": { "name": "圧し折りのチップ", "bonus": { "pinned": 0.7 } },
+  "finisher": { "name": "追い撃ちのチップ", "bonus": { "broken": 0.6 } },
+  "piercer": { "name": "徹甲のチップ", "bonus": { "bullet": 0.3 } },
+  "powder": { "name": "炸薬のチップ", "bonus": { "blast": 0.35 } },
+  "gravity": { "name": "重力のチップ", "bonus": { "gravity": 0.4 } },
+  "edge": { "name": "研ぎのチップ", "bonus": { "slash": 0.5 } }
 }

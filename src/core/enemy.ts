@@ -1,5 +1,6 @@
 import data from '../data/enemies.json';
 import { holdEnemy } from './cast';
+import type { Attr } from './damage';
 import type { GameEvent } from './events';
 import { clamp, damp, distXZ, toWorld, turnToward, vec, type Vec3 } from './math';
 import { leadPoint, velocityTo, type Shot } from './shots';
@@ -21,6 +22,8 @@ export interface EnemyDef {
   name: string;
   scale: number;
   radius: number;
+  /** 効きやすい属性。0.5 なら +50% */
+  weak?: Partial<Record<Attr, number>>;
   /** ドローンの映像を妨害する範囲。edge は外縁で弱まる幅 */
   jam?: { radius: number; edge: number };
   parts: { core: PartDef } & Partial<Record<PartId, PartDef>>;
@@ -80,6 +83,13 @@ export interface Enemy {
   air: number;
   airVel: number;
   fall: number;
+  /** 浮いている間に受けたダメージの合計と、落ちたときに弾ける割合 */
+  stored: number;
+  burst: number;
+  /** 撃ち込まれて浮いていられる時間が延びる残り */
+  extend: number;
+  /** 重圧で押さえ込まれている残り秒数 */
+  pin: number;
   /** 動けない残り秒数 */
   stun: number;
 }
@@ -112,6 +122,10 @@ export function createEnemy(id: number, type: EnemyType, x: number, z: number, g
     air: 0,
     airVel: 0,
     fall: 0,
+    stored: 0,
+    burst: 0,
+    extend: 0,
+    pin: 0,
     stun: 0,
   };
 }
@@ -138,8 +152,9 @@ export function alert(e: Enemy, events: GameEvent[]) {
 }
 
 /** 部位へダメージを与える。胴体が尽きたら倒れる */
-export function damagePart(e: Enemy, part: PartId, amount: number, dir: Vec3, events: GameEvent[]) {
+export function damagePart(e: Enemy, part: PartId, amount: number, dir: Vec3, events: GameEvent[], show?: { attr: Attr; rate: number; why: string[]; pos?: Vec3 }) {
   if (e.mode === 'dead' || !alive(e, part)) return;
+  if (show) events.push({ type: 'damage', enemy: e.id, part, amount, attr: show.attr, rate: show.rate, why: show.why, pos: show.pos ?? partPos(e, part) });
   const max = partMax(e, part);
   const stage = (hp: number) => (hp <= max * 0.33 ? 2 : hp <= max * 0.66 ? 1 : 0);
   const before = stage(e.parts[part]);
@@ -158,7 +173,7 @@ export function damagePart(e: Enemy, part: PartId, amount: number, dir: Vec3, ev
   if (part === 'armR') e.charge = 0;
   if (part === 'armL') e.missilesLeft = 0;
   // 部位を落とすと胴体にも響く。狙って壊すほうが早く倒せる
-  damagePart(e, 'core', partMax(e, 'core') * enemyDef(e).breakCoreDamage, dir, events);
+  damagePart(e, 'core', partMax(e, 'core') * enemyDef(e).breakCoreDamage, dir, events, show && { attr: 'wreck', rate: 1, why: [] });
 }
 
 export interface EnemyTarget {

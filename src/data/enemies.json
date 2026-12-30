@@ -1,6 +1,7 @@
 {
   "howitzer": {
     "name": "砲腕の無人機",
+    "weak": { "gravity": 0.5 },
     "scale": 1,
     "radius": 2.6,
     "parts": {
@@ -32,6 +33,7 @@
   },
   "watcher": {
     "name": "見張り",
+    "weak": { "slash": 0.5 },
     "scale": 0.72,
     "radius": 2.4,
     "parts": {
@@ -59,6 +61,7 @@
   },
   "crawler": {
     "name": "群れ",
+    "weak": { "blast": 0.5 },
     "scale": 0.5,
     "radius": 2.6,
     "parts": {
@@ -84,6 +87,7 @@
   },
   "colossus": {
     "name": "巨砲",
+    "weak": { "gravity": 0.5 },
     "scale": 2.6,
     "radius": 2.6,
     "parts": {
@@ -115,6 +119,7 @@
   },
   "jammer": {
     "name": "妨害機",
+    "weak": { "bullet": 0.4 },
     "scale": 0.95,
     "radius": 2.5,
     "jam": { "radius": 72, "edge": 14 },

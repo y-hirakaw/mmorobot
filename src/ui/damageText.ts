@@ -1,0 +1,109 @@
+import * as THREE from 'three';
+import type { Attr } from '../core/damage';
+import type { GameEvent } from '../core/events';
+import type { Vec3 } from '../core/math';
+
+/** 属性の色。暗い縁の上に置いて読める明るさにそろえる */
+export const ATTR_COLOR: Record<Attr, string> = { bullet: '#fff7e2', blast: '#ffa64d', gravity: '#d9a8ff', slash: '#8fd3ff', wreck: '#ff8a7a' };
+/** 続けて当たった分を1つにまとめる間隔と、まとめ続ける長さ（秒） */
+const JOIN = 0.3;
+const HOLD = 1.1;
+const LIFE = 0.9;
+const BIG = 60;
+
+interface Num {
+  node: HTMLElement;
+  main: HTMLElement;
+  sub: HTMLElement;
+  key: string;
+  pos: Vec3;
+  total: number;
+  /** 最後に足してからの秒数と、出てからの秒数 */
+  idle: number;
+  age: number;
+  joins: boolean;
+  dx: number;
+  dy: number;
+  drift: number;
+}
+
+/** 与えたダメージの数字。連射は1つの数字に足していき、重い一発は単独で大きく出す */
+export class DamageText {
+  private list: Num[] = [];
+  private readonly free: Num[] = [];
+  private readonly root = document.createElement('div');
+  private readonly v = new THREE.Vector3();
+  private row = 0;
+
+  constructor(app: HTMLElement) {
+    this.root.className = 'hud nums';
+    this.root.setAttribute('aria-hidden', 'true');
+    app.append(this.root);
+  }
+
+  clear() {
+    for (const k of this.list) this.drop(k);
+    this.list = [];
+  }
+
+  add(e: Extract<GameEvent, { type: 'damage' }>) {
+    if (e.amount < 0.5) return;
+    const key = `${e.enemy}:${e.part}:${e.attr}`;
+    const joins = e.amount < BIG;
+    let k = joins ? this.list.find((q) => q.joins && q.key === key && q.idle < JOIN && q.age < HOLD) : undefined;
+    if (!k) {
+      if (this.list.length >= 26) this.drop(this.list.shift()!);
+      k = this.free.pop() ?? this.make();
+      // 連射は左、重い一発は右の段に積み、互いに重ならないようにする
+      this.row = joins ? this.row : (this.row + 1) % 3;
+      Object.assign(k, { key, joins, total: 0, age: 0, dx: joins ? -34 : 44, dy: joins ? -12 : -46 - this.row * 40, drift: joins ? -14 : 18 });
+      this.list.push(k);
+      this.root.append(k.node);
+    }
+    k.total += e.amount;
+    k.idle = 0;
+    k.pos = e.pos;
+    k.main.textContent = Math.round(k.total).toLocaleString('ja-JP');
+    k.sub.textContent = e.attr === 'wreck' ? '誘爆' : e.rate > 1.01 ? `${e.why.join('・')} ×${e.rate.toFixed(2)}` : '';
+    // 大きいダメージほど大きな字。桁が変わったと分かる差をつける
+    const size = Math.min(76, 15 + Math.max(0, Math.log10(k.total / 12)) * 17 * (joins ? 0.75 : 1));
+    k.node.style.fontSize = `${size}px`;
+    k.node.style.color = ATTR_COLOR[e.attr];
+    k.node.classList.toggle('huge', k.total >= 800);
+    if (!joins || k.age === 0) {
+      k.node.classList.remove('pop');
+      void k.node.offsetWidth;
+      k.node.classList.add('pop');
+    }
+  }
+
+  private make(): Num {
+    const node = document.createElement('div');
+    const main = document.createElement('b');
+    const sub = document.createElement('small');
+    node.append(main, sub);
+    return { node, main, sub, key: '', pos: { x: 0, y: 0, z: 0 }, total: 0, idle: 0, age: 0, joins: false, dx: 0, dy: 0, drift: 0 };
+  }
+  private drop(k: Num) {
+    k.node.remove();
+    this.free.push(k);
+  }
+
+  update(cam: THREE.Camera, dt: number) {
+    this.list = this.list.filter((k) => {
+      k.age += dt;
+      k.idle += dt;
+      const t = (k.idle - (k.joins ? JOIN : 0.12)) / LIFE;
+      if (t >= 1) {
+        this.drop(k);
+        return false;
+      }
+      this.v.set(k.pos.x, k.pos.y, k.pos.z).project(cam);
+      const f = Math.max(0, t);
+      k.node.style.visibility = this.v.z < 1 ? '' : 'hidden';
+      k.node.style.translate = `${((this.v.x + 1) / 2) * innerWidth + k.dx + k.drift * f}px ${((1 - this.v.y) / 2) * innerHeight + k.dy - 18 - 46 * f}px`;
+      k.node.style.opacity = String(Math.min(1, (1 - f) * 2.2));
+      return true;
+    });
+  }
+}

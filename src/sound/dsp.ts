@@ -175,3 +175,34 @@ export function rubble(r: Rng, sec: number, tau: number, big: number): Wave {
   }, (t) => Math.exp(-t / (tau * 1.8)));
   return level(out, 1);
 }
+
+/** 自分自身を少し遅らせて重ねる。遅れが動くと、通り過ぎる噴流の「シュゴーッ」といううねりになる */
+export function comb(w: Wave, delay: (t: number) => number, gain: number): Wave {
+  return w.map((v, i) => {
+    const x = i - delay(i / RATE) * RATE;
+    if (x < 1) return v;
+    const j = Math.floor(x);
+    return v + gain * (w[j] + (w[j + 1] - w[j]) * (x - j));
+  });
+}
+
+/** 回る機械のうなり。きれいに並ばない倍音を揺らし、同じ高さの風切り音を重ねる */
+export function turbine(r: Rng, sec: number, hz: (t: number) => number, breath = 0.8): Wave {
+  const out = wave(sec);
+  const drift = filter(noise(sec, r), 'lp', 7);
+  for (const [k, a] of [[1, 1], [1.503, 0.5], [2.01, 0.55], [3.02, 0.3], [4.47, 0.2], [7.1, 0.1]] as const) {
+    let p = r() * 6;
+    const lean = 1 + (r() - 0.5) * 0.01;
+    const rough = filter(noise(sec, r), 'lp', 60);
+    for (let i = 0; i < out.length; i++) {
+      p += (TAU * hz(i / RATE) * k * lean * (1 + 0.5 * drift[i])) / RATE;
+      out[i] += Math.sin(p + 5 * rough[i]) * a * (0.7 + 6 * rough[i]);
+    }
+  }
+  const air = filter(noise(sec, r), 'bp', (t) => 200 + hz(t) * 3.2, 0.9);
+  return add(level(out, 0.6), air, 0, breath);
+}
+
+/** 1 の間隔で、音のない所から滑らかに立ち上げて下ろす */
+export const swell = (up: number, hold: number, down: number) => (t: number) =>
+  t < up ? (t / up) ** 2 : t < up + hold ? 1 : Math.exp(-(t - up - hold) / down);

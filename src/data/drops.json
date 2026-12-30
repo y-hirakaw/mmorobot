@@ -1,5 +1,6 @@
 {
   "chipRate": 0.02,
+  "trialChips": ["airShot", "pinShot", "finisher", "piercer", "powder", "gravity", "edge"],
   "rollMax": 0.3,
   "socketRates": [0.45, 0.4, 0.15],
   "life": 90,
@@ -10,10 +11,10 @@
   "partWeight": 15,
   "level": { "max": 10, "bonus": 0.06, "cost": 12, "growth": 1.35 },
   "enemies": {
-    "watcher": { "junk": 6, "partRate": 0.2, "parts": { "armR": "smg" }, "rareRate": 0.08, "rare": ["harness", "pods", "cowl", "heelJets"] },
-    "crawler": { "junk": 2, "partRate": 0, "parts": {}, "rareRate": 0.02, "rare": ["heelJets", "pods", "lames"] },
-    "howitzer": { "junk": 20, "partRate": 0.35, "parts": { "armR": "howitzerArm", "armL": "missileArm", "legs": "heavyLegs", "head": "scope" }, "rareRate": 0.2, "rare": ["prow", "wings", "skirt", "helm", "feeder", "lames"] },
-    "jammer": { "junk": 12, "partRate": 0.4, "parts": { "head": "wiredHead", "armR": "smg" }, "rareRate": 0.2, "rare": ["mantle", "rack", "jetShoulder", "cowl"] },
-    "colossus": { "junk": 90, "partRate": 1, "parts": { "armR": "colossusArm", "armL": "missileArm", "legs": "colossusLegs", "head": "scope" }, "rareRate": 1, "rare": ["sideShield", "prow", "helm", "feeder", "jetShoulder", "rack"] }
+    "watcher": { "chips": ["watcher", "piercer"], "junk": 6, "partRate": 0.2, "parts": { "armR": "smg" }, "rareRate": 0.08, "rare": ["harness", "pods", "cowl", "heelJets"] },
+    "crawler": { "chips": ["crawler", "airShot"], "junk": 2, "partRate": 0, "parts": {}, "rareRate": 0.02, "rare": ["heelJets", "pods", "lames"] },
+    "howitzer": { "chips": ["howitzer", "powder", "pinShot"], "junk": 20, "partRate": 0.35, "parts": { "armR": "howitzerArm", "armL": "missileArm", "legs": "heavyLegs", "head": "scope" }, "rareRate": 0.2, "rare": ["prow", "wings", "skirt", "helm", "feeder", "lames"] },
+    "jammer": { "chips": ["jammer", "edge"], "junk": 12, "partRate": 0.4, "parts": { "head": "wiredHead", "armR": "smg" }, "rareRate": 0.2, "rare": ["mantle", "rack", "jetShoulder", "cowl"] },
+    "colossus": { "chips": ["colossus", "gravity", "finisher"], "junk": 90, "partRate": 1, "parts": { "armR": "colossusArm", "armL": "missileArm", "legs": "colossusLegs", "head": "scope" }, "rareRate": 1, "rare": ["sideShield", "prow", "helm", "feeder", "jetShoulder", "rack"] }
   }
 }

@@ -4,9 +4,10 @@ import drops from '../data/drops.json';
 import playerCfg from '../data/player.json';
 import weightCfg from '../data/weight.json';
 import weapons from '../data/weapons.json';
-import { alert, alive, createEnemy, damagePart, enemyDef, PART_IDS, partPos, partRadius, separate, stepEnemy, type Enemy, type EnemyType, type PartId } from './enemy';
+import { alert, alive, createEnemy, enemyDef, PART_IDS, partPos, partRadius, separate, stepEnemy, type Enemy, type EnemyType, type PartId } from './enemy';
 import { gainExp } from './arts';
-import { afterMove, beforeMove, cast, createCasting, exposed, type Casting } from './cast';
+import { afterMove, beforeMove, cast, burst, createCasting, landed, type Casting } from './cast';
+import { deal, shotAttr } from './damage';
 import type { GameEvent } from './events';
 import { bank, cargoCount, createInventory, deriveStats, equipped, itemDef, loseCargo, totalMass, townPlace, type Inventory, type Slot, type Stats } from './inventory';
 import { emptyInput, type Input } from './input';
@@ -159,7 +160,7 @@ function explode(g: Game, pos: Vec3, radius: number, damage: number, except: num
     const d = dist(pos, c) - partRadius(e, 'core');
     if (d >= radius) continue;
     alert(e, events);
-    damagePart(e, 'core', damage * exposed(e) * lerp(1, 0.4, clamp(d / radius, 0, 1)), vec(0, 1, 0), events);
+    deal(g, e, 'core', damage * lerp(1, 0.4, clamp(d / radius, 0, 1)), 'blast', vec(0, 1, 0), events);
   }
 }
 
@@ -273,6 +274,8 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
     if (e.type === 'enemyAlert') {
       const { group } = g.enemies[e.enemy];
       for (const k of g.enemies) if (k.group === group) alert(k, events);
+    } else if (e.type === 'enemyLand') {
+      landed(g, e, events);
     } else if (e.type === 'partBreak') {
       scatter(g, e.pos, dropFromPart(g.enemies[e.enemy], e.part, g.inv, g.rng, mapDef(g.map).power.roll), events);
     } else if (e.type === 'enemyDown') {
@@ -280,6 +283,8 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
       if (gainExp(g.inv.arts, artCfg.exp.gain[enemy.type] * enemy.power.hp)) events.push({ type: 'levelUp', level: g.inv.arts.level });
       if (p.down <= 0) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * enemyDef(enemy).repair);
       scatter(g, e.pos, dropFromKill(enemy, g.inv, g.rng), events);
+      if (enemy.stored * enemy.burst >= 1) burst(g, enemy, vec(e.pos.x, e.pos.y, e.pos.z), enemy.stored * enemy.burst, events);
+      enemy.stored = 0;
       if (g.stats.chain) explode(g, e.pos, g.stats.chain.radius, g.stats.chain.damage, enemy.id, events);
     } else if (e.type === 'playerDown' && cargoCount(g.inv.cargo) > 0) {
       events.push({ type: 'cargoLost', cargo: loseCargo(g.inv, g.rng) });
@@ -331,7 +336,7 @@ function stepShot(g: Game, s: Shot, dt: number, events: GameEvent[]): boolean {
     if (hit && !blocked(g.world, a, at(hit.t))) {
       events.push({ type: 'hit', enemy: hit.e.id, part: hit.part, heavy: s.damage >= weapons.heavyDamage, damage: s.damage, pos: at(hit.t), dir });
       alert(hit.e, events);
-      damagePart(hit.e, hit.part, s.damage * exposed(hit.e) * (hit.part === 'core' ? 1 : g.stats.partDamage), dir, events);
+      deal(g, hit.e, hit.part, s.damage, shotAttr(s), dir, events, at(hit.t));
       if (s.blast > 0) explode(g, at(hit.t), s.blast, s.damage * weapons.blastRate, hit.e.id, events);
       return false;
     }

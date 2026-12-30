@@ -1,3 +1,4 @@
+import type { ArtId } from '../core/arts';
 import type { Vec3 } from '../core/math';
 import { Bank } from '../sound/bank';
 import { RATE } from '../sound/dsp';
@@ -31,8 +32,9 @@ export class Sound {
   /** 最後に出ていく音。検査に使う */
   master: AudioNode | null = null;
   private echo: ConvolverNode | null = null;
+  private room: ConvolverNode | null = null;
   private readonly ear = { x: 0, y: 0, z: 0, yaw: 0 };
-  private readonly loops: Partial<Record<SoundId, GainNode>> = {};
+  private readonly loops: Partial<Record<SoundId, { vol: GainNode; tone: BiquadFilterNode; src: AudioBufferSourceNode }>> = {};
 
   /** 聞く人の位置と向き */
   listen(p: Vec3, yaw: number) {
@@ -74,6 +76,7 @@ export class Sound {
     }
     vol.gain.value = gain * near;
     node.connect(vol).connect(this.out);
+    if (this.room) vol.connect(this.room);
     if (this.echo && RECIPES[id].echo > 0) {
       const send = c.createGain();
       // 遠い音ほど、直接の音より反響が目立つ
@@ -95,33 +98,48 @@ export class Sound {
     return list[i];
   }
 
-  /** 鳴り続ける音の大きさを変える */
-  hold(id: SoundId, gain: number, rate = 1) {
+  /** 鳴り続ける音。power は 0〜1 の勢いで、強いほど高く明るく鳴る。止めるときは余韻を残す */
+  hold(id: SoundId, gain: number, power = 1) {
     const c = this.ctx;
     if (!c || !this.bank_.waves[id]?.length) return;
-    let g = this.loops[id];
-    if (!g) {
+    let k = this.loops[id];
+    if (!k) {
       if (gain <= 0) return;
-      g = this.loops[id] = c.createGain();
-      g.gain.value = 0;
+      const vol = c.createGain();
+      const tone = c.createBiquadFilter();
       const src = c.createBufferSource();
+      vol.gain.value = 0;
+      tone.type = 'lowpass';
+      tone.frequency.value = 300;
       src.buffer = this.buffer(id, 0);
       src.loop = true;
-      src.playbackRate.value = rate;
-      src.connect(g).connect(this.out);
+      src.connect(tone).connect(vol).connect(this.out);
+      if (this.room) vol.connect(this.room);
       src.start();
+      k = this.loops[id] = { vol, tone, src };
     }
-    g.gain.setTargetAtTime(gain, c.currentTime, 0.07);
+    const t = c.currentTime;
+    const lag = gain > 0 ? 0.06 : 0.2;
+    k.vol.gain.setTargetAtTime(gain, t, lag);
+    k.tone.frequency.setTargetAtTime(gain > 0 ? 700 + 7000 * power * power : 260, t, lag * 1.4);
+    k.src.playbackRate.setTargetAtTime(gain > 0 ? 0.82 + 0.26 * power : 0.7, t, lag * 2);
   }
 
   private setEcho() {
     const e = this.bank_.echo;
     if (!e || !this.ctx || this.echo) return;
-    const b = this.ctx.createBuffer(2, e[0].length, RATE);
-    e.forEach((w, i) => b.copyToChannel(w as Float32Array<ArrayBuffer>, i));
-    this.echo = this.ctx.createConvolver();
-    this.echo.buffer = b;
-    this.echo.connect(this.out);
+    const c = this.ctx;
+    const space = (ir: [Float32Array, Float32Array], normalize: boolean) => {
+      const b = c.createBuffer(2, ir[0].length, RATE);
+      ir.forEach((w, i) => b.copyToChannel(w as Float32Array<ArrayBuffer>, i));
+      const n = c.createConvolver();
+      n.normalize = normalize;
+      n.buffer = b;
+      n.connect(this.out);
+      return n;
+    };
+    this.echo = space(e, true);
+    this.room = space(this.bank_.room!, false);
   }
 
   /** 用意できている音の種類。試聴のページで使う */
@@ -223,30 +241,36 @@ export class Sound {
   breakOff(at?: Vec3) { this.play('breakOff', { gain: 1, at }); }
   explode(at?: Vec3, big = true) { this.play(big ? 'explode' : 'pop', { gain: big ? 1.2 : 0.95, at, late: true }); }
   thud(heavy: boolean, at?: Vec3) { this.play('thud', { gain: heavy ? 0.7 : 0.25, rate: heavy ? 0.85 : 1.12, at }); }
-  /** 術の音。系統ごとに変える */
-  art(school: string) {
-    if (school === '引') { this.tone(0.3, 0.7, 700, 90, 'triangle'); this.hiss(0.3, 0.6, 300, 3800, 'bandpass', 2); }
-    else if (school === '浮') { this.tone(0.3, 0.8, 220, 880); this.tone(0.16, 0.9, 331, 1320, 'triangle'); }
-    else if (school === '重') { this.tone(0.8, 0.7, 180, 26); this.hiss(0.3, 0.5, 1200, 80); }
-    else { this.hiss(0.5, 0.25, 1800, 7200, 'bandpass', 1.5); this.tone(0.2, 0.2, 900, 2200, 'triangle'); }
+  art(id: ArtId, at: Vec3) {
+    if (id === 'pull') this.play('pull', { gain: 0.9, at });
+    else if (id === 'lift') this.play('lift', { gain: 1, at });
+    else if (id === 'press') this.play('press', { gain: 1, at });
+    else if (id === 'rush') this.play('dash', { gain: 0.9, rate: 1.2 });
+    else if (id === 'drop') this.play('ignite', { gain: 0.9, rate: 0.8 });
+    else if (id === 'shards') this.play('lift', { gain: 0.45, rate: 1.4 });
+    else this.play('liftOn', { gain: 0.8, rate: id === 'ward' ? 0.8 : 1.3 });
   }
   reflect() { this.tone(0.22, 0.18, 1900, 900, 'triangle'); }
   levelUp() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => this.tone(0.24, 0.5, f, f, 'triangle'), i * 90)); }
   /** 浮揚器が落ちる、うなりが下がる音 */
-  liftOff() { this.tone(0.55, 0.9, 420, 28, 'sawtooth'); this.hiss(0.5, 0.7, 3000, 70); }
-  liftOn() { this.tone(0.3, 0.7, 60, 520); this.tone(0.14, 0.8, 120, 1040, 'triangle'); }
+  liftOff() { this.play('liftOff', { gain: 0.9 }); }
+  liftOn() { this.play('liftOn', { gain: 0.6 }); }
   heavyStep() { this.play('step', { gain: 1.3, rate: 0.68 }); this.play('thud', { gain: 0.35, rate: 0.7 }); }
   slam(at?: Vec3) { this.play('slam', { gain: 1.1, at }); }
-  scrape() { this.hiss(0.16, 0.12, 2600, 1300, 'bandpass', 3); }
+  scrape() { this.play('tear', { gain: 0.16, rate: 1.1 }); }
   step() { this.play('step', { gain: 0.55 }); }
-  dash() { this.play('dash', { gain: 0.75 }); }
+  dash() { this.play('dash', { gain: 0.85 }); }
+  ignite() { this.play('ignite', { gain: 0.5 }); }
+  /** 溜めた分が弾ける */
+  burst(at: Vec3, k: number) { this.play('burst', { gain: 0.6 + 0.7 * k, rate: 1.15 - 0.25 * k, at }); }
+  slash(at: Vec3) { this.play('slash', { gain: 0.9, at }); }
   land(p: number) { this.play('step', { gain: 0.6 + p * 0.6, rate: 0.8 }); if (p > 0.45) this.play('slam', { gain: p * 0.45, rate: 1.3 }); }
   tick() { this.tone(0.12, 0.05, 1500, 1200, 'square'); }
   alert() { this.tone(0.2, 0.28, 330, 660, 'square'); }
   hurt(damage: number) { this.play('hurt', { gain: Math.min(1.15, 0.45 + damage / 220), rate: damage > 200 ? 0.85 : 1.05 }); }
   /** 敵の砲撃。scale が大きいほど重い砲 */
   incoming(at: Vec3, scale: number) { this.play(scale > 1.5 ? 'howitzer' : scale > 0.9 ? 'cannon' : 'rifle', { gain: 1, rate: scale > 0.9 ? 1 : 0.78, at }); }
-  charge() { this.tone(0.45, 1.2, 70, 420, 'sawtooth'); }
+  charge(at?: Vec3) { this.play('charge', { gain: 1.1, at }); }
   stomp(k: number, at: Vec3) { this.play('step', { gain: 1.4 * k, rate: 0.55, at }); }
   pick(kind: 'junk' | 'part' | 'chip') {
     if (kind === 'junk') this.tone(0.12, 0.07, 880, 1250, 'triangle');

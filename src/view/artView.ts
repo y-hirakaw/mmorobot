@@ -91,8 +91,8 @@ export class ArtView {
         const p = { x: pos.x + Math.sin(a) * r, y: y + (id === 'press' ? 14 + Math.random() * 10 : Math.random() * 3), z: pos.z + Math.cos(a) * r };
         const inward = id === 'pull' ? -r * 1.6 : 0;
         this.fx.sparks.emit({
-          ...p, vx: Math.sin(a) * inward, vy: id === 'press' ? -46 - Math.random() * 20 : id === 'lift' ? 7 + Math.random() * 12 : 2 + Math.random() * 4, vz: Math.cos(a) * inward,
-          size: 0.4 + Math.random() * 0.5, grow: 0.2, life: id === 'press' ? 0.35 : 0.5 + Math.random() * 0.7, color: i % 3 ? c : hi,
+          ...p, vx: Math.sin(a) * inward, vy: id === 'press' ? -46 - Math.random() * 20 : id === 'lift' ? 22 + Math.random() * 34 : 2 + Math.random() * 4, vz: Math.cos(a) * inward,
+          size: 0.4 + Math.random() * 0.5, grow: 0.2, life: id === 'press' ? 0.35 : id === 'lift' ? 0.3 + Math.random() * 0.4 : 0.5 + Math.random() * 0.7, color: i % 3 ? c : hi,
         });
       }
       if (id === 'press') this.fx.ring({ ...pos, y }, 26, radius * 1.4, 2.6);
@@ -110,6 +110,19 @@ export class ArtView {
     for (let i = 0; i < 60; i++) {
       const a = (i / 60) * Math.PI * 2;
       this.fx.sparks.emit({ ...p, vx: Math.sin(a) * radius * 2.2, vy: 4 + Math.random() * 18, vz: Math.cos(a) * radius * 2.2, size: 0.8, grow: 0.3, life: 0.35 + Math.random() * 0.4, color: i % 3 ? SCHOOL['重'][0] : '#fff3d6', gravity: 40 });
+    }
+  }
+
+  /** 浮いた敵の溜めが、落ちて弾ける。k は 0〜1 の強さ */
+  burst(pos: Vec3, radius: number, k: number) {
+    const p = { ...pos, y: pos.y + 0.4 };
+    const [c, hi] = SCHOOL['浮'];
+    this.add(this.geo['浮'], hi, p, radius, 0.7, 2);
+    this.add(this.geo['重'], c, p, radius * 0.6, 0.5, -3);
+    for (let i = 0; i < 40 + 70 * k; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const v = radius * (1 + Math.random() * 2);
+      this.fx.sparks.emit({ ...p, vx: Math.sin(a) * v, vy: 6 + Math.random() * 26 * (0.5 + k), vz: Math.cos(a) * v, size: 0.6 + k * 0.5, grow: 0.3, life: 0.4 + Math.random() * 0.5, color: i % 3 ? c : hi, gravity: 45 });
     }
   }
 

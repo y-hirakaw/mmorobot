@@ -3,6 +3,8 @@ import {
   type Body, type ChipId, type Inventory, type Part, type Slot,
 } from '../core/inventory';
 import { loadEffect } from '../core/weight';
+import { attrName, ATTRS, shotAttr, STATES, stateDef } from '../core/damage';
+import { bonusLines, chipLines } from '../core/describe';
 import { loadMeter } from './loadMeter';
 import { artsAct, artsPanel, tabs, type Tab } from './artsPanel';
 import { bodyPicker } from './bodyPicker';
@@ -19,7 +21,7 @@ function ability(p: Part): [string, string][] {
   const k = power(p);
   if (d.weapon) {
     const w = d.weapon;
-    const list: [string, string][] = [['威力', String(Math.round(w.damage * k))], ['毎秒', String(Math.round((w.damage * k) / w.interval))]];
+    const list: [string, string][] = [['属性', attrName(shotAttr(w))], ['威力', String(Math.round(w.damage * k))], ['毎秒', String(Math.round((w.damage * k) / w.interval))]];
     if (w.blast) list.push(['爆発', `${w.blast} m`]);
     return list;
   }
@@ -52,6 +54,8 @@ export class Garage {
   private readonly panel = document.createElement('div');
   private inTown = false;
   private confirmReset = false;
+  /** チップの候補を開いている部品 */
+  private picking = 0;
   private readonly root = document.createElement('section');
 
   constructor(app: HTMLElement, private readonly inv: Inventory) {
@@ -112,6 +116,10 @@ export class Garage {
       }
       return;
     }
+    if (what === 'pickChip') {
+      this.picking = this.picking === uid ? 0 : uid;
+      return this.draw();
+    }
     const p = inv.parts.find((k) => k.uid === uid);
     if (!p || !this.inTown) return;
     const done =
@@ -144,11 +152,11 @@ export class Garage {
     }).join('');
     const sockets = Array.from({ length: p.sockets }, (_, i) =>
       p.chips[i]
-        ? `<button class="socket full" data-do="unchip" data-uid="${p.uid}" data-arg="${i}" ${lock}>${chipDef(p.chips[i]).name}<small>外す</small></button>`
-        : '<span class="socket">空き枠</span>').join('');
+        ? `<button class="socket full" data-do="unchip" data-uid="${p.uid}" data-arg="${i}" ${lock}>${chipDef(p.chips[i]).name}<small>${chipLines(p.chips[i]).join('、')}</small><small>押すと外す</small></button>`
+        : `<button class="socket" data-do="pickChip" data-uid="${p.uid}" aria-expanded="${this.picking === p.uid}" ${lock || (inv.chips.length ? '' : 'disabled')}>空き枠<small>${inv.chips.length ? 'チップを選ぶ' : 'チップがない'}</small></button>`).join('');
     const kinds = [...new Set(inv.chips)];
-    const insert = p.chips.length < p.sockets
-      ? kinds.map((c) => `<button data-do="chip" data-uid="${p.uid}" data-arg="${c}" ${lock}>${chipDef(c).name}を差す</button>`).join('')
+    const insert = this.picking === p.uid && p.chips.length < p.sockets
+      ? kinds.map((c) => `<button data-do="chip" data-uid="${p.uid}" data-arg="${c}" ${lock}>${chipDef(c).name}を差す<small>${chipLines(c).join('、')}</small></button>`).join('')
       : '';
     return `<article class="${on ? 'on' : ''}">
       <h3>${title(p)}${on ? '<b>装備中</b>' : ''}</h3>
@@ -160,8 +168,8 @@ export class Garage {
         ${on ? '' : `<button class="go" data-do="equip" data-uid="${p.uid}" ${lock}>装備する</button>`}
         ${p.level < drops.level.max ? `<button data-do="up" data-uid="${p.uid}" ${lock || (inv.junk < cost ? 'disabled' : '')}>強化 ${cost}</button>` : ''}
         ${on || d.sell === 0 ? '' : `<button data-do="sell" data-uid="${p.uid}" ${lock}>売る +${sellPrice(p)}</button>`}
-        ${insert}
       </div>
+      ${insert ? `<div class="acts pick">${insert}</div>` : ''}
     </article>`;
   }
 
@@ -188,11 +196,19 @@ export class Garage {
   private shelf(list: Part[]): string {
     const { inv } = this;
     const kinds = [...new Set(inv.chips)];
+    const total = bonusLines(deriveStats(inv).bonus);
     return `${list.length ? '' : '<p class="none">ここに付ける装備はまだありません。敵がまれに落とします。</p>'}
       <div class="cards">${list.map((p) => this.card(p)).join('')}</div>
+      <h3 class="sub">いま効いている効果</h3>
+      ${total.length ? `<ul class="lines total">${total.map((t) => `<li>${t}</li>`).join('')}</ul>` : '<p class="none">まだありません。両腕などの空き枠にチップを差すと増えます。</p>'}
+      <details class="rules"><summary>属性と状態のしくみ</summary>
+        <p>属性は${ATTRS.map((a) => `「${attrName(a)}」`).join('')}の4つ。敵ごとに弱点があり、狙うと画面の上に出ます。</p>
+        <ul>${STATES.map((k) => `<li><b>${stateDef(k).name}</b> ${stateDef(k).desc}${stateDef(k).base ? `。チップがなくてもダメージ +${Math.round(stateDef(k).base * 100)}%` : ''}</li>`).join('')}</ul>
+        <p>状態どうしの効果は足し算です。状態、属性、弱点、部位の4つは、互いに掛け算になります。違う種類をそろえるほど大きく伸びます。</p>
+      </details>
       <h3 class="sub">手持ちのICチップ</h3>
       ${kinds.length
-        ? `<ul>${kinds.map((c) => `<li><b>${chipDef(c).name}</b> ×${inv.chips.filter((k) => k === c).length}<br>${chipDef(c).desc}</li>`).join('')}</ul>`
+        ? `<ul>${kinds.map((c) => `<li><b>${chipDef(c).name}</b> ×${inv.chips.filter((k) => k === c).length}<br>${chipLines(c).join('<br>')}</li>`).join('')}</ul>`
         : '<p class="none">まだありません。どの敵も、ごくまれに落とします。</p>'}`;
   }
 }

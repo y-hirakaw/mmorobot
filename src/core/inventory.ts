@@ -6,6 +6,7 @@ import playerCfg from '../data/player.json';
 import schemeData from '../data/schemes.json';
 import weightCfg from '../data/weight.json';
 import starterData from '../data/starter.json';
+import type { Bonus, BonusKey } from './damage';
 import type { ShotKind } from './events';
 import { createBook, fixBook, type ArtBook } from './arts';
 import { mapDef, type MapId } from './world';
@@ -69,12 +70,12 @@ export interface ItemDef {
 
 interface ChipDef {
   name: string;
-  desc: string;
+  /** 条件つきでダメージが増える割合。0.6 なら +60% */
+  bonus?: Bonus;
   interval?: number;
   blast?: number;
   chain?: { radius: number; damage: number };
   antiJam?: boolean;
-  partDamage?: number;
 }
 
 export const itemDef = (id: ItemId) => (itemData as unknown as Record<ItemId, ItemDef>)[id];
@@ -114,6 +115,8 @@ export interface Inventory {
   created: boolean;
   /** 乗り手が覚えた術 */
   arts: ArtBook;
+  /** 試作用のチップを渡したか */
+  trial?: boolean;
 }
 
 export const townPlace = (): Inventory['place'] => ({ map: 'town', at: mapDef('town').arrive! });
@@ -138,6 +141,14 @@ export function createInventory(body = startBody(), picks = startPicks()): Inven
 
 /** いま付けている装備を、機体を作る画面の形で返す */
 export const picksOf = (inv: Inventory) => Object.fromEntries(SLOTS.map((s) => [s, equipped(inv, s)?.item ?? null])) as Picks;
+
+/** 試作の間だけ、組み合わせを試せるチップを1枚ずつ渡し、両腕に差し込む枠を1つ用意する */
+export function giveTrial(inv: Inventory) {
+  for (const p of inv.parts) if (itemDef(p.item).weapon) p.sockets = Math.max(1, p.sockets);
+  if (inv.trial) return;
+  inv.trial = true;
+  inv.chips.push(...(drops.trialChips as ChipId[]));
+}
 
 /** 作った機体を持ち物に反映する。すでにある物は減らさず、持っていない装備だけ渡す */
 export function dressUp(inv: Inventory, body: Body, picks: Picks) {
@@ -177,7 +188,14 @@ export interface Stats {
   wired: boolean;
   jamProof: boolean;
   chain: { radius: number; damage: number } | null;
-  partDamage: number;
+  /** 条件ごとのダメージの増え方。同じ条件は足し合わせる */
+  bonus: Bonus;
+}
+
+function sumBonus(chips: ChipDef[]): Bonus {
+  const out: Bonus = {};
+  for (const c of chips) for (const [k, v] of Object.entries(c.bonus ?? {}) as [BonusKey, number][]) out[k] = (out[k] ?? 0) + v;
+  return out;
 }
 
 /** 装備とチップから、戦闘で使う数値を出す */
@@ -212,7 +230,7 @@ export function deriveStats(inv: Inventory): Stats {
     wired: h.wired,
     jamProof: h.wired || chips.some((c) => c.antiJam),
     chain: chains.length ? { radius: Math.max(...chains.map((c) => c.radius)), damage: chains.reduce((v, c) => v + c.damage, 0) } : null,
-    partDamage: chips.reduce((v, c) => v * (c.partDamage ?? 1), 1),
+    bonus: sumBonus(chips),
   };
 }
 

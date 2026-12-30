@@ -15,6 +15,7 @@ interface DropTable {
   /** 倒したときにまれに落とす、体に付いていなかった装備 */
   rareRate: number;
   rare: ItemId[];
+  chips: ChipId[];
 }
 const tables = drops.enemies as unknown as Record<EnemyType, DropTable>;
 
@@ -30,7 +31,7 @@ export function dropFromPart(e: Enemy, part: PartId, inv: Inventory, rng: () => 
 export function dropFromKill(e: Enemy, inv: Inventory, rng: () => number): LootContent[] {
   const t = tables[e.type];
   const out: LootContent[] = [{ kind: 'junk', amount: t.junk }];
-  if (rng() < drops.chipRate) out.push({ kind: 'chip', chip: e.type });
+  if (rng() < drops.chipRate) out.push({ kind: 'chip', chip: t.chips[Math.floor(rng() * t.chips.length)] });
   if (rng() < t.rareRate) out.push({ kind: 'part', part: rollPart(inv, t.rare[Math.floor(rng() * t.rare.length)], rng) });
   return out;
 }

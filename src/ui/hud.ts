@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import cfg from '../data/player.json';
 import { enemyDef, isDeadly, PART_IDS, partLabel, partPos, partRadius, partRatio, type Enemy, type PartId } from '../core/enemy';
+import { statesOf, stateDef } from '../core/damage';
+import { weakLines } from '../core/describe';
 import { actions, droneOn, type Action, type Game } from '../core/game';
 import { cargoWeight, totalMass } from '../core/inventory';
 import { mapDef } from '../core/world';
@@ -42,7 +44,7 @@ export class Hud {
       <div class="cross" data-e="cross"></div>
       <div class="doll" data-e="doll">
         <svg viewBox="0 0 60 66" aria-label="敵の部位">${PART_IDS.map((p) => `<path data-p="${p}" d="${SHAPES[p]}"/>`).join('')}</svg>
-        <div><b data-e="name"></b><span data-e="range"></span><em data-e="deadly">一撃で大破</em></div>
+        <div><b data-e="name"></b><span data-e="range"></span><span class="weak" data-e="weak"></span><span class="state" data-e="state"></span><em data-e="deadly">一撃で大破</em></div>
       </div>
       <button class="drone" data-a="drone" aria-label="ドローンの映像を拡大"><span data-e="droneText">ドローン</span></button>
       <div class="signs" data-e="signs"></div>
@@ -286,6 +288,9 @@ export class Hud {
     }
     e.name.textContent = def.name;
     e.range.textContent = `${Math.round(Math.hypot(target.pos.x - p.pos.x, target.pos.z - p.pos.z))} m`;
+    const text = (n: HTMLElement, t: string) => n.textContent !== t && (n.textContent = t);
+    text(e.weak, weakLines(target).join(' '));
+    text(e.state, statesOf(target, part).map((k) => (k === 'float' && target.stored > 1 ? `${stateDef(k).name} 溜め ${Math.round(target.stored).toLocaleString('ja-JP')}` : stateDef(k).name)).join('・'));
     e.deadly.hidden = !isDeadly(target, p.maxHp) || target.parts.armR <= 0;
     // 背中側から見ているときは図も裏返す
     const facing = (p.pos.x - target.pos.x) * Math.sin(target.yaw) + (p.pos.z - target.pos.z) * Math.cos(target.yaw);

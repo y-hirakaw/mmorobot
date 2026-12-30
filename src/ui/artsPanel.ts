@@ -1,5 +1,6 @@
 import cfg from '../data/arts.json';
-import { ART_IDS, artDef, artLevel, artPower, freePoints, learn, nextExp, resetArts, toggleArt, type ArtBook, type ArtId } from '../core/arts';
+import { ART_IDS, artDef, artLevel, freePoints, learn, nextExp, resetArts, toggleArt, type ArtBook, type ArtId } from '../core/arts';
+import { artLines } from '../core/describe';
 import { SCHOOL } from '../view/artView';
 
 /** 術を覚え、持ち込む4つを選ぶ欄。格納庫と、機体を作る画面で使う */
@@ -22,7 +23,8 @@ function card(b: ArtBook, id: ArtId, free: number, lock: string) {
   return `<article class="${on ? 'on' : ''}" style="--c:${SCHOOL[d.school][0]}">
     <h3><i>${d.school}</i>${d.name}<em>${Array.from({ length: cfg.maxLevel }, (_, i) => (i < lv ? '●' : '○')).join('')}</em></h3>
     <p>${d.desc}</p>
-    <p class="fig">待ち ${d.cooldown}秒・消費 ${d.energy}・効き目 ${Math.round(artPower(Math.max(1, lv)) * 100)}%</p>
+    <ul class="lines">${artLines(id, Math.max(1, lv)).map((t) => `<li>${t}</li>`).join('')}</ul>
+    <p class="fig">待ち ${d.cooldown}秒・消費 ${d.energy}</p>
     <div class="acts">
       ${lv < cfg.maxLevel ? `<button data-do="artLearn" data-arg="${id}" ${lock || (free > 0 ? '' : 'disabled')}>${lv ? '上げる' : '覚える'}</button>` : ''}
       ${lv ? `<button class="${on || full ? '' : 'go'}" data-do="artSet" data-arg="${id}" ${lock || (full ? 'disabled' : '')}>${on ? '外す' : full ? '枠がいっぱい' : '持ち込む'}</button>` : ''}

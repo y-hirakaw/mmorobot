@@ -1,0 +1,67 @@
+import cfg from '../data/damage.json';
+import { alive, damagePart, enemyDef, partRatio, type Enemy, type PartId } from './enemy';
+import type { GameEvent, ShotKind } from './events';
+import type { Vec3 } from './math';
+
+/** ダメージの種類。wreck は、もげた部位が胴体に響く分で、倍率は乗らない */
+export type Attr = keyof typeof cfg.attrs;
+export type State = keyof typeof cfg.states;
+/** 効果が増える条件。part は胴体以外の部位 */
+export type BonusKey = Exclude<Attr, 'wreck'> | State | 'part';
+export type Bonus = Partial<Record<BonusKey, number>>;
+export const ATTRS = ['bullet', 'blast', 'gravity', 'slash'] as const;
+export const STATES = Object.keys(cfg.states) as State[];
+export const attrName = (a: Attr) => cfg.attrs[a];
+export const stateDef = (s: State) => cfg.states[s];
+
+/** 弾の属性。爆発する弾は、直撃も爆として数える */
+export const shotAttr = (s: { kind: ShotKind; blast: number }): Attr => (s.blast > 0 || s.kind === 'missile' ? 'blast' : 'bullet');
+
+/** いまの敵の状態。broken だけは部位ごとに見る */
+export function statesOf(e: Enemy, part: PartId): State[] {
+  const out: State[] = [];
+  if (e.air > 0.5) out.push('float');
+  else if (e.pin > 0) out.push('pinned');
+  if (alive(e, part) && partRatio(e, part) <= cfg.brokenAt) out.push('broken');
+  return out;
+}
+
+export interface Rate {
+  rate: number;
+  /** 倍率に効いた状態と弱点。画面に出す */
+  why: string[];
+}
+
+/**
+ * 倍率。同じ種類の中では足し、種類をまたぐと掛ける。
+ * 状態 × 属性 × 弱点 × 部位。違う種類をそろえるほど跳ね上がる
+ */
+export function rateOf(bonus: Bonus, e: Enemy, part: PartId, attr: Attr): Rate {
+  if (attr === 'wreck') return { rate: 1, why: [] };
+  const why: string[] = [];
+  let state = 1;
+  for (const s of statesOf(e, part)) {
+    const add = cfg.states[s].base + (bonus[s] ?? 0);
+    if (add > 0) why.push(cfg.states[s].name);
+    state += add;
+  }
+  const weak = enemyDef(e).weak?.[attr] ?? 0;
+  if (weak > 0) why.push('弱点');
+  return { rate: state * (1 + (bonus[attr] ?? 0)) * (1 + weak) * (part === 'core' ? 1 : 1 + (bonus.part ?? 0)), why };
+}
+
+/** 倍率を掛けて敵を傷つける。浮いている間に与えた分は溜まる。与えた量を返す */
+export function deal(g: { stats: { bonus: Bonus } }, e: Enemy, part: PartId, base: number, attr: Attr, dir: Vec3, events: GameEvent[], pos?: Vec3): number {
+  if (e.mode === 'dead' || !alive(e, part)) return 0;
+  const { rate, why } = rateOf(g.stats.bonus, e, part, attr);
+  const amount = base * rate;
+  if (e.air > 0.5) {
+    e.stored += amount;
+    // 撃ち込むほど長く、高く浮く
+    const more = Math.min(e.extend, amount / 900);
+    e.extend -= more;
+    if (e.float > 0) e.float += more;
+  }
+  damagePart(e, part, amount, dir, events, { attr, rate, why, pos });
+  return amount;
+}

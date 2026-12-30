@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import mechs from '../data/mechs.json';
 import { alive, enemyDef, PART_IDS, partRatio, type Enemy, type PartId } from '../core/enemy';
-import { damp, type Vec3 } from '../core/math';
+import { damp, makeRng, type Vec3 } from '../core/math';
 import { dispose, type Debris } from './debris';
 import type { Effects } from './effects';
 import { buildMech, type Mech, type MechSpec } from './mechModel';
@@ -27,6 +27,9 @@ const hotMat = new THREE.MeshBasicMaterial({ color: '#ff8a3a' });
 const tmp = new THREE.Vector3();
 
 /** 敵1体の見た目。傷み、脱落、断面をここで表す */
+/** 初めから外れている外装の割合 */
+const WORN = 0.12;
+
 export class EnemyView {
   mech!: Mech;
   private get scale() {
@@ -34,6 +37,7 @@ export class EnemyView {
   }
   private readonly flash = Object.fromEntries(PART_IDS.map((p) => [p, 0])) as Record<PartId, number>;
   private stumps: { obj: THREE.Object3D; next: number }[] = [];
+  private readonly tint = new THREE.Color();
   private sag = 0;
   /** 重い一発でのけぞる傾きと、その勢い */
   private readonly reel = { x: 0, z: 0, vx: 0, vz: 0 };
@@ -59,7 +63,11 @@ export class EnemyView {
       dispose(this.mech.root);
     }
     this.mech = buildMech(specs[this.enemy.type]);
-    this.mech.root.scale.setScalar(this.scale);
+    // 同じ型でも、日焼け、大きさ、外れた外装を1体ずつ変える
+    const rng = makeRng(this.enemy.id * 7919 + this.enemy.group * 131 + 5);
+    this.mech.root.scale.setScalar(this.scale * (0.96 + rng() * 0.08));
+    this.tint.setHSL(0.02 + rng() * 0.13, 0.1 + rng() * 0.28, 0.74 + rng() * 0.22);
+    for (const list of Object.values(this.mech.plates)) for (const m of list) if (rng() < WORN) m.removeFromParent();
     this.mech.root.rotation.order = 'YXZ';
     this.stumps = [];
     this.sag = this.gush = 0;
@@ -215,7 +223,7 @@ export class EnemyView {
       walkSpeed: enemyDef(e).speed,
       grounded: e.air < 0.3,
       boosting: false,
-      tempo: 1 / Math.sqrt(this.scale),
+      scale: this.scale,
       pitch: e.mode === 'fight' ? Math.atan2(playerPos.y, d) : 0,
     }, dt);
     if (e.air > 0.3) {
@@ -257,7 +265,7 @@ export class EnemyView {
       this.flash[id] *= 1 - damp(14, dt);
       const wear = enemyDef(e).parts[id] ? 1 - partRatio(e, id) : 0;
       const mat = m.materials[id];
-      mat.color.copy(WHITE).lerp(SCORCH, wear * 0.75);
+      mat.color.copy(this.tint).lerp(SCORCH, wear * 0.75);
       mat.emissive.copy(AIM);
       let glow = id === aimed ? 0.16 + Math.sin(time * 9) * 0.08 : 0;
       if (id === 'armR' && e.charge > 0) glow = 0.25 + 0.75 * (1 - e.charge / enemyDef(e).shell!.charge);

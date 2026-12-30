@@ -1,4 +1,4 @@
-import { add, blast, boom, brown, crack, decay, drive, filter, iron, level, loop, lower, noise, plate, RATE, ring, rubble, scatter, shape, wave, weigh, type Rng, type Wave } from './dsp';
+import { add, blast, boom, brown, comb, crack, decay, drive, filter, iron, level, loop, lower, noise, plate, RATE, ring, rubble, scatter, shape, swell, turbine, wave, weigh, type Rng, type Wave } from './dsp';
 
 /** 音の作り方。r を変えると、同じ音でも毎回わずかに違う1つができる */
 export interface Recipe {
@@ -85,19 +85,28 @@ function crush(r: Rng, sec: number, base: number): Wave {
   return level(drive(out, 1.5), 1);
 }
 
-/** ロケットの噴流。低い唸りに、紙を裂くようなはぜる音が混じる */
+/**
+ * ロケットの噴流。1つの雑音を絞るだけだと、空気の漏れる軽い音になる。
+ * 地を這う轟き、胴鳴り、噴き出し、はぜる衝撃の4つを、別々の速さで揺らして重ねる
+ */
 function rocket(r: Rng, sec: number, bright: number): Wave {
-  const low = filter(noise(sec, r), 'lp', 420 * bright);
-  const mid = filter(noise(sec, r), 'bp', 1300 * bright, 0.6);
-  const am = filter(noise(sec, r), 'lp', 34);
   const out = wave(sec);
-  for (let i = 0; i < out.length; i++) {
-    const v = low[i] * 2.6 + mid[i] * 0.75;
-    out[i] = Math.tanh(v * (1 + 9 * am[i]) * 1.25);
-    // 噴流の圧力は、片側へ鋭く尖る
-    if (out[i] > 0) out[i] = out[i] ** 0.8 * 1.12;
-  }
-  return filter(out, 'hp', 35);
+  const layer = (src: Wave, sway: number, depth: number, gain: number) => {
+    const am = filter(noise(sec, r), 'lp', sway);
+    let m = 0;
+    for (const v of am) m = Math.max(m, Math.abs(v));
+    for (let i = 0; i < out.length; i++) out[i] += src[i] * gain * Math.max(0, 1 + (depth * am[i]) / m);
+  };
+  layer(filter(brown(sec, r), 'lp', 95), 6, 0.8, 1.5);
+  layer(filter(noise(sec, r), 'bp', 170 * bright, 0.7), 11, 1.0, 3.4);
+  layer(filter(noise(sec, r), 'bp', 480 * bright, 0.6), 19, 1.0, 1.7);
+  layer(filter(noise(sec, r), 'bp', 1900 * bright, 0.5), 31, 0.9, 0.42);
+  // 噴流の中で生まれる小さな衝撃波。片側へ尖ったはぜる音
+  add(out, scatter(sec, r, () => 95, () => filter(blast(0.0004 + r() * 0.0011), 'lp', 3800)), 0, 1.1);
+  // 地面からの跳ね返りが重なるうねり
+  const slow = 0.6 + r() * 0.5;
+  const w = comb(out, (t) => 0.0042 + 0.0018 * Math.sin(t * slow * 6.28), 0.45);
+  return filter(drive(level(w, 1), 1.9), 'hp', 28);
 }
 
 /** 回転1周ぶんの音。2枚羽の通過音と倍音に、電動機の鳴きを足したもの */
@@ -244,11 +253,44 @@ export const RECIPES = {
     return level(w, 0.6);
   } },
   hover: { label: 'ドローンの飛行音（繰り返し）', group: 'ドローン', takes: 1, echo: 0, make: (r) => level(loop(filter(rotors(r, 3.4, () => 112), 'lp', 5200), 0.4), 0.5) },
-  dash: { label: '急加速', group: '機体', takes: 3, echo: 0.3, make: (r) => {
-    const w = wave(0.85);
-    add(w, blast(0.006), 0, 0.9);
-    add(w, shape(rocket(r, 0.8, 1.7), (t) => Math.min(1, t / 0.008) * Math.exp(-t / 0.17)), 0, 1.3);
-    return level(w, 0.7);
+  dash: { label: '急加速', group: '機体', takes: 4, echo: 0.5, make: (r) => {
+    const w = wave(1.9);
+    // 弁が開き、点火して、一気に噴き、機体の後ろへ抜けていく
+    add(w, iron(r, { base: 150, top: 3600, tau: 0.03, sec: 0.2, n: 50 }), 0, 0.35);
+    add(w, blast(0.011), 0.018, 2.2);
+    add(w, filter(decay(noise(0.3, r), 0.05), 'bp', 700, 0.6), 0.018, 2.4);
+    add(w, boom(96, 34, 0.16), 0.018, 1.5);
+    const jet = rocket(r, 1.8, 1.25);
+    const open = filter(jet, 'lp', (t) => 500 + 7500 * Math.min(1, t / 0.05) * Math.exp(-t / 0.3), 0.8);
+    const pass = comb(open, (t) => 0.0012 + 0.011 * Math.min(1, t / 0.8) ** 1.4, 0.7);
+    add(w, shape(pass, (t) => Math.min(1, t / 0.022) * (Math.exp(-t / 0.2) + 0.32 * Math.exp(-t / 0.55))), 0.02, 2.0);
+    add(w, shape(comb(filter(noise(1, r), 'bp', (t) => 3400 * Math.exp(-t / 0.5) + 500, 0.6), (t) => 0.0008 + 0.007 * t, 0.7), (t) => Math.min(1, t / 0.03) * Math.exp(-t / 0.17)), 0.02, 1.1);
+    // 加速で骨組みがきしむ
+    add(w, iron(r, { base: 62, top: 1500, tau: 0.1, sec: 0.6, rough: 0.01 }), 0.05, 0.4);
+    return level(weigh(drive(w, 1.4), 0.6, 0.5), 0.9);
+  } },
+  ignite: { label: 'ブースト点火', group: '機体', takes: 3, echo: 0.35, make: (r) => {
+    const w = wave(1);
+    add(w, blast(0.008), 0.01, 1.2);
+    add(w, filter(decay(noise(0.25, r), 0.045), 'bp', 480, 0.6), 0.01, 2.0);
+    add(w, boom(84, 40, 0.09), 0.01, 1.1);
+    add(w, shape(filter(rocket(r, 0.95, 1), 'lp', (t) => 300 + 3600 * Math.min(1, t / 0.12)), (t) => Math.min(1, t / 0.09) * Math.exp(-t / 0.24)), 0.01, 1.1);
+    return level(weigh(w, 0.6, 0.5), 0.75);
+  } },
+  liftOff: { label: '浮揚が切れる', group: '機体', takes: 1, echo: 0.4, make: (r) => {
+    const w = wave(1.7);
+    add(w, shape(turbine(r, 1.4, (t) => 45 + 330 * Math.exp(-t / 0.36)), (t) => Math.exp(-t / 0.5) * Math.min(1, t / 0.01)), 0, 0.9);
+    add(w, iron(r, { base: 80, top: 2600, tau: 0.09, sec: 0.6 }), 0, 0.8);
+    add(w, iron(r, { base: 52, top: 1600, tau: 0.16, sec: 0.9, rough: 0.01 }), 0.42, 0.9);
+    add(w, boom(80, 32, 0.14), 0.42, 1.2);
+    return level(weigh(drive(w, 1.4)), 0.85);
+  } },
+  liftOn: { label: '浮揚が戻る', group: '機体', takes: 1, echo: 0.3, make: (r) => {
+    const w = wave(1.6);
+    add(w, shape(turbine(r, 1.5, (t) => 60 + 240 * (1 - Math.exp(-t / 0.35))), swell(0.35, 0.15, 0.35)), 0, 0.9);
+    add(w, shape(filter(brown(1.5, r), 'lp', 120), swell(0.4, 0.1, 0.3)), 0, 1.2);
+    add(w, rubble(r, 0.9, 0.3, 0.8), 0.25, 0.18);
+    return level(weigh(w), 0.7);
   } },
   jet: { label: '噴射（繰り返し）', group: '機体', takes: 1, echo: 0, make: (r) => level(loop(rocket(r, 3.2, 1), 0.4), 0.6) },
   step: { label: '足音', group: '機体', takes: 5, echo: 0.08, make: (r) => {
@@ -257,7 +299,7 @@ export const RECIPES = {
     add(w, filter(decay(noise(0.16, r), 0.03, 0.003), 'lp', 1100), 0.004, 0.9);
     add(w, iron(r, { base: 110 * vary(r, 0.2), top: 1800, tau: 0.035, sec: 0.25, n: 26 }), 0.012, 0.28);
     // 関節の電動機
-    add(w, shape(wave(0.2).map((_, i) => Math.sin((i / RATE) * 6.283 * (330 - (i / RATE) * 500)) * 0.6 + Math.sin((i / RATE) * 6.283 * 1130) * 0.2), (t) => Math.sin(Math.PI * Math.min(1, t / 0.2))), 0.12, 0.045);
+    add(w, shape(turbine(r, 0.2, (t) => 210 - t * 400, 0.5), (t) => Math.sin(Math.PI * Math.min(1, t / 0.2))), 0.12, 0.06);
     return level(weigh(w, 0.5, 0.7), 0.5);
   } },
   slam: { label: '重い着地', group: '機体', takes: 2, echo: 0.7, make: (r) => {
@@ -269,6 +311,58 @@ export const RECIPES = {
     add(w, rubble(r, 1.6, 0.35, 2), 0.05, 0.5);
     add(w, scatter(2, r, (t) => (t < 0.12 ? 0 : 80 * Math.exp(-(t - 0.12) / 0.35)), () => filter(decay(noise(0.04, r), 0.006 + r() * 0.01), 'bp', 500 + r() * 2200, 1.2)), 0, 0.3);
     return level(weigh(drive(w, 1.35)), 1);
+  } },
+  charge: { label: '巨砲の溜め', group: '機体', takes: 1, echo: 0.6, make: (r) => {
+    const w = wave(1.6);
+    add(w, shape(turbine(r, 1.5, (t) => 48 + 210 * (t / 1.3) ** 2, 0.5), swell(1.25, 0.05, 0.05)), 0, 1);
+    add(w, shape(filter(brown(1.5, r), 'lp', 90), swell(1.25, 0.05, 0.06)), 0, 1.4);
+    add(w, iron(r, { base: 60, top: 1800, tau: 0.1, sec: 0.5 }), 0, 0.7);
+    return level(weigh(drive(w, 1.5)), 0.9);
+  } },
+  pull: { label: '引力', group: '術', takes: 2, echo: 0.8, make: (r) => {
+    // 音が逆向きに吸い込まれ、最後に閉じる
+    const w = wave(1.8);
+    add(w, shape(comb(filter(noise(1, r), 'bp', (t) => 180 + 1500 * t * t, 0.8), (t) => 0.012 - 0.0105 * Math.min(1, t), 0.8), swell(0.8, 0, 0.03)), 0, 1.5);
+    add(w, shape(filter(brown(1, r), 'lp', 100), swell(0.8, 0, 0.05)), 0, 1.6);
+    add(w, rubble(r, 0.9, 0.6, 1), 0, 0.25);
+    add(w, boom(120, 30, 0.2), 0.8, 2);
+    add(w, blast(0.012), 0.8, 1.4);
+    return level(weigh(drive(w, 1.4)), 0.85);
+  } },
+  lift: { label: '衝天', group: '術', takes: 2, echo: 0.8, make: (r) => {
+    // 地面ごと突き上げる
+    const w = wave(1.8);
+    add(w, blast(0.014), 0, 2);
+    add(w, boom(52, 130, 0.2), 0, 1.8);
+    add(w, filter(decay(noise(0.6, r), 0.1), 'lp', (t) => 900 + 3000 * Math.min(1, t / 0.12)), 0, 1.6);
+    add(w, rubble(r, 1.6, 0.4, 1.8), 0.01, 0.9);
+    add(w, shape(filter(noise(1.2, r), 'bp', (t) => 300 + 1700 * Math.min(1, t / 0.5), 0.7), swell(0.1, 0, 0.3)), 0.02, 0.9);
+    return level(weigh(drive(w, 1.4)), 0.95);
+  } },
+  press: { label: '重圧', group: '術', takes: 2, echo: 0.9, make: (r) => {
+    const w = wave(2);
+    add(w, boom(90, 24, 0.32), 0.03, 2);
+    add(w, blast(0.02), 0.03, 1.8);
+    add(w, shape(filter(brown(1.8, r), 'lp', 110), swell(0.03, 0.2, 0.4)), 0, 1.6);
+    add(w, crush(r, 0.7, 58), 0.06, 0.6);
+    add(w, rubble(r, 1.6, 0.4, 2.2), 0.05, 0.7);
+    return level(weigh(drive(w, 1.4)), 0.95);
+  } },
+  slash: { label: '縮地・斬撃', group: '術', takes: 3, echo: 0.3, make: (r) => {
+    const w = wave(1);
+    // 空気を裂き、鉄を削り取る
+    add(w, shape(comb(filter(noise(0.5, r), 'bp', (t) => 500 + 3800 * Math.exp(-(((t - 0.09) / 0.07) ** 2)), 0.9), (t) => 0.0005 + 0.006 * t, 0.7), (t) => Math.exp(-(((t - 0.09) / 0.06) ** 2))), 0, 2);
+    add(w, shape(iron(r, { base: 190, top: 6500, tau: 0.13, sec: 0.6, n: 110, rough: 0.012 }), (t) => Math.min(1, t / 0.004)), 0.1, 0.9);
+    add(w, filter(decay(noise(0.25, r), 0.06), 'bp', 3100, 0.7), 0.1, 0.8);
+    add(w, boom(120, 50, 0.05), 0.1, 0.9);
+    return level(weigh(w), 0.8);
+  } },
+  burst: { label: '溜めが弾ける', group: '術', takes: 3, echo: 1, make: (r) => {
+    const w = add(wave(2.8), explosion(r, 1.5, 2.4));
+    add(w, iron(r, { base: 42, top: 3000, tau: 0.26, sec: 1.4, n: 90, rough: 0.01 }), 0, 0.8);
+    add(w, crush(r, 0.5, 70), 0.02, 0.5);
+    add(w, rubble(r, 2.2, 0.6, 2), 0.05, 0.6);
+    return level(drive(w, 1.3), 1);
   } },
 } satisfies Record<string, Recipe>;
 export type SoundId = keyof typeof RECIPES;
@@ -283,6 +377,21 @@ export function outdoors(r: Rng): [Wave, Wave] {
     }
     add(w, shape(filter(noise(2.5, r), 'lp', (t) => 2400 * Math.exp(-t / 0.55) + 180), (t) => Math.min(1, t / 0.06) * Math.exp(-t / 0.55)), 0.02, 0.2);
     return level(w, 0.5);
+  };
+  return [side(), side()];
+}
+
+/** すぐ近くの地面と機体からの跳ね返り。乾いた合成音に、その場の空気を足す */
+export function nearby(r: Rng): [Wave, Wave] {
+  const side = () => {
+    const w = wave(0.16);
+    for (let i = 0; i < 26; i++) {
+      const t = 0.004 + r() ** 1.5 * 0.11;
+      add(w, filter(decay(noise(0.006, r), 0.0012), 'lp', 5200 * Math.exp(-t / 0.07) + 500), t, (r() < 0.5 ? -1 : 1) * Math.exp(-t / 0.04));
+    }
+    // 反響の強さは、音量をそろえるため全体の力で決める
+    const e = Math.sqrt(w.reduce((a, v) => a + v * v, 0));
+    return w.map((v) => (v / e) * 0.7);
   };
   return [side(), side()];
 }

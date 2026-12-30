@@ -1,0 +1,9 @@
+{
+  "attrs": { "bullet": "弾", "blast": "爆", "gravity": "重", "slash": "斬", "wreck": "誘爆" },
+  "states": {
+    "float": { "name": "浮遊", "desc": "宙に浮いて動けない", "base": 0.35 },
+    "pinned": { "name": "重圧", "desc": "押さえ込まれて動けない", "base": 0.2 },
+    "broken": { "name": "損傷", "desc": "狙った部位の耐久が残り3分の1以下", "base": 0 }
+  },
+  "brokenAt": 0.33
+}

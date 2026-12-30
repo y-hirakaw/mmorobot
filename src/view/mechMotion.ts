@@ -15,6 +15,8 @@ export interface Motion {
   aiming?: boolean;
   /** 歩調。大きい機体ほど小さくして、重く見せる */
   tempo?: number;
+  /** 脚の長さの倍率。渡すと、足が滑らないよう歩幅に合わせて脚を回す */
+  scale?: number;
   /** 体にかかる重さ。0 で平常、1 で浮揚が止まった状態。腰が落ち、一歩ごとに沈む */
   burden?: number;
 }
@@ -36,7 +38,16 @@ export function animateMech(m: Mech, s: Motion, dt: number): boolean {
   m.lower.rotation.y += wrapAngle(clamp(dir, -1.1, 1.1) - m.lower.rotation.y) * damp(10, dt);
 
   const before = m.phase;
-  if (!glide) m.phase += dt * sign * (3.2 + 5.2 * amount) * (s.tempo ?? 1) * (amount > 0.05 ? 1 : 0);
+  let swingMax = 0.62;
+  let pace = (3.2 + 5.2 * amount) * (s.tempo ?? 1);
+  if (s.scale) {
+    // 半周で足が動く距離と、体が進む距離をそろえる。脚の短い速い敵は、歩幅も広げる
+    const leg = (m.gait.thigh + m.gait.shin + m.gait.meta) * s.scale;
+    const need = (a: number) => (speed * Math.PI) / (2 * leg * Math.sin(a * Math.max(0.15, amount)));
+    if (need(swingMax) > 14) swingMax = 1;
+    pace = Math.min(26, need(swingMax));
+  }
+  if (!glide) m.phase += dt * sign * pace * (amount > 0.05 ? 1 : 0);
   const stepped = !glide && amount > 0.2 && Math.floor(before / Math.PI) !== Math.floor(m.phase / Math.PI);
 
   // 一歩ごとに、重さが膝へ乗る
@@ -51,7 +62,7 @@ export function animateMech(m: Mech, s: Motion, dt: number): boolean {
   const pose = (leg: Mech['legR'], offset: number, side: number) => {
     const swing = Math.sin(m.phase + offset);
     const lift = Math.max(0, Math.cos(m.phase + offset));
-    let thigh = -0.28 - swing * 0.62 * amount;
+    let thigh = -0.28 - swing * swingMax * amount;
     let shin = 0.55 + lift * 0.85 * amount;
     if (glide) {
       thigh = s.grounded ? -0.5 + side * 0.28 : -0.15 + side * 0.22;

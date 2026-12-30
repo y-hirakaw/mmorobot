@@ -50,6 +50,32 @@ const SCENES: [string, () => Promise<void>][] = [
     await wait(700);
     sound.play('thud', { gain: 0.6, at: { x: 8, y: 0, z: 3 } });
   }],
+  ['ブーストして急加速する', async () => {
+    sound.ignite();
+    sound.hold('jet', 0.26, 0.62);
+    await wait(1500);
+    sound.dash();
+    sound.hold('jet', 0.42, 1);
+    await wait(420);
+    sound.hold('jet', 0.26, 0.62);
+    await wait(1100);
+    sound.hold('jet', 0, 0);
+    await wait(500);
+  }],
+  ['打ち上げて、撃ち込んで、落とす', async () => {
+    const p = { x: 0, y: 0, z: 28 };
+    sound.play('lift', { at: p });
+    await wait(450);
+    for (let i = 0; i < 16; i++) {
+      sound.play('smg', { gain: 0.5 });
+      if (i % 2) sound.play('hit', { gain: 0.6, at: p });
+      if (i === 5 || i === 13) sound.play('cannon', { gain: 0.85 });
+      await wait(80);
+    }
+    sound.play('press', { at: p });
+    await wait(160);
+    sound.burst(p, 1);
+  }],
   ['ドローンを上げる', async () => {
     sound.drone();
     await wait(3300);

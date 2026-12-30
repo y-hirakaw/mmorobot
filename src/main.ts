@@ -4,13 +4,15 @@ import playerCfg from './data/player.json';
 import { alive, enemyDef, isDeadly, jamAt, partLabel } from './core/enemy';
 import type { GameEvent } from './core/events';
 import { act, actions, applyLoadout, createGame, droneOn, launchDrone, stepGame, type Action } from './core/game';
-import { chipDef, createInventory, deserialize, dressUp, equipped, itemDef, picksOf, serialize, starters, type Slot } from './core/inventory';
+import { chipDef, createInventory, deserialize, dressUp, equipped, giveTrial, itemDef, picksOf, serialize, starters, type Slot } from './core/inventory';
 import { loadOf } from './core/player';
 import { loadEffect } from './core/weight';
 import { floorAt, mapDef } from './core/world';
 import { Controls } from './input/controls';
 import { ArtButtons } from './ui/artButtons';
 import { artDef } from './core/arts';
+import { chipLines } from './core/describe';
+import { DamageText } from './ui/damageText';
 import { Garage } from './ui/garage';
 import { Hud } from './ui/hud';
 import { Outfitter } from './ui/outfitter';
@@ -57,6 +59,7 @@ function save() {
 }
 
 const saved = load();
+if (saved) giveTrial(saved);
 const game = createGame(Date.now(), saved ?? createInventory());
 const player = game.player;
 const stage = createStage();
@@ -117,6 +120,7 @@ debris.onThud = (p, heavy) => {
 };
 
 const controls = new Controls(app);
+const nums = new DamageText(app);
 const hud = new Hud(app);
 const artButtons = new ArtButtons(app);
 artButtons.onPress = (i) => controls.pressArt(i);
@@ -240,6 +244,7 @@ if (!game.inv.created) {
     // 新しく始めるときは、選んだ装備だけを持たせる
     if (!saved) Object.assign(game.inv, createInventory(ui.body, ui.picks));
     dressUp(game.inv, ui.body, ui.picks);
+    giveTrial(game.inv);
     game.inv.arts = ui.arts;
     refit();
     player.hp = player.maxHp;
@@ -447,7 +452,7 @@ function handle(e: GameEvent) {
     case 'cast': {
       const { school } = artDef(e.art);
       artView.cast(e.art, e.pos, e.radius, player.pos);
-      sound.art(school);
+      sound.art(e.art, e.pos);
       rig.shake(school === '重' ? 0.3 : 0.12);
       if (e.art === 'rush') rig.kickFov(16);
       if (e.art === 'drop' && player.vel.y > 5) fx.ring(player.pos, 20, 14, 2.6);
@@ -466,7 +471,7 @@ function handle(e: GameEvent) {
     case 'slash':
       artView.slash(e.pos, e.dir);
       enemies[e.enemy].hit(game.lock.part, true);
-      sound.heavyHit();
+      sound.slash(e.pos);
       freeze = Math.max(freeze, 0.07);
       break;
     case 'reflect':
@@ -481,6 +486,17 @@ function handle(e: GameEvent) {
       else sound.thud(true, e.pos);
       enemies[e.enemy].hit('core', true);
       break;
+    case 'burst': {
+      // 量が多いほど派手にする
+      const k = Math.min(1, e.amount / 700);
+      artView.burst(e.pos, 6 + 9 * k, k);
+      fx.burst({ ...e.pos, y: e.pos.y + 2 }, { x: 0, y: 1, z: 0 }, 0.4 + k);
+      rig.shake((0.2 + 0.5 * k) * near(e.pos));
+      freeze = Math.max(freeze, 0.03 + 0.07 * k);
+      if (k > 0.4) slow = Math.max(slow, 0.3);
+      sound.burst(e.pos, k);
+      break;
+    }
     case 'levelUp':
       sound.levelUp();
       hud.call(`乗り手 Lv ${e.level}`, '術の点を1つ得た。街の格納庫で振れる');
@@ -519,6 +535,9 @@ function handle(e: GameEvent) {
       }
       break;
     }
+    case 'damage':
+      nums.add(e);
+      break;
     case 'spark':
       // 自機に当たったときは、壊れた所が見えるよう煙を抑える
       if (Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) < 5 && e.kind !== 'rifle') fx.light(e.pos, 3);
@@ -541,7 +560,7 @@ function handle(e: GameEvent) {
       sound.pick(l.kind);
       if (l.kind === 'junk') hud.note(`ジャンク +${l.amount}`);
       else if (l.kind === 'part') hud.note(`部品 ${itemDef(l.part.item).name}${l.part.roll ? ` +${Math.round(l.part.roll * 100)}%` : ''}`, 'part');
-      else hud.call(chipDef(l.chip).name, chipDef(l.chip).desc);
+      else hud.call(chipDef(l.chip).name, chipLines(l.chip).join('、'));
       save();
       break;
     }
@@ -558,6 +577,7 @@ function handle(e: GameEvent) {
       break;
     case 'travel':
       loadPlace();
+      nums.clear();
       sound.travel();
       fade.classList.remove('show');
       void fade.offsetWidth;
@@ -616,7 +636,7 @@ function handle(e: GameEvent) {
       if (player.down <= 0 && !game.enemies.some((k) => k.mode === 'fight')) hud.call('振り切った');
       break;
     case 'enemyCharge':
-      if (isDeadly(enemies[e.enemy].enemy, player.maxHp)) sound.charge();
+      if (isDeadly(enemies[e.enemy].enemy, player.maxHp)) sound.charge(enemies[e.enemy].enemy.pos);
       break;
     case 'enemyFire':
       if (e.kind === 'shell') {
@@ -659,6 +679,8 @@ const AIM_HOLD = 1.6;
 let aimLeft = 0;
 /** 体にかかる重さ。浮揚が止まると 1 に近づく */
 let burden = 0;
+/** 前のコマの噴射の強さ。点いた瞬間を見つけるため */
+let thrustWas = 0;
 let last = performance.now();
 let time = 0;
 function frame(now: number) {
@@ -726,9 +748,11 @@ function frame(now: number) {
     }
   }
   sound.listen(player.pos, player.yaw);
-  const thrust = player.dashTime > 0 ? 1 : player.boosting ? 0.62 : 0;
-  sound.hold('jet', settings.isOpen || player.down > 0 ? 0 : Math.max(thrust, player.rising ? 0.75 : 0) * 0.34);
-  sound.hold('hover', game.drone.left > 0 && !settings.isOpen ? 0.03 : 0);
+  const thrust = settings.isOpen || player.down > 0 ? 0 : player.dashTime > 0 ? 1 : Math.max(player.boosting ? 0.62 : 0, player.rising ? 0.75 : 0);
+  if (thrust > 0 && thrustWas === 0 && player.dashTime <= 0) sound.ignite();
+  thrustWas = thrust;
+  sound.hold('jet', thrust * 0.42, thrust);
+  sound.hold('hover', game.drone.left > 0 && !settings.isOpen ? 0.03 : 0, 0.6);
   runLater(dt);
   artView.update(dt, game.casting, player.pos, time);
   artButtons.update(game);
@@ -753,6 +777,7 @@ function frame(now: number) {
   lootView.update(game.loot, player.pos, dt, time);
   fx.update(dt, painter.height);
   stage.update(rig.camera.position, time, painter.height, player.pos);
+  nums.update(rig.camera, dt);
   hud.update(game, game.enemies.find((e) => e.id === game.lock.enemy) ?? null, rig.camera, real);
   fx.layered = painter.layered;
   painter.render(stage.scene, rig.camera);

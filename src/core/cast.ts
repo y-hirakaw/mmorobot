@@ -2,7 +2,8 @@ import cfg from '../data/arts.json';
 import playerCfg from '../data/player.json';
 import weightCfg from '../data/weight.json';
 import { artDef, artLevel, artPower, artRadius, type ArtId } from './arts';
-import { alert, alive, damagePart, enemyDef, partPos, type Enemy, type PartId } from './enemy';
+import { deal, type Attr } from './damage';
+import { alert, alive, enemyDef, partPos, type Enemy, type PartId } from './enemy';
 import type { GameEvent } from './events';
 import type { Game } from './game';
 import { clamp, damp, dist, distXZ, vec, type Vec3 } from './math';
@@ -21,15 +22,13 @@ export const createCasting = (): Casting => ({ wait: {}, ward: 0, feather: 0, dr
 
 /** 大きい敵ほど、術のかかりが浅い */
 export const grip = (e: Enemy) => Math.min(1, 1 / enemyDef(e).scale);
-/** 浮いている間は攻撃がよく効く */
-export const exposed = (e: Enemy) => (e.air > 0.5 ? cfg.floatDamage : 1);
 const UP = vec(0, 1, 0);
 const locked = (g: Game) => g.enemies.find((e) => e.id === g.lock.enemy && e.mode !== 'dead') ?? null;
 const within = (g: Game, c: Vec3, r: number) => g.enemies.filter((e) => e.mode !== 'dead' && distXZ(e.pos, c) < r + enemyDef(e).radius * enemyDef(e).scale);
 
-function strike(g: Game, e: Enemy, part: PartId, damage: number, events: GameEvent[], dir = UP) {
+function strike(g: Game, e: Enemy, part: PartId, damage: number, events: GameEvent[], dir = UP, attr: Attr = 'gravity') {
   alert(e, events);
-  damagePart(e, part, damage * exposed(e) * (part === 'core' ? 1 : g.stats.partDamage), dir, events);
+  deal(g, e, part, damage, attr, dir, events);
 }
 
 /** 使えない理由。使えるなら null */
@@ -63,15 +62,19 @@ export function cast(g: Game, id: ArtId, events: GameEvent[]): boolean {
       alert(e, events);
       e.float = cfg.list.lift.time * (1 + (power - 1) * 0.5) * grip(e);
       e.fall = cfg.list.lift.damage * power;
+      e.burst = cfg.list.lift.burst;
+      e.extend = cfg.list.lift.extend * grip(e);
+      if (e.air <= 0) e.stored = 0;
     }
   } else if (id === 'press') {
     for (const e of within(g, at, radius)) {
       const high = e.air > 0.5;
-      e.stun = Math.max(e.stun, cfg.list.press.time * power * grip(e));
+      e.stun = e.pin = Math.max(e.stun, cfg.list.press.time * power * grip(e));
       if (high) {
         // 浮遊からの連携。叩きつける分は、着地したときに入る
         e.float = 0;
         e.airVel = -70;
+        e.burst = cfg.list.press.burst;
         // 空中で倒れると叩きつけが見えないので、ダメージは着地にまとめる
         e.fall += (cfg.list.press.crash + cfg.list.press.damage) * power;
         alert(e, events);
@@ -166,7 +169,7 @@ export function afterMove(g: Game, dt: number, events: GameEvent[]) {
       const part = alive(e, c.rush.part) ? c.rush.part : 'core';
       const pos = partPos(e, part);
       events.push({ type: 'slash', enemy: e.id, pos, dir: { x: p.dashDir.x, y: 0, z: p.dashDir.z } });
-      strike(g, e, part, cfg.list.rush.damage * artPower(c.rush.level), events, vec(p.dashDir.x, 0, p.dashDir.z));
+      strike(g, e, part, cfg.list.rush.damage * artPower(c.rush.level), events, vec(p.dashDir.x, 0, p.dashDir.z), 'slash');
       c.rush = null;
     } else if (p.dashTime <= 0) {
       c.rush = null;
@@ -206,10 +209,31 @@ function turnShots(g: Game, events: GameEvent[]) {
   }
 }
 
+/** 浮いていた敵が落ちた。溜めた分は、本人と周りの敵へまとめて入る */
+export function landed(g: Game, k: Extract<GameEvent, { type: 'enemyLand' }>, events: GameEvent[]) {
+  const e = g.enemies[k.enemy];
+  if (k.burst >= 1) burst(g, e, k.pos, k.burst, events);
+  strike(g, e, 'core', k.fall + k.burst, events);
+}
+
+/** 溜めた分を周りの敵へ広げる */
+export function burst(g: Game, from: Enemy, pos: Vec3, amount: number, events: GameEvent[]) {
+  const { splash, splashRadius: r } = cfg.list.lift;
+  events.push({ type: 'burst', enemy: from.id, pos, amount });
+  for (const o of within(g, pos, r)) {
+    if (o === from) continue;
+    // 弾けた分は溜めに数えない。群れをまとめて落としたときに、際限なく膨らむのを防ぐ
+    const { stored } = o;
+    strike(g, o, 'core', amount * splash * (1 - 0.5 * clamp(distXZ(o.pos, pos) / r, 0, 1)), events);
+    o.stored = stored;
+  }
+}
+
 /** 浮いたり押さえ込まれたりしている敵を進める。動けない間は true */
 export function holdEnemy(e: Enemy, floor: number, dt: number, events: GameEvent[]): boolean {
   if (e.float <= 0 && e.air <= 0 && e.stun <= 0) return false;
   e.stun = Math.max(0, e.stun - dt);
+  e.pin = Math.max(0, e.pin - dt);
   e.charge = e.missilesLeft = 0;
   const f = 1 - damp(6, dt);
   e.vel.x *= f;
@@ -217,17 +241,17 @@ export function holdEnemy(e: Enemy, floor: number, dt: number, events: GameEvent
   if (e.float > 0) {
     e.float -= dt;
     e.airVel = 0;
-    e.air += (cfg.list.lift.height * grip(e) - e.air) * damp(4.5, dt);
+    const { height, climb, climbAt } = cfg.list.lift;
+    e.air += ((height + climb * Math.min(1, e.stored / climbAt)) * grip(e) - e.air) * damp(7, dt);
   } else if (e.air > 0) {
     e.airVel -= 60 * dt;
     e.air += e.airVel * dt;
     if (e.air <= 0) {
       e.air = 0;
-      const { fall } = e;
-      e.fall = 0;
+      const fall = { fall: e.fall, burst: e.stored * e.burst };
+      e.fall = e.stored = e.burst = 0;
       e.stun = Math.max(e.stun, 0.5);
-      events.push({ type: 'enemyLand', enemy: e.id, hard: e.airVel < -55, pos: vec(e.pos.x, floor, e.pos.z) });
-      damagePart(e, 'core', fall, UP, events);
+      events.push({ type: 'enemyLand', enemy: e.id, hard: e.airVel < -55, pos: vec(e.pos.x, floor, e.pos.z), ...fall });
     }
   }
   e.pos.y = floor + e.air;

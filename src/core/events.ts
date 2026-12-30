@@ -1,4 +1,5 @@
 import type { ArtId } from './arts';
+import type { Attr } from './damage';
 import type { Cargo, Slot } from './inventory';
 import type { Loot } from './loot';
 import type { Vec3 } from './math';
@@ -15,6 +16,8 @@ export type GameEvent =
   | { type: 'liftBack' }
   | { type: 'fire'; arm: 'armR' | 'armL'; kind: ShotKind }
   | { type: 'hit'; enemy: number; part: PartId; heavy: boolean; damage: number; pos: Vec3; dir: Vec3 }
+  /** 敵に与えたダメージ。rate は掛かった倍率、why はその理由 */
+  | { type: 'damage'; enemy: number; part: PartId; amount: number; attr: Attr; rate: number; why: string[]; pos: Vec3 }
   | { type: 'blast'; pos: Vec3; radius: number }
   | { type: 'loot'; loot: Loot }
   | { type: 'pickup'; loot: Loot }
@@ -46,8 +49,10 @@ export type GameEvent =
   | { type: 'quake'; pos: Vec3; radius: number; power: number }
   | { type: 'slash'; enemy: number; pos: Vec3; dir: Vec3 }
   | { type: 'reflect'; pos: Vec3 }
-  /** 浮いていた敵が落ちた。hard は重圧で叩きつけたとき */
-  | { type: 'enemyLand'; enemy: number; hard: boolean; pos: Vec3 }
+  /** 浮いていた敵が落ちた。hard は重圧で叩きつけたとき、burst は溜めた分 */
+  /** 浮いている間に溜めた分が弾けた。落ちたときと、浮いたまま倒れたときに起きる */
+  | { type: 'burst'; enemy: number; pos: Vec3; amount: number }
+  | { type: 'enemyLand'; enemy: number; hard: boolean; pos: Vec3; fall: number; burst: number }
   | { type: 'castFail' }
   | { type: 'levelUp'; level: number };
 
