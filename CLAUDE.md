@@ -9,6 +9,7 @@
 - `npm test` / `npm run build`
 - `npm run build:workshop` で、装備をすべて試着できるページを作る
 - `npm run build:single` で `dist/single.html`（1ファイル版）を作る
+- `npm run build:site` で、公開用の `site/` を作る。`site/` はコミットする。公開は本人が GitHub の Actions で「site を公開」を動かしたときだけ起きる
 
 ## 構成
 

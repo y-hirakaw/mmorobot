@@ -20,9 +20,12 @@ npm run build:lineup  # dist-lineup/single.html にまとめる
 
 ## 公開する
 
-mainへのpushで GitHub Pages に公開します。初回だけ次の設定が必要です。
+`site/` に入っているファイルが、そのまま GitHub Pages に載ります。mainへpushしただけでは公開されません。
 
-1. Settings > Pages の Source を「GitHub Actions」にする
-2. Settings > Secrets and variables > Actions > Variables に `DEPLOY_PAGES` = `true` を足す
+1. `npm run build:site` で `site/` を作り直し、コミットしてpushする
+2. GitHub の Actions >「site を公開」> Run workflow を押す
 
-PagesのサイトはURLを知っていれば誰でも開けます。設定するまでは、テストとビルドだけが動きます。
+初回だけ、先に Settings > Pages の Source を「GitHub Actions」にします。
+公開先は https://y-hirakaw.github.io/mmorobot/ です。URLを知っていれば誰でも開けます。
+
+紹介画像（`public/ogp.png`）はゲームの画面から作っています。
