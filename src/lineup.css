@@ -36,3 +36,5 @@ details li { margin: 6px 0; }
 .pick button { background: var(--cool); color: #14201c; flex: none; }
 .pick button:disabled { opacity: 0.45; cursor: default; }
 @media (max-width: 560px) { .race li { grid-template-columns: 3.4em minmax(0, 1fr); } .race li div { grid-column: 1 / -1; } }
+.grid.wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); }
+[data-turn] { margin: 0 0 18px; background: var(--cool); color: #14201c; }
