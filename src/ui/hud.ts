@@ -17,11 +17,10 @@ const SHAPES: Record<PartId, string> = {
 
 export class Hud {
   onView = () => {};
-  onSound = () => {};
   onLock = () => {};
   onGarage = () => {};
   onDrone = () => {};
-  onStyle = () => {};
+  onSettings = () => {};
   onAction = (_a: Action) => {};
   onPart = (_p: PartId) => {};
   private readonly root = document.createElement('div');
@@ -52,9 +51,9 @@ export class Hud {
       <div class="log" data-e="log" aria-live="polite"></div>
       <div class="call" data-e="call"></div>
       <div class="menu">
-        <button data-a="lock">ロック</button><button data-a="view">視点</button><button data-a="sound">音 入</button><button data-a="style"></button>
+        <button data-a="lock">ロック</button><button data-a="view">視点</button><button data-a="settings">設定</button>
       </div>
-      <p class="help keys">WASD 移動　Shift ブースト　Space 上昇<br>クリックか J 攻撃　Q E・矢印 部位と敵を選ぶ<br>F ロック入切　V 視点切替<br>C ドローン　G 格納庫　R 建設・帰還　B 絵柄</p>
+      <p class="help keys">WASD 移動　Shift ブースト　Space 上昇<br>クリックか J 攻撃　Q E・矢印 部位と敵を選ぶ<br>F ロック入切　V 視点切替<br>C ドローン　G 格納庫　R 建設・帰還　B 絵柄　O 設定</p>
       <p class="help fingers">左半分をなぞって移動<br>右側をフリックで部位と敵を選ぶ</p>
       <div class="status">
         <div class="speed"><b data-e="speed">0</b> km/h</div>
@@ -80,9 +79,8 @@ export class Hud {
     this.drone = this.root.querySelector('.drone')!;
     on('drone', () => this.onDrone());
     on('view', () => this.onView());
-    on('style', () => this.onStyle());
+    on('settings', () => this.onSettings());
     on('garage', () => this.onGarage());
-    on('sound', () => this.onSound());
     on('lock', () => this.onLock());
   }
 
@@ -151,14 +149,6 @@ export class Hud {
       }
       if (this.place(node, { x: p.x, y: 13 + d * 0.05, z: p.z }, this.cam)) node.textContent = `${p.text} ${Math.round(d)} m`;
     });
-  }
-
-  setStyle(label: string) {
-    this.root.querySelector('[data-a=style]')!.textContent = label;
-  }
-
-  setMuted(m: boolean) {
-    this.root.querySelector('[data-a=sound]')!.textContent = m ? '音 切' : '音 入';
   }
 
   /** ドローンの映像を出す枠 */

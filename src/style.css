@@ -377,8 +377,18 @@ button { font: inherit; color: inherit; border: 0; touch-action: none; -webkit-t
 }
 
 @media (max-width: 760px) {
-  .menu { width: 196px; flex-wrap: wrap; justify-content: flex-end; }
-  .doll { top: calc(118px + env(safe-area-inset-top)); }
-  .drone.large { top: calc(206px + env(safe-area-inset-top)); }
-  .drone.large ~ .cargo { top: calc(214px + min(300px, 76vw) + env(safe-area-inset-top)); }
+  .drone.large { top: calc(150px + env(safe-area-inset-top)); }
+  .drone.large ~ .cargo { top: calc(160px + min(300px, 76vw) + env(safe-area-inset-top)); }
 }
+
+.settings { position: absolute; inset: 0; z-index: 6; overflow-y: auto; touch-action: pan-y; background: rgb(18 22 15 / 0.45); display: grid; place-items: start center; padding: calc(14px + env(safe-area-inset-top)) 14px 24px; }
+.settings[hidden] { display: none; }
+.settings > div { width: min(560px, 100%); padding: 16px 18px 20px; background: #262c28f2; border-radius: 6px; }
+.settings header { display: flex; align-items: center; }
+.settings h2 { flex: 1; margin: 0; font-size: 24px; }
+.settings h3 { margin: 16px 0 6px; font-size: 15px; }
+.settings button { min-height: 44px; padding: 8px 14px; background: #3c463f; border-radius: 4px; cursor: pointer; text-align: left; touch-action: manipulation; }
+.settings button:focus-visible { outline: 3px solid #7ff2d8; outline-offset: 2px; }
+.settings .opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.settings small { display: block; font-size: 13px; font-weight: 500; opacity: 0.8; }
+.settings [aria-pressed='true'] { background: #e6dfca; color: #1c201b; }

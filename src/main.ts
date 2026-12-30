@@ -10,6 +10,7 @@ import { floorAt, mapDef } from './core/world';
 import { Controls } from './input/controls';
 import { Garage } from './ui/garage';
 import { Hud } from './ui/hud';
+import { Settings } from './ui/settings';
 import { Sound } from './view/audio';
 import { CameraRig } from './view/cameraRig';
 import { Debris, dispose } from './view/debris';
@@ -21,7 +22,7 @@ import { LootView } from './view/lootView';
 import { buildMech, type MechSpec } from './view/mechModel';
 import { animateMech } from './view/mechMotion';
 import { ShotsView } from './view/shotsView';
-import { Painter, STYLE_IDS, type StyleId } from './view/painter';
+import { Painter, STYLE_IDS, STYLE_INFO, type StyleId } from './view/painter';
 import { createStage } from './view/stage';
 
 const app = document.getElementById('app')!;
@@ -110,7 +111,6 @@ controls.onAction = () => {
 const fade = document.createElement('div');
 fade.className = 'fade';
 app.append(fade);
-hud.onSound = () => hud.setMuted(sound.toggle());
 const STYLE_KEY = 'mmorobot.style2';
 try {
   const saved = localStorage.getItem(STYLE_KEY) as StyleId;
@@ -118,15 +118,17 @@ try {
 } catch {
   // 読めなければ最初の絵柄のまま
 }
-hud.setStyle(painter.label);
-controls.onStyle = hud.onStyle = () => {
-  painter.next();
-  hud.setStyle(painter.label);
+function rememberStyle() {
   try {
     localStorage.setItem(STYLE_KEY, painter.style);
   } catch {
     // 覚えられなくても切り替えはできる
   }
+}
+controls.onStyle = () => {
+  painter.next();
+  rememberStyle();
+  hud.note(`絵柄 ${STYLE_INFO[painter.style].label}`);
 };
 hud.onLock = () => controls.pressLock();
 hud.onPart = (part) => {
@@ -137,10 +139,28 @@ hud.onPart = (part) => {
   }
 };
 const garage = new Garage(app, game.inv);
-controls.onGarage = hud.onGarage = () => garage.toggle(!!game.world.safe);
-garage.onToggle = (open) => {
+const settings = new Settings(app, () => ({ style: painter.style, sound: !sound.muted, view: rig.mode }));
+controls.onGarage = hud.onGarage = () => {
+  if (!settings.isOpen) garage.toggle(!!game.world.safe);
+};
+controls.onSettings = hud.onSettings = () => {
+  if (!garage.isOpen) settings.toggle();
+};
+controls.onEscape = () => {
+  if (garage.isOpen) garage.toggle(!!game.world.safe);
+  else if (settings.isOpen) settings.toggle();
+};
+garage.onToggle = settings.onToggle = (open) => {
   controls.release();
   controls.paused = open;
+};
+settings.onChange = (c) => {
+  if (c.style) {
+    painter.style = c.style;
+    rememberStyle();
+  }
+  if (c.view) rig.mode = c.view;
+  if (c.sound !== undefined && c.sound === sound.muted) sound.toggle();
 };
 garage.onChange = () => {
   applyLoadout(game);
@@ -401,13 +421,13 @@ let time = 0;
 function frame(now: number) {
   const real = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
   last = now;
-  const dt = garage.isOpen ? 0 : real * timeScale(real);
+  const dt = garage.isOpen || settings.isOpen ? 0 : real * timeScale(real);
   time += dt;
 
   controls.locked = game.lock.enemy !== null;
   const part = game.lock.part;
   const input = controls.read(real);
-  const events = garage.isOpen ? [] : stepGame(game, input, dt);
+  const events = garage.isOpen || settings.isOpen ? [] : stepGame(game, input, dt);
   if (part !== game.lock.part && (input.partX || input.partY)) sound.tick();
   events.forEach(handle);
 

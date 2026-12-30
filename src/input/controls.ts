@@ -11,8 +11,11 @@ export class Controls {
   onView = () => {};
   onDrone = () => {};
   onGarage = () => {};
+  /** 開いている画面を閉じる */
+  onEscape = () => {};
   onAction = () => {};
   onStyle = () => {};
+  onSettings = () => {};
   /** 格納庫を開いている間は操作を受け取らない */
   paused = false;
   onFirstInput = () => {};
@@ -150,7 +153,9 @@ export class Controls {
   private bindKeys() {
     addEventListener('keydown', (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.code === 'KeyG' || (this.paused && e.code === 'Escape')) return this.onGarage();
+      if (e.code === 'KeyO') return this.onSettings();
+      if (this.paused && e.code === 'Escape') return this.onEscape();
+      if (e.code === 'KeyG') return this.onGarage();
       if (this.paused) return;
       this.onFirstInput();
       document.body.classList.remove('uses-touch');

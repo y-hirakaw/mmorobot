@@ -5,9 +5,9 @@ import { cutaway } from './stage';
 
 export type StyleId = keyof typeof styles;
 export const STYLE_IDS = Object.keys(styles) as StyleId[];
+export const STYLE_INFO: Record<StyleId, { label: string; note: string }> = styles;
 
 interface Style {
-  label: string;
   /** 画面の短い辺を何マスに割るか。0 なら割らない */
   cells: number;
   /** 明るさの段数。0 なら減らさない */
@@ -26,6 +26,8 @@ const styleDef = (id: StyleId): Style => styles[id];
  */
 export class Painter {
   style: StyleId = 'mix';
+  /** マスの細かさの倍率。機体を1体だけ大きく見せる画面では下げる */
+  cellScale = 1;
   private readonly target: THREE.WebGLRenderTarget;
   private readonly smooth: THREE.WebGLRenderTarget;
   /** 粒だけを描く画面。1マス1画素 */
@@ -167,10 +169,6 @@ export class Painter {
     this.screen.add(quad);
   }
 
-  get label() {
-    return styleDef(this.style).label;
-  }
-
   next() {
     this.style = STYLE_IDS[(STYLE_IDS.indexOf(this.style) + 1) % STYLE_IDS.length];
   }
@@ -179,7 +177,7 @@ export class Painter {
   private get cell() {
     const { cells } = styleDef(this.style);
     const { width, height } = this.renderer.domElement;
-    return cells ? Math.max(2, Math.round(Math.min(width, height) / cells)) : 1;
+    return cells ? Math.max(2, Math.round(Math.min(width, height) / (cells * this.cellScale))) : 1;
   }
 
   get layered() {

@@ -11,6 +11,13 @@ npm run dev
 
 スマホで試すときは `npm run dev:lan` を実行し、表示された Network のURLを同じWi-Fiから開きます。
 
+## 機体案を見る
+
+```sh
+npm run evolve        # 形を計算し直す（30秒ほど）
+npm run build:lineup  # dist-lineup/single.html にまとめる
+```
+
 ## 公開する
 
 mainへのpushで GitHub Pages に公開します。初回だけ次の設定が必要です。
