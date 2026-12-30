@@ -9,7 +9,8 @@
 - `npm test` / `npm run build`
 - `npm run build:workshop` で、装備をすべて試着できるページを作る
 - `npm run build:single` で `dist/single.html`（1ファイル版）を作る
-- `npm run build:site` で、公開用の `site/` を作る。`site/` はコミットする。公開は本人が GitHub の Actions で「site を公開」を動かしたときだけ起きる
+- `npm run build:site` で、公開用の `site/` を作る。手元で見るためのもので、コミットしない。公開は本人が GitHub の Actions で「site を公開」を動かしたときだけ起き、テストとビルドも GitHub の上で行う
+- `npm run screens`（先に build）で画面の崩れを見る。`npm run balance` で強さの表、`npm run docs` で敵の一覧を作り直す。生成した docs と `tests/balance.json` もコミットする
 
 ## 構成
 
@@ -19,16 +20,18 @@
 - `src/input/` キーボードとタッチを同じ `Input` にまとめる
 - `src/ui/` HUDと格納庫（DOM）
 
+敵は `src/data/enemies/<種類>.json` に1種類ずつ書く（強さ、見た目、動き、攻撃、落とし物、素材、経験）。足すときは `index.ts` に載せ、`maps.json` で置く。動き方は `core/attacks.ts` の STEERS から選び、新しい動きや攻撃はそこに部品として足す。
+出来事の演出は `src/play/`（`onMove`、`onFight`、`onGoods`）。`main.ts` は組み立てと毎コマの更新だけを持つ。`GameEvent` を足すと、演出を書くまで型検査に通らない。
 自機は素体（顔・体つき・足・配色、`body.json` と `schemes.json`、形は `view/frame.ts`）に、8か所の装備（形は `view/gear.ts`）を付けて組む。素体は性能を変えない。
-部品を足すには `items.json` に1件書き、`drops.json` で落とす敵と部位、または `rare` につなぐ。`gear` に書いた名前の形を `view/gear.ts` の同じ場所に作る（`tests/machine.test.ts` が確かめる）。
+部品を足すには `items.json` に1件書き、`src/data/enemies/` の落とす敵の `drops.parts`（部位）か `drops.rare` につなぐ。`gear` に書いた名前の形を `view/gear.ts` の同じ場所に作る（`tests/machine.test.ts` が確かめる）。
 術（乗り手の技）は `arts.json` と `core/arts.ts`（覚える、持ち込む）、`core/cast.ts`（効き目）、見た目は `view/artView.ts`。装備とは独立させる。機体の総称「術甲」は仮の名前で、`arts.json` の `machine` と `main.ts` の説明文にある。
-敵へのダメージは必ず `core/damage.ts` の `deal` を通す。属性（弾・爆・重・斬）と状態（浮遊・重圧・損傷）は `damage.json`、敵の弱点は `enemies.json` の `weak`。同じ種類の効果は足し算、状態・属性・弱点・部位は互いに掛け算。
-チップは `chips.json` に書き、`drops.json` の `chips` で落とす敵につなぐ。説明文は書かず、`core/describe.ts` が数値から組み立てる。`trialChips` は試作の間だけ最初に渡す分。
+敵へのダメージは必ず `core/damage.ts` の `deal` を通す。属性（弾・爆・重・斬）と状態（浮遊・重圧・損傷）は `damage.json`、敵の弱点は敵ごとのファイルの `weak`。同じ種類の効果は足し算、状態・属性・弱点・部位は互いに掛け算。
+チップは `chips.json` に書き、落とす敵の `drops.chips` につなぐ。説明文は書かず、`core/describe.ts` が数値から組み立てる。`trialChips` は試作の間だけ最初に渡す分。
 傷は `view/wounds.ts`。当たった点を機体の表面で探し、装甲（`plate` 属性が 1 の面）に穴を開けて中の骨組みを見せる。自機の装備が外れる残り耐久の割合は `player.json` の `shed`。
 近接武器は `items.json` の `weapon.melee`（間合い、踏み込み、連続で振る動き）、全体の数値は `melee.json`、判定は `core/melee.ts`。振り方は組み合わせで変わり、片手なら `combo`、両手とも近接武器なら `pair`。片方で斬る間はもう片方を止め、両手なら剣のあとに斧がつながる（`mayUse`）。全身の形は `view/moves.ts`（溜め、当たる瞬間、振り切り、止まる所の4つ）、つなぎと残像は `view/blade.ts`、足の踏み出しは `view/stance.ts` の `plant`。斬って倒すと `enemyDown` に `cut` が付き、`view/split.ts` が機体の形を本当に2つに切り、`view/halves.ts` が崩す。
 倒した敵の代わりは上空から降りる（`melee.json` の `arrive`）。拾える物だけ、`view/lootView.ts` が色の縁を付ける。残骸には付けない。
-音は録音素材を使わず計算で作る。`src/sound/recipes.ts` に音ごとの作り方、`dsp.ts` に波形の道具、`worker.ts` で起動時に別処理で波形を用意し、`view/audio.ts` が距離と方向を付けて鳴らす。`npm run build:sounds` で聴き比べのページを作る。
-素材（敵ごとの通常ドロップ）は `materials.json` と `core/materials.ts`。土地の等級は `maps.json` の `power.grade`。収納の許容量は脚などの `capacity`、入らない部品は `cargo.hand` に1つだけ抱える（`actions` の carry）。`drops.json` の `bulky` トン以上は、収納が空でも入らない。
+音は録音素材を使わず計算で作る。`src/sound/recipes.ts` に音ごとの作り方、`dsp.ts` に波形の道具、`worker.ts` で起動時に別処理で波形を用意し、`view/audio.ts` が距離と方向を付けて鳴らす。BGMは `music.json` と `src/sound/{music,band}.ts`（1打ずつ予約して鳴らす）。`npm run build:sounds` で聴き比べのページを作る。
+素材（敵ごとの通常ドロップ）は敵ごとのファイルの `material` と `core/materials.ts`。土地の等級は `maps.json` の `power.grade`。収納の許容量は脚などの `capacity`、入らない部品は `cargo.hand` に1つだけ抱える（`actions` の carry）。`drops.json` の `bulky` トン以上は、収納が空でも入らない。
 重さは `core/weight.ts` と `weight.json`。重さ ÷ 浮揚力を負荷と呼び、負荷ごとの倍率を表で決める。装備を足すときは `weight`（トン）も書く。
 初めての人への案内は `core/guide.ts`（段の進み方）と `ui/guideView.ts`（文）。練習相手は `guide.json`。感想の送り先は `ui/feedback.ts`。
 遊ばれ方の計測は `src/track.ts`（GA4。送り先は `track.json`、公開先のページでだけ動く）。イベントを足したら README の表にも書く。
@@ -38,7 +41,7 @@
 同じ型の敵は `enemyView.ts` で1体ずつ色と大きさと外れた外装を変える。歩きは `mechMotion.ts` の `scale` で歩幅を速度に合わせ、足を滑らせない。
 絵柄は `styles.json` と `view/painter.ts`。自機の形は `view/sculpt.ts` の loft（断面をつなぐ）、shell（縁を折った装甲）、slab（自由な輪郭の板）で作る。箱を並べて済ませない。敵の形はまだ `view/shapes.ts` の box、armor（面取りした装甲）、tube を組み合わせて作る。
 マップは `maps.json` に書く。移動ポイントは行きと帰りを対で置く（`tests/maps.test.ts` が確かめる）。
-持ち物は localStorage の `mmorobot.save` に入る。形を変えるときは `inventory.ts` の VERSION と読み込みを直す。
+持ち物は localStorage の `mmorobot.save` に入る。形を変えるときは `core/migrate.ts` の VERSION を上げて直し方を STEPS に足し、名前だけ変えるときは `renames.json` に書く。公開した版で作った保存は `tests/saves/` に残し、必ず読めることを確かめる。
 
 座標は Y が上、単位はメートル。ヨー角 0 の正面は +Z、右手側は -X。
 

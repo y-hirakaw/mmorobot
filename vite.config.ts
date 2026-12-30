@@ -3,7 +3,7 @@ import { defineConfig } from 'vite';
 // GitHub Pages のサブパスでも、ファイルを直接置いた場所でも動くよう相対パスにする
 // PAGE=lineup を付けると、機体案のページだけを dist-lineup/ に作る
 const page = process.env.PAGE;
-// SITE=1 を付けると、公開用の site/ に作る。site/ はリポジトリに入れ、GitHub Pages がそのまま配る
+// SITE=1 を付けると、公開用の site/ に作る。公開の処理（pages.yml）が GitHub の上で作るので、リポジトリには入れない
 const site = !!process.env.SITE;
 
 export default defineConfig({

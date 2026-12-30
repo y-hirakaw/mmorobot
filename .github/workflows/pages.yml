@@ -1,4 +1,4 @@
-# site/ の中身を GitHub Pages に公開する。
+# いまの main をテストしてからビルドし、GitHub Pages に公開する。テストに落ちたら公開しない。
 # 勝手に公開されないよう、Actions の画面から手で動かしたときだけ走る。
 name: site を公開
 on:
@@ -16,6 +16,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:site
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

@@ -20,15 +20,23 @@ npm run build:lineup  # dist-lineup/single.html にまとめる
 
 ## 公開する
 
-`site/` に入っているファイルが、そのまま GitHub Pages に載ります。mainへpushしただけでは公開されません。
-
-1. `npm run build:site` で `site/` を作り直し、コミットしてpushする
-2. GitHub の Actions >「site を公開」> Run workflow を押す
+GitHub の Actions >「site を公開」> Run workflow を押すと、いまの main をテストし、ビルドして公開します。テストに落ちたときは公開されません。mainへpushしただけでは公開されません。
 
 初回だけ、先に Settings > Pages の Source を「GitHub Actions」にします。
 公開先は https://y-hirakaw.github.io/mmorobot/ です。URLを知っていれば誰でも開けます。
 
 紹介画像（`public/ogp.png`）はゲームの画面から作っています。
+
+## 確かめる
+
+| コマンド | 何を見るか |
+| --- | --- |
+| `npm test` | ルールとデータの整合。敵の書き漏れ、名前の打ち間違い、昔の保存が読めるか |
+| `npm run build && npm run screens` | 画面の大きさ5種類で実際に開き、崩れを見て `screens/` に画像を残す |
+| `npm run balance` | 装備と敵の組み合わせを自動で戦わせ、[強さと稼ぎの表](docs/balance.md) を作り直す |
+| `npm run docs` | [敵と落とし物の一覧](docs/enemies.md) をデータから作り直す |
+
+push のたびに、上の2つは GitHub でも動きます。
 
 ## 告知用の動画を撮る
 
