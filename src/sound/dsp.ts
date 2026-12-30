@@ -221,45 +221,56 @@ export function growl(r: Rng, sec: number, hz: (t: number) => number, bright: (t
   return level(filter(filter(out, 'lp', bright, 1.1), 'lp', bright, 0.7), 1);
 }
 
-/** 結晶やガラスの鳴り。鉄より倍音の間が広く、高い所ほど早く消える。size が大きいほど低い */
-export function crystal(r: Rng, hz: number, tau: number, sec = tau * 6): Wave {
-  return ring(([[1, 1], [2.32, 0.7], [4.25, 0.45], [6.63, 0.25]] as const).filter(([k]) => hz * k < 15000).map(([k, a]): [number, number, number] => [hz * k, tau / k ** 0.8, a]), sec, r, 0.03);
-}
-
 /**
- * 氷がひとりでに割れる「パキ」。張りつめた氷が一瞬で裂けるので、立ち上がりが鋭く、ほとんど響かない。
- * size 0 が薄い氷の「ピシ」、1 が厚い氷の「バキ」
+ * 氷が裂ける音。大小の割れが無数に、短い間に続けて起きる。音程のある響きを足すと、ガラスや効果音らしく
+ * 軽くなるので、雑音の粒だけで作る。size 0 が薄い氷の「ピシ」、1 が人の背より厚い氷の「バギッ」
  */
-export function snap(r: Rng, size: number): Wave {
-  const hz = (3600 - 2500 * size) * (0.75 + r() * 0.5);
-  const out = wave(0.05 + 0.09 * size);
-  add(out, filter(crack(0.00018 + 0.0005 * size), 'hp', 500), 0, 1);
-  add(out, filter(decay(noise(0.03, r), 0.0012 + 0.003 * size, 0.0001), 'bp', hz, 1.4), 0, 2.2);
-  add(out, crystal(r, hz * 0.8, 0.004 + 0.008 * size, out.length / RATE), 0, 0.5);
-  if (size > 0.4) add(out, boom(420 - 220 * size, 150, 0.012 * size), 0, 0.9 * size);
-  return out;
+export function fracture(r: Rng, size: number, sec = 0.03 + 0.22 * size): Wave {
+  const out = wave(sec + 0.12);
+  const grains = scatter(sec, r, (t) => 2600 * Math.exp(-t / (sec * 0.3)) + 90, () => {
+    const big = r() ** 5;
+    return decay(noise(0.002 + 0.02 * big, r), 0.00025 + 0.004 * big * (0.4 + size), 0.00004).map((v) => v * (0.12 + big * 1.6));
+  }, (t) => Math.exp(-t / (sec * 0.45)));
+  add(out, filter(grains.slice(), 'bp', 1750 - 950 * size, 0.5), 0, 2.4);
+  add(out, filter(grains, 'lp', 6000 - 2500 * size), 0, 0.4);
+  add(out, filter(crack(0.0003 + 0.0012 * size), 'lp', 7000), 0, 0.9);
+  // 塊が動く、詰まった低い「ゴッ」
+  add(out, filter(decay(noise(0.12, r), 0.006 + 0.022 * size, 0.0006), 'lp', 620 - 330 * size, 0.8), 0, 2.4 * size);
+  return level(out, 1);
 }
 
-/** 割れは1つずつではなく、裂け目が走るたびに固まって起きる。「パキ、パキパキッ、ピシ」 */
+/** ひとつの裂け目が走ると、続けて周りも割れる。静かな間をはさんで、不規則に起きる */
 export function crackle(r: Rng, sec: number, runs: number, size: (t: number) => number): Wave {
-  const out = wave(sec + 0.2);
+  const out = wave(sec + 0.4);
   for (let i = 0; i < runs; i++) {
-    let t = i ? sec * r() ** 1.5 : 0;
-    const n = 1 + Math.floor(r() * 6);
-    let g = 0.45 + 0.55 * r();
+    let t = i ? sec * r() ** 1.4 : 0;
+    const n = 1 + Math.floor(r() * 5);
+    let g = 0.25 + 0.75 * r() ** 1.6;
     for (let k = 0; k < n; k++) {
-      add(out, snap(r, Math.min(1, size(t) * (0.5 + r() * 0.8))), t, g * Math.exp(-t / sec));
-      t += 0.007 + r() * 0.035;
-      g *= 0.6 + r() * 0.45;
+      add(out, fracture(r, Math.min(1, size(t) * (0.35 + r() * 0.85))), t, g);
+      t += 0.012 + r() ** 2 * 0.09;
+      g *= 0.5 + r() * 0.6;
     }
   }
   return out;
 }
 
+/** 重い物が、引っかかっては滑る「ギ、ギギギ、ミシッ」。圧されて動く氷や鉄のきしみ */
+export function creak(r: Rng, sec: number, from: number, to: number): Wave {
+  const out = wave(sec + 0.06);
+  for (let t = 0; t < sec;) {
+    const k = t / sec;
+    const hz = from * (to / from) ** k * (0.75 + r() * 0.5);
+    add(out, decay(noise(0.02, r), 0.0016 + r() * 0.002, 0.0002), t, (0.35 + r() * 0.65) * Math.sin(Math.PI * Math.min(1, k + 0.12)) ** 0.7);
+    t += 1 / hz;
+  }
+  return level(add(filter(out.slice(), 'bp', 420, 1.1), filter(out, 'bp', 1150, 0.9), 0, 0.5), 1);
+}
+
 /** 吹きすさぶ風。細い隙間で鳴る高さが、ゆっくりさまよう */
 export function gale(r: Rng, sec: number, hz: number): Wave {
   const out = wave(sec);
-  for (const [k, q, a] of [[0.45, 0.8, 1.2], [1, 5, 1], [1.62, 7, 0.55], [2.7, 4, 0.35]]) {
+  for (const [k, q, a] of [[0.4, 0.6, 1.6], [1, 1.5, 1], [1.7, 1.9, 0.5], [3.4, 0.8, 0.3]]) {
     const wander = filter(noise(sec, r), 'lp', 2.2);
     const gust = filter(noise(sec, r), 'lp', 5);
     const w = filter(noise(sec, r), 'bp', (t) => hz * k * Math.exp(Math.max(-0.7, Math.min(0.7, 22 * wander[Math.min(wander.length - 1, Math.floor(t * RATE))]))), q);

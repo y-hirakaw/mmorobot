@@ -300,7 +300,7 @@ export class Sound {
   }
   temper(attr: 'fire' | 'ice', how: 'burst' | 'tick' | 'sweep', at: Vec3) {
     if (attr === 'fire') this.play('flame', { gain: how === 'tick' ? 0.3 : 1, rate: how === 'burst' ? 0.9 : 1.15, at });
-    else if (how === 'tick') this.play('iceCrack', { gain: 0.6, at });
+    else if (how === 'tick') this.play('iceCrack', { gain: 0.5, at });
     else this.play('frost', { gain: 1.15, at });
   }
   shock(at: Vec3) { this.play('shatter', { gain: 0.95, at }); }

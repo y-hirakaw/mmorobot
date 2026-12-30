@@ -1,4 +1,4 @@
-import { add, arcing, blast, boom, brown, comb, crack, crackle, crystal, decay, drive, filter, gale, growl, iron, level, loop, lower, noise, plate, RATE, ring, rubble, scatter, shape, sizzle, snap, swell, thunderclap, turbine, wave, weigh, type Rng, type Wave } from './dsp';
+import { add, arcing, blast, boom, brown, comb, crack, crackle, creak, decay, drive, filter, fracture, gale, growl, iron, level, loop, lower, noise, plate, RATE, ring, rubble, scatter, shape, sizzle, swell, thunderclap, turbine, wave, weigh, type Rng, type Wave } from './dsp';
 
 /** 音の作り方。r を変えると、同じ音でも毎回わずかに違う1つができる */
 export interface Recipe {
@@ -67,7 +67,8 @@ function gun(r: Rng, size: number, o: { sec: number; snap: number; action: numbe
 }
 
 /** 屋外の大きな爆発。衝撃、火球、地鳴り、降ってくる破片 */
-function explosion(r: Rng, size: number, sec: number): Wave {
+/** debris を 0 にすると、遅れて落ちる破片を鳴らさない */
+function explosion(r: Rng, size: number, sec: number, debris = 1): Wave {
   const out = wave(sec);
   const s = size ** 0.6;
   add(out, blast(0.012 * s), 0, 2.4);
@@ -88,7 +89,7 @@ function explosion(r: Rng, size: number, sec: number): Wave {
       ? filter(decay(noise(0.05, r), 0.008 + r() * 0.012), 'bp', 700 + r() * 2600, 1.4)
       : level(iron(r, { base: 150 + r() * 260, top: 3200, tau: 0.03 + r() * 0.04, sec: 0.22, n: 16 }), 0.6);
   }, (t) => Math.exp(-t / (1.1 * s)));
-  return add(hot, bits, 0, 0.3);
+  return add(hot, bits, 0, 0.3 * debris);
 }
 
 /** 厚い鉄がひしゃげて裂ける音。引っかかっては滑る、低くきしむ連なり */
@@ -451,19 +452,26 @@ export const RECIPES = {
     add(w, crush(r, 0.35, 105), 0.11, 0.8);
     return level(drive(weigh(w, 0.7, 0.6), 1.5), 0.8);
   } },
-  bolt: { label: '落雷', group: '術', takes: 4, echo: 0.8, make: (r) => {
-    const w = wave(3.6);
+  bolt: { label: '落雷', group: '術', takes: 4, echo: 0.9, make: (r) => {
+    const w = wave(3.15);
     // 地面から迎えの放電が伸びる「ジジッ」
-    add(w, arcing(r, 0.09, (t) => 0.4 + 6 * t), 0, 0.5);
-    const hit = 0.075;
-    // 空気の裂ける音から地鳴りまで、稲妻の形がそのまま音になる
-    const clap = thunderclap(r, 3.4, 34);
-    add(w, drive(clap, 2.2), hit, 1.7);
-    // 同じ道を、もう一度電気が駆け下りる
-    add(w, drive(clap, 1.8), hit + 0.07 * vary(r, 0.3), 0.55);
-    add(w, blast(0.006), hit, 1.5);
-    add(w, boom(82, 30, 0.22), hit, 1.1);
-    return level(drive(weigh(w, 0.8, 0.6), 1.3), 0.95);
+    add(w, arcing(r, 0.06, (t) => 0.5 + 9 * t), 0, 0.5);
+    const hit = 0.05;
+    // 目の前に落ちた雷は、爆発そのもの。空気の壁が先に来て、
+    add(w, crack(0.0022), hit, 2);
+    add(w, blast(0.022), hit, 3);
+    add(w, explosion(r, 3, 3.2, 0), hit, 1.7);
+    // 稲妻の道の全体が、少し遅れて次々に裂ける。同じ道を電気が何度も駆け下りる
+    const clap = shape(drive(thunderclap(r, 3.2, 24), 4), (t) => Math.exp(-t / 0.28) + 0.16 * Math.exp(-t / 1.4));
+    for (const [t, g] of [[0, 2.2], [0.06, 1.5], [0.135, 1.6], [0.23, 0.9]]) {
+      add(w, clap, hit + t * vary(r, 0.2), g);
+      add(w, blast(0.012), hit + t, 1.4 * g);
+      add(w, bite(r, 1700, 0.045), hit + t, 1.8 * g);
+    }
+    // 腹の底を揺らす地鳴り
+    add(w, boom(78, 21, 0.4), hit, 2.6);
+    add(w, shape(filter(brown(3.2, r), 'lp', 95), (t) => Math.min(1, t / 0.04) * Math.exp(-t / 0.7)), hit, 2);
+    return level(drive(weigh(w, 0.65, 0.95), 1.3), 1);
   } },
   orb: { label: '杖の弾', group: '撃つ', takes: 4, echo: 0.4, make: (r) => {
     const w = wave(0.45);
@@ -489,55 +497,51 @@ export const RECIPES = {
     add(w, bite(r, 1100, 0.07), at, 2.6);
     return level(drive(weigh(w, 0.5, 0.95), 1.5), 0.75);
   } },
-  frost: { label: '氷（吹雪と結晶）', group: '術', takes: 4, echo: 0.9, make: (r) => {
-    const w = wave(2.6);
-    // 吹雪が一気に吹きつけ、
-    add(w, shape(gale(r, 2.4, 620 * vary(r, 0.15)), (t) => Math.min(1, t / 0.09) ** 1.5 * (Math.exp(-t / 0.55) + 0.12 * Math.exp(-t / 1.2))), 0, 1.25);
-    add(w, shape(filter(brown(2, r), 'lp', 170), swell(0.09, 0.1, 0.35)), 0, 0.5);
-    // 雪の粒が装甲を叩く
-    add(w, scatter(1.5, r, (t) => 900 * Math.min(1, t / 0.1) * Math.exp(-t / 0.4), () => filter(decay(noise(0.004, r), 0.0005, 0.00005), 'hp', 3500), (t) => Math.exp(-t / 0.6)), 0, 0.35);
-    // その中で、結晶が次々に育って鳴る。高いほうへ伸びていく
-    for (let i = 0; i < 26; i++) {
-      const t = 0.06 + 0.85 * (i / 26) ** 1.2 * vary(r, 0.12);
-      add(w, crystal(r, (1250 + 1900 * (i / 26)) * vary(r, 0.3), 0.05 + r() * 0.09), t, 0.13 * (0.4 + r()) * Math.exp(-t / 0.7));
-    }
-    // 凍りついた所に、ひびが走る
-    add(w, crackle(r, 1.1, 12, () => 0.5), 0.12, 0.6);
-    return level(w, 0.8);
+  frost: { label: '氷（吹雪が吹きつけ、凍りつく）', group: '術', takes: 4, echo: 0.9, make: (r) => {
+    const w = wave(2.8);
+    // 立っていられないほどの吹雪。笛のように鳴らさず、太い風の塊にする
+    add(w, shape(gale(r, 2.6, 430 * vary(r, 0.15)), (t) => Math.min(1, t / 0.07) ** 1.4 * (Math.exp(-t / 0.5) + 0.16 * Math.exp(-t / 1.1))), 0, 1.7);
+    add(w, shape(filter(brown(2.4, r), 'lp', 130), (t) => Math.min(1, t / 0.06) * Math.exp(-t / 0.55)), 0, 1.3);
+    // 雪と氷の粒が、装甲に当たって砕ける
+    add(w, filter(scatter(1.6, r, (t) => 1500 * Math.min(1, t / 0.08) * Math.exp(-t / 0.45), () => decay(noise(0.004, r), 0.0004 + r() * 0.0006, 0.00005), (t) => Math.exp(-t / 0.6)), 'bp', 2600, 0.5), 0, 1.1);
+    // 機体ごと氷に閉じ込められる。厚い氷が一気に張り、きしんで締まる
+    const lock = 0.16;
+    add(w, blast(0.012), lock, 1.6);
+    add(w, boom(88, 29, 0.16), lock, 1.5);
+    add(w, fracture(r, 1, 0.34), lock, 2.6);
+    add(w, creak(r, 0.75, 95, 38), lock + 0.1, 1.2);
+    add(w, crackle(r, 0.9, 6, () => 0.7), lock + 0.14, 0.6);
+    return level(drive(weigh(w, 0.75, 0.55), 1.4), 0.82);
   } },
   shatter: { label: '装甲が割れる（熱と冷え）', group: '当たる', takes: 4, echo: 0.8, make: (r) => {
-    const w = wave(2.1);
-    // 急な温度差で、パキパキッとひびが走り、
-    let t = 0;
-    for (let i = 0; i < 6; i++) {
-      add(w, snap(r, 0.35 + i * 0.12), t, 0.4 + i * 0.1);
-      t += (0.03 - i * 0.003) * vary(r, 0.35);
-    }
+    const w = wave(1.98);
+    // 急な温度差で装甲がきしみ、ひびが走り、
+    add(w, creak(r, 0.13, 90, 260), 0, 0.8);
+    const t = 0.11;
     // 耐えきれずに、厚い装甲が弾け割れる
-    add(w, crack(0.0009), t, 1.5);
-    add(w, blast(0.009), t, 2);
-    add(w, boom(125, 36, 0.14), t, 2);
-    add(w, iron(r, { base: 90 * vary(r, 0.12), top: 3600, tau: 0.1, sec: 0.7, n: 100, rough: 0.005 }), t, 1.4);
-    add(w, bite(r, 1700, 0.04), t, 2.6);
-    add(w, crystal(r, 900 * vary(r, 0.15), 0.07), t, 0.4);
-    // 割れた板とかけらが散り、残った熱で鳴り続ける
-    add(w, scatter(1.2, r, (u) => 70 * Math.exp(-u / 0.22), () => crystal(r, 1300 + r() * 2900, 0.014 + r() * 0.025), (u) => Math.exp(-u / 0.4)), t + 0.02, 0.3);
-    add(w, crackle(r, 1, 9, () => 0.55), t + 0.12, 0.45);
-    add(w, rubble(r, 1.4, 0.35, 1.1), t + 0.04, 0.4);
-    return level(drive(weigh(w, 0.6, 0.7), 1.4), 0.88);
+    add(w, crack(0.0012), t, 1.6);
+    add(w, blast(0.014), t, 2.4);
+    add(w, explosion(r, 1, 1.9), t, 1);
+    add(w, boom(108, 28, 0.22), t, 2.4);
+    add(w, fracture(r, 1, 0.4), t, 1.8);
+    add(w, iron(r, { base: 66 * vary(r, 0.12), top: 2900, tau: 0.13, sec: 0.8, n: 110, rough: 0.007 }), t, 1.6);
+    // 割れた板が落ち、残った熱で割れ続ける
+    add(w, crackle(r, 1, 6, () => 0.65), t + 0.16, 0.5);
+    add(w, rubble(r, 1.6, 0.4, 1.7), t + 0.05, 0.7);
+    return level(drive(weigh(w, 0.65, 0.7), 1.6), 0.95);
   } },
-  zap: { label: '放電（バチバチ）', group: '術', takes: 6, echo: 0.4, make: (r) => {
-    const w = wave(0.8);
-    // 太い火花が1本飛び、
-    add(w, filter(crack(0.0004), 'hp', 300), 0, 1.6);
-    add(w, blast(0.0022), 0, 1.4);
-    add(w, filter(decay(noise(0.08, r), 0.007, 0.00005), 'bp', 2600, 0.5), 0, 2.2);
-    // そのまま弧になって、ジジジッと走り、ぷつぷつと切れる
-    add(w, arcing(r, 0.6, (t) => Math.exp(-t / 0.16)), 0.004, 1.5);
-    // 弧の芯にある、電源のうなり
-    add(w, shape(filter(growl(r, 0.5, () => 100, () => 1300, 0.2), 'hp', 150), (t) => Math.min(1, t / 0.004) * Math.exp(-t / 0.11)), 0.002, 0.45);
-    add(w, scatter(0.35, r, () => 22, () => filter(decay(noise(0.02, r), 0.0015, 0.00005), 'bp', 2200 + r() * 3000, 0.7), (t) => 1 - t), 0.34, 0.5);
-    return level(drive(w, 1.5), 0.8);
+  zap: { label: '放電（バチバチ）', group: '術', takes: 6, echo: 0.55, make: (r) => {
+    const w = wave(0.98);
+    // 高圧の火花が、爆ぜるように飛び、
+    add(w, crack(0.0009), 0, 1.8);
+    add(w, blast(0.008), 0, 2);
+    add(w, explosion(r, 0.5, 1, 0), 0, 0.9);
+    add(w, bite(r, 2100, 0.03), 0, 3);
+    add(w, boom(112, 36, 0.11), 0, 1.8);
+    // 太い弧が、荒々しく波打ちながら走る
+    add(w, drive(arcing(r, 0.75, (t) => 1.2 * Math.exp(-t / 0.2)), 2.4), 0.004, 1.6);
+    add(w, drive(shape(growl(r, 0.7, () => 100, (t) => 2300 * Math.exp(-t / 0.16) + 350, 1), (t) => Math.min(1, t / 0.003) * Math.exp(-t / 0.17)), 2.2), 0.002, 1.1);
+    return level(drive(weigh(w, 0.65, 0.8), 1.8), 0.92);
   } },
   engage: { label: 'スキルを使う（下に敷く音）', group: '術', takes: 3, echo: 0.6, make: (r) => {
     const w = wave(1.3);
@@ -571,41 +575,50 @@ export const RECIPES = {
     add(w, bite(r, 1300, 0.05), 0, 4);
     return level(drive(weigh(w, 0.5, 0.95), 1.5), 0.8);
   } },
-  iceCrack: { label: '氷が急に温まる（パキパキ）', group: '術', takes: 5, echo: 0.5, make: (r) => {
-    const w = wave(1.3);
-    add(w, crackle(r, 0.85, 11, (t) => 0.85 - 0.6 * t), 0, 1);
-    // 奥で氷の塊が、みしりと動く
-    add(w, shape(filter(brown(0.6, r), 'bp', 240, 1.5), swell(0.05, 0.05, 0.12)), 0, 0.7);
-    return level(w, 0.75);
+  iceCrack: { label: '氷が急に温まる（きしんで割れる）', group: '術', takes: 5, echo: 0.5, make: (r) => {
+    const w = wave(1.6);
+    // 内と外の温度が合わず、厚い氷がミシミシと鳴ってから、バギッと裂ける
+    add(w, creak(r, 0.22, 60, 150), 0, 0.55);
+    add(w, fracture(r, 1), 0.17, 1.2);
+    add(w, boom(140, 48, 0.05), 0.17, 0.9);
+    add(w, crackle(r, 0.8, 7, (t) => 0.75 - 0.4 * t), 0.22, 0.7);
+    return level(drive(w, 1.2), 0.75);
   } },
-  iceHit: { label: '氷が当たる（結晶が砕ける）', group: '当たる', takes: 5, echo: 0.6, make: (r) => {
-    const w = wave(1.5);
-    // 大きな結晶が装甲にぶつかって、
-    add(w, snap(r, 1), 0, 1.4);
-    add(w, boom(170, 62, 0.05), 0, 1.3);
-    add(w, crystal(r, 760 * vary(r, 0.15), 0.075), 0, 0.5);
-    add(w, crystal(r, 1130 * vary(r, 0.15), 0.06), 0.002, 0.4);
-    add(w, filter(decay(noise(0.12, r), 0.016), 'bp', 3000, 0.5), 0, 1.3);
-    // 粉々に砕け、かけらが跳ねて散る
-    add(w, scatter(1.2, r, (t) => 170 * Math.exp(-t / 0.13) + 6 * Math.exp(-t / 0.5), (t) => crystal(r, 1700 + r() * 3600, 0.012 + r() * 0.03 + t * 0.02), (t) => Math.exp(-t / 0.33)), 0.004, 0.34);
-    add(w, crackle(r, 0.3, 5, () => 0.6), 0.01, 0.6);
-    return level(drive(w, 1.2), 0.82);
+  iceHit: { label: '氷が当たる（氷塊が砕ける）', group: '当たる', takes: 5, echo: 0.55, make: (r) => {
+    const w = wave(1.8);
+    // 車ほどの氷の塊が、装甲に激突して砕ける
+    add(w, blast(0.012), 0, 2.1);
+    add(w, boom(104, 32, 0.12), 0, 1.6);
+    add(w, fracture(r, 1, 0.42), 0, 3.6);
+    add(w, iron(r, { base: 72 * vary(r, 0.15), top: 1900, tau: 0.09, sec: 0.5, n: 80, rough: 0.009 }), 0, 0.8);
+    // 粉になった氷が噴き出す
+    add(w, shape(filter(noise(0.7, r), 'bp', (t) => 2400 * Math.exp(-t / 0.3) + 500, 0.45), (t) => Math.min(1, t / 0.008) * Math.exp(-t / 0.1)), 0, 1.1);
+    // 大きな塊が落ちて、また割れる
+    for (let i = 0; i < 5; i++) {
+      const t = 0.14 + 0.62 * (i / 5) * vary(r, 0.35);
+      add(w, fracture(r, 0.45 + r() * 0.4), t, 0.7 * Math.exp(-i / 3));
+      add(w, boom(150, 62, 0.025), t, 0.5 * Math.exp(-i / 3));
+    }
+    return level(drive(weigh(w, 0.7, 0.6), 1.4), 0.88);
   } },
-  jolt: { label: '雷が当たる（衝撃→通電→溶ける）', group: '当たる', takes: 5, echo: 0.45, make: (r) => {
-    const w = wave(1.7);
-    // 1. 衝撃。空気が弾け、機体が跳ねる
-    add(w, crack(0.0008), 0, 1.7);
-    add(w, blast(0.007), 0, 2);
-    add(w, bite(r, 2300, 0.02), 0, 3);
-    add(w, boom(120, 42, 0.09), 0, 1.7);
-    add(w, iron(r, { base: 105 * vary(r, 0.15), top: 3000, tau: 0.07, sec: 0.45, n: 80, rough: 0.005 }), 0, 1.1);
-    // 2. 電気が走る。骨組みを伝って、強くなり、弱くなり、途切れる
-    const run = filter(noise(0.7, r), 'lp', 11);
-    add(w, arcing(r, 0.62, (t) => Math.min(1, t / 0.03) * Math.exp(-t / 0.2) * Math.min(1.4, 0.45 + 16 * Math.abs(run[Math.floor(t * RATE)]))), 0.035, 2.8);
-    add(w, shape(filter(growl(r, 0.6, () => 100, (t) => 1500 * Math.exp(-t / 0.2) + 300, 0.3), 'hp', 140), (t) => Math.min(1, t / 0.02) * Math.exp(-t / 0.16)), 0.03, 0.6);
-    // 3. 当たった所が溶けて、ジュッと鳴る
-    add(w, sizzle(r, 1.2, 0.22), 0.24, 0.42);
-    return level(drive(weigh(w, 0.8, 0.5), 1.4), 0.85);
+  jolt: { label: '雷が当たる（衝撃→通電→溶ける）', group: '当たる', takes: 5, echo: 0.65, make: (r) => {
+    const w = wave(2.05);
+    // 1. 衝撃。鉄の巨体が内側から弾ける
+    add(w, crack(0.0014), 0, 2);
+    add(w, blast(0.017), 0, 2.8);
+    add(w, explosion(r, 1.6, 2.1), 0, 1.4);
+    add(w, bite(r, 1900, 0.04), 0, 3.2);
+    add(w, boom(98, 25, 0.26), 0, 2.8);
+    add(w, iron(r, { base: 58 * vary(r, 0.15), top: 2700, tau: 0.15, sec: 0.9, n: 110, rough: 0.009 }), 0, 1.7);
+    add(w, crush(r, 0.4, 78), 0.02, 0.9);
+    // 2. 大電流が走る。骨組みを伝って暴れ、途切れては戻る
+    const run = filter(noise(0.9, r), 'lp', 11);
+    const flow = (t: number) => Math.min(1, t / 0.03) * Math.exp(-t / 0.24) * Math.min(1.5, 0.5 + 16 * Math.abs(run[Math.min(run.length - 1, Math.floor(t * RATE))]));
+    add(w, drive(arcing(r, 0.85, flow), 2.6), 0.05, 2.6);
+    add(w, drive(shape(growl(r, 0.85, () => 100, (t) => 2400 * Math.exp(-t / 0.3) + 350, 1), flow), 2.2), 0.05, 1.7);
+    // 3. 当たった所が溶けて、煮え立つ
+    add(w, sizzle(r, 1.6, 0.34), 0.42, 0.75);
+    return level(drive(weigh(w, 0.65, 0.85), 1.4), 1);
   } },
   burst: { label: '溜めが弾ける', group: '術', takes: 3, echo: 1, make: (r) => {
     const w = add(wave(2.8), explosion(r, 1.5, 2.4));

@@ -117,8 +117,8 @@ export function onFight(s: Scene) {
       fx.light(e.to, e.how === 'sky' ? 7 : 4);
       for (let i = 0; i < (e.how === 'hop' ? 12 : 26); i++) fx.sparks.emit({ ...e.to, vx: rnd(24), vy: rnd(16) + 8, vz: rnd(24), size: 0.45, grow: 0.2, life: 0.15 + Math.random() * 0.3, color: i % 3 ? '#fff27a' : '#ffffff', gravity: 40 });
       if (e.how !== 'hop') {
-        rig.shake((e.how === 'sky' ? 0.45 : 0.35) * s.near(e.to));
-        clock.stop(0.04);
+        rig.shake((e.how === 'sky' ? 0.8 : 0.45) * s.near(e.to));
+        clock.stop(e.how === 'sky' ? 0.07 : 0.04);
       }
     },
     temper(e) {
