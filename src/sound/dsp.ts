@@ -123,3 +123,55 @@ export function weigh(w: Wave, keep = 0.5, harm = 0.5): Wave {
   const up = filter(low.map((v) => Math.tanh(v * 3.2) + 0.35 * Math.abs(v)), 'bp', 260, 0.5);
   return w.map((v, i) => v - low[i] * (1 - keep) + up[i] * harm);
 }
+
+/** 高さをまとめて下げる。k が 0.85 なら、少し低く、少し長くなる */
+export function lower(w: Wave, k: number): Wave {
+  return new Float32Array(Math.floor((w.length - 1) / k)).map((_, i) => {
+    const x = i * k;
+    const j = Math.floor(x);
+    return w[j] + (w[j + 1] - w[j]) * (x - j);
+  });
+}
+
+/**
+ * 厚い鉄の塊がぶつかる音。澄んだ音を並べると鉄琴になるので、
+ * 近い高さの響きを何十も詰め、ざらついた接触の雑音で叩く。高い響きほど早く詰まる。
+ * base は一番低い響き、top は一番高い響き、tau は低い響きの余韻
+ */
+export function iron(r: Rng, o: { base: number; top: number; tau: number; sec: number; n?: number; rough?: number }): Wave {
+  const { base, top, tau, sec, n = 70, rough = 0.005 } = o;
+  // 当たりは1回ではなく、面のあちこちが数ミリ秒の間に次々と触れる
+  const strike = wave(Math.min(sec, 0.07));
+  for (let k = 0; k < 7; k++) add(strike, decay(noise(rough * 5, r), rough * (0.5 + r()), 0.0002), k ? r() ** 2 * 0.045 : 0, k ? 0.15 + r() * 0.5 : 1);
+  const out = wave(sec);
+  for (let m = 0; m < n; m++) {
+    // 板の響きは低いほうに寄りつつ、不規則に散らばる
+    const hz = base * (top / base) ** (((m + r()) / n) ** 0.75);
+    const t = tau * (base / hz) ** 0.5 * (0.6 + r() * 0.7);
+    const c = Math.exp(-1 / (t * RATE));
+    const a1 = 2 * c * Math.cos((TAU * hz) / RATE);
+    const a2 = -c * c;
+    const g = ((0.6 + r() * 0.6) * (r() < 0.5 ? -1 : 1) * Math.min(1, hz / (base * 2.2)) ** 0.8 * hz) / RATE;
+    let y1 = 0;
+    let y2 = 0;
+    const end = Math.min(out.length, Math.round((t * 8 + 0.07) * RATE));
+    for (let i = 0; i < end; i++) {
+      const y = a1 * y1 + a2 * y2 + (i < strike.length ? strike[i] : 0) * g;
+      out[i] += y;
+      y2 = y1;
+      y1 = y;
+    }
+  }
+  return add(level(out, 1), filter(strike, 'lp', top), 0, 0.45);
+}
+
+/** 岩やコンクリートが砕けて崩れる音。響かず、低くこもった大小の粒が重なる */
+export function rubble(r: Rng, sec: number, tau: number, big: number): Wave {
+  const out = scatter(sec, r, (t) => 150 * Math.exp(-t / tau) + 3, () => {
+    const s = r() ** 2.2;
+    const hz = (1700 - 1350 * s) / big ** 0.4;
+    const g = filter(decay(noise(0.03 + 0.09 * s, r), 0.004 + 0.02 * s, 0.0008), 'bp', hz * (0.7 + r() * 0.6), 0.9);
+    return add(g, boom(hz * 0.4, hz * 0.22, 0.008 + 0.018 * s, g.length / RATE), 0, 0.5 * s);
+  }, (t) => Math.exp(-t / (tau * 1.8)));
+  return level(out, 1);
+}

@@ -65,6 +65,7 @@ app.innerHTML = `
   <header><h1>音の聴き比べ</h1>
     <p>ボタンを押すと鳴ります。音ごとに数種類あり、押すたびに少し変わります。低い音はイヤホンで分かりやすくなります。</p>
     <div class="far" role="radiogroup" aria-label="距離">${[[0, 'すぐ近く'], [35, '35m先'], [90, '90m先']].map(([d, l]) => `<button role="radio" aria-checked="${d === 0}" data-far="${d}">${l}</button>`).join('')}</div>
+    <div class="far" role="radiogroup" aria-label="音の高さ">${[[1, 'いまの高さ'], [0.85, '少し低く'], [0.7, 'かなり低く']].map(([d, l]) => `<button role="radio" aria-checked="${d === 1}" data-pitch="${d}">${l}</button>`).join('')}</div>
   </header>
   <section><h2>場面で聴く</h2><div class="grid">${SCENES.map(([l], i) => `<button data-scene="${i}">${l}</button>`).join('')}</div></section>
   ${groups.map((g) => `<section><h2>${g}</h2><div class="grid">${SOUND_IDS.filter((id) => RECIPES[id].group === g).map((id) => `<button data-id="${id}" disabled>${RECIPES[id].label}</button>`).join('')}</div></section>`).join('')}`;
@@ -83,6 +84,9 @@ app.addEventListener('click', async (e) => {
   if (b.dataset.far) {
     far = Number(b.dataset.far);
     app.querySelectorAll('[data-far]').forEach((k) => k.setAttribute('aria-checked', String(k === b)));
+  } else if (b.dataset.pitch) {
+    sound.pitch = Number(b.dataset.pitch);
+    app.querySelectorAll('[data-pitch]').forEach((k) => k.setAttribute('aria-checked', String(k === b)));
   } else if (b.dataset.scene && !busy) {
     busy = true;
     b.classList.add('on');

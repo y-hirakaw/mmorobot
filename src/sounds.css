@@ -11,6 +11,6 @@ button:hover { border-color: #7d8a8f; }
 button:active, button.on { background: #f0b45a; color: #1a1408; border-color: #f0b45a; }
 button:disabled { opacity: 0.4; cursor: default; }
 button:focus-visible { outline: 2px solid #f0b45a; outline-offset: 2px; }
-.far { display: flex; gap: 6px; flex-wrap: wrap; }
+.far { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 .far button { min-height: 44px; }
 .far [aria-checked='true'] { background: #e9e4d8; color: #16191b; }

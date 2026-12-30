@@ -1,4 +1,4 @@
-import { add, blast, boom, brown, crack, decay, drive, filter, level, loop, noise, plate, RATE, ring, scatter, shape, wave, weigh, type Rng, type Wave } from './dsp';
+import { add, blast, boom, brown, crack, decay, drive, filter, iron, level, loop, lower, noise, plate, RATE, ring, rubble, scatter, shape, wave, weigh, type Rng, type Wave } from './dsp';
 
 /** 音の作り方。r を変えると、同じ音でも毎回わずかに違う1つができる */
 export interface Recipe {
@@ -59,19 +59,30 @@ function explosion(r: Rng, size: number, sec: number): Wave {
     const k = r();
     return k < 0.5
       ? filter(decay(noise(0.05, r), 0.008 + r() * 0.012), 'bp', 700 + r() * 2600, 1.4)
-      : level(ring(plate(420 + r() * 1700, 0.035 + r() * 0.05, 6), 0.25, r, 0.12), 0.5);
+      : level(iron(r, { base: 150 + r() * 260, top: 3200, tau: 0.03 + r() * 0.04, sec: 0.22, n: 16 }), 0.6);
   }, (t) => Math.exp(-t / (1.1 * s)));
   return add(hot, bits, 0, 0.3);
 }
 
-/** 金属が裂ける音。引っかかっては滑る動きを、細かな打撃の連なりで作る */
-function tear(r: Rng, sec: number, base: number): Wave {
-  const body = plate(base, 0.05, 10);
-  const out = scatter(sec, r, (t) => 210 * Math.exp(-t / (sec * 0.45)) + 26, () => {
-    const g = ring(body.map(([f, d, a]) => [f, d * (0.4 + r()), a * r()]), 0.13, r, 0.05);
-    return add(g, filter(decay(noise(0.012, r), 0.003), 'hp', 1400), 0, 1.3);
-  }, (t) => 0.4 + 0.6 * Math.sin(Math.PI * Math.min(1, t / sec)));
-  return drive(level(out, 1), 1.8);
+/** 厚い鉄がひしゃげて裂ける音。引っかかっては滑る、低くきしむ連なり */
+function crush(r: Rng, sec: number, base: number): Wave {
+  const out = wave(sec + 0.15);
+  // 折れる一撃を不規則に重ねる
+  let t = 0;
+  while (t < sec) {
+    const g = (0.35 + r() * 0.65) * (1 - 0.6 * (t / sec));
+    add(out, iron(r, { base: base * (0.8 + r() * 0.9), top: 4600, tau: 0.028 + r() * 0.035, sec: 0.2, n: 36, rough: 0.003 + r() * 0.006 }), t, g);
+    t += 0.012 + r() ** 2 * 0.075;
+  }
+  // 板どうしがこすれる、低いきしみ
+  let p = 0;
+  const jerk = filter(noise(sec, r), 'lp', 22);
+  const groan = wave(sec).map((_, i) => {
+    p += (base * 1.5 * (1 + 5 * jerk[i])) / RATE;
+    return ((p % 1) * 2 - 1) * Math.sin((Math.PI * i) / (sec * RATE));
+  });
+  for (const [hz, g] of [[260, 0.5], [610, 0.4], [1150, 0.25]]) add(out, filter(groan.slice(), 'bp', hz, 2.2), 0, g);
+  return level(drive(out, 1.5), 1);
 }
 
 /** ロケットの噴流。低い唸りに、紙を裂くようなはぜる音が混じる */
@@ -121,17 +132,17 @@ function rotors(r: Rng, sec: number, speed: (t: number) => number): Wave {
 }
 
 export const RECIPES = {
-  rifle: { label: '機関砲（標準ライフル）', group: '撃つ', takes: 6, echo: 0.3, make: (r) => level(gun(r, 1.15, { sec: 0.42, snap: 1, action: 1 }), 0.8) },
-  smg: { label: '軽機関銃', group: '撃つ', takes: 6, echo: 0.2, make: (r) => level(gun(r, 0.62, { sec: 0.26, snap: 1.15, action: 1.35 }), 0.7) },
+  rifle: { label: '機関砲（標準ライフル）', group: '撃つ', takes: 6, echo: 0.3, make: (r) => level(lower(gun(r, 1.15, { sec: 0.42, snap: 1, action: 1 }), 0.84), 0.8) },
+  smg: { label: '軽機関銃', group: '撃つ', takes: 6, echo: 0.2, make: (r) => level(lower(gun(r, 0.62, { sec: 0.26, snap: 1.15, action: 1.35 }), 0.8), 0.7) },
   cannon: { label: '標準キャノン', group: '撃つ', takes: 3, echo: 0.7, make: (r) => {
-    const w = add(wave(1.7), gun(r, 4.6, { sec: 1.4, snap: 0.8, action: 0 }));
+    const w = add(wave(1.7), lower(gun(r, 4.6, { sec: 1.3, snap: 0.8, action: 0 }), 0.86));
     // 閉鎖機が開き、空の薬莢が落ちる
     add(w, ring(plate(330, 0.07, 9), 0.4, r), 0.42, 0.045);
     add(w, ring(plate(1180, 0.16, 7), 0.6, r), 0.78, 0.018);
     return level(add(w, ring(plate(1240, 0.12, 7), 0.5, r), 0.97, 0.01), 0.95);
   } },
   howitzer: { label: '奪った榴弾砲・巨砲', group: '撃つ', takes: 2, echo: 1, make: (r) => {
-    const w = add(wave(2.6), gun(r, 11, { sec: 2.2, snap: 0.65, action: 0 }));
+    const w = add(wave(2.6), lower(gun(r, 11, { sec: 2.1, snap: 0.65, action: 0 }), 0.9));
     add(w, shape(filter(brown(2.4, r), 'lp', 95), (t) => Math.exp(-t / 0.5)), 0, 0.35);
     add(w, ring(plate(190, 0.12, 9), 0.6, r), 0.62, 0.06);
     return level(w, 1);
@@ -145,68 +156,70 @@ export const RECIPES = {
     return level(w, 0.75);
   } },
   hit: { label: '弾が装甲に当たる', group: '当たる', takes: 8, echo: 0.12, make: (r) => {
-    const w = wave(0.5);
-    add(w, filter(decay(noise(0.012, r), 0.0016), 'hp', 1800), 0, 1.5);
-    add(w, ring(plate(460 * vary(r, 0.35), 0.05 + r() * 0.05, 11), 0.45, r, 0.09), 0, 0.3);
-    add(w, boom(210, 120, 0.018), 0, 0.7);
-    // ときどき弾が跳ね、うなりながら遠ざかる
-    if (r() < 0.4) {
-      const f0 = 2600 + r() * 1500;
-      const spin = 55 + r() * 50;
-      let p = 0;
-      add(w, wave(0.42).map((_, i) => {
-        const t = i / RATE;
-        p += (Math.PI * 2 * (f0 * (0.42 + 0.58 * Math.exp(-t / 0.13)))) / RATE;
-        return Math.sin(p + 0.8 * Math.sin(t * spin * 6.28)) * Math.exp(-t / 0.1) * (0.6 + 0.4 * Math.sin(t * spin * 6.28)) * Math.min(1, t / 0.01);
-      }), 0.004, 0.3);
-    }
-    return level(drive(w, 1.4), 0.6);
+    const w = wave(0.42);
+    // 弾が潰れる硬い一撃と、厚い板の詰まった響き
+    add(w, filter(decay(noise(0.02, r), 0.0025), 'bp', 2300, 0.6), 0, 1.5);
+    add(w, iron(r, { base: 135 * vary(r, 0.25), top: 5200, tau: 0.05 + r() * 0.03, sec: 0.35, n: 90 }), 0, 0.95);
+    add(w, boom(170, 75, 0.022), 0, 0.8);
+    add(w, rubble(r, 0.3, 0.05, 0.7), 0.012, 0.28);
+    return level(weigh(drive(w, 1.5), 0.6, 0.5), 0.65);
   } },
   heavyHit: { label: '砲弾が当たる', group: '当たる', takes: 4, echo: 0.35, make: (r) => {
-    const w = wave(1.1);
-    add(w, blast(0.004), 0, 1.6);
-    add(w, filter(decay(noise(0.25, r), 0.045), 'lp', (t) => 7000 * Math.exp(-t / 0.05) + 500), 0, 1.8);
-    add(w, ring(plate(118 * vary(r, 0.15), 0.26, 12), 1.05, r, 0.05), 0, 0.42);
-    add(w, ring(plate(610 * vary(r, 0.2), 0.11, 9), 0.6, r, 0.08), 0.002, 0.2);
-    add(w, boom(120, 44, 0.1), 0, 1.2);
-    add(w, tear(r, 0.22, 420), 0.03, 0.25);
-    add(w, filter(decay(noise(0.2, r), 0.03), 'bp', 1500, 0.7), 0, 2.2);
-    return level(weigh(drive(w, 1.4)), 0.9);
+    const w = wave(1.2);
+    add(w, blast(0.005), 0, 1.6);
+    add(w, filter(decay(noise(0.3, r), 0.05), 'lp', (t) => 5200 * Math.exp(-t / 0.05) + 380), 0, 2.0);
+    add(w, iron(r, { base: 58 * vary(r, 0.15), top: 4000, tau: 0.2, sec: 1.1, n: 90, rough: 0.007 }), 0, 1.9);
+    add(w, boom(105, 38, 0.11), 0, 1.3);
+    // ひしゃげた板が、もう一度骨組みに当たる
+    add(w, iron(r, { base: 105, top: 2200, tau: 0.09, sec: 0.5, rough: 0.008 }), 0.075 * vary(r, 0.3), 0.55);
+    add(w, rubble(r, 0.95, 0.2, 1.4), 0.05, 0.5);
+    return level(weigh(drive(w, 1.4)), 0.92);
   } },
   hurt: { label: '自機が撃たれる（中で聞く）', group: '当たる', takes: 4, echo: 0.1, make: (r) => {
-    const w = wave(0.9);
-    add(w, blast(0.006), 0, 1.5);
-    add(w, ring(plate(86 * vary(r, 0.12), 0.2, 9), 0.85, r, 0.05), 0, 0.6);
-    add(w, boom(95, 42, 0.085), 0, 1.3);
-    add(w, scatter(0.8, r, (t) => (t < 0.05 ? 0 : 46 * Math.exp(-t / 0.2)), () => ring(plate(900 + r() * 1500, 0.03, 5), 0.12, r, 0.1)), 0, 0.12);
-    return level(weigh(drive(filter(w, 'lp', 3800), 1.4), 0.4, 0.7), 0.9);
+    const w = wave(1);
+    add(w, blast(0.007), 0, 1.5);
+    add(w, iron(r, { base: 46 * vary(r, 0.12), top: 1500, tau: 0.22, sec: 0.95, n: 56, rough: 0.01 }), 0, 1.7);
+    add(w, boom(88, 36, 0.1), 0, 1.3);
+    add(w, iron(r, { base: 90, top: 1700, tau: 0.08, sec: 0.5, rough: 0.008 }), 0.1 * vary(r, 0.3), 0.5);
+    add(w, rubble(r, 0.8, 0.16, 1.2), 0.05, 0.4);
+    return level(weigh(drive(filter(w, 'lp', 2600), 1.4), 0.45, 0.7), 0.9);
   } },
   tear: { label: '装甲が剥がれる', group: '壊れる', takes: 4, echo: 0.25, make: (r) => {
-    const w = wave(0.8);
-    add(w, tear(r, 0.3, 520 * vary(r, 0.2)), 0, 0.9);
-    add(w, ring(plate(340 * vary(r, 0.2), 0.14, 10), 0.6, r), 0.16, 0.3);
-    return level(w, 0.7);
+    const w = wave(1.1);
+    add(w, crush(r, 0.42, 95 * vary(r, 0.2)), 0, 1);
+    // 留め具が切れて、板が外れる
+    add(w, iron(r, { base: 72 * vary(r, 0.2), top: 4200, tau: 0.13, sec: 0.7, n: 90, rough: 0.006 }), 0.2 * vary(r, 0.25), 0.95);
+    add(w, boom(95, 42, 0.07), 0.2, 0.8);
+    add(w, rubble(r, 0.75, 0.22, 1.3), 0.22, 0.5);
+    return level(weigh(drive(w, 1.4)), 0.8);
   } },
   breakOff: { label: '部位がもげる', group: '壊れる', takes: 3, echo: 0.6, make: (r) => {
-    const w = wave(2.1);
-    add(w, blast(0.008), 0, 1.7);
-    add(w, filter(decay(noise(0.5, r), 0.1), 'lp', (t) => 8000 * Math.exp(-t / 0.08) + 400), 0, 1.8);
-    add(w, boom(105, 38, 0.13), 0, 1.4);
-    add(w, tear(r, 0.62, 260), 0.03, 0.75);
-    add(w, ring(plate(92, 0.5, 12), 1.8, r), 0.05, 0.34);
-    // 油圧が抜け、骨組みがぶつかり合う
-    add(w, shape(filter(noise(0.9, r), 'bp', 5200, 0.8), (t) => Math.min(1, t / 0.05) * Math.exp(-t / 0.28)), 0.22, 0.4);
-    for (const t of [0.55, 0.78, 1.12]) add(w, ring(plate(300 + r() * 420, 0.12, 9), 0.6, r), t * vary(r, 0.12), 0.13);
-    add(w, filter(decay(noise(0.4, r), 0.06), 'bp', 1300, 0.7), 0, 2.2);
+    const w = wave(2.4);
+    add(w, blast(0.009), 0, 1.7);
+    add(w, filter(decay(noise(0.5, r), 0.1), 'lp', (t) => 6500 * Math.exp(-t / 0.08) + 350), 0, 1.9);
+    add(w, boom(98, 34, 0.15), 0, 1.5);
+    add(w, crush(r, 0.75, 62), 0.03, 1.1);
+    add(w, iron(r, { base: 40, top: 3400, tau: 0.3, sec: 1.6, n: 100, rough: 0.012 }), 0.02, 1.4);
+    // 油圧が抜け、骨組みがぶつかり合いながら崩れる
+    add(w, shape(filter(noise(0.8, r), 'bp', 2600, 0.7), (t) => Math.min(1, t / 0.05) * Math.exp(-t / 0.24)), 0.22, 0.35);
+    for (const [t, g] of [[0.5, 0.75], [0.74, 0.5], [1.08, 0.4]]) {
+      add(w, iron(r, { base: 60 + r() * 50, top: 2200, tau: 0.12, sec: 0.7, rough: 0.008 }), t * vary(r, 0.12), g);
+      add(w, boom(80, 40, 0.06), t, g * 0.7);
+    }
+    add(w, rubble(r, 1.9, 0.55, 1.8), 0.15, 0.6);
     return level(weigh(drive(w, 1.35)), 1);
   } },
   thud: { label: '部品が地面に落ちる', group: '壊れる', takes: 5, echo: 0.15, make: (r) => {
-    const w = wave(0.7);
-    add(w, boom(90, 46, 0.05), 0, 1.2);
-    add(w, filter(decay(noise(0.12, r), 0.03), 'lp', 900), 0, 1.4);
-    add(w, ring(plate(270 * vary(r, 0.4), 0.09, 9), 0.6, r, 0.1), 0.002, 0.32);
-    add(w, ring(plate(330 * vary(r, 0.4), 0.06, 8), 0.4, r, 0.1), 0.13 + r() * 0.08, 0.14);
-    return level(weigh(w), 0.7);
+    const w = wave(1);
+    add(w, boom(82, 38, 0.07), 0, 1.5);
+    add(w, filter(decay(noise(0.2, r), 0.035), 'lp', 700), 0, 1.6);
+    add(w, iron(r, { base: 70 * vary(r, 0.3), top: 3000, tau: 0.08, sec: 0.5, rough: 0.006 }), 0, 1.5);
+    // 転がって、もう一度落ちる
+    const t = 0.17 + r() * 0.1;
+    add(w, iron(r, { base: 90 * vary(r, 0.3), top: 2800, tau: 0.05, sec: 0.35, rough: 0.006 }), t, 0.75);
+    add(w, boom(75, 42, 0.04), t, 0.6);
+    add(w, rubble(r, 0.8, 0.16, 1.7), 0.01, 0.65);
+    return level(weigh(w), 0.75);
   } },
   blast: { label: '榴弾の爆発', group: '爆発', takes: 4, echo: 0.8, make: (r) => level(explosion(r, 1, 2.2), 0.95) },
   explode: { label: '敵の爆発（大）', group: '爆発', takes: 3, echo: 1, make: (r) => {
@@ -242,7 +255,7 @@ export const RECIPES = {
     const w = wave(0.45);
     add(w, boom(82 * vary(r, 0.1), 40, 0.045), 0, 1.4);
     add(w, filter(decay(noise(0.16, r), 0.03, 0.003), 'lp', 1100), 0.004, 0.9);
-    add(w, ring(plate(390 * vary(r, 0.2), 0.03, 8), 0.2, r, 0.08), 0.012, 0.1);
+    add(w, iron(r, { base: 110 * vary(r, 0.2), top: 1800, tau: 0.035, sec: 0.25, n: 26 }), 0.012, 0.28);
     // 関節の電動機
     add(w, shape(wave(0.2).map((_, i) => Math.sin((i / RATE) * 6.283 * (330 - (i / RATE) * 500)) * 0.6 + Math.sin((i / RATE) * 6.283 * 1130) * 0.2), (t) => Math.sin(Math.PI * Math.min(1, t / 0.2))), 0.12, 0.045);
     return level(weigh(w, 0.5, 0.7), 0.5);
@@ -252,7 +265,8 @@ export const RECIPES = {
     add(w, blast(0.014), 0, 1.6);
     add(w, boom(78, 30, 0.19), 0, 1.7);
     add(w, filter(decay(noise(1.2, r), 0.17), 'lp', (t) => 3600 * Math.exp(-t / 0.09) + 260), 0, 2.2);
-    add(w, ring(plate(104, 0.24, 10), 1, r), 0.004, 0.24);
+    add(w, iron(r, { base: 48, top: 1500, tau: 0.16, sec: 0.9, n: 50, rough: 0.01 }), 0.004, 0.8);
+    add(w, rubble(r, 1.6, 0.35, 2), 0.05, 0.5);
     add(w, scatter(2, r, (t) => (t < 0.12 ? 0 : 80 * Math.exp(-(t - 0.12) / 0.35)), () => filter(decay(noise(0.04, r), 0.006 + r() * 0.01), 'bp', 500 + r() * 2200, 1.2)), 0, 0.3);
     return level(weigh(drive(w, 1.35)), 1);
   } },

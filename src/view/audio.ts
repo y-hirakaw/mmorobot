@@ -26,6 +26,8 @@ export class Sound {
   private readonly bufs: Partial<Record<SoundId, AudioBuffer[]>> = {};
   private readonly last: Partial<Record<SoundId, number>> = {};
   private voices = 0;
+  /** 全体の高さ。聴き比べのページで動かす */
+  pitch = 1;
   /** 最後に出ていく音。検査に使う */
   master: AudioNode | null = null;
   private echo: ConvolverNode | null = null;
@@ -46,7 +48,7 @@ export class Sound {
     this.last[id] = now;
     const src = c.createBufferSource();
     src.buffer = this.buffer(id, Math.floor(Math.random() * waves.length));
-    src.playbackRate.value = rate * (0.965 + Math.random() * 0.07);
+    src.playbackRate.value = rate * this.pitch * (0.965 + Math.random() * 0.07);
     const vol = c.createGain();
     let node: AudioNode = src;
     let near = 1;
@@ -220,7 +222,7 @@ export class Sound {
   shed(at?: Vec3) { this.play('tear', { gain: 0.75, at }); }
   breakOff(at?: Vec3) { this.play('breakOff', { gain: 1, at }); }
   explode(at?: Vec3, big = true) { this.play(big ? 'explode' : 'pop', { gain: big ? 1.2 : 0.95, at, late: true }); }
-  thud(heavy: boolean, at?: Vec3) { this.play('thud', { gain: heavy ? 0.7 : 0.25, rate: heavy ? 0.85 : 1.35, at }); }
+  thud(heavy: boolean, at?: Vec3) { this.play('thud', { gain: heavy ? 0.7 : 0.25, rate: heavy ? 0.85 : 1.12, at }); }
   /** 術の音。系統ごとに変える */
   art(school: string) {
     if (school === '引') { this.tone(0.3, 0.7, 700, 90, 'triangle'); this.hiss(0.3, 0.6, 300, 3800, 'bandpass', 2); }
