@@ -16,7 +16,8 @@
     "build:sounds": "tsc --noEmit && PAGE=sounds vite build && node scripts/single.mjs sounds",
     "evolve": "node tools/evolve.mjs",
     "preview": "vite preview",
-    "screens": "node tools/screens.mjs"
+    "screens": "node tools/screens.mjs",
+    "balance": "node tools/balance/run.mjs"
   },
   "dependencies": {
     "three": "^0.188.0"

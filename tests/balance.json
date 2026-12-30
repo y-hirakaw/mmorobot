@@ -1,0 +1,27 @@
+{
+ "howitzer": {
+  "win": 1,
+  "time": 6.8,
+  "hurt": 0
+ },
+ "watcher": {
+  "win": 1,
+  "time": 1.5,
+  "hurt": 0
+ },
+ "crawler": {
+  "win": 1,
+  "time": 3.2,
+  "hurt": 0
+ },
+ "colossus": {
+  "win": 0.4,
+  "time": 57.2,
+  "hurt": 2000
+ },
+ "jammer": {
+  "win": 1,
+  "time": 2,
+  "hurt": 0
+ }
+}

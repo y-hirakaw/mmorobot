@@ -1,0 +1,208 @@
+import { alive, createEnemy, enemyDef, isDeadly, type Enemy, type EnemyType, type PartId } from '../../src/core/enemy';
+import type { GameEvent } from '../../src/core/events';
+import { applyLoadout, createGame, stepGame, type Game } from '../../src/core/game';
+import { emptyInput, type Input } from '../../src/core/input';
+import { createInventory, dressUp, itemDef, startBody, startPicks, type ItemId, type Picks } from '../../src/core/inventory';
+import { matPrice, type MatId } from '../../src/core/materials';
+import { distXZ, wrapAngle } from '../../src/core/math';
+import { mapDef, type MapId } from '../../src/core/world';
+
+/**
+ * 画面なしで戦う乗り手。強さの比べっこに使う目安で、人の上手さや気持ちよさは表さない。
+ * 狙った距離を保って横へ動き続け、砲撃の溜めが見えたら避け、術は「衝天で浮かせて重圧で落とす」だけを使う。
+ */
+export interface Build { name: string; picks: Partial<Picks> }
+export const BUILDS: Build[] = [
+  { name: '初期（機関銃＋砲）', picks: {} },
+  { name: '剣＋砲', picks: { armR: 'sword' } },
+  { name: '機関銃＋斧', picks: { armL: 'axe', legs: 'legs' } },
+  { name: '剣＋斧', picks: { armR: 'sword', armL: 'axe', legs: 'legs' } },
+  { name: 'ミサイル＋榴弾砲', picks: { armR: 'missileArm', armL: 'howitzerArm', legs: 'heavyLegs' } },
+  { name: '機関銃＋巨砲', picks: { armL: 'colossusArm', legs: 'colossusLegs' } },
+];
+const DT = 1 / 30;
+/** 人が溜めに気づいて避けるまでの遅れ（秒）と、避け損ねる割合 */
+const REACT = 0.28;
+const MISS = 0.3;
+
+export function start(build: Build, seed: number): Game {
+  const picks = { ...startPicks(), ...build.picks } as Picks;
+  const inv = createInventory(startBody(), picks);
+  dressUp(inv, startBody(), picks);
+  const g = createGame(seed, inv);
+  applyLoadout(g);
+  g.player.hp = g.player.maxHp;
+  return g;
+}
+
+/** 1人の乗り手の、覚えておくこと */
+export class Bot {
+  private side = 1;
+  private turn = 0;
+  private dodge = new Map<number, { t: number; will: boolean }>();
+  private stuck = 0;
+  constructor(private readonly g: Game, private readonly rng: () => number, private readonly arts = true) {}
+
+  /** 戦うのに都合のよい距離 */
+  private get range() {
+    const { armR, armL } = this.g.stats;
+    if (armR.melee) return armR.melee.reach * 0.7;
+    return armL.melee ? 14 : 30;
+  }
+
+  fight(e: Enemy): Input {
+    const { g } = this;
+    const p = g.player;
+    const i = emptyInput();
+    g.lock.enemy = e.id;
+    // 腕を落として攻撃を止めてから、胴を狙う
+    g.lock.part = (['armR', 'core'] as PartId[]).find((k) => enemyDef(e).parts[k] && alive(e, k)) ?? 'core';
+    const d = distXZ(p.pos, e.pos);
+    const size = enemyDef(e).radius * enemyDef(e).scale;
+    const gap = d - size - this.range;
+    i.moveY = Math.max(-1, Math.min(1, gap / 8));
+    this.turn -= DT;
+    if (this.turn <= 0) {
+      this.side = this.rng() < 0.5 ? -1 : 1;
+      this.turn = 1.2 + this.rng() * 2;
+    }
+    i.moveX = this.side * (gap > 25 ? 0.2 : 1);
+    i.boost = (gap > 12 || p.energy > p.maxEnergy * 0.55) && !p.overheated;
+    i.fire = d < 110;
+    // 溜めに気づいたら、少し遅れて横へ避ける。いつも避けられるわけではない
+    for (const k of g.enemies) {
+      if (k.charge <= 0 || k.mode !== 'fight') {
+        this.dodge.delete(k.id);
+        continue;
+      }
+      const s = this.dodge.get(k.id) ?? { t: 0, will: this.rng() > MISS };
+      s.t += DT;
+      this.dodge.set(k.id, s);
+      const def = enemyDef(k).shell!;
+      if (s.will && s.t >= REACT && k.charge < Math.min(0.12, def.charge) && p.dashCooldown === 0 && p.energy > 25) {
+        i.dash = true;
+        i.moveY = 0;
+        i.moveX = this.side;
+        s.will = false;
+      }
+    }
+    const set = g.inv.arts.set;
+    const ready = (a: 'lift' | 'press') => this.arts && set.includes(a) && !(g.casting.wait[a]! > 0) && p.energy > 45 && !p.overheated;
+    if (e.air > 3 && e.float < 0.5 && ready('press')) i.art = set.indexOf('press');
+    else if (e.air <= 0 && d < 60 && ready('lift') && ready('press')) i.art = set.indexOf('lift');
+    return i;
+  }
+
+  /** 目的地へ加速して向かう。引っかかったら飛び越える */
+  go(x: number, z: number): Input {
+    const p = this.g.player;
+    const i = emptyInput();
+    const off = wrapAngle(Math.atan2(x - p.pos.x, z - p.pos.z) - p.yaw);
+    i.lookX = -Math.max(-0.12, Math.min(0.12, off));
+    i.moveY = 1;
+    i.boost = !p.overheated && p.energy > 12;
+    this.stuck = Math.hypot(p.vel.x, p.vel.z) < 6 ? this.stuck + DT : Math.max(0, this.stuck - DT * 2);
+    if (this.stuck > 0.5) {
+      i.rise = !p.overheated;
+      i.moveX = this.side;
+    }
+    return i;
+  }
+}
+
+const prng = (seed: number) => {
+  let s = seed * 2654435761;
+  return () => {
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+};
+
+export interface Duel { won: boolean; time: number; hurt: number }
+/** 平らな場所で、同じ型の敵 n 体と戦う */
+export function duel(build: Build, type: EnemyType, map: MapId, n: number, seed: number, arts: boolean, limit = 120): Duel {
+  const g = start(build, seed);
+  g.world = { radius: 400, blocks: [] };
+  g.map = map;
+  g.enemies = Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * Math.PI * 2;
+    return createEnemy(i, type, Math.sin(a) * (n > 1 ? 7 : 0), 55 + Math.cos(a) * (n > 1 ? 7 : 0), 1, mapDef(map).power);
+  });
+  Object.assign(g.player.pos, { x: 0, y: 0, z: 0 });
+  g.player.yaw = 0;
+  const bot = new Bot(g, prng(seed + 99), arts);
+  let hurt = 0;
+  for (let t = 0; t < limit; t += DT) {
+    const live = g.enemies.filter((e) => e.mode !== 'dead');
+    if (!live.length) return { won: true, time: t, hurt };
+    for (const e of g.enemies) if (e.mode === 'dead') e.respawn = 999;
+    const near = live.sort((a, b) => distXZ(a.pos, g.player.pos) - distXZ(b.pos, g.player.pos))[0];
+    for (const e of stepGame(g, bot.fight(near), DT)) if (e.type === 'playerHit') hurt += e.damage;
+    if (g.player.down > 0) return { won: false, time: t, hurt };
+  }
+  return { won: false, time: limit, hurt };
+}
+
+export interface Hunt { kills: Record<string, number>; downs: number; mats: number; parts: Record<string, number>; chips: number; sell: number }
+/** 実際の場所で、一撃でやられる相手を避けながら狩り続ける */
+export function hunt(build: Build, map: MapId, minutes: number, seed: number, arts = true): Hunt {
+  const g = start(build, seed);
+  const from = map === 'waste' ? [0, 4, 0] : mapDef('waste').portals.find((p) => p.to === map)?.at ?? mapDef('valley').portals.find((p) => p.to === map)?.at ?? [0, 0, 0];
+  const enter = () => {
+    g.leaving = { map, at: [...from] };
+    stepGame(g, emptyInput(), DT);
+  };
+  enter();
+  const rng = prng(seed + 5);
+  let bot = new Bot(g, rng, arts);
+  const out: Hunt = { kills: {}, downs: 0, mats: 0, parts: {}, chips: 0, sell: 0 };
+  let target: Enemy | null = null;
+  let chase = 0;
+  const count = (list: GameEvent[]) => {
+    for (const e of list) {
+      if (e.type === 'enemyDown') out.kills[g.enemies[e.enemy].type] = (out.kills[g.enemies[e.enemy].type] ?? 0) + 1;
+      if (e.type === 'playerDown') out.downs++;
+      if (e.type !== 'pickup') continue;
+      const l = e.loot;
+      if (l.kind === 'mat') out.mats += matPrice(l.mat as MatId) * l.amount;
+      if (l.kind === 'chip') out.chips++;
+      if (l.kind === 'part') {
+        out.parts[l.part.item] = (out.parts[l.part.item] ?? 0) + 1;
+        out.sell += itemDef(l.part.item as ItemId).sell;
+      }
+    }
+  };
+  for (let t = 0; t < minutes * 60; t += DT) {
+    if (g.map !== map && g.player.down <= 0) {
+      // やられたら、街から戻る時間を数える
+      t += 40;
+      enter();
+      bot = new Bot(g, rng, arts);
+      target = null;
+    }
+    // 積荷は数えたら空にする。持ち帰る往復は含めない
+    g.inv.cargo = { mats: {}, parts: [], chips: [], hand: null };
+    const p = g.player;
+    const ok = (e: Enemy) => e.mode !== 'dead' && e.arrive <= 0 && !isDeadly(e, p.maxHp);
+    chase += DT;
+    const close = g.enemies.filter((e) => ok(e) && e.mode === 'fight' && distXZ(e.pos, p.pos) < 60).sort((a, b) => distXZ(a.pos, p.pos) - distXZ(b.pos, p.pos))[0];
+    if (close) target = close;
+    else if (!target || !ok(target) || chase > 25) {
+      target = g.enemies.filter(ok).map((e) => ({ e, d: distXZ(e.pos, p.pos) * (0.8 + rng() * 0.6) })).sort((a, b) => a.d - b.d)[0]?.e ?? null;
+      chase = 0;
+    }
+    const loot = g.loot.filter((l) => distXZ(l.pos, p.pos) < 45).sort((a, b) => distXZ(a.pos, p.pos) - distXZ(b.pos, p.pos))[0];
+    let input = emptyInput();
+    if (close || (target && distXZ(target.pos, p.pos) < 75)) input = bot.fight(close ?? target!);
+    else {
+      g.lock.enabled = false;
+      if (loot) input = bot.go(loot.pos.x, loot.pos.z);
+      else if (target) input = bot.go(target.pos.x, target.pos.z);
+    }
+    if (close || (target && distXZ(target.pos, p.pos) < 75)) g.lock.enabled = true;
+    count(stepGame(g, input, DT));
+  }
+  return out;
+}
