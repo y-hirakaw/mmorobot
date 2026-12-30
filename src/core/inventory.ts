@@ -8,7 +8,7 @@ import weightCfg from '../data/weight.json';
 import starterData from '../data/starter.json';
 import type { Attr, Bonus, BonusKey } from './damage';
 import type { ShotKind } from './events';
-import { createBook, fixBook, PILOT_TYPES, pilotType, type ArtBook, type ArtId, type PilotType } from './arts';
+import { addTo, passives, createBook, fixBook, PILOT_TYPES, pilotType, type ArtBook, type ArtId, type PilotType } from './arts';
 import { abilityEffects } from './abilities';
 import { cleanName, nameIdea } from './names';
 import { emptyBench, PILOT_SLOTS, type Pilot } from './pilots';
@@ -267,6 +267,9 @@ export function deriveStats(inv: Inventory): Stats {
   const staffs = worn.flatMap((p) => itemDef(p.item).staff ?? []);
   const guards = worn.flatMap((p) => itemDef(p.item).guard ?? []);
   const own = abilityEffects(inv.arts.abilities);
+  const skill = passives(inv.arts);
+  // 触媒とパッシブは、同じ数値どうしを足す
+  for (const [k, t] of Object.entries(focuses[0]?.tune ?? {}) as [keyof Tunes, Tune][]) addTo((skill.tune[k] ??= {}), t);
   const gearMagic = worn.reduce((v, p) => v + ((itemDef(p.item).focus?.magic ?? 0) + (itemDef(p.item).staff?.magic ?? 0)) * power(p), 0);
   const magic = Math.round(playerCfg.magic.base + playerCfg.magic.perLevel * (inv.arts.level - 1) + own.magic + gearMagic);
   const armorHp = worn.reduce((v, p) => v + (itemDef(p.item).armor?.hp ?? 0) * power(p), 0);
@@ -288,7 +291,7 @@ export function deriveStats(inv: Inventory): Stats {
   const armL = weapon('armL');
   // 杖の弾は魔導力の分を含むので、火力には数えない
   const perSecond = (w: Weapon) => (w.magic ? 0 : (w.damage * meanBlow(w)) / w.interval);
-  const bonus = sumBonus(chips);
+  const bonus = addTo(sumBonus(chips), skill.bonus);
   if (own.crit) bonus.crit = (bonus.crit ?? 0) + own.crit;
   return {
     armR,
@@ -297,7 +300,7 @@ export function deriveStats(inv: Inventory): Stats {
     critRate: own.critRate,
     guard: guards[0] ?? null,
     magic,
-    tune: focuses[0]?.tune ?? {},
+    tune: skill.tune,
     haste: [...armor, ...staffs].reduce((v, c) => v * (c.haste ?? 1), 1),
     maxHp: Math.round((playerCfg.hp + l.hp) * power(legs) + armorHp + own.hp),
     speed: armor.reduce((v, c) => v + (c.speed ?? 0), l.speed),
@@ -306,7 +309,7 @@ export function deriveStats(inv: Inventory): Stats {
     lift: l.lift + own.lift,
     lock: h.lock * (1 + (power(head) - 1) * 0.4),
     droneHeight: h.droneHeight,
-    energy: armor.reduce((v, c) => v + (c.energy ?? 0), playerCfg.energy.max + own.energy) + (h.energy ?? 0) - (guards[0]?.energy ?? 0),
+    energy: armor.reduce((v, c) => v + (c.energy ?? 0), playerCfg.energy.max + own.energy + skill.energy) + (h.energy ?? 0) - (guards[0]?.energy ?? 0),
     wired: h.wired,
     jamProof: h.wired || chips.some((c) => c.antiJam),
     chain: chains.length ? { radius: Math.max(...chains.map((c) => c.radius)), damage: chains.reduce((v, c) => v + c.damage, 0) } : null,

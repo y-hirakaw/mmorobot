@@ -1,6 +1,6 @@
 import artCfg from '../data/arts.json';
 import dmg from '../data/damage.json';
-import { artDef, type ArtId } from './arts';
+import { artDef, passiveOf, type ArtId, type Passive } from './arts';
 import { figures, PLAIN, tuneOf, type Skilled } from './tune';
 import { attrName, ATTRS, stateDef, STATES, type Bonus, type BonusKey, type State } from './damage';
 import { enemyDef, type Enemy } from './enemy';
@@ -11,12 +11,13 @@ const pct = (v: number) => `${v > 0 ? '+' : ''}${Math.round(v * 100)}%`;
 const n = (v: number) => String(Math.round(v * 10) / 10);
 const isState = (k: string): k is State => (STATES as string[]).includes(k);
 
-export const bonusLine = (k: BonusKey, v: number) =>
-  k === 'broken' ? `${stateDef(k).name}した部位へのダメージ ${pct(v)}`
-  : isState(k) ? `${stateDef(k).name}中の敵へのダメージ ${pct(v)}`
-  : k === 'crit' ? `クリティカルの確率 ${pct(v)}（ダメージ${dmg.crit.rate}倍）`
-  : k === 'part' ? `胴体以外の部位へのダメージ ${pct(v)}`
-  : `${attrName(k)}属性のダメージ ${pct(v)}`;
+const bonusName = (k: BonusKey) =>
+  k === 'broken' ? `${stateDef(k).name}した部位へのダメージ`
+  : isState(k) ? `${stateDef(k).name}中の敵へのダメージ`
+  : k === 'crit' ? 'クリティカルの確率'
+  : k === 'part' ? '胴体以外の部位へのダメージ'
+  : `${attrName(k)}属性のダメージ`;
+export const bonusLine = (k: BonusKey, v: number) => `${bonusName(k)} ${pct(v)}${k === 'crit' ? `（ダメージ${dmg.crit.rate}倍）` : ''}`;
 export const bonusLines = (b: Bonus) => (Object.entries(b) as [BonusKey, number][]).map(([k, v]) => bonusLine(k, v));
 
 export function chipLines(id: ChipId): string[] {
@@ -34,8 +35,21 @@ export interface ArtFacts {
   rows: { name: string; at: (level: number) => string }[];
   notes: string[];
 }
+const TUNE_WORD: Record<keyof Tune, string> = { damage: 'ダメージ', time: '時間', radius: '範囲', cooldown: '待ち時間', count: '数', blast: '暴発の広がり' };
+const tuneName = (id: string) => (id === 'all' ? 'すべてのスキル' : id === 'shock' ? '装甲が割れたとき' : artDef(id as ArtId).name);
+/** 覚えているだけで効くスキル */
+const passiveFacts = (p: Passive): ArtFacts => ({
+  rows: [
+    ...(Object.entries(p.bonus ?? {}) as [BonusKey, number][]).map(([k, v]) => ({ name: bonusName(k), at: (lv: number) => pct(v * lv) })),
+    ...Object.entries(p.tune ?? {}).flatMap(([id, t]) => (Object.entries(t) as [keyof Tune, number][]).map(([k, v]) => ({ name: `${tuneName(id)}の${TUNE_WORD[k]}`, at: (lv: number) => pct(v * lv) }))),
+    ...(p.energy ? [{ name: '最大エネルギー', at: (lv: number) => `+${p.energy! * lv}` }] : []),
+  ],
+  notes: ['覚えているだけで効く。持ち込む枠は使わない'],
+});
 const sec = (v: number) => `${n(v)}秒`;
 export function artFacts(id: ArtId, s: Skilled = PLAIN): ArtFacts {
+  const passive = passiveOf(id);
+  if (passive) return passiveFacts(passive);
   const l = artCfg.list;
   const f = (lv: number) => figures(s, id, lv);
   const area = { name: '範囲', at: (lv: number) => `${n(f(lv).radius)}m` };
@@ -68,6 +82,7 @@ export function artFacts(id: ArtId, s: Skilled = PLAIN): ArtFacts {
     case 'cross': return { rows: [both(l.cross.damage, l.cross.might, `${fire}と${ice}`), area], notes: ['剣か斧を付けているときだけ使える', crack] };
     case 'fireEnchant': case 'iceEnchant': return { rows: [dmg(l[id].damage, '毎秒の上乗せ（片腕）'), long('続く時間', l[id].time, true)], notes: ['連射の速さに関係なく、どの武器でも同じだけ上乗せされる', id === 'fireEnchant' ? during('hot') : '冷えた敵は、動きも攻撃も半分の速さになる', crack] };
     case 'feather': return { rows: [long('続く時間', l.feather.time)], notes: [`速さ ${pct(l.feather.speed - 1)}`, `浮揚力 ${pct(l.feather.lift - 1)}`, `エネルギー消費 ${pct(l.feather.thrift - 1)}`] };
+    default: throw new Error(`${id} の説明がない`);
   }
 }
 export function artLines(id: ArtId, level: number, s: Skilled = PLAIN): string[] {
@@ -81,7 +96,7 @@ export function focusLines(item: ItemId): string[] {
   const word: Record<keyof Tune, (v: number) => string> = {
     damage: (v) => `ダメージ ${pct(v)}`, time: (v) => `時間 ${pct(v)}`, radius: (v) => `範囲 ${pct(v)}`, cooldown: (v) => `待ち時間 ${pct(v)}`, count: (v) => `数 +${v}`, blast: (v) => `暴発が周り${v}mに広がる`,
   };
-  return Object.entries(tune ?? {}).map(([id, t]) => `${id === 'all' ? 'すべてのスキル' : id === 'shock' ? '装甲が割れたとき' : artDef(id as ArtId).name}　${(Object.entries(t) as [keyof Tune, number][]).map(([k, v]) => word[k](v)).join('、')}`);
+  return Object.entries(tune ?? {}).map(([id, t]) => `${tuneName(id)}　${(Object.entries(t) as [keyof Tune, number][]).map(([k, v]) => word[k](v)).join('、')}`);
 }
 
 /** 敵の弱点 */

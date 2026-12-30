@@ -39,6 +39,18 @@
     "blaze": { "name": "ヒートスラッシュ", "short": "スラッシュ", "type": "thermal", "road": "近接", "needs": "melee", "school": "炎", "desc": "炎をまとった刃で踏み込み、辺りごとぶった切る", "cooldown": 5, "energy": 18, "radius": 9, "damage": 90, "might": 130, "reach": 30, "tilt": 0.1, "time": 5 },
     "cross": { "name": "クロスブレイズ", "short": "クロス", "type": "thermal", "road": "近接", "from": "blaze", "need": 2, "needs": "melee", "school": "氷", "desc": "炎と氷で続けて薙ぎ払う。当てた敵の装甲が必ず割れる", "cooldown": 11, "energy": 28, "radius": 13, "damage": 60, "might": 90, "time": 3 },
     "fireEnchant": { "name": "ファイアエンチャント", "short": "ファイア", "type": "thermal", "road": "付与", "school": "炎", "desc": "武器に炎をまとわせる。剣でも銃でも杖でもよい。当てた所が熱くなる", "cooldown": 14, "energy": 15, "radius": 0, "damage": 40, "time": 9, "heat": 2 },
-    "iceEnchant": { "name": "アイスエンチャント", "short": "アイス", "type": "thermal", "road": "付与", "from": "fireEnchant", "need": 2, "school": "氷", "desc": "武器に氷をまとわせる。当てた所が冷え、敵が鈍る。炎と入れ替わりになる", "cooldown": 14, "energy": 15, "radius": 0, "damage": 40, "time": 9, "heat": 2 }
+    "iceEnchant": { "name": "アイスエンチャント", "short": "アイス", "type": "thermal", "road": "付与", "from": "fireEnchant", "need": 2, "school": "氷", "desc": "武器に氷をまとわせる。当てた所が冷え、敵が鈍る。炎と入れ替わりになる", "cooldown": 14, "energy": 15, "radius": 0, "damage": 40, "time": 9, "heat": 2 },
+    "weightless": { "name": "無重", "type": "gravity", "from": "lift", "need": 2, "school": "浮", "desc": "浮いた敵の、装甲の薄い所を見抜く", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"bonus": {"float": 0.05}} },
+    "crushing": { "name": "圧壊", "type": "gravity", "from": "drop", "need": 2, "school": "重", "desc": "押さえ込んだ敵の、きしむ所を突く", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"bonus": {"pinned": 0.05}} },
+    "gather": { "name": "集束", "type": "gravity", "from": "shards", "need": 2, "school": "引", "desc": "重力の及ぶ範囲を広げる", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"tune": {"all": {"radius": 0.04}}} },
+    "starcore": { "name": "星核", "type": "gravity", "from": "crushing", "need": 2, "school": "重", "desc": "重力そのものを強く引き出す", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"bonus": {"gravity": 0.04}} },
+    "charge": { "name": "帯電", "type": "thunder", "from": "bolt", "need": 2, "school": "雷", "desc": "狂った部位に残る電気を利用する", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"bonus": {"glitch": 0.05}} },
+    "conduct": { "name": "導通", "type": "thunder", "from": "chain", "need": 2, "school": "雷", "desc": "雷の通り道を太くする。連鎖が強くなり、早く使える", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"tune": {"chain": {"damage": 0.08, "cooldown": -0.04}}} },
+    "overload": { "name": "過負荷", "type": "thunder", "from": "surge", "need": 2, "school": "雷", "desc": "流す電流の量を増やす。過電流が強くなり、早く使える", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"tune": {"surge": {"damage": 0.06, "cooldown": -0.05}}} },
+    "pinpoint": { "name": "精密", "type": "thunder", "from": "charge", "need": 2, "school": "雷", "desc": "狙った部位へ正確に通す。武器にも効く", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"bonus": {"part": 0.04}} },
+    "dynamo": { "name": "発電", "type": "thunder", "from": "bind", "need": 2, "school": "雷", "desc": "余った電気を蓄える", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"energy": 6} },
+    "shatter": { "name": "シャッター", "type": "thermal", "road": "魔導", "from": "pillar", "need": 2, "school": "炎", "desc": "装甲が割れたときの威力を高める", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"tune": {"shock": {"damage": 0.1}}} },
+    "melt": { "name": "メルト", "type": "thermal", "road": "近接", "from": "cross", "need": 2, "school": "炎", "desc": "熱くなった所を、さらに柔らかくする。武器にも効く", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"bonus": {"hot": 0.05}} },
+    "brittle": { "name": "フロストバイト", "type": "thermal", "short": "バイト", "road": "付与", "from": "iceEnchant", "need": 2, "school": "氷", "desc": "冷えた所を、さらにもろくする。武器にも効く", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"bonus": {"cold": 0.05}} }
   }
 }

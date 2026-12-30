@@ -1,5 +1,5 @@
 import cfg from '../data/arts.json';
-import { ART_IDS, LEVEL_CAP, needsBlade, artDef, artShort, roadOf, artsOf, type PilotType, artLevel, branchesOf, freePoints, learn, nextExp, resetArts, rootOf, toggleArt, unlocked, type ArtBook, type ArtId } from '../core/arts';
+import { passiveOf, ART_IDS, LEVEL_CAP, needsBlade, artDef, artShort, roadOf, artsOf, type PilotType, artLevel, branchesOf, freePoints, learn, nextExp, resetArts, rootOf, toggleArt, unlocked, type ArtBook, type ArtId } from '../core/arts';
 import { artFacts } from '../core/describe';
 import { figures, PLAIN, type Skilled } from '../core/tune';
 import { SCHOOL } from '../view/artView';
@@ -15,7 +15,7 @@ export function artsPanel(b: ArtBook, type: PilotType, lock = '', s: Skilled = P
   const free = freePoints(b);
   const slots = b.set.map((a, i) => `<button data-do="artPick" data-arg="${a ?? ''}" class="${a ? '' : 'empty'}" ${a ? `style="${colorOf(a)}"` : 'disabled'}><small>${i + 1}</small>${a ? artShort(a) : '空き'}</button>`).join('');
   return `
-    <p>元のスキルのレベルを上げると、下につながる派生スキルを覚えられます。</p>
+    <p>元のスキルのレベルを上げると、下につながる派生スキルを覚えられます。四角い印は、覚えるだけで効くスキルです。</p>
     <div class="art-slots" aria-label="持ち込むスキル">${slots}</div>
     <p class="art-pts"><span>乗り手 <b>Lv ${b.level}</b>（${b.level < LEVEL_CAP ? `次まで ${nextExp(b.level) - Math.round(b.exp)}` : '上限'}）</span><span>魔導力 <b>${s.magic}</b></span><span>スキルポイント <b>${free}</b></span></p>
     <div class="skills">
@@ -32,7 +32,7 @@ function branch(b: ArtBook, id: ArtId, free: number): string {
   const kids = branchesOf(id);
   return `<div class="twig">
     ${root ? `<span class="req ${open ? 'met' : ''}">Lv ${root.need}</span>` : ''}
-    <button class="node ${lv ? 'has' : ''} ${open ? '' : 'shut'} ${b.set.includes(id) ? 'set' : ''} ${open && free > 0 && lv < cfg.maxLevel ? 'can' : ''}" data-do="artPick" data-arg="${id}" aria-pressed="${picked === id}">
+    <button class="node ${passiveOf(id) ? 'always' : ''} ${lv ? 'has' : ''} ${open ? '' : 'shut'} ${b.set.includes(id) ? 'set' : ''} ${open && free > 0 && lv < cfg.maxLevel ? 'can' : ''}" data-do="artPick" data-arg="${id}" aria-pressed="${picked === id}">
       <i>${artDef(id).school}</i><b>${artShort(id)}</b><small>${lv ? `Lv ${lv}` : open ? '覚えられる' : '未解放'}</small>
     </button>
     ${kids.length ? `<div class="kids">${kids.map((k) => branch(b, k, free)).join('')}</div>` : ''}
@@ -45,6 +45,7 @@ function detail(b: ArtBook, id: ArtId, free: number, lock: string, s: Skilled): 
   const open = unlocked(b, id);
   const root = rootOf(id);
   const on = b.set.includes(id);
+  const passive = passiveOf(id);
   const full = !on && !b.set.includes(null);
   const { rows, notes } = artFacts(id, s);
   const levels = Array.from({ length: cfg.maxLevel }, (_, i) => i + 1);
@@ -56,15 +57,15 @@ function detail(b: ArtBook, id: ArtId, free: number, lock: string, s: Skilled): 
     <p>${d.desc}</p>
     <table class="grow"><tr><th>レベル</th>${levels.map((n) => `<th class="${n === at ? 'now' : ''}">${n}</th>`).join('')}</tr>
       ${rows.map((k) => `<tr><th>${k.name}</th>${levels.map((n) => `<td class="${n === at ? 'now' : ''}">${k.at(n)}</td>`).join('')}</tr>`).join('')}</table>
-    ${rows.some((k) => k.at(1).includes('%')) ? `<p class="fig">ダメージの%は、魔導力（いま ${s.magic}）に対する割合です。${needsBlade(id) ? `火力の%は、剣や斧の1秒あたりの威力（いま ${Math.round(s.fire.melee)}）に対する割合です。` : ''}</p>` : ''}
+    ${!passive && rows.some((k) => k.at(1).includes('%')) ? `<p class="fig">ダメージの%は、魔導力（いま ${s.magic}）に対する割合です。${needsBlade(id) ? `火力の%は、剣や斧の1秒あたりの威力（いま ${Math.round(s.fire.melee)}）に対する割合です。` : ''}</p>` : ''}
     ${notes.length ? `<ul class="lines">${notes.map((t) => `<li>${t}</li>`).join('')}</ul>` : ''}
     ${d.type === 'any' ? '<p class="next">どのタイプでも覚えられます</p>' : ''}
-    <p class="fig">待ち ${wait}秒・消費 ${d.energy}</p>
+    ${passive ? '' : `<p class="fig">待ち ${wait}秒・消費 ${d.energy}</p>`}
     ${open || !root ? '' : `<p class="next">「${artDef(root.from).name}」を Lv ${root.need} にすると覚えられます（いま Lv ${artLevel(b, root.from)}）</p>`}
     ${kids.length ? `<p class="next">派生　${kids.map((k) => `${artDef(k).name}（Lv ${rootOf(k)!.need}）`).join('、')}</p>` : ''}
     <div class="acts">
       ${lv < cfg.maxLevel ? `<button class="${lv ? '' : 'go'}" data-do="artLearn" data-arg="${id}" ${lock || (open && free > 0 ? '' : 'disabled')}>${lv ? 'レベルを上げる' : '覚える'}</button>` : ''}
-      ${lv ? `<button class="${on || full ? '' : 'go'}" data-do="artSet" data-arg="${id}" ${lock || (full ? 'disabled' : '')}>${on ? '持ち込みから外す' : full ? '枠がいっぱい' : '持ち込む'}</button>` : ''}
+      ${lv && !passive ? `<button class="${on || full ? '' : 'go'}" data-do="artSet" data-arg="${id}" ${lock || (full ? 'disabled' : '')}>${on ? '持ち込みから外す' : full ? '枠がいっぱい' : '持ち込む'}</button>` : ''}
     </div>
   </article>`;
 }

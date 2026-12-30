@@ -24,7 +24,7 @@
 出来事の演出は `src/play/`（`onMove`、`onFight`、`onGoods`）。`main.ts` は組み立てと毎コマの更新だけを持つ。`GameEvent` を足すと、演出を書くまで型検査に通らない。
 自機は素体（顔・体つき・足・配色、`body.json` と `schemes.json`、形は `view/frame.ts`）に、9か所の装備（形は `view/gear.ts`）を付けて組む。素体は性能を変えない。
 部品を足すには `items.json` に1件書き、`src/data/enemies/` の落とす敵の `drops.parts`（部位）か `drops.rare` につなぐ。`gear` に書いた名前の形を `view/gear.ts` の同じ場所に作る（`tests/machine.test.ts` が確かめる）。
-スキル（乗り手の技。コードの中では art）は `arts.json` と `core/arts.ts`（覚える、持ち込む）、`core/cast.ts`（効き目）、見た目は `view/artView.ts`。`from` と `need` で派生元とそのレベルを書くとスキルツリーになる。装備とは独立させる。機体の総称「術甲」は仮の名前で、`arts.json` の `machine` と `main.ts` の説明文にある。
+スキル（乗り手の技。コードの中では art）は `arts.json` と `core/arts.ts`（覚える、持ち込む）、`core/cast.ts`（効き目）、見た目は `view/artView.ts`。`from` と `need` で派生元とそのレベルを書くとスキルツリーになる。`passive` を書くと、持ち込まずに覚えるだけで効くスキルになる（1レベルごとの値。`core/arts.ts` の `passives` が足し合わせる）。装備とは独立させる。機体の総称「術甲」は仮の名前で、`arts.json` の `machine` と `main.ts` の説明文にある。
 敵へのダメージは必ず `core/damage.ts` の `deal` を通す。属性（弾・爆・重・斬・雷・炎・氷）と状態（浮遊・重圧・不具合・高温・低温・損傷）は `damage.json`、敵の弱点は敵ごとのファイルの `weak`。同じ種類の効果は足し算、状態・属性・弱点・部位は互いに掛け算。
 チップは `chips.json` に書き、落とす敵の `drops.chips` につなぐ。説明文は書かず、`core/describe.ts` が数値から組み立てる。`trialChips` は試作の間だけ最初に渡す分。
 傷は `view/wounds.ts`。当たった点を機体の表面で探し、装甲（`plate` 属性が 1 の面）に穴を開けて中の骨組みを見せる。自機の装備が外れる残り耐久の割合は `player.json` の `shed`。

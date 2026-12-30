@@ -1,6 +1,6 @@
 import { abilityLeft, fixAbilities, noAbilities, raiseAbility } from '../src/core/abilities';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ART_IDS, artsOf, PILOT_TYPES, createBook, fixBook, freePoints, gainExp, learn, LEVEL_CAP, nextExp, resetArts, rootOf, toggleArt, unlocked } from '../src/core/arts';
+import { ART_IDS, artsOf, PILOT_TYPES, createBook, fixBook, freePoints, gainExp, learn, passiveOf, LEVEL_CAP, nextExp, resetArts, rootOf, toggleArt, unlocked } from '../src/core/arts';
 import { createEnemy, type Enemy, type EnemyType } from '../src/core/enemy';
 import type { GameEvent } from '../src/core/events';
 import { applyLoadout, createGame, stepGame, type Game } from '../src/core/game';
@@ -464,5 +464,38 @@ describe('炎と氷', () => {
     const [a, b] = [extra('rifle'), extra('smg')];
     expect(a).toBeGreaterThan(10);
     expect(Math.max(a, b) / Math.min(a, b)).toBeLessThan(1.35);
+  });
+});
+
+describe('覚えているだけで効くスキル', () => {
+  it('枠に入らず、持ち込めず、使えない', () => {
+    const b = createBook();
+    b.level = LEVEL_CAP;
+    toggleArt(b, 'rush');
+    learn(b, 'lift');
+    expect(learn(b, 'weightless')).toBe(true);
+    expect(b.set).toContain(null);
+    expect(toggleArt(b, 'weightless')).toBe(false);
+    expect(fixBook({ ...b, set: ['weightless', null, null, null] }).set[0]).toBeNull();
+    expect(fixBook(b).learned.weightless).toBe(1);
+  });
+  it('レベルの分だけ効き、触媒の効き目に足される', () => {
+    const inv = createInventory();
+    const base = deriveStats(inv);
+    Object.assign(inv.arts.learned, { weightless: 3, gather: 5, dynamo: 2 });
+    const s = deriveStats(inv);
+    expect(s.bonus.float).toBeCloseTo((base.bonus.float ?? 0) + 0.15);
+    expect(figures(s, 'lift', 1).radius).toBeCloseTo(figures(base, 'lift', 1).radius * 1.2);
+    expect(s.energy).toBe(base.energy + 12);
+    // 元のデータを書き換えていない
+    expect(deriveStats(createInventory()).tune).toEqual({});
+  });
+  it('どのタイプにもあり、上限まで育てても全部は取れない', () => {
+    for (const t of PILOT_TYPES.filter((k) => cfg.types[k].ready)) {
+      const mine = artsOf(t);
+      expect(mine.filter(passiveOf).length, t).toBeGreaterThan(0);
+      const points = cfg.startPoints + LEVEL_CAP - 1;
+      expect(points / (mine.length * cfg.maxLevel), t).toBeLessThan(0.75);
+    }
   });
 });

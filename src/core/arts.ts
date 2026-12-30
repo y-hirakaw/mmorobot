@@ -1,4 +1,6 @@
 import cfg from '../data/arts.json';
+import type { Bonus } from './damage';
+import type { Tunes } from './inventory';
 import { fixAbilities, noAbilities, type Abilities } from './abilities';
 
 /** 乗り手が使うスキル。コードの中では art と呼ぶ。装備とは別に覚え、4つまで持ち込む。生きた乗り手にしか応えない */
@@ -29,6 +31,10 @@ export const needsBlade = (id: ArtId) => (cfg.list[id] as { needs?: string }).ne
 /** せまい所に出す短い名前 */
 export const artShort = (id: ArtId) => (cfg.list[id] as { short?: string }).short ?? cfg.list[id].name;
 export const roadOf = (id: ArtId) => (cfg.list[id] as { road?: string }).road ?? null;
+
+/** 覚えているだけで効くスキルの、1レベルごとの効き目。持ち込む枠は使わない */
+export interface Passive { bonus?: Bonus; tune?: Tunes; energy?: number }
+export const passiveOf = (id: ArtId) => (cfg.list[id] as { passive?: Passive }).passive ?? null;
 
 export interface ArtBook {
   level: number;
@@ -69,7 +75,7 @@ export function learn(b: ArtBook, id: ArtId): boolean {
   b.learned[id] = artLevel(b, id) + 1;
   // 初めて覚えたら、空いている枠へ入れる
   const open = b.set.indexOf(null);
-  if (b.learned[id] === 1 && open >= 0) b.set[open] = id;
+  if (b.learned[id] === 1 && open >= 0 && !passiveOf(id)) b.set[open] = id;
   return true;
 }
 
@@ -80,7 +86,7 @@ export function toggleArt(b: ArtBook, id: ArtId): boolean {
     return true;
   }
   const open = b.set.indexOf(null);
-  if (open < 0 || !artLevel(b, id)) return false;
+  if (open < 0 || !artLevel(b, id) || passiveOf(id)) return false;
   b.set[open] = id;
   return true;
 }
@@ -98,6 +104,27 @@ export function fixBook(b: ArtBook | undefined, type: PilotType = 'gravity'): Ar
   const out: ArtBook = { level, exp: b.exp, learned: {}, set: [], abilities: fixAbilities(b.abilities, level) };
   for (const a of artsOf(type)) if (artLevel(b, a) > 0) out.learned[a] = Math.min(cfg.maxLevel, artLevel(b, a));
   if (freePoints(out) < 0) return { ...createBook(type), level, exp: b.exp, abilities: out.abilities };
-  out.set = Array.from({ length: cfg.slots }, (_, i) => (b.set[i] && artLevel(out, b.set[i]) > 0 && b.set.indexOf(b.set[i]) === i ? b.set[i] : null));
+  out.set = Array.from({ length: cfg.slots }, (_, i) => (b.set[i] && artLevel(out, b.set[i]) > 0 && !passiveOf(b.set[i]) && b.set.indexOf(b.set[i]) === i ? b.set[i] : null));
   return out;
+}
+
+/** 覚えているパッシブの効き目を、レベルの分だけ足し合わせる */
+export function passives(b: ArtBook) {
+  const bonus: Bonus = {};
+  const tune: Tunes = {};
+  let energy = 0;
+  for (const id of ART_IDS) {
+    const p = passiveOf(id);
+    const lv = artLevel(b, id);
+    if (!p || !lv) continue;
+    energy += (p.energy ?? 0) * lv;
+    addTo(bonus, p.bonus, lv);
+    for (const [k, t] of Object.entries(p.tune ?? {}) as [keyof Tunes, Tunes[keyof Tunes]][]) addTo((tune[k] ??= {}), t, lv);
+  }
+  return { bonus, tune, energy };
+}
+/** 同じ名前の数値どうしを足す */
+export function addTo<T extends Partial<Record<string, number>>>(to: T, from: T | undefined, times = 1): T {
+  for (const [k, v] of Object.entries(from ?? {})) (to as Record<string, number>)[k] = ((to as Record<string, number>)[k] ?? 0) + (v as number) * times;
+  return to;
 }

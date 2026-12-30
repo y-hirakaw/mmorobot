@@ -768,3 +768,16 @@ body.in-garage .supply-bar { visibility: hidden; }
 @media (max-width: 1240px) { .menu-screen.wide .skills { grid-template-columns: minmax(0, 1fr); } }
 .skill table th:first-child { white-space: nowrap; }
 .garage .tabs + p { margin-top: 12px; }
+/* 覚えているだけで効くスキルは、四角い印にする */
+.node.always i { border-radius: 7px; }
+.garage .node.always { border-style: dashed; }
+.garage .node.always.has { border-style: solid; background: color-mix(in srgb, var(--c) 26%, #2b322e); }
+.twig { align-content: start; }
+.kids { align-items: start; }
+@media (max-width: 760px) {
+  .menu-screen .tree, .outfitter .tree { grid-auto-columns: minmax(min-content, 1fr); overflow-x: auto; }
+  .twig { grid-template-columns: minmax(min-content, 1fr); }
+  .kids { grid-auto-columns: minmax(min-content, 1fr); }
+  .garage .node { min-width: 74px; }
+  .skill table th:first-child { white-space: normal; min-width: 6em; }
+}
