@@ -1,37 +1,28 @@
 import * as THREE from 'three';
 import { ACTOR } from './layers';
-import { grabArm, poseMove, type ArmPose, type MoveId } from './hold';
+import { blendArm } from './hold';
 import type { Mech } from './mechModel';
+import { between, bodies, during, MOVES, type Body, type MoveId } from './moves';
+import { plant, type Foot } from './stance';
 
 /** 術の刃の長さ */
 const LENGTH = 7.4;
-/** 振り切ったまま止まる時間と、構えに戻る時間（秒） */
-const HOLD = 0.2;
-const BACK = 0.28;
+/** 振り切ってから止まるまで、そのまま残る時間、構えに戻る時間（秒） */
+const SETTLE = 0.16;
+const HOLD = 0.1;
+const BACK = 0.34;
 /** 残像が消えるまで */
 const TRAIL = 0.2;
 const MAX = 40;
-
-interface Look {
-  /** 振る時間（秒） */
-  swing: number;
-  /** 上体のひねりと前後の傾き。溜めと、振り切り。外側へひねるのが + */
-  twist: [number, number];
-  lean: [number, number];
-}
-const LOOK: Record<MoveId, Look> = {
-  rise: { swing: 0.2, twist: [-0.8, 0.95], lean: [0.24, 0.04] },
-  fall: { swing: 0.18, twist: [0.95, -0.8], lean: [0.02, 0.26] },
-  wide: { swing: 0.22, twist: [-1, 1.15], lean: [0.12, 0.12] },
-  chop: { swing: 0.17, twist: [0.4, -0.25], lean: [-0.24, 0.5] },
-};
+const DOWN = new THREE.Vector3(0, -1, 0);
 /** 残像の色。根元側と、刃先側 */
 const TRAIL_COLOR = { art: [[0.12, 0.4, 0.95], [0.35, 0.68, 1]], steel: [[0.62, 0.6, 0.56], [0.96, 0.93, 0.84]], heavy: [[0.75, 0.26, 0.07], [1, 0.72, 0.34]] };
 
 export interface Stroke {
   move: MoveId;
+  side: 'L' | 'R';
   color: keyof typeof TRAIL_COLOR;
-  /** 前腕の付け根から見た、残像の始まりと終わり */
+  /** 握りから見た、残像の始まりと終わり */
   span: [number, number];
   /** 術の刃を腕の先に出す */
   art?: boolean;
@@ -39,21 +30,24 @@ export interface Stroke {
   wind?: number;
 }
 
-/** 片腕で斬る動きと残像。縮地の刃と近接武器で使う */
-export class Slasher {
+/** 全身で斬る動きと残像。縮地の刃と近接武器で使う */
+export class Fencer {
   private readonly blade = new THREE.Group();
   private state: 'off' | 'ready' | 'swing' = 'off';
-  private stroke: Stroke = { move: 'rise', color: 'art', span: [3.2, 9] };
+  private stroke: Stroke = { move: 'rise', side: 'R', color: 'art', span: [1, 8] };
   private t = 0;
   private grown = 0;
-  /** 振り始めた瞬間の腕。連続で振るとき、構えに戻らず次へつなぐ */
-  private from: { arm: ArmPose; x: number; y: number } | null = null;
+  /** いまの体の形と、溜め始めたときの形。連続で振るとき、構えに戻らず次へつなぐ */
+  private now: Body | null = null;
+  private from: Body | null = null;
+  /** 歩きや構えの姿勢に、斬る動きを混ぜる割合 */
+  private weight = 0;
   private trail: { a: THREE.Vector3; b: THREE.Vector3; age: number }[] = [];
   private readonly sweep: THREE.Mesh;
   private readonly pos = new Float32Array(MAX * 6);
   private readonly col = new Float32Array(MAX * 6);
 
-  constructor(scene: THREE.Scene, private readonly side: 'R' | 'L') {
+  constructor(scene: THREE.Scene) {
     // 薄いひし形の刃。芯を白く、外を青くする
     const leaf = (w: number, d: number, color: string, l: number) => {
       const g = new THREE.CylinderGeometry(w, w * 0.55, l, 4, 1).rotateY(Math.PI / 4).scale(d / w, 1, 1).translate(0, -l / 2, 0);
@@ -76,8 +70,9 @@ export class Slasher {
   }
 
   /** 溜める */
-  ready(mech: Mech, stroke: Stroke) {
-    this.from = this.state !== 'off' && mech.arms ? { arm: grabArm(mech.arms[this.side]), x: mech.upper.rotation.x, y: mech.upper.rotation.y } : null;
+  ready(stroke: Stroke) {
+    this.from = this.state !== 'off' && stroke.side === this.stroke.side ? this.now : null;
+    if (stroke.side !== this.stroke.side) this.weight *= 0.5;
     this.state = 'ready';
     this.stroke = stroke;
     this.t = this.grown = 0;
@@ -88,7 +83,7 @@ export class Slasher {
     this.state = 'swing';
     this.grown = 1;
     this.t = 0;
-    if (hit) this.advance(mech, LOOK[this.stroke.move].swing * 0.5);
+    if (hit) this.advance(mech, MOVES[this.stroke.move].time * 0.5);
   }
   /** 術の刃を構えて、踏み込んでいる途中か */
   get waiting() {
@@ -96,57 +91,105 @@ export class Slasher {
   }
   clear() {
     this.state = 'off';
+    this.now = null;
+    this.weight = 0;
     this.trail = [];
     this.blade.visible = this.sweep.visible = false;
   }
 
-  private pose(mech: Mech) {
-    const { move, wind } = this.stroke;
-    const look = LOOK[move];
-    const swing = this.state === 'swing' ? Math.min(1, this.t / look.swing) : 0;
-    const k = 1 - (1 - swing) ** 2;
-    const back = Math.max(0, Math.min(1, (this.t - look.swing - HOLD) / BACK));
-    const ready = Math.min(1, this.t / Math.min(0.2, wind ? wind * 0.8 : 0.09));
-    const w = this.state === 'ready' ? ready * (2 - ready) : 1 - back * back * (3 - 2 * back);
-    const { upper } = mech;
-    const arm = mech.arms![this.side];
-    if (this.state === 'ready' && this.from) {
-      arm.shoulder.quaternion.copy(this.from.arm.shoulder);
-      arm.fore.rotation.x = this.from.arm.elbow;
-      arm.grip.quaternion.copy(this.from.arm.grip);
-      upper.rotation.x = this.from.x;
-      upper.rotation.y = this.from.y;
+  /** いまの時刻の体の形 */
+  private shape(): Body {
+    const { move, side, wind } = this.stroke;
+    const list = bodies(move, side);
+    if (this.state === 'ready') {
+      // 溜めは早めに作り、斬る直前まで少しずつ絞り続ける
+      const k = Math.min(1, this.t / (Math.max(0.1, wind ?? 0.12) * 0.8));
+      const p = between(this.from ?? list[0], list[0], k * k * (3 - 2 * k), Math.sin((k * Math.PI) / 2));
+      p.chest *= 1 + 0.1 * Math.min(1, this.t / (wind ?? 0.4));
+      return p;
     }
-    poseMove(arm, move, k, w);
-    const out = this.side === 'R' ? -1 : 1;
-    const mix = (a: [number, number]) => a[0] + (a[1] - a[0]) * k;
-    upper.rotation.y += (mix(look.twist) * out - upper.rotation.y) * w;
-    upper.rotation.x += (mix(look.lean) - upper.rotation.x) * w;
+    const { time } = MOVES[move];
+    if (this.t < time) {
+      // 当たる瞬間に最も速い
+      const k = this.t / time;
+      return during(list, k < 0.5 ? 2 * k * k * (0.5 + k) : 0.5 + (1 - (2 - 2 * k) ** 1.7) / 2);
+    }
+    const s = 1 - (1 - Math.min(1, (this.t - time) / SETTLE)) ** 2;
+    return between(list[2], list[3], s);
+  }
+
+  private pose(mech: Mech, grounded: boolean) {
+    const { side } = this.stroke;
+    const w = this.weight;
+    const p = (this.now = this.shape());
+    const { upper, lower } = mech;
+    const base = upper.quaternion.clone();
+    upper.rotation.y += (p.chest - upper.rotation.y) * w;
+    upper.rotation.x += (p.lean - upper.rotation.x) * w;
+    upper.rotation.z = p.roll * w;
+    const arms = mech.arms!;
+    blendArm(arms[side], arms[side].reach(p.fist, p.elbow, p.weapon), w);
+    // 顔は敵に向けたままにする
+    const { head } = mech.parts;
+    head.rotation.y += (-p.chest * 0.8 - head.rotation.y) * w;
+    head.rotation.x -= p.lean * 0.6 * w;
+
+    const other = arms[side === 'L' ? 'R' : 'L'];
+    if (other.hold === 'axe') blendArm(other, other.rest, w);
+    else if (other.hold === 'sword') {
+      // 斧を振る間、剣は後ろへ流しておく
+      const out = side === 'L' ? -1 : 1;
+      const aim = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0.45 * out, -0.18, -0.87).normalize());
+      blendArm(other, other.reach(new THREE.Vector3(0.85 * out, -1.75, -0.55), new THREE.Vector3(0.5 * out, 0.2, -1), aim), w);
+    } else {
+      // 銃は、体がひねれても前へ向けておく
+      const turn = upper.quaternion.clone().invert().multiply(base);
+      other.shoulder.quaternion.premultiply(new THREE.Quaternion().slerp(turn, 0.85));
+    }
+
+    lower.rotation.y += (p.hip - lower.rotation.y) * w;
+    if (grounded) plant(mech, this.feet(), p.low, w * this.footing);
+  }
+
+  /** 踏み出す足は振るたびに入れ替わる */
+  private feet(): Record<'L' | 'R', Foot> {
+    const { move, side } = this.stroke;
+    const { step, stride } = MOVES[move];
+    const front = (step === 'same') === (side === 'L') ? 'L' : 'R';
+    const foot = (q: 'L' | 'R'): Foot => (q === front ? { fore: stride, out: 0.1, turn: 0.1 } : { fore: -stride * 0.95, out: 0.16, turn: 0.75 });
+    return { L: foot('L'), R: foot('R') };
+  }
+  /** 足を踏み出した割合。溜めの後半から出る */
+  private get footing() {
+    if (this.state === 'swing') return 1;
+    const { wind } = this.stroke;
+    return wind ? Math.min(1, Math.max(0, this.t / wind - 0.35) / 0.65) : 0.6;
   }
 
   /** 振りを細かく進め、刃の通った跡を残す */
   private advance(mech: Mech, dt: number) {
-    const n = Math.max(1, Math.ceil(dt / 0.009));
+    const n = Math.max(1, Math.ceil(dt / 0.007));
     const { x, y, z } = mech.upper.rotation;
-    const { swing } = LOOK[this.stroke.move];
+    const { time } = MOVES[this.stroke.move];
     const [near, far] = this.stroke.span;
+    const arm = mech.arms![this.stroke.side];
     for (let i = 0; i < n; i++) {
       this.t += dt / n;
-      if (this.t > swing) continue;
-      mech.upper.rotation.set(x, y, z);
-      this.pose(mech);
+      if (this.t > time + SETTLE * 0.4) continue;
+      const p = this.shape();
+      mech.upper.rotation.set(p.lean, p.chest, p.roll);
+      blendArm(arm, arm.reach(p.fist, p.elbow, p.weapon), 1);
       mech.root.updateWorldMatrix(true, true);
-      const { fore } = mech.arms![this.side];
-      this.trail.unshift({ a: fore.localToWorld(new THREE.Vector3(0, -near, 0)), b: fore.localToWorld(new THREE.Vector3(0, -far, 0)), age: (dt / n) * (n - 1 - i) });
+      this.trail.unshift({ a: arm.grip.localToWorld(new THREE.Vector3(0, 0, near)), b: arm.grip.localToWorld(new THREE.Vector3(0, 0, far)), age: (dt / n) * (n - 1 - i) });
     }
     mech.upper.rotation.set(x, y, z);
   }
 
-  /** animateMech のあとに呼び、腕と上体を上書きする */
-  update(mech: Mech, dt: number) {
+  /** animateMech のあとに呼び、全身を上書きする */
+  update(mech: Mech, dt: number, grounded = true) {
     if (!mech.arms) return;
     for (const s of this.trail) s.age += dt;
-    const { swing } = LOOK[this.stroke.move];
+    const { time } = MOVES[this.stroke.move];
     if (this.state === 'swing') this.advance(mech, dt);
     else if (this.state === 'ready') {
       this.t += dt;
@@ -155,17 +198,28 @@ export class Slasher {
       if (this.stroke.wind !== undefined && this.t > this.stroke.wind + 0.1) this.strike(mech, false);
     }
     this.trail = this.trail.filter((s) => s.age < TRAIL).slice(0, MAX);
-    if (this.state === 'swing' && this.t > swing + HOLD + BACK) this.state = 'off';
+    const rest = this.t - time - SETTLE - HOLD;
+    if (this.state === 'swing' && rest > 0) {
+      const k = Math.min(1, rest / BACK);
+      this.weight = 1 - k * k * (3 - 2 * k);
+      if (k >= 1) this.state = 'off';
+    } else if (this.state !== 'off') this.weight = this.state === 'swing' ? 1 : Math.min(1, this.weight + dt / 0.11);
     const on = this.state !== 'off';
-    if (on) this.pose(mech);
+    if (on) this.pose(mech, grounded);
+    else {
+      this.now = null;
+      this.weight = 0;
+      mech.upper.rotation.z = 0;
+    }
     // 振り切ったら、術の刃は根元へ縮んで消える
-    const gone = this.state === 'swing' ? Math.max(0, Math.min(1, (this.t - swing - HOLD * 0.6) / 0.12)) : 0;
+    const gone = this.state === 'swing' ? Math.max(0, Math.min(1, (this.t - time - SETTLE) / 0.12)) : 0;
     const size = this.grown * (1 - gone);
     this.blade.visible = on && !!this.stroke.art && size > 0.02;
     if (this.blade.visible) {
-      const { fore } = mech.arms[this.side];
-      if (this.blade.parent !== fore) fore.add(this.blade);
-      this.blade.position.set(0, -1.6, 0);
+      const { grip } = mech.arms[this.stroke.side];
+      if (this.blade.parent !== grip) grip.add(this.blade);
+      this.blade.position.set(0, 0, 0.5);
+      this.blade.quaternion.setFromUnitVectors(DOWN, new THREE.Vector3(0, 0, 1));
       this.blade.scale.set(1, size, 1);
     }
     this.sweep.visible = this.trail.length > 1;

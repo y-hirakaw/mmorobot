@@ -40,6 +40,9 @@ export function setBody(inv: Inventory, key: keyof Body, value: string): boolean
 export type ItemId = keyof typeof itemData;
 export type ChipId = keyof typeof chipData;
 
+/** 近接武器の一振り。arc は、その振りだけ巻き込む角度を変えるとき */
+export interface Blow { move: string; rate: number; tilt: number; arc?: number }
+
 export interface Weapon {
   kind: ShotKind;
   damage: number;
@@ -51,8 +54,8 @@ export interface Weapon {
   /** 爆発の半径。0 なら爆発しない */
   blast: number;
   size: number;
-  /** 近接武器。reach は刃の届く距離、lunge は踏み込める距離、arc は巻き込む角度（度）、windup は振り始めから届くまで（秒） */
-  melee?: { reach: number; lunge: number; arc: number; windup: number; combo: { move: string; rate: number; tilt: number }[] };
+  /** 近接武器。reach は刃の届く距離、lunge は踏み込める距離、arc は巻き込む角度（度）、windup は振り始めから届くまで、recover は振ったあとにもう片方の腕を使えるまで（秒）。pair は、両手とも近接武器のときの振り方 */
+  melee?: { reach: number; lunge: number; arc: number; windup: number; recover: number; combo: Blow[]; pair?: Blow[] };
 }
 
 export interface ItemDef {

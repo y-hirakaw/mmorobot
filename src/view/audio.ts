@@ -267,10 +267,10 @@ export class Sound {
   /** 溜めた分が弾ける */
   burst(at: Vec3, k: number) { this.play('burst', { gain: 0.6 + 0.7 * k, rate: 1.15 - 0.25 * k, at }); }
   /** 近接武器を振り抜く */
-  swing(heavy: boolean, hit: boolean) {
+  swing(heavy: boolean, hit: boolean, ground: boolean) {
     this.play('swing', { gain: heavy ? 1 : 0.7, rate: heavy ? 0.72 : 1.1 });
     if (hit) this.play('slash', { gain: heavy ? 0.9 : 0.7, rate: heavy ? 0.75 : 1.08 });
-    if (heavy) this.play(hit ? 'heavyHit' : 'thud', { gain: 0.9, rate: 0.8 });
+    if (heavy && (hit || ground)) this.play(hit ? 'heavyHit' : 'thud', { gain: 0.9, rate: 0.8 });
   }
   slash(at: Vec3) { this.play('slash', { gain: 0.9, at }); }
   land(p: number) { this.play('step', { gain: 0.6 + p * 0.6, rate: 0.8 }); if (p > 0.45) this.play('slam', { gain: p * 0.45, rate: 1.3 }); }

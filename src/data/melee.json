@@ -1,5 +1,7 @@
 {
   "chainWait": 0.9,
+  "handoff": 1,
+  "finish": 1.4,
   "stop": 0.55,
   "plant": 14,
   "beside": 4.5,

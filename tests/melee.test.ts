@@ -55,6 +55,42 @@ describe('近接武器', () => {
     field([['crawler', 0, 20]]);
     expect(of(run(4, { fire: true }), 'enemyDown')[0].cut).toBeUndefined();
   });
+  const both = () => {
+    field([['howitzer', 0, 12]], 'sword');
+    equip(g.inv, g.inv.parts.find((p) => p.item === 'axe')!);
+    applyLoadout(g);
+    g.enemies[0].parts.core = 1e6;
+  };
+  it('両手に持つと、剣で続けて斬ってから斧でとどめを刺し、同時には振らない', () => {
+    both();
+    const events: [string, number][] = [];
+    for (let i = 0; i < 60 * 8; i++) {
+      for (const e of of(stepGame(g, { ...emptyInput(), fire: true }, 1 / 60), 'swing')) events.push([e.arm, i]);
+      expect(g.swing.armR.left > 0 && g.swing.armL.left > 0).toBe(false);
+    }
+    const order = events.map(([a]) => (a === 'armR' ? '剣' : '斧')).join('');
+    expect(order).toMatch(/^剣剣+斧剣剣+斧/);
+    expect(order).not.toContain('斧斧');
+  });
+  it('組み合わせで振り方が変わり、斧だけなら叩き割りと薙ぎ払いを交互に出す', () => {
+    const moves = (seconds: number, arm: string) => of(run(seconds, { fire: true }), 'swing').filter((e) => e.arm === arm).map((e) => e.move);
+    field([['howitzer', 0, 12]], 'axe');
+    g.enemies[0].parts.core = 1e6;
+    expect(moves(5, 'armL').slice(0, 2)).toEqual(['chop', 'sweep']);
+    field([['howitzer', 0, 12]], 'sword');
+    g.enemies[0].parts.core = 1e6;
+    const alone = moves(1.4, 'armR');
+    both();
+    expect(moves(1.4, 'armR')).not.toEqual(alone);
+  });
+  it('剣を振っている間は、左腕の砲を撃たない', () => {
+    g.enemies[0].parts.core = 1e6;
+    for (let i = 0; i < 300; i++) {
+      const busy = g.swing.armR.left > 1 / 60;
+      const events = stepGame(g, { ...emptyInput(), fire: true }, 1 / 60);
+      if (busy) expect(of(events, 'fire')).toHaveLength(0);
+    }
+  });
   it('試作用の剣と斧は、続きから遊ぶ人にも一度だけ渡す', () => {
     const inv = createInventory();
     giveTrial(inv);

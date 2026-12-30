@@ -4,11 +4,33 @@ import { deal } from './damage';
 import { alert, alive, enemyDef, PART_IDS, partPos, partRatio, type Enemy, type PartId } from './enemy';
 import type { GameEvent } from './events';
 import type { Game } from './game';
+import type { Blow } from './inventory';
 import { clamp, damp, distXZ, vec, wrapAngle, type Vec3 } from './math';
 
-/** 振っている途中の近接武器。left は刃が届くまで、step は連続で振った番号、rest は連続が切れるまでの残り */
-export interface Swing { left: number; step: number; rest: number }
-export const createSwings = (): Record<'armR' | 'armL', Swing> => ({ armR: { left: 0, step: 0, rest: 0 }, armL: { left: 0, step: 0, rest: 0 } });
+/** 振っている途中の近接武器。left は刃が届くまで、step は連続で振った番号、rest は連続が切れるまでの残り、recover は振ったあとの隙、finish は剣の続きの斧か */
+export interface Swing { left: number; step: number; rest: number; recover: number; finish: boolean }
+const still = (): Swing => ({ left: 0, step: 0, rest: 0, recover: 0, finish: false });
+export const createSwings = (): Record<'armR' | 'armL', Swing> => ({ armR: still(), armL: still() });
+
+/** いまの組み合わせでの振り方。もう片方が銃か近接武器かで変わる */
+export function comboOf(g: Game, arm: 'armR' | 'armL'): Blow[] {
+  const m = g.stats[arm].melee!;
+  const both = g.stats.armR.melee && g.stats.armL.melee && !g.inv.cargo.hand;
+  return (both && m.pair) || m.combo;
+}
+
+/**
+ * いま、この腕を使ってよいか。片方で斬っている間は、もう片方を止める。
+ * 両手とも近接武器のときは、剣で続けて斬ってから斧でとどめ、の順につなぐ
+ */
+export function mayUse(g: Game, arm: 'armR' | 'armL'): boolean {
+  const other = arm === 'armR' ? 'armL' : 'armR';
+  if (g.swing[other].left > 0 || g.swing[other].recover > 0) return false;
+  if (!g.stats.armR.melee || !g.stats.armL.melee || g.inv.cargo.hand) return true;
+  const { rest, step } = g.swing.armR;
+  const due = rest > 0 && step >= cfg.handoff && g.wait.armL <= 0;
+  return due === (arm === 'armL');
+}
 
 const size = (e: Enemy) => enemyDef(e).radius * enemyDef(e).scale;
 
@@ -36,6 +58,7 @@ export function startSwing(g: Game, arm: 'armR' | 'armL', target: Enemy | null, 
   const m = g.stats[arm].melee!;
   const p = g.player;
   const s = g.swing[arm];
+  const combo = comboOf(g, arm);
   let time = m.windup;
   if (target) {
     const d = distXZ(p.pos, target.pos) - size(target);
@@ -48,10 +71,12 @@ export function startSwing(g: Game, arm: 'armR' | 'armL', target: Enemy | null, 
       time = Math.max(time, p.dashTime + 0.02);
     }
   }
-  s.step = s.rest > 0 ? (s.step + 1) % m.combo.length : 0;
+  s.step = s.rest > 0 ? (s.step + 1) % combo.length : 0;
   s.left = time;
+  s.finish = arm === 'armL' && !!g.stats.armR.melee && g.swing.armR.rest > 0;
+  if (s.finish) g.swing.armR.rest = 0;
   s.rest = time + g.stats[arm].interval + cfg.chainWait;
-  events.push({ type: 'swing', arm, step: s.step, time });
+  events.push({ type: 'swing', arm, step: s.step, move: combo[s.step].move, time });
   return true;
 }
 
@@ -61,6 +86,7 @@ export function stepSwings(g: Game, target: Enemy | null, dt: number, events: Ga
   for (const arm of ['armR', 'armL'] as const) {
     const s = g.swing[arm];
     s.rest = Math.max(0, s.rest - dt);
+    s.recover = Math.max(0, s.recover - dt);
     if (s.left <= 0) continue;
     s.left -= dt;
     if (p.dashTime <= 0) {
@@ -72,16 +98,20 @@ export function stepSwings(g: Game, target: Enemy | null, dt: number, events: Ga
     const m = g.stats[arm].melee;
     if (p.down > 0 || !m) s.left = 0;
     if (s.left > 0 || p.down > 0 || !m) continue;
-    const { rate, tilt } = m.combo[s.step];
+    s.recover = m.recover;
+    const combo = comboOf(g, arm);
+    s.step %= combo.length;
+    const { tilt, arc = m.arc } = combo[s.step];
+    const rate = combo[s.step].rate * (s.finish ? cfg.finish : 1);
     const dir = vec(Math.sin(p.yaw), 0, Math.cos(p.yaw));
     const inReach = (e: Enemy) => {
       if (e.mode === 'dead' || e.arrive > 0 || distXZ(e.pos, p.pos) > m.reach + size(e)) return false;
       const high = e.pos.y - p.pos.y;
       if (high > m.reach || high < -cfg.low) return false;
-      return e === target || distXZ(e.pos, p.pos) < size(e) || Math.abs(wrapAngle(Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z) - p.yaw)) < (m.arc * Math.PI) / 360;
+      return e === target || distXZ(e.pos, p.pos) < size(e) || Math.abs(wrapAngle(Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z) - p.yaw)) < (arc * Math.PI) / 360;
     };
     const hits = g.enemies.filter(inReach);
-    events.push({ type: 'swingHit', arm, step: s.step, hits: hits.length });
+    events.push({ type: 'swingHit', arm, step: s.step, move: combo[s.step].move, last: s.step === combo.length - 1, hits: hits.length });
     for (const e of hits) {
       const main = e === target;
       const part = main && alive(e, g.lock.part) ? g.lock.part : 'core';

@@ -32,7 +32,7 @@ import { buildCarried } from './view/carried';
 import { asActor } from './view/layers';
 import { LootView, setRim } from './view/lootView';
 import { ArtView } from './view/artView';
-import { Slasher, type Stroke } from './view/blade';
+import { Fencer, type Stroke } from './view/blade';
 import { Halves } from './view/halves';
 import { Wounds, woundSize } from './view/wounds';
 import schemes from './data/schemes.json';
@@ -99,9 +99,9 @@ let jam = 0;
 const artView = new ArtView(stage.scene, fx);
 const debris = new Debris(stage.scene, fx, (p) => floorAt(game.world, p));
 const halves = new Halves(stage.scene, fx);
-const slashers = { armR: new Slasher(stage.scene, 'R'), armL: new Slasher(stage.scene, 'L') };
+const fencer = new Fencer(stage.scene);
 /** 縮地の刃 */
-const RUSH: Stroke = { move: 'rise', color: 'art', span: [3.2, 9], art: true };
+const RUSH: Stroke = { move: 'rise', side: 'R', color: 'art', span: [1.4, 7.9], art: true };
 const shotsView = new ShotsView(stage.scene, fx);
 let enemies: EnemyView[] = [];
 const lootView = new LootView(stage.scene);
@@ -111,8 +111,7 @@ function loadPlace() {
   enemies.forEach((v) => v.dispose());
   debris.clear();
   halves.clear();
-  slashers.armR.clear();
-  slashers.armL.clear();
+  fencer.clear();
   fx.smoke.clear();
   fx.sparks.clear();
   drone.clear();
@@ -566,7 +565,7 @@ function handle(e: GameEvent) {
       rig.shake(school === '重' ? 0.3 : 0.12);
       if (e.art === 'rush') {
         rig.kickFov(16);
-        slashers.armR.ready(mech, RUSH);
+        fencer.ready(RUSH);
       }
       if (e.art === 'drop' && player.vel.y > 5) fx.ring(player.pos, 20, 14, 2.6);
       if (e.art === 'press') rig.punch(6);
@@ -589,7 +588,7 @@ function handle(e: GameEvent) {
       break;
     case 'slash':
       if (e.by === 'rush') {
-        slashers.armR.strike(mech, true);
+        fencer.strike(mech, true);
         sound.slash(e.pos);
         freeze = Math.max(freeze, 0.07);
       }
@@ -599,24 +598,23 @@ function handle(e: GameEvent) {
       enemies[e.enemy].wound(game.lock.part, e.pos, e.dir, 60);
       break;
     case 'swing': {
-      const { move } = game.stats[e.arm].melee!.combo[e.step];
       const heavy = e.arm === 'armL';
-      slashers[e.arm].ready(mech, { move: move as Stroke['move'], color: heavy ? 'heavy' : 'steel', span: heavy ? [4.6, 7.4] : [3.2, 7.9], wind: e.time });
+      fencer.ready({ move: e.move as Stroke['move'], side: heavy ? 'L' : 'R', color: heavy ? 'heavy' : 'steel', span: heavy ? [2.6, 5.4] : [1, 6.2], wind: e.time });
       if (player.dashTime > 0) rig.kickFov(8);
       break;
     }
     case 'swingHit': {
       const heavy = e.arm === 'armL';
-      const last = e.step === game.stats[e.arm].melee!.combo.length - 1;
-      slashers[e.arm].strike(mech, e.hits > 0);
-      sound.swing(heavy, e.hits > 0);
-      if (heavy) {
+      const { last } = e;
+      fencer.strike(mech, e.hits > 0);
+      sound.swing(heavy, e.hits > 0, e.move === 'chop');
+      if (e.move === 'chop') {
         // 空振りしても、斧は地面を叩く
         rig.shake(0.5);
         rig.punch(8);
         mech.crouchVel += 10;
         fx.ring({ x: player.pos.x + Math.sin(player.yaw) * 7, y: player.pos.y, z: player.pos.z + Math.cos(player.yaw) * 7 }, 16, 11, 2.6);
-      } else if (e.hits) rig.shake(last ? 0.35 : 0.2);
+      } else if (e.hits) rig.shake(heavy ? 0.45 : last ? 0.35 : 0.2);
       if (e.hits) freeze = Math.max(freeze, heavy ? 0.13 : last ? 0.09 : 0.05);
       break;
     }
@@ -909,8 +907,8 @@ function frame(now: number) {
     // 左手を上げて、肩に担いだ荷を支える
     poseArm(mech.arms.L, 1, -1.25);
   }
-  if (slashers.armR.waiting && !game.casting.rush) slashers.armR.strike(mech, false);
-  for (const v of Object.values(slashers)) v.update(mech, dt);
+  if (fencer.waiting && !game.casting.rush) fencer.strike(mech, false);
+  fencer.update(mech, dt, player.grounded);
   if (stepped && burden > 0.4) {
     rig.punch(3 + burden * 5);
     rig.shake(0.12 + burden * 0.22);
@@ -981,4 +979,4 @@ function frame(now: number) {
 renderer.setAnimationLoop(frame);
 
 // 開発中だけ、確認用にコンソールから触れるようにする
-if (import.meta.env.DEV) Object.assign(window, { game, renderer, garage, painter, booth, save, frame, sound, controls, rig, hud, refit, loadPlace, stage, player, fx, halves, slashers });
+if (import.meta.env.DEV) Object.assign(window, { game, renderer, garage, painter, booth, save, frame, sound, controls, rig, hud, refit, loadPlace, stage, player, fx, halves, fencer });

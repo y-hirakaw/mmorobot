@@ -11,7 +11,7 @@ import { deal, shotAttr } from './damage';
 import type { GameEvent } from './events';
 import { bank, bulky, cargoCount, createInventory, deriveStats, equipped, fits, itemDef, loseCargo, totalMass, townPlace, type Inventory, type ItemId, type Slot, type Stats } from './inventory';
 import { guideFoes, stepGuide } from './guide';
-import { createSwings, startSwing, stepSwings, type Swing } from './melee';
+import { createSwings, mayUse, startSwing, stepSwings, type Swing } from './melee';
 import { emptyInput, type Input } from './input';
 import { dropFromKill, dropFromPart, stepLoot, type Loot, type LootContent } from './loot';
 import { clamp, dist, distXZ, lerp, makeRng, toWorld, vec, type Vec3 } from './math';
@@ -274,7 +274,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
     const w = g.stats[arm];
     g.wait[arm] = Math.max(input.fire ? -dt : 0, g.wait[arm] - dt);
     // 左手がふさがっていると、左腕の武器は撃てない
-    if (!input.fire || g.wait[arm] > 0 || (arm === 'armL' && g.inv.cargo.hand)) continue;
+    if (!input.fire || g.wait[arm] > 0 || (arm === 'armL' && g.inv.cargo.hand) || !mayUse(g, arm)) continue;
     if (w.melee) {
       // 間合いの外では振らない。もう片方の腕はそのまま撃てる
       if (startSwing(g, arm, target, events)) g.wait[arm] += w.interval;
