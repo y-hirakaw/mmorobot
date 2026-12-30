@@ -336,7 +336,7 @@ export class Menu {
       : what === 'unchip' ? removeChip(inv, p, Number(arg))
       : false;
     // 振り直しの1回目は、確かめの文に替えるだけ
-    if (!done) return what === 'artReset' ? this.draw() : undefined;
+    if (!done) return what === 'artReset' || what === 'artMore' ? this.draw() : undefined;
     // 見た目や性能が変わるときだけ、機体を組み直す
     if (['sellAll', 'sellCell', 'buy'].includes(what)) this.onSell();
     else this.onChange();

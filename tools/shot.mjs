@@ -106,6 +106,12 @@ if (mode === 'enemy') {
       await page.keyboard.press('k');
       await page.waitForTimeout(400);
       await snap(page);
+      // 狭い画面では、詳細を開いた形も撮る
+      if (w < 900 && lv) {
+        await page.click('.fold');
+        await page.waitForTimeout(300);
+        await snap(page);
+      }
       await page.keyboard.press('k');
     }
     await page.close();

@@ -10,6 +10,8 @@ import { SCHOOL } from '../view/artView';
 let picked: ArtId = 'pull';
 /** いま覚えたスキル。次に描くとき、1回だけ電気を走らせる */
 let fresh: ArtId | null = null;
+/** 狭い画面で、表より下の説明も開いているか。別のスキルを選んでも変えない */
+let more = false;
 /** 振り直しを1回押した。もう1回で実行する */
 let sure = false;
 const colorOf = (id: ArtId) => `--c:${SCHOOL[artDef(id).school][0]}`;
@@ -55,18 +57,20 @@ function detail(b: ArtBook, id: ArtId, free: number, lock: string, s: Skilled): 
   const why = lv >= cfg.maxLevel ? '最大レベルです' : lock ? 'ポイントを振れるのは街だけです' : !open ? `「${artDef(root!.from).name}」を Lv ${root!.need} にすると覚えられます（いま Lv ${artLevel(b, root!.from)}）` : free <= 0 ? 'スキルポイントが足りません' : '';
   const wait = Math.round(figures(s, id, at).cooldown * 10) / 10;
   const kids = branchesOf(id);
-  return `<article class="skill" style="${colorOf(id)}">
+  const below = `${figs.length ? `<p class="fig">${figs.join('')}</p>` : ''}
+    ${notes.length ? `<ul class="lines">${notes.map((t) => `<li>${t}</li>`).join('')}</ul>` : ''}
+    ${d.type === 'any' ? '<p class="next">どのタイプでも覚えられます</p>' : ''}
+    ${passive ? '' : `<p class="fig">待ち ${wait}秒・消費 ${d.energy}</p>`}
+    ${kids.length ? `<p class="next">派生　${kids.map((k) => `${artDef(k).name}（Lv ${rootOf(k)!.need}）`).join('、')}</p>` : ''}`;
+  return `<article class="skill${more ? ' open' : ''}" style="${colorOf(id)}">
     <h3><i><svg viewBox="0 0 24 24"><path d="${MARKS[id]}"/></svg></i>${d.name}<em><span class="leds" aria-label="レベル${lv}">${Array.from({ length: cfg.maxLevel }, (_, i) => `<s class="${i < lv ? 'lit' : ''}"></s>`).join('')}</span></em></h3>
     <p>${d.desc}</p>
     <table class="grow"><tr><th>レベル</th>${levels.map((n) => `<th class="${mark(n)}">${n}</th>`).join('')}</tr>
       ${rows.map((k) => `<tr><th>${k.name}</th>${levels.map((n) => `<td class="${mark(n)}">${k.at(n)}</td>`).join('')}</tr>`).join('')}</table>
-${figs.length ? `<p class="fig">${figs.join('')}</p>` : ''}
-    ${notes.length ? `<ul class="lines">${notes.map((t) => `<li>${t}</li>`).join('')}</ul>` : ''}
-    ${d.type === 'any' ? '<p class="next">どのタイプでも覚えられます</p>' : ''}
-    ${passive ? '' : `<p class="fig">待ち ${wait}秒・消費 ${d.energy}</p>`}
-    ${kids.length ? `<p class="next">派生　${kids.map((k) => `${artDef(k).name}（Lv ${rootOf(k)!.need}）`).join('、')}</p>` : ''}
+    <div class="below">${below}</div>
     ${why ? `<p class="why">${why}</p>` : ''}
     <div class="acts">
+      ${below.trim() ? `<button class="fold" data-do="artMore" aria-expanded="${more}">${more ? 'たたむ' : '詳細'}</button>` : ''}
       ${lv < cfg.maxLevel ? `<button class="${able ? 'go' : ''}" data-do="artLearn" data-arg="${id}" ${lock || (able ? '' : 'disabled')}>${lv ? `レベル${lv + 1}にする` : '覚える'}<small>1点</small></button>` : ''}
       ${lv && !passive ? `<button class="${on || full ? '' : 'go'}" data-do="artSet" data-arg="${id}" ${lock || (full ? 'disabled' : '')}>${on ? '持ち込みから外す' : full ? '枠がいっぱい' : '持ち込む'}</button>` : ''}
     </div>
@@ -83,6 +87,10 @@ export const pickArt = (id: string) => {
 export function artsAct(b: ArtBook, what: string, arg: string): boolean {
   const again = sure;
   sure = false;
+  if (what === 'artMore') {
+    more = !more;
+    return false;
+  }
   if (what === 'artLearn') {
     if (!learn(b, arg as ArtId)) return false;
     fresh = arg as ArtId;
