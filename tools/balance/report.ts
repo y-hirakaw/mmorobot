@@ -2,7 +2,7 @@ import { ENEMY_TYPES, enemyDef, type EnemyType } from '../../src/core/enemy';
 import { itemDef, type ItemId } from '../../src/core/inventory';
 import { currency } from '../../src/core/materials';
 import { mapDef, type MapId } from '../../src/core/world';
-import { BUILDS, duel, hunt, type Build } from './bot';
+import { BUILDS, CASTERS, duel, hunt, type Build } from './bot';
 
 export const TYPES = ENEMY_TYPES;
 const HUNT: MapId[] = ['waste', 'valley', 'graveyard'];
@@ -32,6 +32,8 @@ export function report(runs: number, minutes: number): string {
     out.push('', `## 錆の荒野の敵：${arts ? 'スキルも使う（衝天で浮かせ、重圧で落とす）' : '武器だけ'}`, '');
     out.push(table(['装備', ...TYPES.map(name)], BUILDS.map((b) => [b.name, ...TYPES.map((t) => show(cell(b, t, 'waste', arts, runs)))])));
   }
+  out.push('', '## 錆の荒野の敵：杖や炎と氷で、スキルを使って戦う', '');
+  out.push(table(['装備', ...TYPES.map(name)], CASTERS.map((b) => [b.name, ...TYPES.map((t) => show(cell(b, t, 'waste', true, runs)))])));
   out.push('', '## 場所ごとの違い：初期の装備、武器だけ', '');
   out.push(table(['場所', ...TYPES.map(name)], HUNT.map((m) => [mapDef(m).name, ...TYPES.map((t) => show(cell(BUILDS[0], t, m, false, runs)))])));
 

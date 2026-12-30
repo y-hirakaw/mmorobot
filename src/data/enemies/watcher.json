@@ -28,7 +28,7 @@
     "partRate": 0.2,
     "parts": { "armR": "smg" },
     "rareRate": 0.08,
-    "rare": ["harness", "pods", "cowl", "heelJets", "sword", "hornLong", "ringWide"]
+    "rare": ["harness", "pods", "cowl", "heelJets", "sword", "hornLong", "ringWide", "ventFrost", "conduit"]
   },
   "look": {
     "colors": { "main": "#7a8468", "sub": "#c49a35", "frame": "#33362f", "dark": "#1d1f1b", "glow": "#ffb03d" },

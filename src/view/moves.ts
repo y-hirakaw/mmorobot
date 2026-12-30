@@ -5,7 +5,7 @@ import type { V } from './sculpt';
  * 斬る動き。溜め、当たる瞬間、振り切り、止まる所の4つの形を書く。間は計算でつなぐ。
  * 位置は肩から、向きは胸から見て、x は振る腕の外側が +。左右どちらの腕でも同じ数値を使う。
  */
-export type MoveId = 'kesa' | 'back' | 'sweep' | 'chop' | 'rise' | 'leap';
+export type MoveId = 'kesa' | 'back' | 'sweep' | 'chop' | 'rise' | 'leap' | 'bash';
 interface Key {
   /** こぶしの位置と、ひじを逃がす向き */
   fist: V;
@@ -76,6 +76,15 @@ export const MOVES: Record<MoveId, Move> = {
       { fist: [0.15, -0.35, 2.4], elbow: [0.9, -0.5, 0.1], blade: [0.05, -0.05, 1], chest: 0.05, hip: 0, lean: 0.1, roll: 0, low: 0.95 },
       { fist: [-0.2, 1.95, 1.35], elbow: [0.9, 0.1, 0.4], blade: [-0.12, 0.92, 0.36], chest: -0.4, hip: -0.2, lean: -0.26, roll: -0.08, low: 1 },
       { fist: [-0.25, 2.15, 0.7], elbow: [0.9, 0.2, 0.5], blade: [-0.15, 0.86, -0.48], chest: -0.52, hip: -0.25, lean: -0.32, roll: -0.1, low: 1 },
+    ],
+  },
+  // 盾で殴る。引き付けてから、まっすぐ前へ突き出す
+  bash: {
+    time: 0.17, edge: [0.1, 0.1, 1], step: 'same', stride: 0.44, keys: [
+      { fist: [0.55, -0.55, 0.55], elbow: [1, -0.4, -0.6], blade: [0.2, 0.1, 0.97], chest: 0.7, hip: 0.3, lean: -0.05, roll: 0.05, low: 0.88 },
+      { fist: [0.05, -0.25, 2.1], elbow: [0.9, -0.6, 0], blade: [0, 0.1, 1], chest: -0.1, hip: -0.15, lean: 0.28, roll: 0, low: 0.82 },
+      { fist: [-0.15, -0.15, 2.45], elbow: [0.8, -0.7, 0.1], blade: [-0.1, 0.1, 0.99], chest: -0.45, hip: -0.3, lean: 0.36, roll: -0.04, low: 0.8 },
+      { fist: [-0.1, -0.25, 2.1], elbow: [0.8, -0.7, 0], blade: [-0.1, 0.05, 0.99], chest: -0.35, hip: -0.25, lean: 0.28, roll: -0.04, low: 0.83 },
     ],
   },
   // 縮地。反対の腰に収めた所から、抜いて斬り上げる

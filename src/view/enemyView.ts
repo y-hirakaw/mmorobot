@@ -20,6 +20,8 @@ const hasMesh = (o: THREE.Object3D) => {
 
 const WHITE = new THREE.Color('#ffffff');
 const SCORCH = new THREE.Color('#5a4a40');
+const HOT = new THREE.Color('#ff5a1f');
+const COLD = new THREE.Color('#dff8ff');
 const AIM = new THREE.Color('#ff7a2b');
 const stumpMat = toon();
 const hotMat = new THREE.MeshBasicMaterial({ color: '#ff8a3a' });
@@ -288,12 +290,23 @@ export class EnemyView {
       }
     }
 
+    for (const id of PART_IDS) {
+      const hot = e.heat[id] > 0;
+      if ((!hot && e.chill[id] <= 0) || Math.random() > dt * 9) continue;
+      m.parts[id].getWorldPosition(tmp);
+      const y = id === 'legs' ? -1.4 : 0.5;
+      this.fx.sparks.emit({ x: tmp.x + this.r(1.6 * this.scale), y: tmp.y + (y + this.r(1)) * this.scale, z: tmp.z + this.r(1.6 * this.scale), vx: this.r(1.5), vy: hot ? 7 : -3, vz: this.r(1.5), size: hot ? 0.9 : 0.55, grow: 0.2, life: 0.5, color: hot ? '#ff8a3c' : '#d6f7ff' });
+    }
+
     // 溜めている間は砲腕が明るくなる
     for (const id of PART_IDS) {
       this.flash[id] *= 1 - damp(14, dt);
       const wear = enemyDef(e).parts[id] ? 1 - partRatio(e, id) : 0;
       const mat = m.materials[id];
       mat.color.copy(this.tint).lerp(SCORCH, wear * 0.75);
+      // 熱い所は赤く、冷えた所は白く霜が付く
+      if (e.heat[id] > 0) mat.color.lerp(HOT, 0.6);
+      else if (e.chill[id] > 0) mat.color.lerp(COLD, 0.7);
       mat.emissive.copy(AIM);
       let glow = id === aimed ? 0.16 + Math.sin(time * 9) * 0.08 : 0;
       if (id === 'armR' && e.charge > 0) glow = 0.25 + 0.75 * (1 - e.charge / enemyDef(e).attacks.shell!.charge);

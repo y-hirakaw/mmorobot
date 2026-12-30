@@ -32,7 +32,7 @@
     "partRate": 0.35,
     "parts": { "armR": "howitzerArm", "armL": "missileArm", "legs": "heavyLegs", "head": "scope" },
     "rareRate": 0.2,
-    "rare": ["prow", "wings", "skirt", "helm", "feeder", "lames", "axe", "ringHeavy", "hornFork"]
+    "rare": ["prow", "wings", "skirt", "helm", "feeder", "lames", "axe", "ringHeavy", "hornFork", "towerShield", "ventHeat"]
   },
   "look": {
     "colors": { "main": "#53606b", "sub": "#8c2b45", "frame": "#2b2f36", "dark": "#181a1f", "glow": "#ff3d57" },

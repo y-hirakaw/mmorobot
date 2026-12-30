@@ -1,4 +1,5 @@
 import cfg from '../data/arts.json';
+import { fixAbilities, noAbilities, type Abilities } from './abilities';
 
 /** 乗り手が使うスキル。コードの中では art と呼ぶ。装備とは別に覚え、4つまで持ち込む。生きた乗り手にしか応えない */
 export type ArtId = keyof typeof cfg.list;
@@ -23,6 +24,12 @@ export const pilotType = (t: PilotType) => cfg.types[t];
 /** そのタイプが覚えられるスキル。any はどのタイプでも使える */
 export const artsOf = (t: PilotType) => [t, 'any'].flatMap((k) => ART_IDS.filter((id) => artDef(id).type === k));
 
+/** 剣か斧がないと使えないスキル */
+export const needsBlade = (id: ArtId) => (cfg.list[id] as { needs?: string }).needs === 'melee';
+/** せまい所に出す短い名前 */
+export const artShort = (id: ArtId) => (cfg.list[id] as { short?: string }).short ?? cfg.list[id].name;
+export const roadOf = (id: ArtId) => (cfg.list[id] as { road?: string }).road ?? null;
+
 export interface ArtBook {
   level: number;
   exp: number;
@@ -30,12 +37,14 @@ export interface ArtBook {
   learned: Partial<Record<ArtId, number>>;
   /** 持ち込む術。空きは null */
   set: (ArtId | null)[];
+  /** 能力値に振った点 */
+  abilities: Abilities;
 }
 
 export function createBook(type: PilotType = 'gravity'): ArtBook {
   const { start } = pilotType(type);
   const ids = Object.keys(start) as ArtId[];
-  return { level: 1, exp: 0, learned: { ...start }, set: Array.from({ length: cfg.slots }, (_, i) => ids[i] ?? null) };
+  return { level: 1, exp: 0, learned: { ...start }, set: Array.from({ length: cfg.slots }, (_, i) => ids[i] ?? null), abilities: noAbilities() };
 }
 export const artLevel = (b: ArtBook, id: ArtId) => b.learned[id] ?? 0;
 /** まだ振っていない点 */
@@ -82,9 +91,9 @@ export function resetArts(b: ArtBook) {
 /** 保存から読んだ内容を整える。無くなった術や、振りすぎた点は取り除く */
 export function fixBook(b: ArtBook | undefined, type: PilotType = 'gravity'): ArtBook {
   if (!b || !Number.isFinite(b.level) || !Number.isFinite(b.exp) || !b.learned || !Array.isArray(b.set)) return createBook(type);
-  const out: ArtBook = { level: b.level, exp: b.exp, learned: {}, set: [] };
+  const out: ArtBook = { level: b.level, exp: b.exp, learned: {}, set: [], abilities: fixAbilities(b.abilities, b.level) };
   for (const a of artsOf(type)) if (artLevel(b, a) > 0) out.learned[a] = Math.min(cfg.maxLevel, artLevel(b, a));
-  if (freePoints(out) < 0) return { ...createBook(type), level: b.level, exp: b.exp };
+  if (freePoints(out) < 0) return { ...createBook(type), level: b.level, exp: b.exp, abilities: out.abilities };
   out.set = Array.from({ length: cfg.slots }, (_, i) => (b.set[i] && artLevel(out, b.set[i]) > 0 && b.set.indexOf(b.set[i]) === i ? b.set[i] : null));
   return out;
 }

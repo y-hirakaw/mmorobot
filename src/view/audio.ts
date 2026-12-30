@@ -255,7 +255,8 @@ export class Sound {
 
   /** 奪った砲ほど重く鳴る */
   gun(item: string) {
-    if (item === 'smg') this.play('smg', { gain: 0.5 });
+    if (/wand|conduit/i.test(item)) this.play('orb', { gain: item === 'wand' || item === 'jamWand' ? 0.4 : 0.7, rate: item === 'wand' || item === 'jamWand' ? 1.15 : 0.8 });
+    else if (item === 'smg') this.play('smg', { gain: 0.5 });
     else if (item === 'howitzerArm') this.play('howitzer', { gain: 0.85, rate: 1.18 });
     else if (item === 'colossusArm') this.play('howitzer', { gain: 1.15, rate: 0.86 });
     else if (item === 'cannon') this.play('cannon', { gain: 0.85 });
@@ -279,6 +280,10 @@ export class Sound {
     else if (id === 'shards') this.play('lift', { gain: 0.45, rate: 1.4 });
     else if (id === 'bolt' || id === 'chain' || id === 'surge') this.play('zap', { gain: 0.5, rate: 1.3 });
     else if (id === 'bind') this.play('zap', { gain: 1, rate: 0.6, at });
+    else if (['flare', 'pillar', 'freeze', 'wall', 'cross'].includes(id)) return;
+    else if (id === 'blaze') this.play('dash', { gain: 0.9, rate: 1.1 });
+    else if (id === 'fireEnchant') this.play('flame', { gain: 0.6, rate: 1.4 });
+    else if (id === 'iceEnchant') this.play('frost', { gain: 0.7, rate: 1.2 });
     else this.play('liftOn', { gain: 0.8, rate: id === 'ward' ? 0.8 : 1.3 });
   }
   /** 稲妻 */
@@ -286,7 +291,18 @@ export class Sound {
     if (how === 'sky') this.play('bolt', { gain: 1.15, at });
     else this.play('zap', { gain: how === 'surge' ? 1 : 0.8, rate: how === 'surge' ? 0.8 : 1.1 + Math.random() * 0.2, at });
   }
+  temper(attr: 'fire' | 'ice', how: 'burst' | 'tick' | 'sweep', at: Vec3) {
+    if (attr === 'fire') this.play('flame', { gain: how === 'tick' ? 0.3 : 1, rate: how === 'burst' ? 0.9 : 1.15, at });
+    else this.play('frost', { gain: how === 'tick' ? 0.35 : 0.9, rate: how === 'tick' ? 1.3 : 1, at });
+  }
+  shock(at: Vec3) { this.play('shatter', { gain: 0.95, at }); }
   misfire(at: Vec3) { this.play('pop', { gain: 1.1, rate: 1.15, at }); }
+  /** 盾で受けた */
+  guard(beam: boolean, damage: number) {
+    const gain = Math.min(1, 0.45 + damage / 500);
+    if (beam) this.play('zap', { gain: gain * 0.8, rate: 0.75 });
+    else this.play('chopHit', { gain, rate: 1.2 });
+  }
   reflect() { this.tone(0.22, 0.18, 1900, 900, 'triangle'); }
   levelUp() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => this.tone(0.24, 0.5, f, f, 'triangle'), i * 90)); }
   /** 浮揚器が落ちる、うなりが下がる音 */

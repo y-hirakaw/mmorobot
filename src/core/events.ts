@@ -49,6 +49,8 @@ export type GameEvent =
   | { type: 'enemyFire'; enemy: number; kind: 'shell' | 'missile'; pos: Vec3 }
   | { type: 'enemyRam'; enemy: number }
   | { type: 'playerHit'; damage: number; dir: Vec3 }
+  /** 盾で受けた */
+  | { type: 'guard'; damage: number; beam: boolean; dir: Vec3 }
   /** 装備が壊れて外れた。街で直ると repaired */
   | { type: 'gearLost'; slot: Slot; dir: Vec3 }
   | { type: 'repaired' }
@@ -57,7 +59,7 @@ export type GameEvent =
   | { type: 'cast'; art: ArtId; pos: Vec3; radius: number }
   /** 落星の着地 */
   | { type: 'quake'; pos: Vec3; radius: number; power: number }
-  | { type: 'slash'; by: 'rush' | 'armR' | 'armL'; enemy: number; pos: Vec3; dir: Vec3 }
+  | { type: 'slash'; by: 'rush' | 'blaze' | 'cross' | 'armR' | 'armL'; enemy: number; pos: Vec3; dir: Vec3 }
   /** 近接武器を振り始めた。time 秒後に刃が届き、swingHit になる */
   | { type: 'swing'; arm: 'armR' | 'armL'; step: number; move: string; time: number }
   | { type: 'swingHit'; arm: 'armR' | 'armL'; step: number; move: string; last: boolean; hits: number }
@@ -72,8 +74,14 @@ export type GameEvent =
   | { type: 'arc'; how: 'sky' | 'hop' | 'surge'; from: Vec3; to: Vec3 }
   /** 雷で部位が狂った。misfire は、撃とうとした腕が暴発したとき */
   | { type: 'glitch'; enemy: number; part: PartId; pos: Vec3; misfire: boolean }
+  /** 炎や氷が広がった。how で見せ方を変える */
+  | { type: 'temper'; attr: 'fire' | 'ice'; how: 'burst' | 'tick' | 'sweep'; pos: Vec3; radius: number }
+  /** 温度差で装甲が割れた */
+  | { type: 'shock'; enemy: number; part: PartId; pos: Vec3 }
+  /** 氷の壁が弾を止めた */
+  | { type: 'wallHit'; pos: Vec3 }
   | { type: 'castFail' }
   | { type: 'levelUp'; level: number };
 
 /** blade は近接武器で、弾にはならない */
-export type ShotKind = 'rifle' | 'cannon' | 'shell' | 'missile' | 'shard' | 'blade';
+export type ShotKind = 'rifle' | 'cannon' | 'shell' | 'missile' | 'shard' | 'blade' | 'orb';

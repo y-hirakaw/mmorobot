@@ -56,6 +56,12 @@ export function onMove(s: Scene) {
         rig.kickFov(16);
         fencer.ready(RUSH);
       }
+      if (e.art === 'blaze' || e.art === 'cross') {
+        // 実際に持っている刃で斬る。右手の剣を優先する
+        const right = !!game.stats.armR.melee;
+        rig.kickFov(14);
+        fencer.ready({ move: 'sweep', side: right ? 'R' : 'L', color: e.art === 'cross' ? 'ice' : 'fire', span: right ? [1, 7.4] : [2.2, 6.4] });
+      }
       if (e.art === 'drop' && player.vel.y > 5) fx.ring(player.pos, 20, 14, 2.6);
       if (e.art === 'press') rig.punch(6);
       s.mech.crouchVel += 5;
@@ -69,7 +75,7 @@ export function onMove(s: Scene) {
       clock.stop(0.05);
     },
     slash(e) {
-      if (e.by === 'rush') {
+      if (e.by === 'rush' || e.by === 'blaze' || e.by === 'cross') {
         fencer.strike(s.mech, true);
         sound.slash(e.pos);
         clock.stop(0.07);
@@ -81,7 +87,7 @@ export function onMove(s: Scene) {
     },
     swing(e) {
       const heavy = e.arm === 'armL';
-      fencer.ready({ move: e.move as Stroke['move'], side: heavy ? 'L' : 'R', color: heavy ? 'heavy' : 'steel', span: heavy ? [2.6, 5.4] : [1, 6.2], wind: e.time });
+      fencer.ready({ move: e.move as Stroke['move'], side: heavy ? 'L' : 'R', color: game.casting.enchant?.attr ?? (heavy ? 'heavy' : 'steel'), span: heavy ? [2.6, 5.4] : [1, 6.2], wind: e.time });
       if (e.move === 'leap') {
         // 地面を蹴って跳ぶ
         if (player.grounded) fx.ring(player.pos, 20, 14, 2.8);

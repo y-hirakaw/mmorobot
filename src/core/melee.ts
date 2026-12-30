@@ -1,6 +1,7 @@
 import cfg from '../data/melee.json';
 import playerCfg from '../data/player.json';
-import { deal } from './damage';
+import { deal, type Attr } from './damage';
+import { enchantHit } from './cast';
 import { alert, alive, enemyDef, PART_IDS, partPos, partRatio, type Enemy, type PartId } from './enemy';
 import type { GameEvent } from './events';
 import type { Game } from './game';
@@ -45,10 +46,10 @@ export function beside(from: Vec3, to: Vec3) {
 }
 
 /** 斬る。倒したときは、切り口の向きを倒れた知らせに添える */
-export function slash(g: Game, e: Enemy, part: PartId, damage: number, dir: Vec3, tilt: number, events: GameEvent[]) {
+export function slash(g: Game, e: Enemy, part: PartId, damage: number, dir: Vec3, tilt: number, events: GameEvent[], attr: Attr = 'slash') {
   const clean = PART_IDS.every((id) => !enemyDef(e).parts[id] || partRatio(e, id) >= 1);
   alert(e, events);
-  deal(g, e, part, damage, 'slash', dir, events);
+  deal(g, e, part, damage, attr, dir, events);
   const down = events.find((k) => k.type === 'enemyDown' && k.enemy === e.id);
   if (down?.type === 'enemyDown') down.cut ??= { dir, tilt, clean };
 }
@@ -136,6 +137,7 @@ export function stepSwings(g: Game, target: Enemy | null, dt: number, events: Ga
       events.push({ type: 'slash', by: arm, enemy: e.id, pos: partPos(e, part), dir });
       // 狙った敵には全部、巻き込んだ敵には一部が入る
       slash(g, e, part, g.stats[arm].damage * rate * (main || !target ? 1 : cfg.sweep), dir, arm === 'armL' ? -tilt : tilt, events);
+      enchantHit(g, e, part, arm, rate * (main || !target ? 1 : cfg.sweep), events);
     }
     // 切り上げたあとは、続けて斬れるようしばらく宙にとどまる
     if (hits.some((e) => e.air > 0.5)) p.vel.y = Math.max(p.vel.y, cfg.leap.hang);

@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import { cable, disc, flip, join, loft, move, nozzle, pair, rod, shell, slab, along, type V } from './sculpt';
 import type { Slot } from '../core/inventory';
-import { ring, vane } from './organs';
+import { ring, side, vane } from './organs';
 import type { Rig, Shape, Side } from './frame';
 
 /** 重ねた細い板。甲冑の袖や草摺の作り */
@@ -121,6 +121,13 @@ export const GEAR: Record<Slot, Record<string, (r: Rig, S: Shape) => void>> = {
     },
   },
   back: {
+    reservoir: (r, S) => {
+      const q = S.W;
+      // 太い槽を左右に斜めに背負い、締め金と細い窓を付ける
+      const tank = () => shell('main', [{ y: -0.86, w: 0.26, f: 0.13, e: 2, c: 'dark' }, { y: -0.72, w: 0.46, f: 0.23, e: 2 }, { y: -0.3, w: 0.5, f: 0.25, e: 2 }, { y: -0.27, w: 0.55, f: 0.28, e: 2, c: 'metal' }, { y: -0.16, w: 0.55, f: 0.28, e: 2, c: 'metal' }, { y: -0.13, w: 0.5, f: 0.25, e: 2 }, { y: 0.62, w: 0.5, f: 0.25, e: 2 }, { y: 0.8, w: 0.36, f: 0.18, e: 2 }, { y: 0.92, w: 0.2, f: 0.1, e: 2, c: 'dark' }], 16);
+      r.add('chest', move(shell('sub', [{ y: -0.4, w: 0.5 * q, f: 0.2, e: 5 }, { y: 0.4, w: 0.62 * q, f: 0.24, e: 5 }], 14), 0, 0.62, -0.78), ...pair(move(tank(), 0.36 * q, 0.62, -1.12, 0.12, 0, -0.16)), ...pair(cable('accent', [0.4 * q, 1.45, -1.0], [0.3 * q, 0.9, -0.72], [0, 0.18, 0], 0.045)));
+      for (const s of [-1, 1]) r.streak('chest', [0.35 * q * s, 0.62, -1.4], [0.42 * q * s, 1.16, -1.34], 0.08);
+    },
     cooler: (r, S) => {
       const q = S.W;
       // 左右に開いた放熱板の束
@@ -170,6 +177,20 @@ export const GEAR: Record<Slot, Record<string, (r: Rig, S: Shape) => void>> = {
     echo: (r) => {
       ring(r, 1.5, 15, 0.08, 5, 'metal', 1.05);
     },
+    heat: (r) => {
+      side(r, 'hot', [0.26, 1.15, -0.8], [0.5, 2.65, -2.0], 0.3);
+      side(r, 'hot', [0.4, 0.4, -0.78], [1.4, 0.55, -1.75], 0.22);
+    },
+    frost: (r) => {
+      side(r, 'cold', [0.24, 1.15, -0.8], [0.42, 2.85, -1.85], 0.28);
+      side(r, 'cold', [0.42, 0.9, -0.8], [1.75, 2.0, -1.7], 0.2);
+    },
+    crack: (r) => {
+      // 背骨の上に打つ、赤と青の楔
+      r.add('chest', move(slab('metal', [[-0.2, -0.7], [0.2, -0.7], [0.26, 0.5], [0, 1.15], [-0.26, 0.5]], 0.16), 0, 1.35, -1.3, -0.5, Math.PI));
+      r.streak('chest', [-0.13, 0.9, -1.22], [-0.05, 2.2, -1.95], 0.08, '#ff6a2a');
+      r.streak('chest', [0.13, 0.9, -1.22], [0.05, 2.2, -1.95], 0.08, '#a8efff');
+    },
     fork: (r) => {
       vane(r, [0.4, 0.55, -0.78], [1.62, 0.95, -1.95], 0.2);
       vane(r, [0.42, 0.35, -0.76], [1.6, 0.25, -1.7], 0.16);
@@ -202,6 +223,23 @@ export const GEAR: Record<Slot, Record<string, (r: Rig, S: Shape) => void>> = {
     },
   },
   armR: {
+    wand: (r, S) => {
+      held(r, S, 'R', join([
+        rod('dark', [0, 0, -1.5], [0, 0, 1.5], 0.07, 0.055), ...[-1.1, -0.35, 0.5].map((z) => move(disc('metal', 0.11, 0.08, 'z'), 0, 0, z)),
+        // 先の二股が、弾の生まれる所を挟む
+        ...pair(rod('metal', [0.03, 0, 1.4], [0.24, 0, 1.75], 0.05, 0.05)), ...pair(rod('main', [0.24, 0, 1.75], [0.12, 0, 2.5], 0.07, 0.015)),
+        move(disc('accent', 0.13, 0.16, 'z', 'metal'), 0, 0, 1.36),
+      ]), 0, 0.5, 2.3);
+      r.streak('gripR', [0, 0, 2.05], [0, 0, 2.55], 0.13);
+    },
+    jamWand: (r, S) => {
+      held(r, S, 'R', join([
+        rod('loot', [0, 0, -1.6], [0, 0, 1.6], 0.09, 0.07), ...[-1.2, -0.4, 0.5, 1.2].map((z) => move(disc('lootMark', 0.14, 0.09, 'z'), 0, 0, z)),
+        // もぎ取ったアンテナを、扇のように束ねる
+        ...[-0.9, -0.45, 0, 0.45, 0.9].flatMap((a) => [rod('metal', [0, 0, 1.55], [Math.sin(a) * 1.05, 0, 1.55 + Math.cos(a) * 1.15], 0.045, 0.02), move(disc('loot', 0.1, 0.05, 'z'), Math.sin(a) * 0.8, 0, 1.55 + Math.cos(a) * 0.88)]),
+      ]), 0, 0.5, 2.4);
+      r.streak('gripR', [0, 0, 2.2], [0, 0, 2.9], 0.09);
+    },
     rifle: (r, S) => {
     held(r, S, 'R', join([
       loft('frame', [{ y: -0.7, w: 0.14, f: 0.2, b: 0.12, e: 5 }, { y: -0.3, w: 0.18, f: 0.16, b: 0.2, e: 5 }, { y: 0.62, w: 0.2, f: 0.16, b: 0.2, e: 5 }, { y: 0.72, w: 0.13, f: 0.09, e: 4 }], 16),
@@ -246,6 +284,26 @@ export const GEAR: Record<Slot, Record<string, (r: Rig, S: Shape) => void>> = {
     },
   },
   armL: {
+    tower: (r, S) => {
+      const F = S.fore;
+      const pts: [number, number][] = [[-0.62, 1.5], [0, 1.78], [0.62, 1.5], [0.78, 0.5], [0.68, -1.2], [0.3, -1.85], [-0.3, -1.85], [-0.68, -1.2], [-0.78, 0.5]];
+      const at = (g: THREE.BufferGeometry, out: number) => move(g, 0.62 + out, -F * 0.62, 0.1, 0, Math.PI / 2 - 0.16, 0);
+      r.add('forearmL', at(slab('main', pts, 0.18, [0.24, 0.03], 0.06), 0), at(slab('sub', pts.map(([x, y]) => [x * 0.66, y * 0.7]), 0.08, [0.24, 0.03]), 0.16), at(slab('accent', [[-0.07, 1.1], [0.07, 1.1], [0.07, -1.25], [-0.07, -1.25]], 0.05), 0.25), rod('metal', [0.1, -F * 0.3, 0], [0.62, -F * 0.3, 0.05], 0.09), rod('metal', [0.1, -F * 0.85, 0], [0.62, -F * 0.85, 0.05], 0.09));
+    },
+    beam: (r, S) => {
+      const F = S.fore;
+      const y = -F * 0.62;
+      r.add('forearmL', move(shell('main', [{ y: -0.34, w: 0.34, f: 0.3, e: 4 }, { y: 0.3, w: 0.42, f: 0.34, e: 4 }, { y: 0.42, w: 0.26, f: 0.2, e: 4 }], 14), 0.36, y, 0), move(disc('metal', 0.2, 0.14, 'x', 'dark'), 0.6, y, 0));
+      // 光の縁だけを張る。面まで塗ると、前が見えなくなる
+      const rim: [number, number][] = [[0, 1.35], [0.8, 0.75], [0.8, -0.75], [0, -1.5], [-0.8, -0.75], [-0.8, 0.75]];
+      const p = ([z, h]: [number, number]): V => [0.86, y + h, z + 0.1];
+      rim.forEach((a, i) => {
+        r.streak('forearmL', p(a), p(rim[(i + 1) % rim.length]), 0.085);
+        r.streak('forearmL', p([a[0] * 0.25, a[1] * 0.25]), p([a[0] * 0.86, a[1] * 0.86]), 0.04);
+      });
+    },
+    conduit: (r, S) => conduit(r, S, 1),
+    greatConduit: (r, S) => conduit(r, S, 1.5),
     axe: (r, S) => {
     const blade = (k: number) => join([
       leaf('loot', [[0.1, 0.42], [0.62, 0.62], [1.12, 1.12], [1.32, 0.2], [1.12, -0.95], [0.62, -0.5], [0.1, -0.36]].map(([x, y]): [number, number] => [x * k, y * k]), 0.15),
@@ -296,6 +354,21 @@ function held(r: Rig, S: Shape, q: Side, gun: THREE.BufferGeometry, up: number, 
   r.add(`grip${q}`, ...(q === 'R' ? fist.map(flip) : fist), move(gun, 0, up, ahead));
   r.hold[q] = q === 'R' ? 'gun' : 'cannon';
   r.muzzles[q] = [0, up, muzzle + ahead];
+}
+
+/** 左腕に巻き、手のひらの先へ抜ける魔導の管。k は太さ */
+function conduit(r: Rig, S: Shape, k: number) {
+  const tone = k > 1.2 ? 'loot' : 'main';
+  const mark = k > 1.2 ? 'lootMark' : 'accent';
+  const F = S.fore;
+  r.add('forearmL', ...[0.2, 0.48, 0.76].map((t) => move(shell(t === 0.48 ? mark : tone, [{ y: -0.1 * k, w: 0.62 * k, f: 0.31 * k, e: 3 }, { y: 0.1 * k, w: 0.56 * k, f: 0.28 * k, e: 3 }], 14), 0, -F * t, 0)), ...pair(cable('dark', [0.3 * k, -F * 0.05, -0.1], [0.32 * k, -F * 0.95, -0.05], [0.14 * k, 0, -0.1], 0.06 * k)));
+  r.add('gripL', loft('dark', [{ y: -0.16, w: 0.3, f: 0.15 }, { y: 0.12, w: 0.3, f: 0.15 }]), join([
+    loft(tone, [{ y: -0.1, w: 0.5 * k, f: 0.25 * k, e: 2.4 }, { y: 0.45, w: 0.62 * k, f: 0.31 * k, e: 2.4 }, { y: 0.48, w: 0.52 * k, f: 0.26 * k, e: 2.4, c: 'dark' }, { y: 0.56, w: 0.5 * k, f: 0.25 * k, e: 2.4, c: 'dark' }], 16),
+    ...[0, 1, 2].map((i) => move(rod('metal', [0.3 * k, 0.3, 0], [0.2 * k, 1.05 * k, 0], 0.07 * k, 0.02), 0, 0, 0).rotateY((i / 3) * Math.PI * 2)),
+  ]).rotateX(Math.PI / 2));
+  r.hold.L = 'cannon';
+  r.muzzles.L = [0, 0, 1.1 * k];
+  r.streak('gripL', [0, 0, 0.55], [0, 0, 0.95 * k], 0.2 * k);
 }
 
 /** 奪った大砲。太い砲身の上に、反動を受ける筒を載せる */

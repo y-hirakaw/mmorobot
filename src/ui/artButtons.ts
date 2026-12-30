@@ -1,4 +1,4 @@
-import { artDef, type ArtId } from '../core/arts';
+import { artDef, artShort, type ArtId } from '../core/arts';
 import { whyNot } from '../core/cast';
 import { figures } from '../core/tune';
 import type { Game } from '../core/game';
@@ -32,7 +32,8 @@ export class ArtButtons {
         k.id = id;
         k.b.hidden = !id;
         if (id) {
-          k.name.textContent = artDef(id).name;
+          k.name.textContent = artShort(id);
+          k.b.classList.toggle('long', artShort(id).length > 3);
           k.b.dataset.art = id;
           k.b.style.setProperty('--c', SCHOOL[artDef(id).school][0]);
           k.b.setAttribute('aria-label', `スキル ${artDef(id).name}`);
@@ -40,7 +41,7 @@ export class ArtButtons {
       }
       if (!id) return;
       k.veil.style.scale = `1 ${Math.min(1, (g.casting.wait[id] ?? 0) / figures(g.stats, id, 1).cooldown)}`;
-      k.b.classList.toggle('dry', whyNot(g, id) === 'energy');
+      k.b.classList.toggle('dry', ['energy', 'blade'].includes(whyNot(g, id) ?? ''));
     });
   }
 }

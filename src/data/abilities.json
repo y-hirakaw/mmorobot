@@ -1,0 +1,12 @@
+{
+  "start": 6,
+  "perLevel": 3,
+  "max": 60,
+  "critMax": 0.75,
+  "list": {
+    "magic": { "name": "魔導", "desc": "スキルの威力が上がる", "magic": 3 },
+    "handling": { "name": "操縦", "desc": "武器の威力と、撃つ・振る速さが上がる", "damage": 0.015, "speed": 0.005 },
+    "sense": { "name": "直感", "desc": "クリティカルが出やすく、強くなる。武器にもスキルにも効く", "crit": 0.008, "critRate": 0.01 },
+    "tough": { "name": "頑強", "desc": "硬くなり、エネルギーの上限が増え、重い装備でも動きやすくなる", "hp": 26, "energy": 1, "lift": 0.3 }
+  }
+}

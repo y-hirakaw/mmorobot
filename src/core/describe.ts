@@ -41,6 +41,10 @@ export function artFacts(id: ArtId, s: Skilled = PLAIN): ArtFacts {
   const area = { name: '範囲', at: (lv: number) => `${n(f(lv).radius)}m` };
   /** 魔導力の何%か */
   const dmg = (v: number, name = `${attrName('gravity')}ダメージ`) => ({ name, at: (lv: number) => `${Math.round(f(lv).rate(v))}%` });
+  const both = (v: number, m: number, name: string) => ({ name, at: (lv: number) => `${Math.round(f(lv).rate(v))}%＋火力${Math.round(f(lv).rate(m))}%` });
+  const fire = `${attrName('fire')}ダメージ`;
+  const ice = `${attrName('ice')}ダメージ`;
+  const crack = `熱い所を冷やすか、冷えた所を熱すると、装甲が割れて魔導力の${Math.round(artCfg.temper.damage * (1 + tuneOf(s, 'shock', 'damage')))}%のダメージ`;
   const long = (name: string, v: number, soft = false) => ({ name, at: (lv: number) => sec(f(lv).time(v, soft)) });
   const thunder = `${attrName('thunder')}ダメージ`;
   const during = (k: State) => `${stateDef(k).name}中の敵は、受けるダメージが ${pct(stateDef(k).base)}`;
@@ -56,6 +60,13 @@ export function artFacts(id: ArtId, s: Skilled = PLAIN): ArtFacts {
     case 'chain': return { rows: [dmg(l.chain.damage, thunder), { name: '飛び移る数', at: (lv) => `${f(lv).count(l.chain.count)}体` }, long('不具合', l.chain.time)], notes: [`1体飛び移るごとに${Math.round((1 - l.chain.fade) * 100)}%減る`] };
     case 'bind': return { rows: [dmg(l.bind.damage, thunder), long('脚の不具合', l.bind.time, true), area], notes: [] };
     case 'surge': return { rows: [dmg(l.surge.damage, '不具合1か所ごと'), area], notes: ['流したあと、不具合は消える', `不具合がない敵には${l.surge.dry}%しか効かない`] };
+    case 'flare': return { rows: [dmg(l.flare.damage, fire), long('熱い時間', l.flare.time, true), area], notes: [during('hot'), crack] };
+    case 'pillar': return { rows: [dmg(l.pillar.damage / l.pillar.tick, '毎秒のダメージ'), long('続く時間', l.pillar.time, true), area], notes: ['中の敵は熱くなり続ける'] };
+    case 'freeze': return { rows: [dmg(l.freeze.damage, ice), long('凍る時間', l.freeze.stun, true), long('冷える時間', l.freeze.time, true), area], notes: ['冷えた敵は、動きも攻撃も半分の速さになる。大きな敵ほど早く抜ける', crack] };
+    case 'wall': return { rows: [long('続く時間', l.wall.time, true), { name: '横幅', at: (lv) => `${n(f(lv).radius * 2)}m` }], notes: ['触れた敵は冷える'] };
+    case 'blaze': return { rows: [both(l.blaze.damage, l.blaze.might, fire), long('熱い時間', l.blaze.time, true), area], notes: ['剣か斧を付けているときだけ使える', `${l.blaze.reach}m先まで踏み込む`] };
+    case 'cross': return { rows: [both(l.cross.damage, l.cross.might, `${fire}と${ice}`), area], notes: ['剣か斧を付けているときだけ使える', crack] };
+    case 'fireEnchant': case 'iceEnchant': return { rows: [dmg(l[id].damage, '毎秒の上乗せ（片腕）'), long('続く時間', l[id].time, true)], notes: ['連射の速さに関係なく、どの武器でも同じだけ上乗せされる', id === 'fireEnchant' ? during('hot') : '冷えた敵は、動きも攻撃も半分の速さになる', crack] };
     case 'feather': return { rows: [long('続く時間', l.feather.time)], notes: [`速さ ${pct(l.feather.speed - 1)}`, `浮揚力 ${pct(l.feather.lift - 1)}`, `エネルギー消費 ${pct(l.feather.thrift - 1)}`] };
   }
 }
@@ -70,7 +81,7 @@ export function focusLines(item: ItemId): string[] {
   const word: Record<keyof Tune, (v: number) => string> = {
     damage: (v) => `ダメージ ${pct(v)}`, time: (v) => `時間 ${pct(v)}`, radius: (v) => `範囲 ${pct(v)}`, cooldown: (v) => `待ち時間 ${pct(v)}`, count: (v) => `数 +${v}`, blast: (v) => `暴発が周り${v}mに広がる`,
   };
-  return Object.entries(tune ?? {}).map(([id, t]) => `${id === 'all' ? 'すべてのスキル' : artDef(id as ArtId).name}　${(Object.entries(t) as [keyof Tune, number][]).map(([k, v]) => word[k](v)).join('、')}`);
+  return Object.entries(tune ?? {}).map(([id, t]) => `${id === 'all' ? 'すべてのスキル' : id === 'shock' ? '装甲が割れたとき' : artDef(id as ArtId).name}　${(Object.entries(t) as [keyof Tune, number][]).map(([k, v]) => word[k](v)).join('、')}`);
 }
 
 /** 敵の弱点 */

@@ -1,4 +1,5 @@
 import type { PartId } from './enemy';
+import type { Attr } from './damage';
 import type { ShotKind } from './events';
 import { type Vec3 } from './math';
 
@@ -16,6 +17,8 @@ export interface Shot {
   arm: 'armR' | 'armL' | 'art' | null;
   /** 着弾で爆発する半径 */
   blast: number;
+  /** 弾の種類とは別に決まる属性。杖の弾など */
+  attr?: Attr;
   /** 弾の大きさ（倍率）。当たりの広さにも効く */
   size: number;
 }

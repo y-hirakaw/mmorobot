@@ -3,7 +3,7 @@
   "trialChips": ["airShot", "pinShot", "finisher", "piercer", "powder", "gravity", "edge", "keen"],
   "startSupplies": { "patch": 2, "cell": 1 },
   "supplyRate": 0.05,
-  "trialParts": ["sword", "axe", "ringWide", "ringHeavy", "hornFork", "hornStore", "cooler"],
+  "trialParts": ["sword", "axe", "ringWide", "ringHeavy", "hornFork", "hornStore", "cooler", "reservoir", "wand", "conduit", "towerShield", "beamShield", "ventHeat", "ventCrack"],
   "rollMax": 0.3,
   "socketRates": [0.45, 0.4, 0.15],
   "life": 90,

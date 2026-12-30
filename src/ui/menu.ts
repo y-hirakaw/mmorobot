@@ -1,10 +1,12 @@
 import {
   canWear, chipDef, deriveStats, equipped, insertChip, isEquipped, itemDef, power, removeChip, room, sell, sellMats, sellSpares, setBody, spares, unequip, isOptional, sellPrice, SLOTS, upgrade, upgradeCost,
-  type Body, type ChipId, type Inventory, type Part, type Slot,
+  type Body, type ChipId, type Inventory, type Part, type Slot, type Stats,
 } from '../core/inventory';
 import { currency, matName, matPrice, matValue, money } from '../core/materials';
 import { armsOf, pilotAt, PILOT_SLOTS, removePilot, renamePilot, swapPilot, type Pilot } from '../core/pilots';
-import { pilotType } from '../core/arts';
+import { abilityLeft } from '../core/abilities';
+import { freePoints, pilotType } from '../core/arts';
+import { abilityAct, abilityPanel } from './abilityPanel';
 import { allParts, buySupply, cells, countOf, holder, leftoverPrice, leftovers, other, sellLeftovers, tidy, sellSupply, transfer, transferAll, wear, type Cell, type Kind, type Place } from '../core/storage';
 import { SUPPLY_IDS, supplyDef, supplyLine, type SupplyId } from '../core/supplies';
 import { loadEffect } from '../core/weight';
@@ -22,7 +24,7 @@ import drops from '../data/drops.json';
 /** メニューの大項目。キーは PC のショートカット */
 export type Page = 'bag' | 'gear' | 'arts' | 'body' | 'pilots';
 const PAGES: { id: Page; name: string; key: string }[] = [
-  { id: 'bag', name: '所持品', key: 'I' }, { id: 'gear', name: '装備', key: 'G' }, { id: 'arts', name: 'スキル', key: 'K' }, { id: 'body', name: '見た目', key: 'P' }, { id: 'pilots', name: '乗り手', key: 'L' },
+  { id: 'bag', name: '所持品', key: 'I' }, { id: 'gear', name: '装備', key: 'G' }, { id: 'arts', name: '育成', key: 'K' }, { id: 'body', name: '見た目', key: 'P' }, { id: 'pilots', name: '乗り手', key: 'L' },
 ];
 const KINDS: { id: Kind; name: string }[] = [{ id: 'supply', name: '消耗品' }, { id: 'gear', name: '装備' }, { id: 'mat', name: '素材' }];
 const PLACE_NAME: Record<Place, string> = { bag: '所持品', store: '倉庫' };
@@ -41,6 +43,11 @@ function facts(p: Part): [string, string][] {
 function ability(p: Part): [string, string][] {
   const d = itemDef(p.item);
   const k = power(p);
+  if (d.guard) {
+    const list: [string, string][] = [['砲弾・体当たり', `-${Math.round(d.guard.hit * 100)}%`], ['爆発', `-${Math.round(d.guard.blast * 100)}%`], ['威力', String(Math.round(d.weapon!.damage * k))]];
+    if (d.guard.energy) list.push(['最大エネルギー', `-${d.guard.energy}`]);
+    return list;
+  }
   if (d.weapon) {
     const w = d.weapon;
     const list: [string, string][] = [['属性', attrName(shotAttr(w))], ['威力', String(Math.round(w.damage * k))], ['毎秒', String(Math.round((w.damage * k) / w.interval))]];
@@ -51,11 +58,18 @@ function ability(p: Part): [string, string][] {
       list.push(['間合い', `${reach} m`], ['踏み込み', `${lunge} m`]);
     }
     if (w.blast) list.push(['爆発', `${w.blast} m`]);
+    if (w.magic) {
+      list[0][1] = '乗り手しだい';
+      list[1][1] = `${Math.round(w.damage * k)}＋魔導力の${Math.round(w.magic * 100)}%`;
+      list.splice(2, 1);
+    }
+    if (d.staff) list.push(['魔導力', `+${Math.round(d.staff.magic * k)}`], ['スキルの待ち', `${Math.round((d.staff.haste - 1) * 100)}%`]);
     return list;
   }
   if (d.legs) return [['耐久', String(Math.round((1000 + d.legs.hp) * k))], ['速さ', `${Math.round(d.legs.speed * 100)}%`], ['積載', roomText(d.legs.capacity)], ['浮揚力', `${d.legs.lift} t`]];
   const a = d.armor;
   const extra: [string, string][] = [];
+  if (a?.energy) extra.push(['最大エネルギー', `+${a.energy}`]);
   if (a?.hp) extra.push(['耐久', `+${Math.round(a.hp * k)}`]);
   if (a?.speed) extra.push(['速さ', `${a.speed > 0 ? '+' : ''}${Math.round(a.speed * 100)}%`]);
   if (a?.capacity) extra.push(['積載', `+${roomText(a.capacity)}`]);
@@ -88,6 +102,8 @@ const title = (p: Part) =>
 export class Menu {
   onChange = () => {};
   onSell = () => {};
+  /** 能力値に点を振った。街の外でも起きる */
+  onGrow = () => {};
   onToggle = (_open: boolean) => {};
   onSettings = () => {};
   /** 乗り手を替えた、空きに新しく作る、機体の窓に見せる人を選んだ */
@@ -97,6 +113,7 @@ export class Menu {
   isOpen = false;
   page: Page = 'bag';
   private kind: Kind = 'gear';
+  private grow: 'skill' | 'ability' = 'skill';
   private slot: Slot = 'armR';
   /** 選んでいるマス */
   private pick: { at: Place; key: string } | null = null;
@@ -188,6 +205,10 @@ export class Menu {
       this.slot = arg as Slot;
       return this.draw(true);
     }
+    if (what === 'grow') {
+      this.grow = arg as 'skill' | 'ability';
+      return this.draw(true);
+    }
     if (what === 'kind') {
       this.kind = arg as Kind;
       this.pick = this.clearing = null;
@@ -238,6 +259,10 @@ export class Menu {
       this.shown = this.shown === arg ? '' : arg;
       return this.draw();
     }
+    if (what === 'abUp' || what === 'abUp5') {
+      if (abilityAct(inv.arts, what, arg)) this.onGrow();
+      return this.draw();
+    }
     // ここから先は、持ち物が変わる操作。街だけでできる
     if (!this.inTown) return;
     if (what === 'create') return this.onCreate(Number(arg));
@@ -267,7 +292,8 @@ export class Menu {
     const p = allParts(inv).find((k) => k.part.uid === uid)?.part ?? (c?.kind === 'part' ? c.part : undefined);
     const at = this.pick?.at ?? 'bag';
     const done =
-      what.startsWith('art') ? artsAct(inv.arts, what, arg)
+      what.startsWith('ab') ? abilityAct(inv.arts, what, arg)
+      : what.startsWith('art') ? artsAct(inv.arts, what, arg)
       : what === 'body' ? setBody(inv, key as keyof Body, arg)
       : what === 'move' ? !!c && transfer(inv, at, c, cap, arg === '1' ? 1 : Infinity) > 0
       : what === 'moveAll' ? transferAll(inv, arg as Place, this.kind, cap) > 0
@@ -371,8 +397,8 @@ export class Menu {
         <span><b>${inv.money.toLocaleString('ja-JP')}</b> ${currency}</span>
       </header>
       ${this.inTown ? '' : `<p class="note">${page === 'bag' ? '売る、装備する、倉庫に入れるのは、街に戻るとできます。' : page === 'pilots' ? '乗り手を替えられるのは街だけです。' : '変えられるのは街だけです。'}</p>`}
-      ${page === 'bag' ? this.bag() : page === 'gear' ? this.gear() : page === 'pilots' ? this.pilots() : page === 'arts' ? artsPanel(inv.arts, inv.type, lock, s) : `<p>素体は見た目だけを決めます。性能は変わりません。</p>${bodyPicker(inv.body, lock)}`}
-      ${this.showsMech ? `<footer>${loadMeter(s.mass, s.lift)}<span>魔導力 <b>${s.magic}</b></span><span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * loadEffect('speed', s.mass / s.lift) * 100)}%</b></span><span>積載 部品 <b>${roomText(s.capacity)}</b></span></footer>` : ''}`;
+      ${page === 'bag' ? this.bag() : page === 'gear' ? this.gear() : page === 'pilots' ? this.pilots() : page === 'arts' ? this.growth(s, lock) : `<p>素体は見た目だけを決めます。性能は変わりません。</p>${bodyPicker(inv.body, lock)}`}
+      ${this.showsMech ? `<footer>${loadMeter(s.mass, s.lift)}<span>火力 <b>${Math.round(s.fire.any)}</b></span><span>魔導力 <b>${s.magic}</b></span><span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * loadEffect('speed', s.mass / s.lift) * 100)}%</b></span><span>積載 部品 <b>${roomText(s.capacity)}</b></span></footer>` : ''}`;
     if (top) this.panel.scrollTop = 0;
   }
 
@@ -456,6 +482,13 @@ export class Menu {
     return `<aside class="detail"><button class="shut" data-do="cell" data-body="${at}" data-arg="${c.key}" aria-label="説明を閉じる">×</button>
       <div class="what"><img alt="" src="${this.icons.of(c)}"><h3>${c.kind === 'part' ? title(c.part) : this.nameOf(c)}<small>${PLACE_NAME[at]}${c.kind === 'part' ? '' : `に ${c.n.toLocaleString('ja-JP')}`}</small></h3></div>
       ${body}${inTown ? `<div class="acts">${acts}</div>` : ''}</aside>`;
+  }
+
+  /** スキルと能力値。どちらもレベルが上がると点がもらえる */
+  private growth(s: Stats, lock: string): string {
+    const { arts, type } = this.inv;
+    const left = { skill: freePoints(arts), ability: abilityLeft(arts.abilities, arts.level) };
+    return `<div class="tabs">${(['skill', 'ability'] as const).map((k) => `<button data-do="grow" data-arg="${k}" aria-pressed="${k === this.grow}">${k === 'skill' ? 'スキル' : '能力値'}${left[k] ? `<small>残り ${left[k]}</small>` : ''}</button>`).join('')}</div>${this.grow === 'skill' ? artsPanel(arts, type, lock, s) : abilityPanel(arts, s, lock)}`;
   }
 
   /** 乗り手の一覧。倉庫とお金は共有し、ほかは1人ずつ持つ */

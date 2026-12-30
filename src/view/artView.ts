@@ -6,7 +6,7 @@ import type { Effects } from './effects';
 import { ACTOR } from './layers';
 
 /** 系統ごとの色。見ただけで何が起きたか分かるようにする */
-export const SCHOOL: Record<string, [string, string]> = { 引: ['#c78bff', '#f1dcff'], 浮: ['#6ff0d2', '#e2fff6'], 重: ['#ff9b45', '#ffe2b8'], 刃: ['#7fc4ff', '#eaf6ff'], 雷: ['#ffd21f', '#fffbd6'] };
+export const SCHOOL: Record<string, [string, string]> = { 引: ['#c78bff', '#f1dcff'], 浮: ['#6ff0d2', '#e2fff6'], 重: ['#ff9b45', '#ffe2b8'], 刃: ['#7fc4ff', '#eaf6ff'], 雷: ['#ffd21f', '#fffbd6'], 炎: ['#ff7a3c', '#ffe0a0'], 氷: ['#8fe4ff', '#f2fdff'] };
 const rnd = (a: number) => (Math.random() - 0.5) * 2 * a;
 
 /** 半径1の陣。二重の輪と、内側の多角形、刻みを組み合わせる */
@@ -33,7 +33,7 @@ function sigil(sides: number): THREE.BufferGeometry {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   return g;
 }
-const SIDES: Record<string, number> = { 引: 6, 浮: 5, 重: 4, 刃: 3, 雷: 7 };
+const SIDES: Record<string, number> = { 引: 6, 浮: 5, 重: 4, 刃: 3, 雷: 7, 炎: 3, 氷: 6 };
 
 /** 折れ曲がる帯を、枝分かれ付きで作る。十字に2枚重ね、どこから見ても細くならないようにする */
 function zigzag(a: { mesh: THREE.Mesh; from: Vec3; to: Vec3; width: number }) {
@@ -70,6 +70,7 @@ export class ArtView {
   private marks: Mark[] = [];
   private readonly geo = Object.fromEntries(Object.entries(SIDES).map(([k, n]) => [k, sigil(n)]));
   private arcs: { mesh: THREE.Mesh; left: number; from: Vec3; to: Vec3; width: number; redraw: number }[] = [];
+  private wall: THREE.Group | null = null;
   private readonly hoops: THREE.Group;
 
   constructor(private readonly scene: THREE.Scene, private readonly fx: Effects) {
@@ -100,6 +101,58 @@ export class ArtView {
     this.marks = [];
     for (const a of this.arcs) this.dropArc(a.mesh);
     this.arcs = [];
+    this.dropWall();
+  }
+
+  /** 氷の壁。大きさの違う氷柱を、弧に並べて生やす */
+  private raiseWall(pos: Vec3, yaw: number, half: number) {
+    const g = new THREE.Group();
+    const mat = new THREE.MeshToonMaterial({ color: '#a9e6f7', emissive: '#4fa9c9', emissiveIntensity: 0.55, transparent: true, opacity: 0.72 });
+    const n = Math.max(5, Math.round(half / 1.15));
+    for (let i = 0; i < n; i++) {
+      const k = (i / (n - 1)) * 2 - 1;
+      const h = 10.5 - Math.abs(k) * 3.5 + (Math.random() - 0.5) * 3;
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 1.35 + Math.random() * 0.4, h, 5, 1).translate(0, h / 2, 0), mat);
+      m.position.set(k * half, 0, -Math.abs(k) * 1.6);
+      m.rotation.set((Math.random() - 0.5) * 0.24, Math.random() * 3, -k * 0.16);
+      g.add(m);
+    }
+    g.traverse((o) => o.layers.set(ACTOR));
+    g.position.set(pos.x, pos.y, pos.z);
+    g.rotation.y = yaw;
+    g.scale.y = 0.05;
+    this.scene.add(g);
+    this.wall = g;
+  }
+  private dropWall() {
+    if (!this.wall) return;
+    this.scene.remove(this.wall);
+    this.wall.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+    this.wall = null;
+  }
+
+  /** 炎と氷の広がり */
+  temper(attr: 'fire' | 'ice', how: 'burst' | 'tick' | 'sweep', pos: Vec3, radius: number) {
+    const [c, hi] = SCHOOL[attr === 'fire' ? '炎' : '氷'];
+    const n = how === 'tick' ? 16 : how === 'sweep' ? 46 : 80;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = how === 'sweep' ? radius * (0.55 + Math.random() * 0.45) : Math.sqrt(Math.random()) * radius * 0.85;
+      const at = { x: pos.x + Math.sin(a) * r, y: pos.y + (how === 'sweep' ? 2 + Math.random() * 4 : Math.random() * 2.5), z: pos.z + Math.cos(a) * r };
+      if (attr === 'fire') this.fx.sparks.emit({ ...at, vx: rnd(4), vy: how === 'tick' ? 20 + Math.random() * 26 : 8 + Math.random() * 20, vz: rnd(4), size: 1.3 + Math.random() * 1.6, grow: 0.15, life: 0.25 + Math.random() * 0.4, color: i % 3 ? c : hi });
+      else this.fx.sparks.emit({ ...at, vx: Math.sin(a) * 6, vy: 3 + Math.random() * 12, vz: Math.cos(a) * 6, size: 0.5 + Math.random() * 0.7, grow: 0.5, life: 0.5 + Math.random() * 0.6, color: i % 3 ? c : hi, gravity: 22 });
+    }
+    if (how !== 'tick') this.fx.ring({ ...pos, y: pos.y + 0.3 }, 26, radius * 1.3, 2.6, attr === 'fire' ? '#6b4a38' : '#dff6fb');
+  }
+
+  /** 装甲が割れた。破片のような光が四方へ飛ぶ */
+  shock(pos: Vec3) {
+    this.fx.sparks.emit({ ...pos, size: 7, grow: 0.5, life: 0.12, color: '#ffffff' });
+    for (let i = 0; i < 46; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const v = 14 + Math.random() * 30;
+      this.fx.sparks.emit({ ...pos, vx: Math.sin(a) * v, vy: rnd(24) + 6, vz: Math.cos(a) * v, size: 0.6 + Math.random() * 0.5, grow: 0.2, life: 0.2 + Math.random() * 0.35, color: i % 2 ? SCHOOL['炎'][0] : SCHOOL['氷'][0], gravity: 30 });
+    }
   }
   private drop(m: Mark) {
     this.scene.remove(m.mesh);
@@ -112,7 +165,7 @@ export class ArtView {
     const [c, hi] = SCHOOL[school];
     this.add(this.geo[school], c, { ...feet, y: feet.y + 0.25 }, 5, 0.7, 2.4);
     this.fx.light({ ...feet, y: feet.y + 3 }, 2);
-    if (id === 'pull' || id === 'lift' || id === 'press' || id === 'bind') {
+    if (id === 'pull' || id === 'lift' || id === 'press' || id === 'bind' || id === 'freeze' || id === 'flare' || id === 'pillar') {
       const y = pos.y + 0.3;
       this.add(this.geo[school], c, { ...pos, y }, radius, id === 'pull' ? 1.3 : 1.5, id === 'press' ? -0.6 : 1.4);
       for (let i = 0; i < 90; i++) {
@@ -204,6 +257,20 @@ export class ArtView {
       this.hoops.position.set(player.x, player.y + 5, player.z);
       this.hoops.scale.setScalar(5.4);
       this.hoops.rotation.set(time * 1.3, time * 2.1, time * 0.7);
+    }
+    if (!casting.wall) this.dropWall();
+    else {
+      if (!this.wall) this.raiseWall(casting.wall.pos, casting.wall.yaw, casting.wall.half);
+      // 地面から突き上がり、消える前に沈む
+      const up = Math.min(1, this.wall!.scale.y + dt * 7);
+      this.wall!.scale.set(1, casting.wall.left < 0.25 ? Math.max(0.02, casting.wall.left * 4) : up, 1);
+    }
+    for (const f of casting.pillars) {
+      for (let i = 0; i < 5; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.sqrt(Math.random()) * 6.5;
+        this.fx.sparks.emit({ x: f.pos.x + Math.sin(a) * r, y: f.pos.y + Math.random() * 2, z: f.pos.z + Math.cos(a) * r, vx: -Math.sin(a) * r * 0.9, vy: 26 + Math.random() * 22, vz: -Math.cos(a) * r * 0.9, size: 1.4 + Math.random() * 1.8, grow: 0.1, life: 0.35 + Math.random() * 0.4, color: i % 3 ? SCHOOL['炎'][0] : SCHOOL['炎'][1] });
+      }
     }
     if (casting.feather > 0 && Math.random() < 0.6) {
       this.fx.sparks.emit({ x: player.x + rnd(2), y: player.y + 1 + Math.random() * 6, z: player.z + rnd(2), vx: rnd(1), vy: 3, vz: rnd(1), size: 0.45, grow: 0, life: 0.6, color: SCHOOL['浮'][0] });

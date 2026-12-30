@@ -1,5 +1,5 @@
 import cfg from '../data/arts.json';
-import { ART_IDS, artDef, artsOf, type PilotType, artLevel, branchesOf, freePoints, learn, nextExp, resetArts, rootOf, toggleArt, unlocked, type ArtBook, type ArtId } from '../core/arts';
+import { ART_IDS, needsBlade, artDef, artShort, roadOf, artsOf, type PilotType, artLevel, branchesOf, freePoints, learn, nextExp, resetArts, rootOf, toggleArt, unlocked, type ArtBook, type ArtId } from '../core/arts';
 import { artFacts } from '../core/describe';
 import { figures, PLAIN, type Skilled } from '../core/tune';
 import { SCHOOL } from '../view/artView';
@@ -13,13 +13,13 @@ export function artsPanel(b: ArtBook, type: PilotType, lock = '', s: Skilled = P
   const mine = artsOf(type);
   if (!mine.includes(picked)) picked = mine[0];
   const free = freePoints(b);
-  const slots = b.set.map((a, i) => `<button data-do="artPick" data-arg="${a ?? ''}" class="${a ? '' : 'empty'}" ${a ? `style="${colorOf(a)}"` : 'disabled'}><small>${i + 1}</small>${a ? artDef(a).name : '空き'}</button>`).join('');
+  const slots = b.set.map((a, i) => `<button data-do="artPick" data-arg="${a ?? ''}" class="${a ? '' : 'empty'}" ${a ? `style="${colorOf(a)}"` : 'disabled'}><small>${i + 1}</small>${a ? artShort(a) : '空き'}</button>`).join('');
   return `
-    <p>装備と関係なく、乗り手が覚えます。使うとエネルギーが減ります。元のスキルのレベルを上げると、下につながる派生スキルを覚えられます。</p>
+    <p>元のスキルのレベルを上げると、下につながる派生スキルを覚えられます。</p>
     <div class="art-slots" aria-label="持ち込むスキル">${slots}</div>
     <p class="art-pts"><span>乗り手 <b>Lv ${b.level}</b>（次まで ${nextExp(b.level) - Math.round(b.exp)}）</span><span>魔導力 <b>${s.magic}</b></span><span>スキルポイント <b>${free}</b></span></p>
     <div class="skills">
-      <div class="tree">${mine.filter((id) => !rootOf(id)).map((id) => `<div class="line" style="${colorOf(id)}">${branch(b, id, free)}</div>`).join('')}</div>
+      <div class="tree">${mine.filter((id) => !rootOf(id)).map((id) => `<div class="line" style="${colorOf(id)}">${roadOf(id) ? `<span class="road">${roadOf(id)}</span>` : mine.some(roadOf) ? '<span class="road">共通</span>' : ''}${branch(b, id, free)}</div>`).join('')}</div>
       ${detail(b, picked, free, lock, s)}
     </div>
     <button data-do="artReset" ${lock}>ポイントを振り直す</button>`;
@@ -33,7 +33,7 @@ function branch(b: ArtBook, id: ArtId, free: number): string {
   return `<div class="twig">
     ${root ? `<span class="req ${open ? 'met' : ''}">Lv ${root.need}</span>` : ''}
     <button class="node ${lv ? 'has' : ''} ${open ? '' : 'shut'} ${b.set.includes(id) ? 'set' : ''} ${open && free > 0 && lv < cfg.maxLevel ? 'can' : ''}" data-do="artPick" data-arg="${id}" aria-pressed="${picked === id}">
-      <i>${artDef(id).school}</i><b>${artDef(id).name}</b><small>${lv ? `Lv ${lv}` : open ? '覚えられる' : '未解放'}</small>
+      <i>${artDef(id).school}</i><b>${artShort(id)}</b><small>${lv ? `Lv ${lv}` : open ? '覚えられる' : '未解放'}</small>
     </button>
     ${kids.length ? `<div class="kids">${kids.map((k) => branch(b, k, free)).join('')}</div>` : ''}
   </div>`;
@@ -56,7 +56,7 @@ function detail(b: ArtBook, id: ArtId, free: number, lock: string, s: Skilled): 
     <p>${d.desc}</p>
     <table class="grow"><tr><th>レベル</th>${levels.map((n) => `<th class="${n === at ? 'now' : ''}">${n}</th>`).join('')}</tr>
       ${rows.map((k) => `<tr><th>${k.name}</th>${levels.map((n) => `<td class="${n === at ? 'now' : ''}">${k.at(n)}</td>`).join('')}</tr>`).join('')}</table>
-    ${rows.some((k) => k.at(1).endsWith('%')) ? `<p class="fig">ダメージの%は、魔導力（いま ${s.magic}）に対する割合です。</p>` : ''}
+    ${rows.some((k) => k.at(1).includes('%')) ? `<p class="fig">ダメージの%は、魔導力（いま ${s.magic}）に対する割合です。${needsBlade(id) ? `火力の%は、剣や斧の1秒あたりの威力（いま ${Math.round(s.fire.melee)}）に対する割合です。` : ''}</p>` : ''}
     ${notes.length ? `<ul class="lines">${notes.map((t) => `<li>${t}</li>`).join('')}</ul>` : ''}
     ${d.type === 'any' ? '<p class="next">どのタイプでも覚えられます</p>' : ''}
     <p class="fig">待ち ${wait}秒・消費 ${d.energy}</p>

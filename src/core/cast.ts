@@ -2,11 +2,12 @@ import cfg from '../data/arts.json';
 import meleeCfg from '../data/melee.json';
 import playerCfg from '../data/player.json';
 import weightCfg from '../data/weight.json';
-import { artDef, artLevel, type ArtId } from './arts';
+import { artDef, artLevel, needsBlade, type ArtId } from './arts';
 import { deal, type Attr } from './damage';
 import { alert, alive, enemyDef, PART_IDS, partPos, type Enemy, type PartId } from './enemy';
 import type { GameEvent } from './events';
 import type { Game } from './game';
+import { meanBlow } from './inventory';
 import { beside, slash } from './melee';
 import { clamp, damp, dist, distXZ, vec, type Vec3 } from './math';
 import { spend } from './player';
@@ -18,10 +19,14 @@ export interface Casting {
   ward: number;
   feather: number;
   drop: { rise: number; top: number; level: number } | null;
-  rush: { enemy: number | null; part: PartId; level: number } | null;
+  rush: { enemy: number | null; part: PartId; level: number; art: 'rush' | 'blaze' } | null;
   pulls: { pos: Vec3; left: number; level: number }[];
+  pillars: { pos: Vec3; left: number; tick: number; level: number }[];
+  /** 氷の壁。yaw は壁の正面 */
+  wall: { pos: Vec3; yaw: number; left: number; half: number } | null;
+  enchant: { attr: 'fire' | 'ice'; left: number; level: number } | null;
 }
-export const createCasting = (): Casting => ({ wait: {}, ward: 0, feather: 0, drop: null, rush: null, pulls: [] });
+export const createCasting = (): Casting => ({ wait: {}, ward: 0, feather: 0, drop: null, rush: null, pulls: [], pillars: [], wall: null, enchant: null });
 
 /** 大きい敵ほど、術のかかりが浅い */
 export const grip = (e: Enemy) => Math.min(1, 1 / enemyDef(e).scale);
@@ -51,13 +56,43 @@ function glitch(g: Game, e: Enemy, part: PartId, time: number, hit: (v: number) 
   events.push({ type: 'blast', pos: partPos(e, part), radius: blast });
   for (const o of within(g, e.pos, blast)) if (o !== e) strike(g, o, 'core', hit(cfg.glitch.misfire), events, UP, 'thunder');
 }
+/**
+ * 部位を熱する、冷やす。反対の温度が残っていると、装甲が割れて大きなダメージになる。
+ * 割れた直後は温度が落ち着いていて、しばらく熱くも冷たくもならない
+ */
+function temper(g: Game, e: Enemy, part: PartId, attr: 'fire' | 'ice', time: number, events: GameEvent[]) {
+  if (e.mode === 'dead' || !alive(e, part) || e.rest[part] > 0) return;
+  // 大きな敵ほど、冷えがすぐ抜ける。ずっと鈍らせたままにはできない
+  if (attr === 'ice') time *= grip(e);
+  const [now, back] = attr === 'fire' ? [e.heat, e.chill] : [e.chill, e.heat];
+  if (back[part] <= 0) {
+    now[part] = Math.max(now[part], time);
+    return;
+  }
+  now[part] = back[part] = 0;
+  e.rest[part] = cfg.temper.rest;
+  events.push({ type: 'shock', enemy: e.id, part, pos: partPos(e, part) });
+  strike(g, e, part, (cfg.temper.damage * g.stats.magic * (1 + tuneOf(g.stats, 'shock', 'damage'))) / 100, events, UP, attr);
+}
+
+/** 炎や氷をまとった武器の当たり。連射の速さに合わせて割り振るので、どの武器でも1秒あたりの上乗せは同じ */
+export function enchantHit(g: Game, e: Enemy, part: PartId, arm: 'armR' | 'armL', weight: number, events: GameEvent[]) {
+  const c = g.casting.enchant;
+  if (!c) return;
+  const id = c.attr === 'fire' ? 'fireEnchant' : 'iceEnchant';
+  const w = g.stats[arm];
+  strike(g, e, part, (figures(g.stats, id, c.level).hit(cfg.list[id].damage) * w.interval * weight) / meanBlow(w), events, UP, c.attr);
+  temper(g, e, part, c.attr, cfg.list[id].heat, events);
+}
+
 /** 飛び移った先で狂わせる部位。撃つ腕を優先する */
 const weakSpot = (e: Enemy) => (['armR', 'armL', 'head', 'legs'] as PartId[]).find((p) => alive(e, p)) ?? 'core';
 
 /** 使えない理由。使えるなら null */
-export function whyNot(g: Game, id: ArtId): 'wait' | 'energy' | null {
+export function whyNot(g: Game, id: ArtId): 'wait' | 'energy' | 'blade' | null {
   const p = g.player;
   if (p.down > 0 || (g.casting.wait[id] ?? 0) > 0) return 'wait';
+  if (needsBlade(id) && !g.stats.fire.melee) return 'blade';
   return p.overheated || p.energy < artDef(id).energy * 0.5 ? 'energy' : null;
 }
 
@@ -72,7 +107,8 @@ export function cast(g: Game, id: ArtId, events: GameEvent[]): boolean {
   const z = Math.cos(p.yaw);
   const at = target ? vec(target.pos.x, 0, target.pos.z) : vec(p.pos.x + s * cfg.reach, 0, p.pos.z + z * cfg.reach);
   const { hit, time, count, radius, cooldown } = figures(g.stats, id, level);
-  const own = id === 'drop' || id === 'ward' || id === 'feather' || id === 'shards' || id === 'rush';
+  const ahead = (d: number) => vec(p.pos.x + s * d, p.pos.y, p.pos.z + z * d);
+  const own = id === 'blaze' || id === 'cross' || id === 'wall' || id === 'fireEnchant' || id === 'iceEnchant' || id === 'drop' || id === 'ward' || id === 'feather' || id === 'shards' || id === 'rush';
   c.wait[id] = cooldown;
   events.push({ type: 'cast', art: id, pos: own ? { ...p.pos } : at, radius });
 
@@ -116,7 +152,7 @@ export function cast(g: Game, id: ArtId, events: GameEvent[]): boolean {
     else p.dashDir = { x: s, z };
     p.dashTime = Math.min(cfg.list.rush.reach, d + 5) / playerCfg.dash.speed;
     p.vel.y = target ? clamp((target.pos.y - p.pos.y) / p.dashTime, 0, 60) : 0;
-    c.rush = { enemy: target?.id ?? null, part: target ? g.lock.part : 'core', level };
+    c.rush = { enemy: target?.id ?? null, part: target ? g.lock.part : 'core', level, art: 'rush' };
   } else if (id === 'shards') {
     const a = cfg.list.shards;
     for (let i = 0; i < count(a.count); i++) {
@@ -176,6 +212,46 @@ export function cast(g: Game, id: ArtId, events: GameEvent[]): boolean {
       }
     }
     if (!any && target) strike(g, target, alive(target, g.lock.part) ? g.lock.part : 'core', hit(a.dry), events, UP, 'thunder');
+  } else if (id === 'flare' || id === 'freeze') {
+    const attr = id === 'flare' ? 'fire' : 'ice';
+    events.push({ type: 'temper', attr, how: 'burst', pos: at, radius });
+    for (const e of within(g, at, radius)) {
+      const main = e === target;
+      const part = main && alive(e, g.lock.part) ? g.lock.part : 'core';
+      // 冷やすときは、割れやすいよう全身の温度を下げる
+      const parts = id === 'freeze' ? PART_IDS.filter((k) => k !== part && alive(e, k)) : [];
+      temper(g, e, part, attr, time(cfg.list[id].time, true), events);
+      for (const k of parts) temper(g, e, k, attr, time(cfg.list[id].time, true), events);
+      if (id === 'freeze') e.stun = Math.max(e.stun, time(cfg.list.freeze.stun, true) * grip(e));
+      strike(g, e, part, hit(cfg.list[id].damage) * (main || id === 'freeze' ? 1 : cfg.list.flare.side), events, UP, attr);
+    }
+  } else if (id === 'pillar') {
+    c.pillars.push({ pos: at, left: time(cfg.list.pillar.time, true), tick: 0, level });
+  } else if (id === 'wall') {
+    c.wall = { pos: ahead(cfg.list.wall.ahead), yaw: p.yaw, left: time(cfg.list.wall.time, true), half: radius };
+    events.push({ type: 'temper', attr: 'ice', how: 'sweep', pos: c.wall.pos, radius: radius * 0.6 });
+  } else if (id === 'blaze') {
+    const d = target ? distXZ(target.pos, p.pos) : cfg.reach * 0.6;
+    p.dashDir = target && d > 1 ? beside(p.pos, target.pos) : { x: s, z };
+    p.dashTime = Math.max(0.06, Math.min(cfg.list.blaze.reach, d - 4) / playerCfg.dash.speed);
+    p.vel.y = target ? clamp((target.pos.y - p.pos.y) / p.dashTime, 0, 60) : 0;
+    c.rush = { enemy: target?.id ?? null, part: target ? g.lock.part : 'core', level, art: 'blaze' };
+  } else if (id === 'cross') {
+    const a = cfg.list.cross;
+    const dir = vec(s, 0, z);
+    for (const attr of ['fire', 'ice'] as const) events.push({ type: 'temper', attr, how: 'sweep', pos: { ...p.pos }, radius });
+    for (const e of within(g, p.pos, radius)) {
+      if (Math.abs(e.pos.y - p.pos.y) > radius) continue;
+      const part = e === target && alive(e, g.lock.part) ? g.lock.part : 'core';
+      events.push({ type: 'slash', by: 'cross', enemy: e.id, pos: partPos(e, part), dir });
+      for (const attr of ['fire', 'ice'] as const) {
+        const to = alive(e, part) ? part : 'core';
+        temper(g, e, to, attr, time(a.time), events);
+        slash(g, e, to, hit(a.damage, a.might, true), dir, attr === 'fire' ? 0.4 : -0.4, events, attr);
+      }
+    }
+  } else if (id === 'fireEnchant' || id === 'iceEnchant') {
+    c.enchant = { attr: id === 'fireEnchant' ? 'fire' : 'ice', left: time(cfg.list[id].time, true), level };
   } else if (id === 'ward') {
     c.ward = time(cfg.list.ward.time);
   } else if (id === 'feather') {
@@ -198,6 +274,8 @@ export function beforeMove(g: Game, dt: number) {
   p.speed = g.stats.speed * (light ? f.speed : 1);
   p.thrift = light ? f.thrift : 1;
   p.dive = 0;
+  if (c.enchant && ((c.enchant.left -= dt) <= 0 || p.down > 0)) c.enchant = null;
+  if (c.wall && (c.wall.left -= dt) <= 0) c.wall = null;
   if (p.down > 0) c.drop = c.rush = null;
   if (!c.drop) return;
   c.drop.top = Math.max(c.drop.top, p.pos.y);
@@ -231,16 +309,26 @@ export function afterMove(g: Game, dt: number, events: GameEvent[]) {
     }
   }
   if (c.rush) {
-    const { radius: r, hit } = figures(g.stats, 'rush', c.rush.level);
-    const near = g.enemies.filter((e) => e.mode !== 'dead' && (c.rush!.enemy === null || e.id === c.rush!.enemy) && distXZ(e.pos, p.pos) < r + enemyDef(e).radius * enemyDef(e).scale);
-    const e = near[0];
+    const { art, level } = c.rush;
+    const { radius: r, hit, time } = figures(g.stats, art, level);
+    const e = g.enemies.find((k) => k.mode !== 'dead' && (c.rush!.enemy === null || k.id === c.rush!.enemy) && distXZ(k.pos, p.pos) < r + enemyDef(k).radius * enemyDef(k).scale);
     if (e) {
       const part = alive(e, c.rush.part) ? c.rush.part : 'core';
-      const pos = partPos(e, part);
       const dir = vec(p.dashDir.x, 0, p.dashDir.z);
-      events.push({ type: 'slash', by: 'rush', enemy: e.id, pos, dir });
-      slash(g, e, part, hit(cfg.list.rush.damage), dir, cfg.list.rush.tilt, events);
-      if (!alive(e, 'core')) {
+      if (art === 'rush') {
+        events.push({ type: 'slash', by: 'rush', enemy: e.id, pos: partPos(e, part), dir });
+        slash(g, e, part, hit(cfg.list.rush.damage), dir, cfg.list.rush.tilt, events);
+      } else {
+        const a = cfg.list.blaze;
+        events.push({ type: 'temper', attr: 'fire', how: 'sweep', pos: { ...e.pos }, radius: r });
+        for (const k of within(g, p.pos, r)) {
+          const to = k === e ? part : 'core';
+          events.push({ type: 'slash', by: 'blaze', enemy: k.id, pos: partPos(k, to), dir });
+          temper(g, k, to, 'fire', time(a.time, true), events);
+          slash(g, k, alive(k, to) ? to : 'core', hit(a.damage, a.might, true), dir, a.tilt, events, 'fire');
+        }
+      }
+      if (!alive(e, 'core') || art === 'blaze') {
         // 倒したら追い越さず、手前で踏みとどまる。崩れるところが見える
         p.dashTime = 0;
         p.vel.x *= meleeCfg.slayBrake;
@@ -251,6 +339,20 @@ export function afterMove(g: Game, dt: number, events: GameEvent[]) {
       c.rush = null;
     }
   }
+  for (const f of c.pillars) {
+    f.left -= dt;
+    if ((f.tick -= dt) > 0) continue;
+    const a = cfg.list.pillar;
+    const { radius: r, hit } = figures(g.stats, 'pillar', f.level);
+    f.tick += a.tick;
+    events.push({ type: 'temper', attr: 'fire', how: 'tick', pos: f.pos, radius: r });
+    for (const e of within(g, f.pos, r)) {
+      temper(g, e, 'core', 'fire', a.tick * 3, events);
+      strike(g, e, 'core', hit(a.damage), events, UP, 'fire');
+    }
+  }
+  c.pillars = c.pillars.filter((f) => f.left > 0);
+  if (c.wall) standWall(g, c.wall, events);
   for (const f of c.pulls) {
     f.left -= dt;
     for (const e of within(g, f.pos, figures(g.stats, 'pull', f.level).radius)) {
@@ -264,6 +366,24 @@ export function afterMove(g: Game, dt: number, events: GameEvent[]) {
   }
   c.pulls = c.pulls.filter((f) => f.left > 0);
   if (c.ward > 0) turnShots(g, events);
+}
+
+/** 氷の壁。敵の弾だけを止め、触れた敵を冷やす */
+function standWall(g: Game, w: NonNullable<Casting['wall']>, events: GameEvent[]) {
+  const [s, z] = [Math.sin(w.yaw), Math.cos(w.yaw)];
+  const local = (q: Vec3) => ({ front: (q.x - w.pos.x) * s + (q.z - w.pos.z) * z, side: (q.x - w.pos.x) * z - (q.z - w.pos.z) * s });
+  g.shots = g.shots.filter((k) => {
+    if (k.arm) return true;
+    const { front, side } = local(k.pos);
+    if (Math.abs(front) > 2.2 || Math.abs(side) > w.half || k.pos.y > w.pos.y + cfg.list.wall.high) return true;
+    events.push({ type: 'wallHit', pos: { ...k.pos } });
+    return false;
+  });
+  for (const e of g.enemies) {
+    if (e.mode === 'dead' || e.arrive > 0) continue;
+    const { front, side } = local(e.pos);
+    if (Math.abs(front) < 2 + enemyDef(e).radius * enemyDef(e).scale && Math.abs(side) < w.half && e.rest.core <= 0) temper(g, e, 'core', 'ice', cfg.list.wall.cool, events);
+  }
 }
 
 /** 近くへ来た弾をつかみ、いちばん近い敵へ投げ返す */

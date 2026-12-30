@@ -5,7 +5,7 @@ import weightCfg from '../data/weight.json';
 import weapons from '../data/weapons.json';
 import { alert, alive, createEnemy, enemyDef, PART_IDS, partPos, partRadius, separate, stepEnemy, type Enemy, type EnemyType, type PartId } from './enemy';
 import { gainExp } from './arts';
-import { afterMove, beforeMove, cast, burst, createCasting, landed, type Casting } from './cast';
+import { afterMove, beforeMove, cast, burst, createCasting, enchantHit, landed, type Casting } from './cast';
 import { deal, shotAttr } from './damage';
 import type { GameEvent } from './events';
 import { bulky, cargoCount, createInventory, deriveStats, equipped, fits, itemDef, loseCargo, totalMass, townPlace, type Inventory, type ItemId, type Slot, type Stats } from './inventory';
@@ -14,7 +14,7 @@ import { createSwings, mayUse, startSwing, stepSwings, type Swing } from './mele
 import { emptyInput, type Input } from './input';
 import { dropFromKill, dropFromPart, stepLoot, type Loot, type LootContent } from './loot';
 import { clamp, dist, distXZ, lerp, makeRng, toWorld, vec, type Vec3 } from './math';
-import { createPlayer, stepPlayer, type Player } from './player';
+import { createPlayer, spend, stepPlayer, type Player } from './player';
 import { leadPoint, sweepSphere, velocityTo, type Shot } from './shots';
 import { createLock, defaultPart, enemyInDirection, partInDirection, updateLock, type Lock } from './targeting';
 import { SUPPLY_IDS, useSupply, type SupplyId } from './supplies';
@@ -293,7 +293,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
       : toWorld(eye(p), p.yaw, vec(0, Math.sin(p.pitch) * 150, Math.cos(p.pitch) * 150));
     g.shots.push({
       id: g.nextShot++, kind: w.kind, arm, blast: w.blast, pos: from, vel: velocityTo(from, to, w.speed, w.spread, g.rng),
-      life: w.life, damage: w.damage, homing: w.homing, size: w.size,
+      life: w.life, damage: w.damage, homing: w.homing, size: w.size, attr: w.attr,
       aim: target ? { enemy: target.id, part: g.lock.part } : null,
     });
     // 重い一発ほど反動で押し戻され、軽い機体ほど大きく下がる
@@ -388,6 +388,7 @@ function stepShot(g: Game, s: Shot, dt: number, events: GameEvent[]): boolean {
       events.push({ type: 'hit', enemy: hit.e.id, part: hit.part, heavy: s.damage >= weapons.heavyDamage, damage: s.damage, pos: at(hit.t), dir });
       alert(hit.e, events);
       deal(g, hit.e, hit.part, s.damage, shotAttr(s), dir, events, at(hit.t));
+      if (s.arm !== 'art') enchantHit(g, hit.e, hit.part, s.arm, 1, events);
       if (s.blast > 0) explode(g, at(hit.t), s.blast, s.damage * weapons.blastRate, hit.e.id, events);
       return false;
     }
@@ -395,7 +396,7 @@ function stepShot(g: Game, s: Shot, dt: number, events: GameEvent[]): boolean {
     const t = sweepSphere(a, b, body, playerCfg.hitRadius + (s.size - 1) * 0.5);
     if (t !== null && !blocked(g.world, a, at(t))) {
       events.push({ type: 'spark', pos: at(t), kind: s.kind });
-      hurt(g, s.damage, dir, events);
+      hurt(g, s.damage, dir, events, s.kind === 'missile');
       return false;
     }
   }
@@ -435,9 +436,24 @@ function push(p: Player, dir: Vec3, force: number) {
   p.vel.z += (dir.z * force) / p.mass;
 }
 
-function hurt(g: Game, damage: number, dir: Vec3, events: GameEvent[]) {
+/** 正面からの攻撃を盾で受け、残りのダメージを返す。左手で荷を抱えている間と、光の盾の力が切れている間は受けられない */
+function guard(g: Game, damage: number, dir: Vec3, blast: boolean, events: GameEvent[]): number {
+  const d = g.stats.guard;
+  const p = g.player;
+  if (!d || g.inv.cargo.hand || (d.energy && p.overheated)) return damage;
+  const l = Math.hypot(dir.x, dir.z) || 1;
+  const front = -(dir.x * Math.sin(p.yaw) + dir.z * Math.cos(p.yaw)) / l;
+  if (front < Math.cos((d.arc * Math.PI) / 360)) return damage;
+  const stop = damage * (blast ? d.blast : d.hit);
+  if (d.drain) spend(p, stop * d.drain, events);
+  events.push({ type: 'guard', damage: stop, beam: !!d.energy, dir });
+  return damage - stop;
+}
+
+function hurt(g: Game, raw: number, dir: Vec3, events: GameEvent[], blast = false) {
   const p = g.player;
   if (p.down > 0) return;
+  const damage = guard(g, raw, dir, blast, events);
   p.hp = Math.max(0, p.hp - damage);
   push(p, dir, Math.min(damage, weightCfg.staggerMax) * weightCfg.stagger);
   events.push({ type: 'playerHit', damage, dir });

@@ -289,6 +289,14 @@ garage.onChange = () => {
   sound.bank();
   save();
 };
+garage.onGrow = () => {
+  // 壊れて外れた装備は、街へ戻るまで外れたまま
+  const lost = game.player.lost;
+  applyLoadout(game);
+  game.player.lost = lost;
+  sound.bank();
+  save();
+};
 garage.onSell = () => {
   sound.bank();
   save();
@@ -385,7 +393,7 @@ function make() {
 }
 /** 空いている所に、2人目からの乗り手を作る */
 function recruit(slot: number) {
-  const rest = (['gravity', 'thunder'] as const).find((t) => !Array.from({ length: PILOT_SLOTS }, (_, i) => pilotAt(game.inv, i)?.type).includes(t));
+  const rest = (['gravity', 'thunder', 'thermal'] as const).find((t) => !Array.from({ length: PILOT_SLOTS }, (_, i) => pilotAt(game.inv, i)?.type).includes(t));
   const ui = new Outfitter(app, { ...game.inv.body }, startPicks(), {
     title: '新しい乗り手', lead: '倉庫とお金は、いまの乗り手と共有します。強い装備は、作ったあとに倉庫から付け替えられます。', finish: 'start', pool: starters,
   });
@@ -624,7 +632,9 @@ function frame(now: number) {
 
   rig.update(player, dt, real, time, game.lock.enemy !== null);
   findMuzzles();
-  shotsView.update(game.shots, muzzle);
+  shotsView.update(game.shots, muzzle, game.casting.enchant?.attr ?? null);
+  // 武器にまとわせた炎や氷を、両腕の先に見せる
+  if (game.casting.enchant && rig.mode === 'chase' && player.down <= 0) for (const a of ['armR', 'armL'] as const) if (Math.random() < dt * 40) fx.sparks.emit({ x: muzzle[a].x + rnd(0.5), y: muzzle[a].y + rnd(0.5), z: muzzle[a].z + rnd(0.5), vx: rnd(1.5), vy: 3 + Math.random() * 3, vz: rnd(1.5), size: 0.8, grow: 0.1, life: 0.3, color: game.casting.enchant.attr === 'fire' ? '#ff8a3c' : '#c8f4ff' });
   debris.update(dt);
   halves.update(dt);
   setRim(painter.dot * RIM, rig.camera.aspect);

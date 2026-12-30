@@ -1,10 +1,11 @@
+import { abilityLeft, fixAbilities, noAbilities, raiseAbility } from '../src/core/abilities';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ART_IDS, artsOf, PILOT_TYPES, createBook, fixBook, freePoints, gainExp, learn, nextExp, resetArts, rootOf, toggleArt, unlocked } from '../src/core/arts';
 import { createEnemy, type Enemy, type EnemyType } from '../src/core/enemy';
 import type { GameEvent } from '../src/core/events';
-import { createGame, stepGame, type Game } from '../src/core/game';
+import { applyLoadout, createGame, stepGame, type Game } from '../src/core/game';
 import { emptyInput, type Input } from '../src/core/input';
-import { createInventory, deriveStats, deserialize, equip, type ItemId } from '../src/core/inventory';
+import { createInventory, deriveStats, deserialize, dressUp, equip, picksOf, startBody, type ItemId } from '../src/core/inventory';
 import { artFacts, focusLines } from '../src/core/describe';
 import { figures } from '../src/core/tune';
 import items from '../src/data/items.json';
@@ -65,7 +66,7 @@ describe('術を覚える', () => {
     for (const t of PILOT_TYPES) expect(freePoints(createBook(t)), t).toBeGreaterThanOrEqual(0);
   });
   it('ツリーができる前に覚えた派生スキルは、取り上げない', () => {
-    const b = fixBook({ level: 1, exp: 0, learned: { pull: 1, lift: 1, press: 1, drop: 1 }, set: ['pull', 'lift', 'press', 'drop'] });
+    const b = fixBook({ level: 1, exp: 0, learned: { pull: 1, lift: 1, press: 1, drop: 1 }, set: ['pull', 'lift', 'press', 'drop'], abilities: noAbilities() });
     expect(b.learned.drop).toBe(1);
     expect(unlocked(b, 'drop')).toBe(true);
   });
@@ -82,7 +83,7 @@ describe('術を覚える', () => {
   it('術が無かったころの保存や、おかしな値でも読める', () => {
     const { arts: _, ...old } = createInventory();
     expect(deserialize(JSON.stringify({ v: 1, inv: old }))!.arts).toEqual(createBook());
-    expect(freePoints(fixBook({ level: 1, exp: 0, learned: { pull: 5, lift: 5 }, set: ['pull', null, null, null] }))).toBeGreaterThanOrEqual(0);
+    expect(freePoints(fixBook({ level: 1, exp: 0, learned: { pull: 5, lift: 5 }, set: ['pull', null, null, null], abilities: noAbilities() }))).toBeGreaterThanOrEqual(0);
   });
 });
 
@@ -272,7 +273,7 @@ describe('魔導力と触媒', () => {
     const a = deriveStats(inv);
     inv.arts.level = 11;
     const b = deriveStats(inv);
-    expect(b.magic).toBe(140);
+    expect(b.magic).toBe(a.magic + 20);
     expect(b.armR.damage).toBe(a.armR.damage);
   });
   it('触媒は、合うタイプだけが付けられ、スキルを変える', () => {
@@ -293,10 +294,168 @@ describe('魔導力と触媒', () => {
     }
   });
   it('書いたスキルの名前は実在し、専用のタイプが使える物だけを変える', () => {
-    for (const [id, d] of Object.entries(items) as [ItemId, { focus?: { pilot: 'gravity' | 'thunder'; tune: object } }][]) {
+    for (const [id, d] of Object.entries(items) as [ItemId, { focus?: { pilot: 'gravity' | 'thunder' | 'thermal'; tune: object } }][]) {
       if (!d.focus) continue;
       expect(focusLines(id).length, id).toBeGreaterThan(0);
-      for (const k of Object.keys(d.focus.tune)) if (k !== 'all') expect(artsOf(d.focus.pilot) as string[], id).toContain(k);
+      for (const k of Object.keys(d.focus.tune)) if (k !== 'all' && k !== 'shock') expect(artsOf(d.focus.pilot) as string[], id).toContain(k);
     }
+  });
+});
+
+/** 全身の部位が減った合計 */
+const sum = (e: Enemy) => Object.values(e.parts).reduce((n, v) => n + Math.max(0, v ?? 0), 0);
+const worn = (e: Enemy) => sum(createEnemy(0, e.type, 0, 0)) - sum(e);
+const hottest = (e: Enemy) => Math.max(...Object.values(e.heat));
+
+describe('能力値、杖、盾', () => {
+  const stats = (picks: Record<string, ItemId> = {}, edit: (i: ReturnType<typeof createInventory>) => void = () => {}) => {
+    const inv = createInventory();
+    dressUp(inv, startBody(), { ...picksOf(inv), ...picks });
+    edit(inv);
+    return deriveStats(inv);
+  };
+  it('点は持っている分だけ振れ、壊れた保存は振り直しになる', () => {
+    const a = noAbilities();
+    expect(raiseAbility(a, 1, 'magic', 5)).toBe(true);
+    expect(raiseAbility(a, 1, 'magic', 5)).toBe(true);
+    expect([a.magic, abilityLeft(a, 1)]).toEqual([6, 0]);
+    expect(raiseAbility(a, 1, 'sense')).toBe(false);
+    expect(abilityLeft(a, 3)).toBe(6);
+    expect(fixAbilities({ magic: 50 }, 1)).toEqual(noAbilities());
+    expect(fixAbilities({ magic: 2, tough: NaN }, 1).magic).toBe(2);
+  });
+  it('振った能力値は、担当の数字だけを変える', () => {
+    const base = stats();
+    const up = (k: 'magic' | 'handling' | 'sense' | 'tough') => stats({}, (i) => { i.arts.level = 9; i.arts.abilities[k] = 10; });
+    const lv = stats({}, (i) => { i.arts.level = 9; });
+    expect(up('magic').magic).toBeGreaterThan(lv.magic);
+    expect(up('magic').fire.any).toBeCloseTo(lv.fire.any);
+    expect(up('handling').fire.any).toBeGreaterThan(base.fire.any * 1.15);
+    expect(up('sense').bonus.crit).toBeGreaterThan(base.bonus.crit ?? 0);
+    expect(up('tough').maxHp).toBeGreaterThan(base.maxHp + 200);
+  });
+  it('杖を持つと魔導力が大きく上がり、武器の火力は落ちる', () => {
+    const [gun, staff] = [stats(), stats({ armR: 'wand', armL: 'conduit' })];
+    expect(staff.magic).toBeGreaterThan(gun.magic + 50);
+    expect(staff.fire.any).toBeLessThan(gun.fire.any * 0.3);
+    expect(figures(staff, 'lift', 1).cooldown).toBeLessThan(figures(gun, 'lift', 1).cooldown);
+  });
+  it('火力を使うスキルは、装備の火力と魔導力の両方で伸びる', () => {
+    const [none, sword] = [stats(), stats({ armR: 'sword' })];
+    expect(none.fire.melee).toBe(0);
+    expect(figures(sword, 'blaze', 1).hit(100, 100, true)).toBeCloseTo(sword.magic + sword.fire.melee);
+    expect(figures(none, 'blaze', 1).hit(100, 100, true)).toBeCloseTo(none.magic);
+  });
+  it('杖の弾は、乗り手のタイプの属性になって敵へ届く', () => {
+    field([['howitzer', 0, 40]]);
+    dressUp(g.inv, startBody(), { ...picksOf(g.inv), armR: 'wand', armL: 'conduit' });
+    g.inv.type = 'thermal';
+    applyLoadout(g);
+    g.lock.enemy = 0;
+    stepGame(g, { ...emptyInput(), fire: true }, 1 / 60);
+    expect(g.shots.some((s) => s.kind === 'orb' && s.attr === 'fire')).toBe(true);
+    wait(1.2);
+    expect(worn(g.enemies[0])).toBeGreaterThan(0);
+  });
+  const struck = (item: 'towerShield' | 'beamShield' | 'cannon', yaw: number, edit: () => void = () => {}) => {
+    field([]);
+    dressUp(g.inv, startBody(), { ...picksOf(g.inv), armL: item });
+    applyLoadout(g);
+    g.player.yaw = yaw;
+    edit();
+    const hp = g.player.hp;
+    g.shots = [{ ...enemyShot(), pos: { x: 0, y: 3, z: 12 }, vel: { x: 0, y: 0, z: -120 } }];
+    wait(0.3);
+    return hp - g.player.hp;
+  };
+  const enemyShot = () => {
+    const other = createGame(1, createInventory());
+    other.world = { radius: 999, blocks: [] };
+    other.enemies = [createEnemy(0, 'howitzer', 0, 45)];
+    for (let i = 0; i < 1800; i++) {
+      stepGame(other, emptyInput(), 1 / 60);
+      const s = other.shots.find((k) => !k.arm);
+      if (s) return { ...s, blast: 0, homing: 0, life: 2 };
+    }
+    throw new Error('撃ってこない');
+  };
+  it('盾は正面の攻撃だけを減らし、背中は守らない', () => {
+    const bare = struck('cannon', 0);
+    expect(bare).toBeGreaterThan(0);
+    expect(struck('towerShield', 0)).toBeCloseTo(bare * 0.35, 0);
+    expect(struck('towerShield', Math.PI)).toBeCloseTo(bare, 0);
+  });
+  it('光の盾は、エネルギーが切れると消える', () => {
+    const bare = struck('cannon', 0);
+    expect(struck('beamShield', 0)).toBeLessThan(bare * 0.7);
+    expect(struck('beamShield', 0, () => { g.player.overheated = true; g.player.energy = 0; })).toBeCloseTo(bare, 0);
+    expect(stats({ armL: 'beamShield' }).energy).toBe(stats().energy - 30);
+    expect(stats({ back: 'reservoir' }).energy).toBe(stats().energy + 35);
+  });
+});
+
+describe('炎と氷', () => {
+  const shocks = (ev: GameEvent[]) => ev.filter((e) => e.type === 'shock').length;
+  it('熱してから冷やすと装甲が割れ、続けては割れない', () => {
+    field([['colossus', 0, 12]]);
+    g.lock.enemy = 0;
+    expect(shocks(use('flare', 0.2))).toBe(0);
+    expect(hottest(g.enemies[0])).toBeGreaterThan(0);
+    expect(shocks(use('freeze', 0.1))).toBe(1);
+    expect(hottest(g.enemies[0])).toBe(0);
+    g.casting.wait = {};
+    expect(shocks(use('flare', 0.1))).toBe(0);
+  });
+  it('冷えた敵は、動きが鈍る', () => {
+    const run = (cold: boolean) => {
+      field([['jammer', 0, 60]]);
+      g.enemies[0].mode = 'fight';
+      if (cold) g.enemies[0].chill.core = 9;
+      wait(2);
+      return Math.hypot(g.enemies[0].pos.x, g.enemies[0].pos.z - 60);
+    };
+    expect(run(true)).toBeLessThan(run(false) * 0.8);
+  });
+  it('火柱は、中に居る敵を焼き続ける', () => {
+    field([['howitzer', 0, 20]]);
+    g.lock.enemy = 0;
+    expect(use('pillar', 2).filter((e) => e.type === 'temper' && e.how === 'tick').length).toBeGreaterThanOrEqual(4);
+    expect(hurt(g.enemies[0])).toBeGreaterThan(100);
+  });
+  it('氷の壁は、敵の弾だけを止める', () => {
+    field([]);
+    use('wall');
+    const shot = { ...g.shots[0], kind: 'shell', pos: { x: 0, y: 3, z: 25 }, vel: { x: 0, y: 0, z: -90 }, damage: 50, life: 3, blast: 0, homing: 0, size: 1, target: null, part: 'core' } as unknown as Game['shots'][number];
+    g.shots = [{ ...shot, arm: null } as typeof shot, { ...shot, arm: 'armR', pos: { x: 0, y: 3, z: 1 }, vel: { x: 0, y: 0, z: 90 } }];
+    const ev = wait(0.35);
+    expect(ev.filter((e) => e.type === 'wallHit').length).toBe(1);
+    expect(g.shots.length).toBe(1);
+  });
+  it('近接の技は刃が無いと使えず、クロスブレイズは必ず割る', () => {
+    field([['howitzer', 0, 8]]);
+    g.lock.enemy = 0;
+    expect(use('cross').some((e) => e.type === 'castFail')).toBe(true);
+    dressUp(g.inv, startBody(), { ...picksOf(g.inv), armR: 'sword' });
+    applyLoadout(g);
+    expect(shocks(use('cross', 0.1))).toBe(1);
+  });
+  it('付与の上乗せは、連射の速さが違っても毎秒でほぼ同じ', () => {
+    const extra = (armR: ItemId) => {
+      const once = (on: boolean) => {
+        field([['colossus', 0, 25]]);
+        dressUp(g.inv, startBody(), { ...picksOf(g.inv), armR });
+        applyLoadout(g);
+        g.lock.enemy = 0;
+        g.enemies[0].stun = 99;
+        if (on) g.casting.enchant = { attr: 'fire', left: 99, level: 1 };
+        // 乗った分は炎のダメージとして出る
+        return stepFor(6).filter((e) => e.type === 'damage' && e.attr === 'fire').reduce((n, e) => n + (e.type === 'damage' ? e.amount : 0), 0) / 6;
+      };
+      return once(true) - once(false);
+    };
+    const stepFor = (s: number) => wait(s, { fire: true });
+    const [a, b] = [extra('rifle'), extra('smg')];
+    expect(a).toBeGreaterThan(10);
+    expect(Math.max(a, b) / Math.min(a, b)).toBeLessThan(1.35);
   });
 });

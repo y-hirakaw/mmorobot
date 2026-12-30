@@ -32,7 +32,7 @@
     "partRate": 1,
     "parts": { "armR": "colossusArm", "armL": "missileArm", "legs": "colossusLegs", "head": "scope" },
     "rareRate": 1,
-    "rare": ["sideShield", "prow", "helm", "feeder", "jetShoulder", "rack", "cooler", "ringEcho", "hornStore", "ringHeavy"]
+    "rare": ["sideShield", "prow", "helm", "feeder", "jetShoulder", "rack", "cooler", "ringEcho", "hornStore", "ringHeavy", "greatConduit", "towerShield", "ventCrack"]
   },
   "look": {
     "colors": { "main": "#3a3440", "sub": "#a3202c", "frame": "#211f26", "dark": "#121116", "glow": "#ff2038" },

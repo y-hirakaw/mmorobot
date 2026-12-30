@@ -6,9 +6,10 @@ import playerCfg from '../data/player.json';
 import schemeData from '../data/schemes.json';
 import weightCfg from '../data/weight.json';
 import starterData from '../data/starter.json';
-import type { Bonus, BonusKey } from './damage';
+import type { Attr, Bonus, BonusKey } from './damage';
 import type { ShotKind } from './events';
-import { createBook, fixBook, PILOT_TYPES, type ArtBook, type ArtId, type PilotType } from './arts';
+import { createBook, fixBook, PILOT_TYPES, pilotType, type ArtBook, type ArtId, type PilotType } from './arts';
+import { abilityEffects } from './abilities';
 import { cleanName, nameIdea } from './names';
 import { emptyBench, PILOT_SLOTS, type Pilot } from './pilots';
 import { addMat, isMat, matIds, matPrice, matTotal, type MatId, type Mats } from './materials';
@@ -58,13 +59,16 @@ export interface Weapon {
   /** 爆発の半径。0 なら爆発しない */
   blast: number;
   size: number;
+  /** 杖の弾が、魔導力の何倍を威力に足すか。属性は乗り手のタイプで決まる */
+  magic?: number;
+  attr?: Attr;
   /** 近接武器。reach は刃の届く距離、lunge は踏み込める距離、arc は巻き込む角度（度）、windup は振り始めから届くまで、recover は振ったあとにもう片方の腕を使えるまで（秒）。pair は、両手とも近接武器のときの振り方 */
   melee?: { reach: number; lunge: number; arc: number; windup: number; recover: number; combo: Blow[]; pair?: Blow[] };
 }
 
 /** スキルの数値の変え方。count と blast（m）は足し算、ほかは割合（0.2 なら +20%） */
 export type Tune = Partial<Record<'damage' | 'time' | 'radius' | 'cooldown' | 'count' | 'blast', number>>;
-export type Tunes = Partial<Record<ArtId | 'all', Tune>>;
+export type Tunes = Partial<Record<ArtId | 'all' | 'shock', Tune>>;
 
 export interface ItemDef {
   name: string;
@@ -78,7 +82,11 @@ export interface ItemDef {
   /** energy はエネルギーの上限に足す量 */
   head?: { lock: number; droneHeight: number; wired: boolean; energy?: number };
   /** 場所を問わず足される効果。speed は足し算、interval、cannon、haste（スキルの待ち時間）は掛け算 */
-  armor?: { hp?: number; speed?: number; capacity?: number; interval?: number; cannon?: number; haste?: number };
+  armor?: { energy?: number; hp?: number; speed?: number; capacity?: number; interval?: number; cannon?: number; haste?: number };
+  /** 盾。正面 arc 度から来た攻撃を、hit（砲弾と体当たり）と blast（爆発する物）の割合だけ減らす。energy は張るために使うエネルギーの最大値、drain は受けた分に応じて減る量 */
+  guard?: { arc: number; hit: number; blast: number; energy?: number; drain?: number };
+  /** 杖。腕に持つ代わりに、魔導力が上がり、スキルの待ち時間が縮む */
+  staff?: { magic: number; haste: number };
   /** 触媒。決まったタイプだけが付けられ、スキルを変える。magic は魔導力に足す量 */
   focus?: { pilot: PilotType; magic: number; tune: Tunes };
   /** 付けたときの形。view/gear.ts の名前。無ければ見た目は変わらない */
@@ -219,6 +227,11 @@ export interface Stats {
   /** 触媒と装備による、スキルの変え方。haste は待ち時間に掛ける */
   tune: Tunes;
   haste: number;
+  /** 武器の火力。1秒あたりの威力で数え、強いほうの腕を使う。melee は剣と斧だけ、0 なら持っていない */
+  fire: { any: number; melee: number };
+  guard: ItemDef['guard'] | null;
+  /** 能力値によるクリティカルの倍率の上乗せ */
+  critRate: number;
   maxHp: number;
   speed: number;
   capacity: number;
@@ -242,13 +255,20 @@ function sumBonus(chips: ChipDef[]): Bonus {
   return out;
 }
 
+/** 連続で振る武器の、1振りあたりの平均の倍率 */
+export const meanBlow = (w: Weapon) => (w.melee ? w.melee.combo.reduce((v, c) => v + c.rate, 0) / w.melee.combo.length : 1);
+
 /** 装備とチップから、戦闘で使う数値を出す */
 export function deriveStats(inv: Inventory): Stats {
   const worn = SLOTS.flatMap((s) => equipped(inv, s) ?? []);
   const chips = worn.flatMap((p) => p.chips).map(chipDef);
   const armor = worn.flatMap((p) => itemDef(p.item).armor ?? []);
   const focuses = worn.flatMap((p) => itemDef(p.item).focus ?? []);
-  const magic = Math.round(playerCfg.magic.base + playerCfg.magic.perLevel * (inv.arts.level - 1) + worn.reduce((v, p) => v + (itemDef(p.item).focus?.magic ?? 0) * power(p), 0));
+  const staffs = worn.flatMap((p) => itemDef(p.item).staff ?? []);
+  const guards = worn.flatMap((p) => itemDef(p.item).guard ?? []);
+  const own = abilityEffects(inv.arts.abilities);
+  const gearMagic = worn.reduce((v, p) => v + ((itemDef(p.item).focus?.magic ?? 0) + (itemDef(p.item).staff?.magic ?? 0)) * power(p), 0);
+  const magic = Math.round(playerCfg.magic.base + playerCfg.magic.perLevel * (inv.arts.level - 1) + own.magic + gearMagic);
   const armorHp = worn.reduce((v, p) => v + (itemDef(p.item).armor?.hp ?? 0) * power(p), 0);
   const interval = [...chips, ...armor].reduce((v, c) => v * (c.interval ?? 1), 1);
   const blast = chips.reduce((v, c) => v + (c.blast ?? 0), 0);
@@ -256,31 +276,41 @@ export function deriveStats(inv: Inventory): Stats {
     const p = equipped(inv, slot)!;
     const w = itemDef(p.item).weapon!;
     const boost = slot === 'armL' && !w.melee ? armor.reduce((v, c) => v * (c.cannon ?? 1), 1) : 1;
-    return { ...w, damage: w.damage * power(p) * boost, interval: w.interval * interval, blast: w.blast > 0 ? w.blast + blast : 0 };
+    const damage = w.damage * power(p) * boost * own.damage + (w.magic ?? 0) * magic;
+    return { ...w, damage, interval: w.interval * interval * own.interval, blast: w.blast > 0 ? w.blast + blast : 0, ...(w.magic ? { attr: pilotType(inv.type).attr as Attr } : {}) };
   };
   const legs = equipped(inv, 'legs')!;
   const head = equipped(inv, 'head')!;
   const l = itemDef(legs.item).legs!;
   const h = itemDef(head.item).head!;
   const chains = chips.flatMap((c) => (c.chain ? [c.chain] : []));
+  const armR = weapon('armR');
+  const armL = weapon('armL');
+  // 杖の弾は魔導力の分を含むので、火力には数えない
+  const perSecond = (w: Weapon) => (w.magic ? 0 : (w.damage * meanBlow(w)) / w.interval);
+  const bonus = sumBonus(chips);
+  if (own.crit) bonus.crit = (bonus.crit ?? 0) + own.crit;
   return {
-    armR: weapon('armR'),
-    armL: weapon('armL'),
+    armR,
+    armL,
+    fire: { any: Math.max(perSecond(armR), perSecond(armL)), melee: Math.max(0, ...[armR, armL].filter((w) => w.melee).map(perSecond)) },
+    critRate: own.critRate,
+    guard: guards[0] ?? null,
     magic,
     tune: focuses[0]?.tune ?? {},
-    haste: armor.reduce((v, c) => v * (c.haste ?? 1), 1),
-    maxHp: Math.round((playerCfg.hp + l.hp) * power(legs) + armorHp),
+    haste: [...armor, ...staffs].reduce((v, c) => v * (c.haste ?? 1), 1),
+    maxHp: Math.round((playerCfg.hp + l.hp) * power(legs) + armorHp + own.hp),
     speed: armor.reduce((v, c) => v + (c.speed ?? 0), l.speed),
     capacity: armor.reduce((v, c) => v + (c.capacity ?? 0), l.capacity),
     mass: worn.reduce((v, p) => v + itemDef(p.item).weight, weightCfg.frame),
-    lift: l.lift,
+    lift: l.lift + own.lift,
     lock: h.lock * (1 + (power(head) - 1) * 0.4),
     droneHeight: h.droneHeight,
-    energy: playerCfg.energy.max + (h.energy ?? 0),
+    energy: armor.reduce((v, c) => v + (c.energy ?? 0), playerCfg.energy.max + own.energy) + (h.energy ?? 0) - (guards[0]?.energy ?? 0),
     wired: h.wired,
     jamProof: h.wired || chips.some((c) => c.antiJam),
     chain: chains.length ? { radius: Math.max(...chains.map((c) => c.radius)), damage: chains.reduce((v, c) => v + c.damage, 0) } : null,
-    bonus: sumBonus(chips),
+    bonus,
   };
 }
 

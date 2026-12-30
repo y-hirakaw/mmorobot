@@ -1,4 +1,7 @@
 import { alive, createEnemy, enemyDef, isDeadly, type Enemy, type EnemyType, type PartId } from '../../src/core/enemy';
+import { abilityTotal } from '../../src/core/abilities';
+import { artDef, type ArtId, type PilotType } from '../../src/core/arts';
+import { whyNot } from '../../src/core/cast';
 import type { GameEvent } from '../../src/core/events';
 import { applyLoadout, createGame, stepGame, type Game } from '../../src/core/game';
 import { emptyInput, type Input } from '../../src/core/input';
@@ -9,9 +12,9 @@ import { mapDef, type MapId } from '../../src/core/world';
 
 /**
  * 画面なしで戦う乗り手。強さの比べっこに使う目安で、人の上手さや気持ちよさは表さない。
- * 狙った距離を保って横へ動き続け、砲撃の溜めが見えたら避け、術は「衝天で浮かせて重圧で落とす」だけを使う。
+ * 狙った距離を保って横へ動き続け、砲撃の溜めが見えたら避け、スキルは「衝天で浮かせて重圧で落とす」か、炎と氷の使える物を順に使う。
  */
-export interface Build { name: string; picks: Partial<Picks> }
+export interface Build { name: string; picks: Partial<Picks>; type?: PilotType; set?: ArtId[]; skills?: number }
 export const BUILDS: Build[] = [
   { name: '初期（機関銃＋砲）', picks: {} },
   { name: '剣＋砲', picks: { armR: 'sword' } },
@@ -20,6 +23,15 @@ export const BUILDS: Build[] = [
   { name: 'ミサイル＋榴弾砲', picks: { armR: 'missileArm', armL: 'howitzerArm', legs: 'heavyLegs' } },
   { name: '機関銃＋巨砲', picks: { armL: 'colossusArm', legs: 'colossusLegs' } },
 ];
+const STAFF = { armR: 'wand', armL: 'conduit' } as const;
+/** スキルで戦う組み合わせ。始めたばかりと、少し育った人 */
+export const CASTERS: Build[] = [
+  { name: '重力・杖 Lv1', picks: STAFF },
+  { name: '炎と氷・杖 Lv1', picks: STAFF, type: 'thermal', set: ['flare', 'freeze', 'fireEnchant'] },
+  { name: '炎と氷・杖 Lv10', picks: STAFF, type: 'thermal', set: ['flare', 'freeze', 'pillar'], skills: 10 },
+  { name: '炎と氷・銃 Lv1', picks: {}, type: 'thermal', set: ['flare', 'freeze', 'fireEnchant'] },
+  { name: '炎と氷・剣 Lv10', picks: { armR: 'sword' }, type: 'thermal', set: ['blaze', 'cross', 'fireEnchant', 'iceEnchant'], skills: 10 },
+];
 const DT = 1 / 30;
 /** 人が溜めに気づいて避けるまでの遅れ（秒）と、避け損ねる割合 */
 const REACT = 0.28;
@@ -27,7 +39,13 @@ const MISS = 0.3;
 
 export function start(build: Build, seed: number): Game {
   const picks = { ...startPicks(), ...build.picks } as Picks;
-  const inv = createInventory(startBody(), picks);
+  const inv = createInventory(startBody(), picks, build.type);
+  if (build.set) {
+    const lv = build.skills ?? 1;
+    inv.arts.level = lv;
+    inv.arts.abilities[build.picks.armR === 'sword' ? 'handling' : 'magic'] = abilityTotal(lv);
+    build.set.forEach((a, i) => { inv.arts.set[i] = a; inv.arts.learned[a] = lv > 5 ? 3 : 1; });
+  }
   dressUp(inv, startBody(), picks);
   const g = createGame(seed, inv);
   applyLoadout(g);
@@ -88,7 +106,11 @@ export class Bot {
     }
     const set = g.inv.arts.set;
     const ready = (a: 'lift' | 'press') => this.arts && set.includes(a) && !(g.casting.wait[a]! > 0) && p.energy > 45 && !p.overheated;
-    if (e.air > 3 && e.float < 0.5 && ready('press')) i.art = set.indexOf('press');
+    // 炎と氷は、使えるものから順に使う。届く距離だけ見る
+    if (this.arts && g.inv.type === 'thermal') {
+      const k = set.findIndex((a, n) => a && n < set.length && artDef(a).type === 'thermal' && p.energy > artDef(a).energy + 12 && !whyNot(g, a) && d < (['cross', 'blaze'].includes(a) ? 12 : 45) && !(a.endsWith('Enchant') && g.casting.enchant));
+      if (k >= 0) i.art = k;
+    } else if (e.air > 3 && e.float < 0.5 && ready('press')) i.art = set.indexOf('press');
     else if (e.air <= 0 && d < 60 && ready('lift') && ready('press')) i.art = set.indexOf('lift');
     return i;
   }

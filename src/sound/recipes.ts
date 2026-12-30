@@ -447,6 +447,43 @@ export const RECIPES = {
     add(w, boom(90, 34, 0.2), 0.004, 1.3);
     return level(drive(weigh(w), 1.8), 1);
   } },
+  orb: { label: '杖の弾', group: '撃つ', takes: 4, echo: 0.4, make: (r) => {
+    const w = wave(0.45);
+    // 空気を押し出す丸い音に、細かな粒が混じる
+    add(w, boom(420 * vary(r, 0.08), 150, 0.045), 0, 1);
+    add(w, filter(decay(noise(0.3, r), 0.05, 0.004), 'bp', (t) => 700 + 2400 * Math.exp(-t / 0.05), 1.1), 0, 1.5);
+    add(w, level(ring(plate(980 * vary(r, 0.1), 0.09, 4), 0.35, r, 0.05), 1), 0.004, 0.16);
+    return level(w, 0.6);
+  } },
+  flame: { label: '炎', group: '術', takes: 4, echo: 0.6, make: (r) => {
+    const w = wave(1.3);
+    // 空気を吸い込んでから、ぼっと燃え広がる
+    add(w, blast(0.007), 0.02, 0.9);
+    add(w, shape(filter(brown(1.2, r), 'bp', (t) => 160 + 620 * Math.exp(-t / 0.16), 0.6), (t) => Math.min(1, t / 0.035) * Math.exp(-t / 0.27)), 0, 4.2);
+    add(w, shape(filter(noise(1.1, r), 'bp', (t) => 900 + 1700 * Math.exp(-t / 0.12), 0.5), (t) => Math.min(1, t / 0.03) * Math.exp(-t / 0.2)), 0, 0.9);
+    add(w, scatter(0.9, r, (t) => 60 * Math.exp(-t / 0.3), () => filter(decay(noise(0.01, r), 0.0016), 'hp', 1800)), 0.05, 0.4);
+    add(w, boom(110, 46, 0.09), 0.02, 1);
+    return level(drive(weigh(w), 1.4), 0.95);
+  } },
+  frost: { label: '氷', group: '術', takes: 4, echo: 0.7, make: (r) => {
+    const w = wave(1.2);
+    // 水が一気に凍りつき、細かなひびが走る
+    add(w, scatter(0.7, r, (t) => 300 * Math.exp(-t / 0.13) + 16, () => ring([[2600 + r() * 4200, 0.012 + r() * 0.03, 0.8]], 0.12, r), (t) => Math.exp(-t / 0.28)), 0, 0.55);
+    add(w, shape(filter(noise(0.6, r), 'hp', 3800), (t) => Math.min(1, t / 0.02) * Math.exp(-t / 0.09)), 0, 0.5);
+    add(w, crush(r, 0.22, 420), 0.01, 0.4);
+    add(w, boom(190, 90, 0.05), 0, 0.7);
+    return level(w, 0.75);
+  } },
+  shatter: { label: '装甲が割れる', group: '当たる', takes: 4, echo: 0.7, make: (r) => {
+    const w = wave(1.4);
+    // 張りつめた厚い板が、ぱきんと割れて散る
+    add(w, crack(0.0006), 0, 1.6);
+    add(w, iron(r, { base: 240, top: 7600, tau: 0.09, sec: 0.5, n: 90, rough: 0.003 }), 0, 1.4);
+    add(w, level(ring(plate(2050 * vary(r, 0.12), 0.24, 7), 0.9, r, 0.12), 1), 0.004, 0.6);
+    add(w, scatter(0.8, r, (t) => 90 * Math.exp(-t / 0.16), () => ring([[1700 + r() * 4200, 0.03 + r() * 0.05, 0.7]], 0.2, r), (t) => Math.exp(-t / 0.3)), 0.03, 0.5);
+    add(w, boom(150, 52, 0.07), 0, 1.4);
+    return level(drive(weigh(w), 1.5), 1);
+  } },
   zap: { label: '放電', group: '術', takes: 5, echo: 0.35, make: (r) => {
     const w = wave(0.5);
     // 不規則に途切れる、じりじりした放電

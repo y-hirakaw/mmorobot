@@ -10,12 +10,13 @@
   "range": 70,
   "exp": { "first": 50, "growth": 1.28 },
   "types": {
-    "gravity": { "name": "重力", "color": "#c78bff", "glow": "#c78bff", "ready": true, "desc": "敵を集め、浮かせ、叩き落とす。群れも大物も、まとめて崩す", "start": { "pull": 1, "lift": 1, "press": 1, "rush": 1 } },
-    "thunder": { "name": "雷", "color": "#ffe14d", "glow": "#fff4a6", "ready": true, "desc": "狙った部位に不具合を起こし、狂っているうちに大電流を流す", "start": { "bolt": 1, "bind": 2, "surge": 1, "rush": 1 } },
-    "thermal": { "name": "炎と氷", "color": "#ff8a5c", "glow": "#ff8a5c", "ready": false, "desc": "熱してから冷やし、装甲を割る", "start": {} },
-    "bulwark": { "name": "攻防一体", "color": "#7fd0ff", "glow": "#7fd0ff", "ready": false, "desc": "受けた攻撃を溜め、重い一撃で返す", "start": {} },
-    "tuner": { "name": "器用貧乏", "color": "#8ff08a", "glow": "#8ff08a", "ready": false, "desc": "自分の武器を強め、敵を弱める", "start": {} }
+    "gravity": { "name": "重力", "attr": "gravity", "color": "#c78bff", "glow": "#c78bff", "ready": true, "desc": "敵を集め、浮かせ、叩き落とす。群れも大物も、まとめて崩す", "start": { "pull": 1, "lift": 1, "press": 1, "rush": 1 } },
+    "thunder": { "name": "雷", "attr": "thunder", "color": "#ffe14d", "glow": "#fff4a6", "ready": true, "desc": "狙った部位に不具合を起こし、狂っているうちに大電流を流す", "start": { "bolt": 1, "bind": 2, "surge": 1, "rush": 1 } },
+    "thermal": { "name": "炎と氷", "attr": "fire", "color": "#ff8a5c", "glow": "#ff8a4a", "ready": true, "desc": "熱した所を冷やす、冷えた所を熱する。温度差で装甲を割る。魔導、近接、付与の3つの道がある", "start": { "flare": 1, "freeze": 1, "fireEnchant": 1, "rush": 1 } },
+    "bulwark": { "name": "攻防一体", "attr": "gravity", "color": "#7fd0ff", "glow": "#7fd0ff", "ready": false, "desc": "受けた攻撃を溜め、重い一撃で返す", "start": {} },
+    "tuner": { "name": "器用貧乏", "attr": "bullet", "color": "#8ff08a", "glow": "#8ff08a", "ready": false, "desc": "自分の武器を強め、敵を弱める", "start": {} }
   },
+  "temper": { "damage": 170, "rest": 1.2, "slow": 0.5, "turn": 0.6 },
   "glitch": { "legSlow": 0.12, "turnSlow": 0.4, "stun": 0.7, "misfire": 190, "least": 0.45 },
   "list": {
     "pull": { "name": "引力", "type": "gravity", "school": "引", "desc": "狙った敵の周りにいる敵を、一か所へ引き寄せる", "cooldown": 7, "energy": 18, "radius": 27, "time": 1.0, "force": 34, "damage": 30 },
@@ -29,6 +30,14 @@
     "bolt": { "name": "落雷", "type": "thunder", "school": "雷", "desc": "狙った部位へ雷を落とし、不具合を起こす。撃とうとしている腕に当てると暴発する", "cooldown": 3.5, "energy": 14, "radius": 6, "damage": 170, "time": 3.5 },
     "chain": { "name": "連鎖", "type": "thunder", "from": "bolt", "need": 2, "school": "雷", "desc": "近くの敵から敵へ、雷が次々と飛び移る", "cooldown": 8, "energy": 22, "radius": 24, "damage": 120, "time": 1.8, "count": 5, "fade": 0.85 },
     "bind": { "name": "磁縛", "type": "thunder", "school": "雷", "desc": "辺りの敵の脚を狂わせ、その場に縛りつける。その間も撃ってはくる", "cooldown": 9, "energy": 20, "radius": 15, "damage": 50, "time": 3.4 },
-    "surge": { "name": "過電流", "type": "thunder", "from": "bind", "need": 2, "school": "雷", "desc": "不具合を起こしている部位すべてに大電流を流す。不具合がなければ、ほとんど効かない", "cooldown": 9, "energy": 24, "radius": 20, "damage": 380, "dry": 60 }
+    "surge": { "name": "過電流", "type": "thunder", "from": "bind", "need": 2, "school": "雷", "desc": "不具合を起こしている部位すべてに大電流を流す。不具合がなければ、ほとんど効かない", "cooldown": 9, "energy": 24, "radius": 20, "damage": 380, "dry": 60 },
+    "flare": { "name": "フレアボム", "short": "ボム", "type": "thermal", "road": "魔導", "school": "炎", "desc": "狙った所で炎を爆発させ、辺りを熱する", "cooldown": 4.5, "energy": 18, "radius": 11, "damage": 140, "side": 0.7, "time": 5 },
+    "pillar": { "name": "フレアピラー", "short": "ピラー", "type": "thermal", "road": "魔導", "from": "flare", "need": 2, "school": "炎", "desc": "その場に火柱を立て、入っている敵を焼き続ける", "cooldown": 10, "energy": 24, "radius": 8, "damage": 48, "tick": 0.5, "time": 4 },
+    "freeze": { "name": "フリーズ", "type": "thermal", "road": "魔導", "school": "氷", "desc": "辺りの敵を凍らせて動きを止め、しばらく鈍らせる", "cooldown": 7, "energy": 20, "radius": 12, "damage": 60, "time": 4.5, "stun": 1 },
+    "wall": { "name": "アイスウォール", "short": "ウォール", "type": "thermal", "road": "魔導", "from": "freeze", "need": 2, "school": "氷", "desc": "目の前に氷の壁を立てて敵の弾を防ぐ。触れた敵は冷える。自分の弾は通る", "cooldown": 12, "energy": 22, "radius": 11, "ahead": 9, "high": 11, "time": 5, "cool": 3 },
+    "blaze": { "name": "ヒートスラッシュ", "short": "スラッシュ", "type": "thermal", "road": "近接", "needs": "melee", "school": "炎", "desc": "炎をまとった刃で踏み込み、辺りごとぶった切る", "cooldown": 5, "energy": 18, "radius": 9, "damage": 90, "might": 130, "reach": 30, "tilt": 0.1, "time": 5 },
+    "cross": { "name": "クロスブレイズ", "short": "クロス", "type": "thermal", "road": "近接", "from": "blaze", "need": 2, "needs": "melee", "school": "氷", "desc": "炎と氷で続けて薙ぎ払う。当てた敵の装甲が必ず割れる", "cooldown": 11, "energy": 28, "radius": 13, "damage": 60, "might": 90, "time": 3 },
+    "fireEnchant": { "name": "ファイアエンチャント", "short": "ファイア", "type": "thermal", "road": "付与", "school": "炎", "desc": "武器に炎をまとわせる。剣でも銃でも杖でもよい。当てた所が熱くなる", "cooldown": 14, "energy": 15, "radius": 0, "damage": 40, "time": 9, "heat": 2 },
+    "iceEnchant": { "name": "アイスエンチャント", "short": "アイス", "type": "thermal", "road": "付与", "from": "fireEnchant", "need": 2, "school": "氷", "desc": "武器に氷をまとわせる。当てた所が冷え、敵が鈍る。炎と入れ替わりになる", "cooldown": 14, "energy": 15, "radius": 0, "damage": 40, "time": 9, "heat": 2 }
   }
 }

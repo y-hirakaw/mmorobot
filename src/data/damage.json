@@ -1,9 +1,11 @@
 {
-  "attrs": { "bullet": "弾", "blast": "爆", "gravity": "重", "slash": "斬", "thunder": "雷", "wreck": "誘爆" },
+  "attrs": { "bullet": "弾", "blast": "爆", "gravity": "重", "slash": "斬", "thunder": "雷", "fire": "炎", "ice": "氷", "wreck": "誘爆" },
   "states": {
     "float": { "name": "浮遊", "desc": "宙に浮いて動けない", "base": 0.35 },
     "pinned": { "name": "重圧", "desc": "押さえ込まれて動けない", "base": 0.2 },
     "glitch": { "name": "不具合", "desc": "雷で部位が狂っている。頭は狙いが乱れ、腕は撃てず、脚は止まる", "base": 0.2 },
+    "hot": { "name": "高温", "desc": "熱で装甲が柔らかくなっている。冷やすと割れる", "base": 0.25 },
+    "cold": { "name": "低温", "desc": "冷えて動きと攻撃が遅い。熱すると割れる", "base": 0.1 },
     "broken": { "name": "損傷", "desc": "狙った部位の耐久が残り3分の1以下", "base": 0 }
   },
   "brokenAt": 0.33,

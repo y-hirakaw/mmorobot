@@ -752,3 +752,19 @@ body.in-garage .supply-bar { visibility: hidden; }
 .grow td { opacity: 0.7; }
 .grow .now { opacity: 1; background: var(--c); color: #1c201b; font-weight: 800; }
 .garage .only { width: max-content; margin: 0 0 6px; padding: 1px 10px; border: 2px solid var(--c); border-radius: 3px; font-size: 13px; font-weight: 700; }
+.art-bar .long span { font-size: 11px; letter-spacing: -0.04em; }
+.abilities { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 10px; }
+.garage .abilities h3 b { margin-left: auto; font-size: 26px; color: var(--c); font-variant-numeric: tabular-nums; }
+.abilities article { border-top: 4px solid var(--c); }
+.garage .abilities p { margin: 4px 0; font-size: 14px; }
+.garage .sums { margin: 16px 0; padding: 12px 14px; background: #1d221f; border-radius: 6px; }
+.road { display: block; margin: -8px 0 6px; text-align: center; font-size: 12px; font-weight: 700; opacity: 0.8; }
+.garage .node b { overflow-wrap: anywhere; line-height: 1.25; text-align: center; }
+@media (max-width: 760px) {
+  .menu-screen .tree { overflow-x: auto; grid-auto-columns: minmax(76px, 1fr); touch-action: pan-x pan-y; }
+  .node b { font-size: 13px; }
+}
+/* 道が5本に増えるタイプでは、横に並べると説明の表が潰れる */
+@media (max-width: 1240px) { .menu-screen.wide .skills { grid-template-columns: minmax(0, 1fr); } }
+.skill table th:first-child { white-space: nowrap; }
+.garage .tabs + p { margin-top: 12px; }

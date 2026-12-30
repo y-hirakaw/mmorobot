@@ -1,3 +1,4 @@
+import { pilotType } from '../core/arts';
 import * as THREE from 'three';
 import { enemyDef, isBig, isDeadly, partLabel, type Enemy } from '../core/enemy';
 import type { Cut } from '../core/events';
@@ -116,6 +117,27 @@ export function onFight(s: Scene) {
         rig.shake((e.how === 'sky' ? 0.45 : 0.35) * s.near(e.to));
         clock.stop(0.04);
       }
+    },
+    temper(e) {
+      artView.temper(e.attr, e.how, e.pos, e.radius);
+      sound.temper(e.attr, e.how, e.pos);
+      if (e.how === 'tick') return;
+      if (e.attr === 'fire' && e.how === 'burst') fx.burst({ ...e.pos, y: e.pos.y + 2 }, { x: 0, y: 1, z: 0 }, 0.8);
+      rig.shake((e.attr === 'fire' ? 0.4 : 0.22) * s.near(e.pos));
+    },
+    shock(e) {
+      artView.shock(e.pos);
+      sound.shock(e.pos);
+      const v = s.enemies[e.enemy];
+      debris.chips(e.pos, { x: 0, y: 1, z: 0 }, enemyDef(v.enemy).look.colors.main, 9, 1);
+      v.hit(e.part, true);
+      rig.shake(0.35 * s.near(e.pos));
+      clock.stop(0.045);
+    },
+    wallHit(e) {
+      fx.light(e.pos, 3);
+      artView.temper('ice', 'tick', e.pos, 2);
+      sound.temper('ice', 'tick', e.pos);
     },
     glitch(e) {
       if (!e.misfire) return;
@@ -255,6 +277,13 @@ export function onFight(s: Scene) {
       }
     },
     enemyRam() {},
+    guard(e) {
+      const at = { x: player.pos.x - e.dir.x * 3, y: player.pos.y + 5, z: player.pos.z - e.dir.z * 3 };
+      const c = e.beam ? pilotType(game.inv.type).glow : '#ffd79a';
+      sound.guard(e.beam, e.damage);
+      fx.light(at, 3);
+      for (let i = 0; i < 14 + Math.min(30, e.damage / 12); i++) fx.sparks.emit({ ...at, vx: rnd(20) - e.dir.x * 8, vy: rnd(14) + 6, vz: rnd(20) - e.dir.z * 8, size: 0.5, grow: 0.2, life: 0.15 + Math.random() * 0.3, color: i % 3 ? c : '#ffffff', gravity: 30 });
+    },
     playerHit(e) {
       sound.hurt(e.damage);
       s.mech.crouchVel += Math.min(14, e.damage / 22);

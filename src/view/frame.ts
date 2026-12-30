@@ -13,7 +13,7 @@ export type FrameChoice = Pick<Body, 'head' | 'build' | 'legs'>;
 /** 関節ごとに部品を集める入れ物。左右は x が正の側を作り、右へ写す */
 export class Rig {
   readonly geo = {} as Record<Joint, THREE.BufferGeometry[]>;
-  readonly lights: { joint: Joint; p: V; s: V; q?: THREE.Quaternion }[] = [];
+  readonly lights: { joint: Joint; p: V; s: V; q?: THREE.Quaternion; color?: string }[] = [];
   /** 噴射の出る所と、銃口。銃口は grip から見た位置 */
   readonly nozzles: { joint: Joint; p: V }[] = [];
   readonly hold: Record<Side, Hold> = { L: 'mount', R: 'mount' };
@@ -44,10 +44,10 @@ export class Rig {
     this.lights.push({ joint, p, s });
   }
   /** a から b へ伸びる細い光の筋 */
-  streak(joint: Joint, a: V, b: V, w: number) {
+  streak(joint: Joint, a: V, b: V, w: number, color?: string) {
     const d = new THREE.Vector3(...b).sub(new THREE.Vector3(...a));
     const l = d.length();
-    this.lights.push({ joint, p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], s: [w, l, w], q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()) });
+    this.lights.push({ joint, p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], s: [w, l, w], q: new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), color });
   }
   jet(joint: Joint, p: V) {
     this.nozzles.push({ joint, p }, { joint, p: [-p[0], p[1], p[2]] });
@@ -232,7 +232,7 @@ export function link(r: Rig, S: Shape, legs: FrameChoice['legs'], scheme: Scheme
     }
   }
   for (const l of r.lights) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(...l.s), glow);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(...l.s), l.color ? new THREE.MeshBasicMaterial({ color: l.color }) : glow);
     m.position.set(...l.p);
     if (l.q) m.quaternion.copy(l.q);
     at[l.joint].add(m);

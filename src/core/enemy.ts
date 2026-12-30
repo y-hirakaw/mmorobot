@@ -114,6 +114,10 @@ export interface Enemy {
   pin: number;
   /** 雷で部位が狂っている残り秒数 */
   glitch: Record<PartId, number>;
+  /** 熱い、冷えている残り秒数と、装甲が割れてから次に割れるようになるまで */
+  heat: Record<PartId, number>;
+  chill: Record<PartId, number>;
+  rest: Record<PartId, number>;
   /** 動けない残り秒数 */
   stun: number;
   /** 上空から降りてくる残り秒数。着くまでは狙えず、動かない */
@@ -159,6 +163,9 @@ export function createEnemy(id: number, type: EnemyType, x: number, z: number, g
     extend: 0,
     pin: 0,
     glitch: { core: 0, head: 0, armR: 0, armL: 0, legs: 0 },
+    heat: { core: 0, head: 0, armR: 0, armL: 0, legs: 0 },
+    chill: { core: 0, head: 0, armR: 0, armL: 0, legs: 0 },
+    rest: { core: 0, head: 0, armR: 0, armL: 0, legs: 0 },
     stun: 0,
     arrive: 0,
     fresh: 0,
@@ -233,7 +240,7 @@ export function stepEnemy(
     return { ram: false };
   }
   e.fresh = Math.max(0, e.fresh - dt);
-  for (const id of PART_IDS) e.glitch[id] = Math.max(0, e.glitch[id] - dt);
+  for (const k of ['glitch', 'heat', 'chill', 'rest'] as const) for (const id of PART_IDS) e[k][id] = Math.max(0, e[k][id] - dt);
   if (e.arrive > 0) {
     e.arrive = Math.max(0, e.arrive - dt);
     // 地面に近づくほど噴射で速さを殺す
@@ -258,8 +265,10 @@ export function stepEnemy(
 
   const legs = !def.parts.legs || alive(e, 'legs');
   const stuck = e.glitch.legs > 0;
-  const speed = (legs ? def.move.speed : def.move.speedNoLegs) * (stuck ? arts.glitch.legSlow : 1);
-  const turn = (legs ? def.move.turnRate : def.move.turnRateNoLegs) * (stuck ? arts.glitch.turnSlow : 1);
+  // どこかが冷えていると、動きも攻撃も遅くなる
+  const cold = PART_IDS.some((id) => e.chill[id] > 0);
+  const speed = (legs ? def.move.speed : def.move.speedNoLegs) * (stuck ? arts.glitch.legSlow : 1) * (cold ? arts.temper.slow : 1);
+  const turn = (legs ? def.move.turnRate : def.move.turnRateNoLegs) * (stuck ? arts.glitch.turnSlow : 1) * (cold ? arts.temper.turn : 1);
   let vx = 0;
   let vz = 0;
   let ram = false;
@@ -277,7 +286,7 @@ export function stepEnemy(
     const aim = vec(t.pos.x, t.pos.y + t.height, t.pos.z);
     const { shell, missile, spread, spreadNoHead } = def.attacks;
     const f: Fight = {
-      e, def, t, dt, d, nx, nz, aim, rng, shoot, events,
+      e, def, t, dt: cold ? dt * arts.temper.slow : dt, d, nx, nz, aim, rng, shoot, events,
       sees: !blocked(world, chest, aim),
       armed: (!!shell && alive(e, 'armR')) || (!!missile && alive(e, 'armL')),
       spread: !e.glitch.head && (!def.parts.head || alive(e, 'head')) ? spread : spreadNoHead,
