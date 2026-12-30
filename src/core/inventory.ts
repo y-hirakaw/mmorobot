@@ -7,6 +7,7 @@ import schemeData from '../data/schemes.json';
 import weightCfg from '../data/weight.json';
 import starterData from '../data/starter.json';
 import type { Attr, Bonus, BonusKey } from './damage';
+import { ENEMY_TYPES, weakOf, type EnemyType } from './enemy';
 import type { ShotKind } from './events';
 import { addTo, passives, createBook, fixBook, PILOT_TYPES, pilotType, type ArtBook, type ArtId, type PilotType } from './arts';
 import { abilityEffects } from './abilities';
@@ -129,6 +130,8 @@ export interface Cargo {
   hand: Part | null;
 }
 
+export type Known = Partial<Record<EnemyType, Attr[]>>;
+
 export interface Inventory {
   money: number;
   /** ここから4つは街の倉庫の中身。parts には装備中の物も入る */
@@ -141,6 +144,8 @@ export interface Inventory {
   equip: Record<Slot, number>;
   /** 所持品。持ち歩いている物で、大破すると一部を失う */
   cargo: Cargo;
+  /** 見つけた敵の弱点。敵の種類ごとの属性。乗り手全員で共有する */
+  known: Known;
   /** 帰還ポイントを建てた場所 */
   sites: MapId[];
   /** いまいる場所と、そこへ入ったときの立ち位置 [x, z, 向き] */
@@ -181,7 +186,7 @@ export function createInventory(body = startBody(), picks = startPicks(), type: 
   const items = [...new Set([...SLOTS.flatMap((s) => picks[s] ?? []), ...STANDARD])];
   const parts = items.map((item, i): Part => ({ uid: i + 1, item, roll: 0, level: 0, sockets: itemDef(item).weapon ? 1 : 0, chips: [] }));
   const equip = Object.fromEntries(SLOTS.map((s) => [s, parts.find((p) => p.item === picks[s])?.uid ?? 0])) as Inventory['equip'];
-  return { money: 0, mats: {}, parts, chips: [], supplies: {}, body: { ...body }, equip, cargo: { ...emptyCargo(), supplies: { ...drops.startSupplies } }, sites: [], place: townPlace(), nextUid: parts.length + 1, created: false, arts: createBook(type), type, name: nameIdea(0), slot: 0, bench: emptyBench() };
+  return { money: 0, mats: {}, parts, chips: [], supplies: {}, body: { ...body }, equip, cargo: { ...emptyCargo(), supplies: { ...drops.startSupplies } }, known: {}, sites: [], place: townPlace(), nextUid: parts.length + 1, created: false, arts: createBook(type), type, name: nameIdea(0), slot: 0, bench: emptyBench() };
 }
 
 /** いま付けている装備を、機体を作る画面の形で返す */
@@ -476,6 +481,11 @@ export function deserialize(text: string | null): Inventory | null {
     const inv = rename(raw) as unknown as Inventory;
     // 場所の仕組みができる前の保存も読めるようにする
     inv.sites = (inv.sites ?? []).filter((m) => mapDef(m)?.site);
+    // 弱点の記録ができる前の保存は、まだ何も知らないことにする。無くなった敵や、変わった弱点は落とす
+    inv.known = Object.fromEntries(ENEMY_TYPES.flatMap((t) => {
+      const list = weakOf(t).filter((a) => inv.known?.[t]?.includes(a));
+      return list.length ? [[t, list]] : [];
+    }));
     if (!inv.place || !mapDef(inv.place.map) || inv.place.at?.length !== 3) inv.place = townPlace();
     if (!PILOT_TYPES.includes(inv.type)) inv.type = 'gravity';
     if (!(inv.slot >= 0 && inv.slot < PILOT_SLOTS)) inv.slot = 0;

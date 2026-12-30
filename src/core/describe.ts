@@ -2,8 +2,7 @@ import artCfg from '../data/arts.json';
 import dmg from '../data/damage.json';
 import { artDef, passiveOf, type ArtId, type Passive } from './arts';
 import { figures, PLAIN, tuneOf, type Skilled } from './tune';
-import { attrName, ATTRS, stateDef, STATES, type Bonus, type BonusKey, type State } from './damage';
-import { enemyDef, type Enemy } from './enemy';
+import { attrName, stateDef, STATES, type Bonus, type BonusKey, type State } from './damage';
 import { chipDef, itemDef, type ChipId, type ItemId, type Tune } from './inventory';
 
 /** 効き目の説明。数値はデータから書き出すので、調整しても説明とずれない */
@@ -113,5 +112,3 @@ export function focusLines(item: ItemId): string[] {
   return Object.entries(tune ?? {}).map(([id, t]) => `${tuneName(id)}　${(Object.entries(t) as [keyof Tune, number][]).map(([k, v]) => word[k](v)).join('、')}`);
 }
 
-/** 敵の弱点 */
-export const weakLines = (e: Pick<Enemy, 'type'>) => ATTRS.filter((a) => enemyDef(e).weak?.[a]).map((a) => `弱点 ${attrName(a)} ${pct(enemyDef(e).weak![a]!)}`);

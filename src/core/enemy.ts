@@ -230,6 +230,9 @@ export function alert(e: Enemy, events: GameEvent[]) {
 }
 
 /** 部位へダメージを与える。胴体が尽きたら倒れる */
+/** その種類の弱点の属性 */
+export const weakOf = (type: EnemyType) => Object.keys(enemyDef({ type }).weak ?? {}) as Attr[];
+
 export function damagePart(e: Enemy, part: PartId, amount: number, dir: Vec3, events: GameEvent[], show?: { attr: Attr; rate: number; why: string[]; pos?: Vec3; crit?: boolean }) {
   if (e.mode === 'dead' || e.arrive > 0 || !alive(e, part)) return;
   if (show) events.push({ type: 'damage', enemy: e.id, part, amount, attr: show.attr, rate: show.rate, why: show.why, crit: !!show.crit, pos: show.pos ?? partPos(e, part) });

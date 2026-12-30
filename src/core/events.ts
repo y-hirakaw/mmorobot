@@ -23,6 +23,8 @@ export type GameEvent =
   | { type: 'hit'; enemy: number; part: PartId; heavy: boolean; damage: number; pos: Vec3; dir: Vec3 }
   /** 敵に与えたダメージ。rate は掛かった倍率、why はその理由 */
   | { type: 'damage'; enemy: number; part: PartId; amount: number; attr: Attr; rate: number; why: string[]; crit: boolean; pos: Vec3 }
+  /** 敵の弱点を初めて突いた */
+  | { type: 'weakFound'; enemy: number; attr: Attr }
   | { type: 'blast'; pos: Vec3; radius: number }
   | { type: 'loot'; loot: Loot }
   | { type: 'pickup'; loot: Loot }

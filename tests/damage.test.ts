@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deal, rateOf, statesOf } from '../src/core/damage';
-import { artLines, chipLines, weakLines } from '../src/core/describe';
+import { artLines, chipLines } from '../src/core/describe';
 import { createEnemy, ENEMIES } from '../src/core/enemy';
 import type { GameEvent } from '../src/core/events';
 import { createGame, stepGame } from '../src/core/game';
@@ -114,7 +114,6 @@ describe('説明', () => {
     for (const a of ART_IDS) for (const t of artLines(a, 3)) expect(t).not.toMatch(/undefined|NaN/);
     expect(chipLines('airShot')).toEqual(['浮遊中の敵へのダメージ +60%']);
     expect(chipLines('finisher')).toEqual(['損傷した部位へのダメージ +60%']);
-    expect(weakLines({ type: 'howitzer' })).toEqual(['弱点 重 +50%']);
   });
   it('どのチップも、どれかの敵が落とす', () => {
     const all = new Set(Object.values(ENEMIES).flatMap((d) => d.drops.chips));

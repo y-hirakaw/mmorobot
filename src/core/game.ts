@@ -3,7 +3,7 @@ import drops from '../data/drops.json';
 import playerCfg from '../data/player.json';
 import weightCfg from '../data/weight.json';
 import weapons from '../data/weapons.json';
-import { alert, alive, createEnemy, enemyDef, PART_IDS, partPos, partRadius, separate, stepEnemy, type Enemy, type EnemyType, type PartId } from './enemy';
+import { alert, alive, createEnemy, enemyDef, PART_IDS, partPos, partRadius, separate, stepEnemy, weakOf, type Enemy, type EnemyType, type PartId } from './enemy';
 import { gainExp } from './arts';
 import { absorb, afterMove, beforeMove, cast, burst, createCasting, enchantHit, landed, type Casting } from './cast';
 import { deal, shotAttr } from './damage';
@@ -406,6 +406,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
     }
   }
 
+  events.push(...learnWeak(g, events));
   stepGuide(g, events, (part, near) => scatter(g, near.pos, [{ kind: 'part', part }], events));
 
   // 移動ポイントに入ると、つながった場所へ移る
@@ -418,6 +419,19 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
     events.push({ type: 'travel', map: g.map });
   }
   return events;
+}
+
+/** 弱点を突いた攻撃があれば、その種類の弱点として覚える。初めての分を返す */
+export function learnWeak(g: Game, events: GameEvent[]): GameEvent[] {
+  const out: GameEvent[] = [];
+  for (const e of events) {
+    if (e.type !== 'damage' || e.amount <= 0) continue;
+    const { type } = g.enemies[e.enemy];
+    if (!weakOf(type).includes(e.attr) || g.inv.known[type]?.includes(e.attr)) continue;
+    (g.inv.known[type] ??= []).push(e.attr);
+    out.push({ type: 'weakFound', enemy: e.enemy, attr: e.attr });
+  }
+  return out;
 }
 
 /** 弾を1コマ進める。消えるときは false */

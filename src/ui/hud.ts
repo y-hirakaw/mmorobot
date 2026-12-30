@@ -2,9 +2,9 @@ import { pilotType } from '../core/arts';
 import { berths } from '../core/pilots';
 import * as THREE from 'three';
 import cfg from '../data/player.json';
-import { enemyDef, isDeadly, PART_IDS, partLabel, partPos, partRadius, partRatio, type Enemy, type PartId } from '../core/enemy';
-import { statesOf, stateDef } from '../core/damage';
-import { weakLines } from '../core/describe';
+import { enemyDef, isDeadly, PART_IDS, weakOf, partLabel, partPos, partRadius, partRatio, type Enemy, type PartId } from '../core/enemy';
+import { ATTRS, statesOf, stateDef } from '../core/damage';
+import { attrIcon, unknownIcon } from './attrIcons';
 import { actions, droneOn, type Action, type Game } from '../core/game';
 import { cargoWeight, itemDef, totalMass } from '../core/inventory';
 import { matTotal, matValue, money } from '../core/materials';
@@ -43,6 +43,7 @@ export class Hud {
   private callTimer = 0;
   private cargoHtml = '';
   private actsKey = '';
+  private nameKey = '';
   private readonly drone: HTMLElement;
   private readonly marks: HTMLElement[] = [];
 
@@ -283,6 +284,22 @@ export class Hud {
     for (let i = n; i < this.marks.length; i++) this.marks[i].style.display = 'none';
   }
 
+  /** 狙っている敵の名前と、見つけた弱点。まだの分は「？」にする */
+  private showName(g: Game, { type }: Enemy) {
+    const { name, weak } = this.el;
+    const known = g.inv.known[type] ?? [];
+    const key = `${type}:${known.join()}`;
+    if (key === this.nameKey) return;
+    // 同じ敵を狙ったまま増えたときだけ、新しい印を弾ませる
+    const fresh = this.nameKey.startsWith(`${type}:`) ? known[known.length - 1] : null;
+    this.nameKey = key;
+    name.textContent = enemyDef({ type }).name;
+    const all = weakOf(type);
+    const found = ATTRS.filter((a) => all.includes(a) && known.includes(a));
+    weak.innerHTML = `弱点${found.map(attrIcon).join('')}${unknownIcon.repeat(all.length - found.length)}`;
+    if (fresh) weak.querySelectorAll('.attr')[found.findIndex((a) => a === fresh)]?.classList.add('fresh');
+  }
+
   update(g: Game, target: Enemy | null, cam: THREE.Camera, dt: number) {
     const p = g.player;
     const e = this.el;
@@ -327,10 +344,9 @@ export class Hud {
       e.aimName.textContent = partLabel(target, part);
       e.aimHp.style.scale = `${partRatio(target, part)} 1`;
     }
-    e.name.textContent = def.name;
+    this.showName(g, target);
     e.range.textContent = `${Math.round(Math.hypot(target.pos.x - p.pos.x, target.pos.z - p.pos.z))} m`;
     const text = (n: HTMLElement, t: string) => n.textContent !== t && (n.textContent = t);
-    text(e.weak, weakLines(target).join(' '));
     text(e.state, statesOf(target, part).map((k) => (k === 'float' && target.stored > 1 ? `${stateDef(k).name} 溜め ${Math.round(target.stored).toLocaleString('ja-JP')}` : stateDef(k).name)).join('・'));
     e.deadly.hidden = !isDeadly(target, p.maxHp) || target.parts.armR <= 0;
     // 背中側から見ているときは図も裏返す

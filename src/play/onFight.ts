@@ -2,6 +2,7 @@ import { FOE_CUES } from './foes';
 import { pilotType } from '../core/arts';
 import * as THREE from 'three';
 import { enemyDef, isBig, isDeadly, partLabel, type Enemy } from '../core/enemy';
+import { attrName } from '../core/damage';
 import type { Cut } from '../core/events';
 import { equipped, itemDef, type Slot } from '../core/inventory';
 import { tornBonus, tornCount } from '../core/loot';
@@ -286,6 +287,10 @@ export function onFight(s: Scene) {
         }
         sound.crit(e.pos, big);
       }
+    },
+    weakFound(e) {
+      hud.note(`弱点を見つけた：${attrName(e.attr)}`);
+      s.save();
     },
     spark(e) {
       // 自機に当たったときは、壊れた所が見えるよう煙を抑える

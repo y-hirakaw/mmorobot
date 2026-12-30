@@ -15,6 +15,7 @@ import { bonusLines, chipLines, focusLines } from '../core/describe';
 import { NAME_MAX } from '../core/names';
 import { esc } from './escape';
 import type { Icons } from '../view/icons';
+import { attrIcon } from './attrIcons';
 import { loadMeter } from './loadMeter';
 import { artsAct, artsPanel, pickArt } from './artsPanel';
 import { bodyPicker } from './bodyPicker';
@@ -535,7 +536,7 @@ export class Menu {
       <h3 class="sub">いま効いている効果</h3>
       ${total.length ? `<ul class="lines total">${total.map((t) => `<li>${t}</li>`).join('')}</ul>` : '<p class="none">まだありません。両腕などの空き枠にチップを差すと増えます。</p>'}
       <details class="rules"><summary>属性と状態のしくみ</summary>
-        <p>属性は${ATTRS.map((a) => `「${attrName(a)}」`).join('')}の${ATTRS.length}つ。敵ごとに弱点があり、狙うと画面の上に出ます。</p>
+        <p>属性は${ATTRS.map((a) => `${attrIcon(a)}${attrName(a)}`).join('')}　の${ATTRS.length}つ。敵ごとに弱点があり、1回でも突くと、狙ったときに敵の名前の下に印が出ます。見つけた弱点は、乗り手全員で共有します。</p>
         <ul>${STATES.map((k) => `<li><b>${stateDef(k).name}</b> ${stateDef(k).desc}${stateDef(k).base ? `。チップがなくてもダメージ +${Math.round(stateDef(k).base * 100)}%` : ''}</li>`).join('')}</ul>
         <p>状態どうしの効果は足し算です。状態、属性、弱点、部位の4つは、互いに掛け算になります。違う種類をそろえるほど大きく伸びます。</p>
         <p>クリティカルは${Math.round(dmg.crit.chance * 100)}%の確率で出て、ダメージが${dmg.crit.rate}倍になります。損傷した部位では、確率が${Math.round(dmg.crit.broken * 100)}%上がります。</p>

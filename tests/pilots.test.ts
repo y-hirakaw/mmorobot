@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { artLevel } from '../src/core/arts';
 import { createInventory, deriveStats, deserialize, equip, equipped, giveTrial, rollPart, serialize, startBody, startPicks, type ItemId } from '../src/core/inventory';
 import { makeRng } from '../src/core/math';
-import { act, actions, createGame, stepGame } from '../src/core/game';
+import { act, actions, createGame, learnWeak, stepGame } from '../src/core/game';
 import { emptyInput } from '../src/core/input';
+import { deal, type Attr } from '../src/core/damage';
+import { createEnemy } from '../src/core/enemy';
+import type { GameEvent } from '../src/core/events';
 import { mapDef } from '../src/core/world';
 import { addPilot, berths, PILOT_SLOTS, pilotAt, removePilot, renamePilot, swapPilot } from '../src/core/pilots';
 import { leftovers, sellLeftovers, tidy } from '../src/core/storage';
@@ -149,5 +152,35 @@ describe('街での交代', () => {
     g.player.pos = { x: b.x + 1, y: 0, z: b.z };
     stepGame(g, emptyInput(), 1 / 60);
     expect(Math.hypot(g.player.pos.x - b.x, g.player.pos.z - b.z)).toBeGreaterThan(mapDef('town').berth!.size);
+  });
+});
+
+describe('弱点の記録', () => {
+  it('突いた属性だけを1回覚え、交代しても、保存しても残る', () => {
+    const inv = two();
+    const g = createGame(1, inv);
+    const e = createEnemy(0, 'jammer', 0, 20);
+    g.enemies = [e];
+    const strike = (attr: Attr) => {
+      const events: GameEvent[] = [];
+      deal(g, e, 'core', 5, attr, { x: 0, y: 0, z: 1 }, events);
+      return learnWeak(g, events);
+    };
+    expect(strike('ice')).toHaveLength(0);
+    expect(inv.known.jammer ?? []).toEqual([]);
+    expect(strike('thunder')).toEqual([{ type: 'weakFound', enemy: 0, attr: 'thunder' }]);
+    expect(strike('thunder')).toHaveLength(0);
+    inv.place = { map: 'town', at: [0, 0, 0] };
+    swapPilot(inv, 0);
+    expect(inv.known.jammer).toEqual(['thunder']);
+    expect(deserialize(serialize(inv))!.known).toEqual({ jammer: ['thunder'] });
+  });
+  it('記録の無い昔の保存や、合わない記録も読める', () => {
+    const inv = createInventory();
+    const raw = JSON.parse(serialize(inv));
+    delete raw.inv.known;
+    expect(deserialize(JSON.stringify(raw))!.known).toEqual({});
+    raw.inv.known = { crawler: ['ice', 'blast'], nobody: ['fire'] };
+    expect(deserialize(JSON.stringify(raw))!.known).toEqual({ crawler: ['blast'] });
   });
 });
