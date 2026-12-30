@@ -1,0 +1,132 @@
+/**
+ * 作ったページを実際に開き、画面の大きさごとに崩れていないかを確かめて、画像を残す。
+ * 使い方: npm run build && npm run screens   （画像は screens/ に出る）
+ * 手元の Chromium を使うときは CHROME=実行ファイルの場所 を付ける。別の場所の出来上がりを見るときは DIR=dist
+ */
+import { mkdirSync, rmSync } from 'node:fs';
+import { chromium } from 'playwright';
+import { PNG } from 'pngjs';
+import { preview } from 'vite';
+
+const OUT = 'screens';
+const SIZES = [
+  { name: 'tate', width: 390, height: 844, touch: true },
+  { name: 'tate-hikui', width: 390, height: 664, touch: true },
+  { name: 'tate-chiisai', width: 360, height: 640, touch: true },
+  { name: 'yoko', width: 844, height: 390, touch: true },
+  { name: 'pc', width: 1280, height: 720, touch: false },
+];
+const problems = [];
+rmSync(OUT, { recursive: true, force: true });
+mkdirSync(OUT);
+
+const server = await preview({ preview: { port: 4179, strictPort: true }, build: { outDir: process.env.DIR ?? 'dist' }, logLevel: 'error' });
+const browser = await chromium.launch({
+  executablePath: process.env.CHROME || undefined,
+  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+});
+
+/**
+ * 画面の一部にある色の数。3Dが描かれていれば多く、無地なら1〜2色になる。
+ * 一部だけを撮ると、重なり方が変わって不具合が隠れることがあるので、全体を撮ってから切り出す
+ */
+function colors(buffer, r) {
+  const { data, width } = PNG.sync.read(buffer);
+  const seen = new Set();
+  for (let y = Math.ceil(r.y); y < r.y + r.height - 1; y += 2) {
+    for (let x = Math.ceil(r.x); x < r.x + r.width - 1; x += 3) {
+      const i = (y * width + x) * 4;
+      seen.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]);
+    }
+  }
+  return seen.size;
+}
+
+for (const s of SIZES) {
+  const ng = (what) => problems.push(`${s.name}（${s.width}x${s.height}）: ${what}`);
+  const page = await browser.newPage({ viewport: { width: s.width, height: s.height }, hasTouch: s.touch, isMobile: s.touch });
+  page.on('pageerror', (e) => ng(`エラー ${e.message}`));
+  const shot = (name) => page.screenshot({ path: `${OUT}/${s.name}-${name}.png` });
+  const press = (sel) => (s.touch ? page.locator(sel).tap({ timeout: 8000 }) : page.locator(sel).click({ timeout: 8000 }));
+  const boxOf = (sel) => page.evaluate((q) => {
+    const r = document.querySelector(q)?.getBoundingClientRect();
+    return r && r.width ? { x: r.left, y: r.top, width: r.width, height: r.height } : null;
+  }, sel);
+  /** 3Dが描かれるのを待つ。無地のまま時間が来たら false */
+  const drawn = async (clip) => {
+    for (let i = 0; i < 12; i++) {
+      if (colors(await page.screenshot(), clip) > 40) return true;
+      await page.waitForTimeout(500);
+    }
+    return false;
+  };
+  /** 上にかぶさる札が、ほかの表示に重なっていないか、画面に収まっているか */
+  const apart = async (top, others) => {
+    const list = await page.evaluate(([q, os]) => {
+      const seen = (e) => {
+        const r = e.getBoundingClientRect();
+        const c = getComputedStyle(e);
+        return r.width > 0 && r.height > 0 && c.visibility !== 'hidden' && Number(c.opacity) > 0.1 ? r : null;
+      };
+      const a = document.querySelector(q);
+      const r = a && seen(a);
+      if (!r) return null;
+      const out = [];
+      if (r.left < 0 || r.top < 0 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push('画面の外');
+      for (const o of os) for (const e of document.querySelectorAll(o)) {
+        const k = seen(e);
+        if (k && Math.min(r.right, k.right) - Math.max(r.left, k.left) > 1 && Math.min(r.bottom, k.bottom) - Math.max(r.top, k.top) > 1) out.push(`${o}（${e.textContent.trim().slice(0, 12)}）`);
+      }
+      return out;
+    }, [top, others]);
+    if (!list) ng(`${top} が出ていない`);
+    else if (list.length) ng(`${top} が重なっている: ${list.join('、')}`);
+  };
+  const HUD = ['.doll.on', '.drone', '.cargo', '.menu button', '.art-bar button', '.touch button', '.aim .tag'];
+  try {
+    await page.goto('http://localhost:4179/');
+    await page.locator('.title').waitFor({ timeout: 20000 });
+    if (!(await drawn(await boxOf('.title .bay')))) ng('最初の画面に機体が出ない');
+    await shot('1-title');
+    for (const b of ['quick', 'make']) if ((await boxOf(`[data-t=${b}]`)).y + 40 > s.height) ng(`最初の画面の「${b}」が画面の外`);
+
+    await press('[data-t=quick]');
+    await page.waitForTimeout(3000);
+    if (!(await drawn({ x: 0, y: 0, width: s.width, height: s.height }))) ng('荒野が描かれない');
+    await shot('2-guide');
+    await apart('.guide > div', HUD);
+
+    await press('.guide button');
+    await page.waitForTimeout(800);
+    await shot('3-field');
+    await apart('.help', HUD.filter((k) => k !== '.aim .tag'));
+
+    await press('.cargo');
+    await page.waitForTimeout(1200);
+    if (!(await drawn(await boxOf('.garage .bay')))) ng('格納庫に機体が出ない');
+    await page.evaluate(() => (document.querySelector('.garage .panel').scrollTop = 500));
+    await page.waitForTimeout(300);
+    await shot('4-garage');
+    await press('.garage .close');
+    if (await page.locator('.garage').isVisible()) ng('格納庫が閉じない');
+
+    await press('[data-a=settings]');
+    await page.waitForTimeout(300);
+    await page.evaluate(() => (document.querySelector('.settings').scrollTop = 300));
+    await shot('5-settings');
+    await press('[data-k=close]');
+    if (await page.locator('.settings').isVisible()) ng('設定が閉じない');
+  } catch (e) {
+    ng(e.message.split('\n')[0]);
+    await shot('error').catch(() => {});
+  }
+  await page.close();
+  console.log(`${s.name} ${s.width}x${s.height} を見た`);
+}
+await browser.close();
+await server.close();
+if (problems.length) {
+  console.error(`\n崩れている所:\n- ${problems.join('\n- ')}`);
+  process.exit(1);
+}
+console.log('崩れている所はありません');

@@ -1,3 +1,4 @@
+# テストとビルド、画面の確認。push のたびに動く
 name: CI
 on:
   pull_request:
@@ -17,3 +18,25 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+  # 実際にページを開き、画面の大きさごとに崩れていないかを見る。画像は実行結果の下から取れる
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run screens
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: screens/
+          retention-days: 14

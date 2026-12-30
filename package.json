@@ -15,13 +15,16 @@
     "build:site": "tsc --noEmit && SITE=1 vite build",
     "build:sounds": "tsc --noEmit && PAGE=sounds vite build && node scripts/single.mjs sounds",
     "evolve": "node tools/evolve.mjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "screens": "node tools/screens.mjs"
   },
   "dependencies": {
     "three": "^0.188.0"
   },
   "devDependencies": {
     "@types/three": "^0.188.0",
+    "playwright": "^1.66.1",
+    "pngjs": "^7.0.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
