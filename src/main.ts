@@ -12,7 +12,8 @@ import { floorAt, mapDef } from './core/world';
 import { Controls } from './input/controls';
 import { ArtButtons } from './ui/artButtons';
 import { DamageText } from './ui/damageText';
-import { Garage } from './ui/garage';
+import { Menu, type Page } from './ui/menu';
+import { SupplyButtons } from './ui/supplyButtons';
 import { Hud } from './ui/hud';
 import { DONE, guidePlace, stepOf, STEPS } from './core/guide';
 import { GuideView } from './ui/guideView';
@@ -35,6 +36,7 @@ import { asActor } from './view/layers';
 import { LootView, setRim } from './view/lootView';
 import { ArtView } from './view/artView';
 import { Fencer } from './view/blade';
+import { Icons } from './view/icons';
 import { Halves } from './view/halves';
 import { Wounds } from './view/wounds';
 import { Booth, spin } from './view/booth';
@@ -167,6 +169,8 @@ const handle = (e: GameEvent) => (handlers[e.type] as (e: GameEvent) => void)(e)
 loadPlace();
 const artButtons = new ArtButtons(app);
 artButtons.onPress = (i) => controls.pressArt(i);
+const supplyButtons = new SupplyButtons(app);
+supplyButtons.onPress = (i) => controls.pressSupply(i);
 controls.onView = hud.onView = () => {
   rig.mode = rig.mode === 'chase' ? 'cockpit' : 'chase';
 };
@@ -210,19 +214,22 @@ hud.onPart = (part) => {
     sound.tick();
   }
 };
-const garage = new Garage(app, game.inv);
+const garage = new Menu(app, game.inv, new Icons(renderer));
 const booth = new Booth();
 spin(garage.window, booth);
 const dress = () => booth.show(buildStatue(game.inv.body, outfitOf(game.inv)));
 const settings = new Settings(app, () => ({ style: painter.style, sound: !sound.muted, view: rig.mode }));
-controls.onGarage = hud.onGarage = () => {
-  if (!settings.isOpen && !maker && !title) garage.toggle(!!game.world.safe);
+controls.onMenu = (page: Page) => {
+  if (!settings.isOpen && !maker && !title) garage.open(page, !!game.world.safe);
 };
+// 案内で腕を付ける段では、迷わないよう左腕の装備を開く
+hud.onMenu = () => (stepOf(game.inv) === 'equip' ? garage.open('gear', true, 'armL') : controls.onMenu('bag'));
+garage.onSettings = () => settings.toggle();
 controls.onSettings = hud.onSettings = () => {
   if (!garage.isOpen && !maker && !title) settings.toggle();
 };
 controls.onEscape = () => {
-  if (garage.isOpen) garage.toggle(!!game.world.safe);
+  if (garage.isOpen) garage.close();
   else if (settings.isOpen) settings.toggle();
 };
 const pause = (open: boolean) => {
@@ -264,7 +271,7 @@ garage.onSell = () => {
   sound.bank();
   save();
 };
-garage.onReset = () => {
+settings.onReset = () => {
   try {
     localStorage.removeItem(SAVE_KEY);
   } catch {
@@ -272,7 +279,6 @@ garage.onReset = () => {
   }
   location.reload();
 };
-settings.onReset = () => garage.onReset();
 // 初めて遊ぶときは、機体を作るところから始める
 let maker: Outfitter | null = null;
 let title: Title | null = null;
@@ -332,7 +338,7 @@ function make() {
   const worn = picksOf(game.inv);
   const ui = new Outfitter(app, game.inv.body, worn, {
     title: '機体をつくる',
-    lead: saved ? '持ち物はそのまま残ります。' : '人が乗る機体「術甲」を組みます。素体は見た目、装備は性能、術は乗り手の技です。素体と術は街でいつでも変えられます。選ばなかった装備は、敵が落とすまで手に入りません。',
+    lead: saved ? '持ち物はそのまま残ります。' : '人が乗る機体「術甲」を組みます。素体は見た目、装備は性能、スキルは乗り手の技です。素体とスキルは街でいつでも変えられます。選ばなかった装備は、敵が落とすまで手に入りません。',
     finish: 'start',
     pool: (s) => [...new Set([...starters(s), ...(worn[s] ? [worn[s]] : [])])],
   });
@@ -460,7 +466,7 @@ function frame(now: number) {
     sound.music({ on: garage.isOpen && !game.world.safe, quiet: true });
     sound.hold('jet', 0);
     sound.hold('hover', 0);
-    booth.render(renderer, painter, bay.window.getBoundingClientRect());
+    if (bay !== garage || garage.showsMech) booth.render(renderer, painter, bay.window.getBoundingClientRect());
     return;
   }
   const dt = settings.isOpen ? 0 : real * clock.scale(real);
@@ -536,6 +542,7 @@ function frame(now: number) {
   clock.run(dt);
   artView.update(dt, game.casting, player.pos, time);
   artButtons.update(game);
+  supplyButtons.update(game);
 
   for (const v of scene.enemies) {
     const aimed = v.enemy.id === game.lock.enemy ? game.lock.part : null;

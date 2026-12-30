@@ -10,6 +10,7 @@ import {
   type ChipId, type ItemId,
 } from '../src/core/inventory';
 import { dropFromKill, dropFromPart, type LootContent } from '../src/core/loot';
+import { wear } from '../src/core/storage';
 import { matPrice, matTotal } from '../src/core/materials';
 import { makeRng, vec } from '../src/core/math';
 
@@ -29,6 +30,7 @@ const give = (g: Game, item: ItemId, chips: ChipId[] = []) => {
 const arena = (...list: [EnemyType, number, number][]) => {
   const g = createGame(1, { ...createInventory(), place: { map: 'waste', at: [0, 0, 0] } });
   g.world = { radius: 1000, blocks: [] };
+  g.inv.cargo.supplies = {};
   g.enemies = list.map(([t, x, z], i) => createEnemy(i, t, x, z));
   return g;
 };
@@ -70,7 +72,7 @@ describe('ドロップ', () => {
     for (let i = 0; i < 20000; i++) n += dropFromKill(e, inv, rng).filter((l) => l.kind === 'chip').length;
     expect(Math.abs(n / 20000 - drops.chipRate)).toBeLessThan(0.004);
   });
-  it('倒すと落ち、近づくと積荷に入り、街に戻ると倉庫に移る', () => {
+  it('倒すと落ち、近づくと所持品に入り、街に戻っても所持品のまま売れる', () => {
     const g = arena(['watcher', 0, 30]);
     const events = run(g, 4, { fire: true });
     expect(events.some((e) => e.type === 'enemyDown')).toBe(true);
@@ -80,12 +82,11 @@ describe('ドロップ', () => {
     expect(matTotal(g.inv.mats)).toBe(0);
     g.world.safe = true;
     const got = matTotal(g.inv.cargo.mats);
-    expect(run(g, 0.1).some((e) => e.type === 'bank')).toBe(true);
-    expect(matTotal(g.inv.mats)).toBeGreaterThanOrEqual(got);
-    expect(matTotal(g.inv.cargo.mats)).toBe(0);
-    expect(sellMats(g.inv)).toBe(true);
+    run(g, 0.1);
+    expect(matTotal(g.inv.cargo.mats)).toBeGreaterThanOrEqual(got);
+    expect(sellMats(g.inv, undefined, g.inv.cargo)).toBe(true);
     expect(g.inv.money).toBeGreaterThanOrEqual(got * matPrice('watcher.0'));
-    expect(matTotal(g.inv.mats)).toBe(0);
+    expect(matTotal(g.inv.cargo.mats)).toBe(0);
   });
   it('大破すると積荷の一部を失うが、装備と倉庫は減らない', () => {
     const inv = createInventory();
@@ -142,7 +143,10 @@ describe('積載', () => {
     expect(g.player.mass).toBeCloseTo(before + itemDef('colossusArm').weight);
     g.world.safe = true;
     run(g, 0.05);
-    expect(g.inv.parts.some((p) => p.item === 'colossusArm')).toBe(true);
+    // 街では、手に持ったまま装備できる
+    expect(wear(g.inv, g.inv.cargo.hand!, g.stats.capacity)).toBe(true);
+    expect(g.inv.cargo.hand).toBeNull();
+    expect(deriveStats(g.inv).armL.kind).toBe(itemDef('colossusArm').weapon!.kind);
   });
   it('強い土地の敵ほど、高く売れる素材を落とす', () => {
     const price = (grade: number) => {
@@ -155,7 +159,7 @@ describe('積載', () => {
   it('30分こもれるよう、部品25個と素材2000個を一度に積める', () => {
     const s = deriveStats(createInventory());
     const parts = Array.from({ length: 25 }, () => rollPart(createInventory(), 'smg', makeRng(1)));
-    expect(cargoWeight({ mats: { 'crawler.0': 2000 }, parts, chips: [], hand: null })).toBeLessThanOrEqual(s.capacity);
+    expect(cargoWeight({ mats: { 'crawler.0': 2000 }, parts, chips: [], supplies: {}, hand: null })).toBeLessThanOrEqual(s.capacity);
   });
   it('同じ物の余りはまとめて売れ、良い物と手を入れた物は残る', () => {
     const inv = createInventory();

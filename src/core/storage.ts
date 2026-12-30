@@ -1,0 +1,120 @@
+import { equipped, fits, isEquipped, itemDef, room, type Cargo, type ChipId, type Inventory, type Part } from './inventory';
+import { addMat, matIds, type MatId } from './materials';
+import { addSupply, supplyDef, supplyIds, type SupplyId } from './supplies';
+import drops from '../data/drops.json';
+
+/** 持ち歩く所持品（bag）と、街の倉庫（store） */
+export type Place = 'bag' | 'store';
+export type Kind = 'supply' | 'gear' | 'mat';
+/** 1マスの中身。同じ物はまとめて数で持つ。部品だけは1つずつ性能が違うので分ける */
+export type Cell =
+  | { kind: 'part'; key: string; part: Part; hand: boolean }
+  | { kind: 'chip'; key: string; id: ChipId; n: number }
+  | { kind: 'mat'; key: string; id: MatId; n: number }
+  | { kind: 'supply'; key: string; id: SupplyId; n: number };
+
+export const holder = (inv: Inventory, at: Place): Pick<Cargo, 'mats' | 'parts' | 'chips' | 'supplies'> => (at === 'bag' ? inv.cargo : inv);
+export const other = (p: Place): Place => (p === 'bag' ? 'store' : 'bag');
+
+/** マス目に並べる中身。装備中の物は倉庫の側に入れず、呼ぶ側で別に見せる */
+export function cells(inv: Inventory, at: Place, kind: Kind): Cell[] {
+  const h = holder(inv, at);
+  if (kind === 'supply') return supplyIds(h.supplies).map((id) => ({ kind: 'supply', key: `supply:${id}`, id, n: h.supplies[id]! }));
+  if (kind === 'mat') return matIds(h.mats).map((id) => ({ kind: 'mat', key: `mat:${id}`, id, n: h.mats[id]! }));
+  const list = h.parts.filter((p) => !isEquipped(inv, p));
+  const hand = at === 'bag' ? inv.cargo.hand : null;
+  const part = (p: Part, held: boolean): Cell => ({ kind: 'part', key: `part:${p.uid}`, part: p, hand: held });
+  return [
+    ...(hand ? [part(hand, true)] : []),
+    ...list.map((p) => part(p, false)),
+    ...[...new Set(h.chips)].map((id): Cell => ({ kind: 'chip', key: `chip:${id}`, id, n: h.chips.filter((c) => c === id).length })),
+  ];
+}
+export const countOf = (inv: Inventory, at: Place, kind: Kind) => cells(inv, at, kind).reduce((n, c) => n + (c.kind === 'part' ? 1 : c.n), 0);
+
+/** 1マスの中身を、もう一方へ移す。所持品へは入る分だけ。移した数を返す */
+export function transfer(inv: Inventory, from: Place, c: Cell, capacity: number, want = Infinity): number {
+  const a = holder(inv, from);
+  const b = holder(inv, other(from));
+  const space = (w: number) => (from === 'bag' ? Infinity : Math.floor(room(inv.cargo, capacity) / w + 1e-6));
+  if (c.kind === 'part') {
+    if (from === 'store' && (isEquipped(inv, c.part) || !fits(c.part, inv.cargo, capacity))) return 0;
+    if (!takePart(inv, c.part)) return 0;
+    b.parts.push(c.part);
+    return 1;
+  }
+  const n = Math.max(0, Math.min(want, c.n, c.kind === 'mat' ? space(drops.matWeight) : c.kind === 'supply' ? space(supplyDef(c.id).weight) : Infinity));
+  if (!n) return 0;
+  if (c.kind === 'mat') {
+    addMat(a.mats, c.id, -n);
+    addMat(b.mats, c.id, n);
+  } else if (c.kind === 'supply') {
+    addSupply(a.supplies, c.id, -n);
+    addSupply(b.supplies, c.id, n);
+  } else {
+    for (let i = 0; i < n; i++) b.chips.push(...a.chips.splice(a.chips.indexOf(c.id), 1));
+  }
+  return n;
+}
+
+/** その種類をすべて移す */
+export const transferAll = (inv: Inventory, from: Place, kind: Kind, capacity: number) => cells(inv, from, kind).reduce((n, c) => n + transfer(inv, from, c, capacity), 0);
+
+/** 部品を、いまある場所から取り出す */
+export function takePart(inv: Inventory, p: Part): Place | null {
+  if (inv.cargo.hand === p) {
+    inv.cargo.hand = null;
+    return 'bag';
+  }
+  for (const at of ['store', 'bag'] as const) {
+    const h = holder(inv, at);
+    const i = h.parts.indexOf(p);
+    if (i < 0) continue;
+    h.parts.splice(i, 1);
+    return at;
+  }
+  return null;
+}
+/** 装備中の物も含め、持っているすべての部品 */
+export const allParts = (inv: Inventory): { part: Part; at: Place }[] => [
+  ...inv.parts.map((part) => ({ part, at: 'store' as const })),
+  ...(inv.cargo.hand ? [{ part: inv.cargo.hand, at: 'bag' as const }] : []),
+  ...inv.cargo.parts.map((part) => ({ part, at: 'bag' as const })),
+];
+
+/** 所持品からでも倉庫からでも装備する。外した物は、付けた物があった側へ戻す */
+export function wear(inv: Inventory, p: Part, capacity: number): boolean {
+  const found = allParts(inv).find((k) => k.part === p);
+  if (!found) return false;
+  const { slot } = itemDef(p.item);
+  const old = equipped(inv, slot);
+  if (found.at === 'bag') {
+    takePart(inv, p);
+    inv.parts.push(p);
+    inv.equip[slot] = p.uid;
+    // 収納に入らない物は、倉庫に残す
+    if (old && fits(old, inv.cargo, capacity)) {
+      takePart(inv, old);
+      inv.cargo.parts.push(old);
+    }
+  }
+  inv.equip[slot] = p.uid;
+  return true;
+}
+
+export function buySupply(inv: Inventory, id: SupplyId, capacity: number): boolean {
+  const d = supplyDef(id);
+  if (inv.money < d.price) return false;
+  inv.money -= d.price;
+  // 入らなければ倉庫へ
+  addSupply(room(inv.cargo, capacity) >= d.weight ? inv.cargo.supplies : inv.supplies, id, 1);
+  return true;
+}
+export function sellSupply(inv: Inventory, at: Place, id: SupplyId, want = Infinity): boolean {
+  const s = holder(inv, at).supplies;
+  const n = Math.min(want, s[id] ?? 0);
+  if (!n) return false;
+  addSupply(s, id, -n);
+  inv.money += n * supplyDef(id).sell;
+  return true;
+}

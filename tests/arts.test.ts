@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ART_IDS, createBook, fixBook, freePoints, gainExp, learn, nextExp, resetArts, toggleArt } from '../src/core/arts';
+import { ART_IDS, createBook, fixBook, freePoints, gainExp, learn, nextExp, resetArts, rootOf, toggleArt, unlocked } from '../src/core/arts';
 import { createEnemy, type Enemy, type EnemyType } from '../src/core/enemy';
 import type { GameEvent } from '../src/core/events';
 import { createGame, stepGame, type Game } from '../src/core/game';
@@ -34,16 +34,43 @@ describe('術を覚える', () => {
   it('点が無いと覚えられず、段階が上がると点が増える', () => {
     const b = createBook();
     expect(learn(b, 'rush') && learn(b, 'rush')).toBe(true);
-    expect(learn(b, 'ward')).toBe(false);
+    expect(learn(b, 'rush')).toBe(false);
     expect(gainExp(b, nextExp(1) + nextExp(2))).toBe(2);
+    expect(learn(b, 'rush')).toBe(true);
+  });
+  it('派生スキルは、元のスキルのレベルが足りると覚えられる', () => {
+    const b = createBook();
+    b.level = 9;
+    expect(learn(b, 'shards')).toBe(false);
+    expect(learn(b, 'pull')).toBe(true);
+    expect(learn(b, 'shards')).toBe(true);
+    expect(learn(b, 'ward')).toBe(false);
+    learn(b, 'shards');
     expect(learn(b, 'ward')).toBe(true);
+  });
+  it('派生の元をたどると、必ず始めから覚えられるスキルに着く', () => {
+    for (const id of ART_IDS) {
+      let at = id;
+      for (let i = 0; rootOf(at); i++) {
+        expect(i, id).toBeLessThan(ART_IDS.length);
+        expect(rootOf(at)!.need).toBeLessThanOrEqual(cfg.maxLevel);
+        at = rootOf(at)!.from;
+      }
+    }
+    for (const id of cfg.start) expect(rootOf(id as (typeof ART_IDS)[number]), id).toBeNull();
+  });
+  it('ツリーができる前に覚えた派生スキルは、取り上げない', () => {
+    const b = fixBook({ level: 1, exp: 0, learned: { pull: 1, lift: 1, press: 1, drop: 1 }, set: ['pull', 'lift', 'press', 'drop'] });
+    expect(b.learned.drop).toBe(1);
+    expect(unlocked(b, 'drop')).toBe(true);
   });
   it('持ち込めるのは4つまでで、振り直すと点が戻る', () => {
     const b = createBook();
-    learn(b, 'rush');
-    expect(toggleArt(b, 'rush')).toBe(false);
+    learn(b, 'pull');
+    learn(b, 'shards');
+    expect(toggleArt(b, 'shards')).toBe(false);
     toggleArt(b, 'pull');
-    expect(toggleArt(b, 'rush')).toBe(true);
+    expect(toggleArt(b, 'shards')).toBe(true);
     resetArts(b);
     expect(freePoints(b)).toBe(cfg.startPoints);
   });

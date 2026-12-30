@@ -2,12 +2,13 @@ import { chipLines } from '../core/describe';
 import { STEPS } from '../core/guide';
 import { chipDef, itemDef, type Cargo } from '../core/inventory';
 import { matName, matTotal } from '../core/materials';
+import { supplyDef, supplyIds } from '../core/supplies';
 import { mapDef } from '../core/world';
 import { track, trackOnce } from '../track';
 import type { Handlers, Scene } from './scene';
 
 const cargoText = (c: Cargo) =>
-  [matTotal(c.mats) ? `素材 ${matTotal(c.mats)}` : '', c.parts.length ? `部品 ${c.parts.length}` : '', c.chips.length ? `チップ ${c.chips.length}` : '', c.hand ? itemDef(c.hand.item).name : ''].filter(Boolean).join('・');
+  [matTotal(c.mats) ? `素材 ${matTotal(c.mats)}` : '', c.parts.length ? `部品 ${c.parts.length}` : '', c.chips.length ? `チップ ${c.chips.length}` : '', supplyIds(c.supplies).length ? '消耗品' : '', c.hand ? itemDef(c.hand.item).name : ''].filter(Boolean).join('・');
 
 /** 落とし物、荷物、移動、成長の知らせ */
 export function onGoods(s: Scene) {
@@ -15,7 +16,7 @@ export function onGoods(s: Scene) {
   return {
     levelUp(e) {
       sound.levelUp();
-      hud.call(`乗り手 Lv ${e.level}`, '術の点を1つ得た。街の格納庫で振れる');
+      hud.call(`乗り手 Lv ${e.level}`, 'スキルポイントを1つ得た。街で振れる');
       s.save();
     },
     guide(e) {
@@ -27,7 +28,7 @@ export function onGoods(s: Scene) {
       s.save();
     },
     loot(e) {
-      if (e.loot.kind !== 'mat') sound.drop(e.loot.kind, e.loot.pos);
+      if (e.loot.kind === 'part' || e.loot.kind === 'chip') sound.drop(e.loot.kind, e.loot.pos);
       if (e.loot.kind === 'chip') {
         const { pos } = e.loot;
         hud.call('ICチップが出た', chipDef(e.loot.chip).name);
@@ -44,6 +45,7 @@ export function onGoods(s: Scene) {
       sound.pick(l.kind);
       if (l.kind === 'mat') hud.note(`${matName(l.mat)} ×${l.amount}`);
       else if (l.kind === 'part') hud.note(`部品 ${itemDef(l.part.item).name}${l.part.roll ? ` +${Math.round(l.part.roll * 100)}%` : ''}`, 'part');
+      else if (l.kind === 'supply') hud.note(supplyDef(l.supply).name, 'part');
       else hud.call(chipDef(l.chip).name, chipLines(l.chip).join('、'));
       s.save();
     },
@@ -71,14 +73,18 @@ export function onGoods(s: Scene) {
       hud.call(mapDef(e.map).name);
       s.save();
     },
-    bank(e) {
-      sound.bank();
-      hud.note(`倉庫へ ${cargoText(e.cargo)}`, 'part');
-      s.showCarry();
+    supply(e) {
+      const d = supplyDef(e.id);
+      sound.supply(!!d.heal);
+      hud.note(`${d.name} 残り${game.inv.cargo.supplies[e.id] ?? 0}`);
+      for (let i = 0; i < 26; i++) {
+        const a = Math.random() * Math.PI * 2;
+        fx.sparks.emit({ x: player.pos.x + Math.sin(a) * 2.4, y: player.pos.y + 1 + Math.random() * 6, z: player.pos.z + Math.cos(a) * 2.4, vx: 0, vy: 5 + Math.random() * 6, vz: 0, size: 0.45, grow: 0.2, life: 0.4 + Math.random() * 0.4, color: d.heal ? '#ffd79a' : '#7ff2d8' });
+      }
       s.save();
     },
     cargoLost(e) {
-      hud.note(`失った ${cargoText(e.cargo)}`);
+      if (cargoText(e.cargo)) hud.note(`失った ${cargoText(e.cargo)}`);
       s.showCarry();
       s.save();
     },

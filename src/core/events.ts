@@ -1,6 +1,7 @@
 import type { ArtId } from './arts';
 import type { Attr } from './damage';
 import type { Cargo, ItemId, Slot } from './inventory';
+import type { SupplyId } from './supplies';
 import type { Step } from './guide';
 import type { Loot } from './loot';
 import type { Vec3 } from './math';
@@ -31,7 +32,8 @@ export type GameEvent =
   | { type: 'built'; map: MapId }
   /** 別の場所へ移った。必ずそのコマの最後に起きる */
   | { type: 'travel'; map: MapId }
-  | { type: 'bank'; cargo: Cargo }
+  /** 消耗品を使った */
+  | { type: 'supply'; id: SupplyId }
   | { type: 'cargoLost'; cargo: Cargo }
   | { type: 'spark'; pos: Vec3; kind: ShotKind }
   /** 部位の傷みが進んだ。stage は 1 か 2 */

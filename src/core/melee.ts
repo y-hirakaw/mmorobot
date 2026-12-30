@@ -7,9 +7,9 @@ import type { Game } from './game';
 import type { Blow } from './inventory';
 import { clamp, damp, distXZ, vec, wrapAngle, type Vec3 } from './math';
 
-/** 振っている途中の近接武器。left は刃が届くまで、step は連続で振った番号、rest は連続が切れるまでの残り、recover は振ったあとの隙、finish は剣の続きの斧か */
-export interface Swing { left: number; step: number; rest: number; recover: number; finish: boolean }
-const still = (): Swing => ({ left: 0, step: 0, rest: 0, recover: 0, finish: false });
+/** 振っている途中の近接武器。left は刃が届くまで、step は連続で振った番号、rest は連続が切れるまでの残り、recover は振ったあとの隙、finish は剣の続きの斧か、leap は浮いた敵へ跳び上がる切り上げか */
+export interface Swing { left: number; step: number; rest: number; recover: number; finish: boolean; leap: boolean }
+const still = (): Swing => ({ left: 0, step: 0, rest: 0, recover: 0, finish: false, leap: false });
 export const createSwings = (): Record<'armR' | 'armL', Swing> => ({ armR: still(), armL: still() });
 
 /** いまの組み合わせでの振り方。もう片方が銃か近接武器かで変わる */
@@ -56,7 +56,7 @@ export function slash(g: Game, e: Enemy, part: PartId, damage: number, dir: Vec3
 /**
  * 振り始める。当たる見込みがなければ振らずに false。
  * 刃が届く距離ならその場で振り、その外なら踏み込めるときだけ間合いを詰めて振る。
- * 右腕が銃で左腕が近接武器のときは、撃ち合いの途中で勝手に突っ込まないよう、前へ進んでいるときだけ踏み込む
+ * 右腕が銃で左腕が近接武器のときは、撃ち合いの途中で勝手に突っ込まないよう、前へ進んでいるときだけ踏み込む。浮いた敵は隙なので、進んでいなくても跳びかかる
  */
 export function startSwing(g: Game, arm: 'armR' | 'armL', target: Enemy | null, forward: number, events: GameEvent[]): boolean {
   const m = g.stats[arm].melee!;
@@ -64,10 +64,13 @@ export function startSwing(g: Game, arm: 'armR' | 'armL', target: Enemy | null, 
   const s = g.swing[arm];
   const combo = comboOf(g, arm);
   let time = m.windup;
+  // 頭上に浮いている敵へは、跳び上がって切り上げる
+  const leap = !!target && target.pos.y - p.pos.y > cfg.leap.from;
+  if (leap && p.overheated) return false;
   if (target) {
     const d = distXZ(p.pos, target.pos) - size(target);
     if (d > m.reach) {
-      const wary = arm === 'armL' && !g.stats.armR.melee && forward < cfg.charge;
+      const wary = !leap && arm === 'armL' && !g.stats.armR.melee && forward < cfg.charge;
       if (d > m.reach + m.lunge || wary || p.overheated || p.dashTime > 0) return false;
     }
     const go = d - m.reach * cfg.stop;
@@ -82,10 +85,11 @@ export function startSwing(g: Game, arm: 'armR' | 'armL', target: Enemy | null, 
   if (!target && !(g.stats.armR.melee && g.stats.armL.melee) && !g.enemies.some((e) => e.mode !== 'dead' && e.arrive <= 0 && distXZ(e.pos, p.pos) - size(e) < m.reach)) return false;
   s.step = s.rest > 0 ? (s.step + 1) % combo.length : 0;
   s.left = time;
+  s.leap = leap;
   s.finish = arm === 'armL' && !!g.stats.armR.melee && g.swing.armR.rest > 0;
   if (s.finish) g.swing.armR.rest = 0;
   s.rest = time + g.stats[arm].interval + cfg.chainWait;
-  events.push({ type: 'swing', arm, step: s.step, move: combo[s.step].move, time });
+  events.push({ type: 'swing', arm, step: s.step, move: leap ? cfg.leap.blow.move : combo[s.step].move, time });
   return true;
 }
 
@@ -98,6 +102,10 @@ export function stepSwings(g: Game, target: Enemy | null, dt: number, events: Ga
     s.recover = Math.max(0, s.recover - dt);
     if (s.left <= 0) continue;
     s.left -= dt;
+    // 浮いた敵には、刃が届く瞬間に高さが合うように上がり下がりする
+    if (target && target.mode !== 'dead' && !p.overheated && (s.leap || target.air > 0.5)) {
+      p.vel.y = clamp((target.pos.y - cfg.leap.low - p.pos.y) / Math.max(dt, s.left), -cfg.leap.down, cfg.leap.up);
+    }
     if (p.dashTime <= 0) {
       // 溜めている間に、踏み込みの勢いで流れない
       const f = 1 - damp(cfg.plant, dt);
@@ -110,8 +118,9 @@ export function stepSwings(g: Game, target: Enemy | null, dt: number, events: Ga
     s.recover = m.recover;
     const combo = comboOf(g, arm);
     s.step %= combo.length;
-    const { tilt, arc = m.arc } = combo[s.step];
-    const rate = combo[s.step].rate * (s.finish ? cfg.finish : 1);
+    const blow: Blow = s.leap ? cfg.leap.blow : combo[s.step];
+    const { tilt, arc = m.arc } = blow;
+    const rate = blow.rate * (s.finish ? cfg.finish : 1);
     const dir = vec(Math.sin(p.yaw), 0, Math.cos(p.yaw));
     const inReach = (e: Enemy) => {
       if (e.mode === 'dead' || e.arrive > 0 || distXZ(e.pos, p.pos) > m.reach + size(e)) return false;
@@ -120,7 +129,7 @@ export function stepSwings(g: Game, target: Enemy | null, dt: number, events: Ga
       return e === target || distXZ(e.pos, p.pos) < size(e) || Math.abs(wrapAngle(Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z) - p.yaw)) < (arc * Math.PI) / 360;
     };
     const hits = g.enemies.filter(inReach);
-    events.push({ type: 'swingHit', arm, step: s.step, move: combo[s.step].move, last: s.step === combo.length - 1, hits: hits.length });
+    events.push({ type: 'swingHit', arm, step: s.step, move: blow.move, last: s.step === combo.length - 1, hits: hits.length });
     for (const e of hits) {
       const main = e === target;
       const part = main && alive(e, g.lock.part) ? g.lock.part : 'core';
@@ -128,6 +137,8 @@ export function stepSwings(g: Game, target: Enemy | null, dt: number, events: Ga
       // 狙った敵には全部、巻き込んだ敵には一部が入る
       slash(g, e, part, g.stats[arm].damage * rate * (main || !target ? 1 : cfg.sweep), dir, arm === 'armL' ? -tilt : tilt, events);
     }
+    // 切り上げたあとは、続けて斬れるようしばらく宙にとどまる
+    if (hits.some((e) => e.air > 0.5)) p.vel.y = Math.max(p.vel.y, cfg.leap.hang);
     // 振り抜いたところで踏みとどまる
     p.vel.x *= cfg.brake;
     p.vel.z *= cfg.brake;

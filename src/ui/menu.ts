@@ -1,0 +1,398 @@
+import {
+  chipDef, deriveStats, equipped, insertChip, isEquipped, itemDef, power, removeChip, room, sell, sellMats, sellSpares, setBody, spares, unequip, isOptional, sellPrice, SLOTS, upgrade, upgradeCost,
+  type Body, type ChipId, type Inventory, type Part, type Slot,
+} from '../core/inventory';
+import { currency, matName, matPrice, matValue, money } from '../core/materials';
+import { allParts, buySupply, cells, countOf, holder, other, sellSupply, transfer, transferAll, wear, type Cell, type Kind, type Place } from '../core/storage';
+import { SUPPLY_IDS, supplyDef, supplyLine, type SupplyId } from '../core/supplies';
+import { loadEffect } from '../core/weight';
+import { attrName, ATTRS, shotAttr, STATES, stateDef } from '../core/damage';
+import { bonusLines, chipLines } from '../core/describe';
+import type { Icons } from '../view/icons';
+import { loadMeter } from './loadMeter';
+import { artsAct, artsPanel, pickArt } from './artsPanel';
+import { bodyPicker } from './bodyPicker';
+import dmg from '../data/damage.json';
+import drops from '../data/drops.json';
+
+/** メニューの大項目。キーは PC のショートカット */
+export type Page = 'bag' | 'gear' | 'arts' | 'body';
+const PAGES: { id: Page; name: string; key: string }[] = [
+  { id: 'bag', name: '所持品', key: 'I' }, { id: 'gear', name: '装備', key: 'G' }, { id: 'arts', name: 'スキル', key: 'K' }, { id: 'body', name: '素体', key: 'P' },
+];
+const KINDS: { id: Kind; name: string }[] = [{ id: 'supply', name: '消耗品' }, { id: 'gear', name: '装備' }, { id: 'mat', name: '素材' }];
+const PLACE_NAME: Record<Place, string> = { bag: '所持品', store: '倉庫' };
+/** 空きのマスを含めて、少なくともこれだけ並べる */
+const FEWEST = 12;
+const MOST = 30;
+export const SLOT_NAME: Record<Slot, string> = { armR: '右腕', armL: '左腕', head: '頭', shoulder: '肩', chest: '胴', waist: '腰', back: '背中', legs: 'すね' };
+
+/** 積める量を、部品の数に直す。素材は小さいので、部品1個ぶんの場所にたくさん入る */
+export const roomText = (capacity: number) => `${Math.floor(capacity / drops.partWeight)}個`;
+
+/** その部品の性能を、比べやすい短い項目にする */
+function facts(p: Part): [string, string][] {
+  return [...ability(p), ['重さ', `${itemDef(p.item).weight} t`]];
+}
+function ability(p: Part): [string, string][] {
+  const d = itemDef(p.item);
+  const k = power(p);
+  if (d.weapon) {
+    const w = d.weapon;
+    const list: [string, string][] = [['属性', attrName(shotAttr(w))], ['威力', String(Math.round(w.damage * k))], ['毎秒', String(Math.round((w.damage * k) / w.interval))]];
+    if (w.melee) {
+      const { combo, reach, lunge } = w.melee;
+      const mean = combo.reduce((v, c) => v + c.rate, 0) / combo.length;
+      list[2][1] = String(Math.round((w.damage * k * mean) / w.interval));
+      list.push(['間合い', `${reach} m`], ['踏み込み', `${lunge} m`]);
+    }
+    if (w.blast) list.push(['爆発', `${w.blast} m`]);
+    return list;
+  }
+  if (d.legs) return [['耐久', String(Math.round((1000 + d.legs.hp) * k))], ['速さ', `${Math.round(d.legs.speed * 100)}%`], ['積載', roomText(d.legs.capacity)], ['浮揚力', `${d.legs.lift} t`]];
+  const a = d.armor;
+  const extra: [string, string][] = [];
+  if (a?.hp) extra.push(['耐久', `+${Math.round(a.hp * k)}`]);
+  if (a?.speed) extra.push(['速さ', `${a.speed > 0 ? '+' : ''}${Math.round(a.speed * 100)}%`]);
+  if (a?.capacity) extra.push(['積載', `+${roomText(a.capacity)}`]);
+  if (a?.interval) extra.push(['撃つ間隔', `${Math.round((a.interval - 1) * 100)}%`]);
+  if (a?.cannon) extra.push(['左腕の威力', `+${Math.round((a.cannon - 1) * 100)}%`]);
+  const h = d.head;
+  if (!h) return extra;
+  return [['ロック', `${Math.round(h.lock * (1 + (k - 1) * 0.4))} m`], ['ドローン', h.wired ? '有線' : '無線'], ...(h.energy ? [['エネルギー', `${h.energy}`] as [string, string]] : []), ...extra];
+}
+
+const title = (p: Part) =>
+  `${itemDef(p.item).name}${p.roll > 0 ? ` <em>+${Math.round(p.roll * 100)}%</em>` : ''}${p.level > 0 ? ` <em>強化${p.level}</em>` : ''}`;
+
+/** 画面いっぱいのメニュー。所持品と倉庫、装備、スキル、素体 */
+export class Menu {
+  onChange = () => {};
+  onSell = () => {};
+  onToggle = (_open: boolean) => {};
+  onSettings = () => {};
+  isOpen = false;
+  page: Page = 'bag';
+  private kind: Kind = 'gear';
+  private slot: Slot = 'armR';
+  /** 選んでいるマス */
+  private pick: { at: Place; key: string } | null = null;
+  /** 狭い画面で見せている側 */
+  private side: Place = 'bag';
+  /** 機体が見える窓。ここをなぞると回る */
+  readonly window = document.createElement('div');
+  private readonly panel = document.createElement('div');
+  private readonly rail = document.createElement('nav');
+  private inTown = false;
+  /** 同じ物の余りを広げて見せている種類 */
+  private shown = '';
+  /** チップの候補を開いている部品 */
+  private picking = 0;
+  private readonly root = document.createElement('section');
+
+  constructor(app: HTMLElement, private readonly inv: Inventory, private readonly icons: Icons) {
+    this.root.className = 'garage menu-screen';
+    this.root.hidden = true;
+    this.root.setAttribute('aria-label', 'メニュー');
+    this.window.className = 'bay';
+    this.window.setAttribute('aria-label', '機体。横になぞると回る');
+    this.panel.className = 'panel';
+    this.rail.className = 'rail';
+    // 中身をどこまで送っても押せるよう、送る部分の外に置く
+    const close = document.createElement('button');
+    close.className = 'close';
+    close.dataset.do = 'close';
+    close.textContent = '閉じる';
+    this.root.append(this.rail, this.window, this.panel, close);
+    app.append(this.root);
+    // 移動や攻撃の操作に渡さない
+    for (const t of ['pointerdown', 'pointermove', 'pointerup'] as const) this.root.addEventListener(t, (e) => e.stopPropagation());
+    this.root.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-do]');
+      if (b) this.act(b.dataset.do!, Number(b.dataset.uid), b.dataset.arg ?? '', b.dataset.body ?? '');
+    });
+  }
+
+  /** 機体を見せているページか */
+  get showsMech() {
+    return this.page === 'gear' || this.page === 'body';
+  }
+
+  /** そのページを開く。もう開いていれば閉じる */
+  open(page: Page, inTown: boolean, slot?: Slot) {
+    if (this.isOpen && this.page === page) return this.close();
+    const first = !this.isOpen;
+    this.isOpen = true;
+    this.inTown = inTown;
+    this.page = page;
+    if (slot) this.slot = slot;
+    this.pick = null;
+    this.root.hidden = false;
+    this.draw(true);
+    if (first) this.onToggle(true);
+  }
+  close() {
+    if (!this.isOpen) return;
+    this.isOpen = false;
+    this.root.hidden = true;
+    this.onToggle(false);
+  }
+
+  private get capacity() {
+    return deriveStats(this.inv).capacity;
+  }
+
+  private act(what: string, uid: number, arg: string, key: string) {
+    const { inv } = this;
+    if (what === 'close') return this.close();
+    if (what === 'settings') {
+      this.close();
+      return this.onSettings();
+    }
+    if (what === 'page') return void (this.page !== arg && this.open(arg as Page, this.inTown));
+    if (what === 'slot') {
+      this.slot = arg as Slot;
+      return this.draw(true);
+    }
+    if (what === 'kind') {
+      this.kind = arg as Kind;
+      this.pick = null;
+      return this.draw(true);
+    }
+    if (what === 'side') {
+      this.side = arg as Place;
+      this.pick = null;
+      return this.draw();
+    }
+    if (what === 'cell') {
+      const at = key as Place;
+      this.pick = this.pick?.key === arg && this.pick.at === at ? null : { at, key: arg };
+      return this.draw();
+    }
+    if (what === 'artPick') {
+      pickArt(arg);
+      return this.draw();
+    }
+    if (what === 'pickChip') {
+      this.picking = this.picking === uid ? 0 : uid;
+      return this.draw();
+    }
+    if (what === 'more') {
+      this.shown = this.shown === arg ? '' : arg;
+      return this.draw();
+    }
+    // ここから先は、持ち物が変わる操作。街だけでできる
+    if (!this.inTown) return;
+    const cap = this.capacity;
+    const c = this.chosen();
+    const p = allParts(inv).find((k) => k.part.uid === uid)?.part ?? (c?.kind === 'part' ? c.part : undefined);
+    const at = this.pick?.at ?? 'bag';
+    const done =
+      what.startsWith('art') ? artsAct(inv.arts, what, arg)
+      : what === 'body' ? setBody(inv, key as keyof Body, arg)
+      : what === 'move' ? !!c && transfer(inv, at, c, cap, arg === '1' ? 1 : Infinity) > 0
+      : what === 'moveAll' ? transferAll(inv, arg as Place, this.kind, cap) > 0
+      : what === 'sellAll' ? sellMats(inv, undefined, holder(inv, arg as Place))
+      : what === 'sellCell' ? !!c && (c.kind === 'mat' ? sellMats(inv, c.id, holder(inv, at)) : c.kind === 'supply' ? sellSupply(inv, at, c.id, 1) : false)
+      : what === 'buy' ? buySupply(inv, arg as SupplyId, cap)
+      : !p ? false
+      : what === 'equip' ? wear(inv, p, cap)
+      : what === 'off' ? unequip(inv, p)
+      : what === 'sell' ? sell(inv, p)
+      : what === 'spares' ? sellSpares(inv, p)
+      : what === 'up' ? upgrade(inv, p)
+      : what === 'chip' ? insertChip(inv, p, arg as ChipId)
+      : what === 'unchip' ? removeChip(inv, p, Number(arg))
+      : false;
+    if (!done) return;
+    // 見た目や性能が変わるときだけ、機体を組み直す
+    if (['sellAll', 'sellCell', 'buy'].includes(what)) this.onSell();
+    else this.onChange();
+    this.draw();
+  }
+
+  /** 選んでいるマスの、いまの中身。移し切ったら消える */
+  private chosen(): Cell | null {
+    if (!this.pick) return null;
+    return cells(this.inv, this.pick.at, this.kind).find((c) => c.key === this.pick!.key) ?? null;
+  }
+
+  /** 同じ物の余りは、いちばん良い1つの下にまとめる */
+  private stacks(list: Part[], where: Map<Part, Place>): string {
+    const { inv } = this;
+    const hidden = new Set<Part>();
+    const best = new Set<Part>();
+    for (const p of [...list].sort((a, b) => Number(isEquipped(inv, b)) - Number(isEquipped(inv, a)) || power(b) - power(a))) {
+      if (hidden.has(p)) continue;
+      const rest = spares(inv, p);
+      if (rest.length) best.add(p);
+      rest.forEach((k) => hidden.add(k));
+    }
+    return list.map((p) => {
+      if (hidden.has(p)) return this.shown === p.item ? this.card(p, where) : '';
+      if (!best.has(p)) return this.card(p, where);
+      const rest = spares(inv, p);
+      const sum = rest.reduce((v, k) => v + sellPrice(k), 0);
+      return this.card(p, where, `<p class="stack">同じ物の余り ${rest.length}個
+        <button data-do="more" data-arg="${p.item}">${this.shown === p.item ? 'たたむ' : '見る'}</button>
+        <button data-do="spares" data-uid="${p.uid}" ${this.inTown ? '' : 'disabled'}>まとめて売る +${sum}</button></p>`);
+    }).join('');
+  }
+
+  private card(p: Part, where: Map<Part, Place>, foot = ''): string {
+    const { inv } = this;
+    const on = isEquipped(inv, p);
+    const d = itemDef(p.item);
+    const lock = this.inTown ? '' : 'disabled';
+    const chips = [...inv.cargo.chips, ...inv.chips];
+    const cost = upgradeCost(p);
+    const worn = equipped(inv, d.slot);
+    const now = worn ? facts(worn) : [];
+    const stat = facts(p).map(([k, v]) => {
+      const old = now.find(([n]) => n === k)?.[1] ?? '';
+      // 撃つ間隔と重さは小さいほどよい
+      const diff = (parseFloat(v) - (parseFloat(old) || 0)) * (k === '撃つ間隔' || k === '重さ' ? -1 : 1);
+      return `<div><dt>${k}</dt><dd class="${on || !diff ? '' : diff > 0 ? 'up' : 'down'}">${v}</dd></div>`;
+    }).join('');
+    const sockets = Array.from({ length: p.sockets }, (_, i) =>
+      p.chips[i]
+        ? `<button class="socket full" data-do="unchip" data-uid="${p.uid}" data-arg="${i}" ${lock}>${chipDef(p.chips[i]).name}<small>${chipLines(p.chips[i]).join('、')}</small><small>押すと外す</small></button>`
+        : `<button class="socket" data-do="pickChip" data-uid="${p.uid}" aria-expanded="${this.picking === p.uid}" ${lock || (chips.length ? '' : 'disabled')}>空き枠<small>${chips.length ? 'チップを選ぶ' : 'チップがない'}</small></button>`).join('');
+    const kinds = [...new Set(chips)];
+    const insert = this.picking === p.uid && p.chips.length < p.sockets
+      ? kinds.map((c) => `<button data-do="chip" data-uid="${p.uid}" data-arg="${c}" ${lock}>${chipDef(c).name}を差す<small>${chipLines(c).join('、')}</small></button>`).join('')
+      : '';
+    return `<article class="${on ? 'on' : ''}">
+      <img alt="" src="${this.icons.item(p.item)}"><h3>${title(p)}${on ? '<b>装備中</b>' : `<b class="at">${PLACE_NAME[where.get(p)!]}</b>`}</h3>
+      <p>${d.desc}</p>
+      <dl>${stat}</dl>
+      ${sockets ? `<div class="sockets">${sockets}</div>` : ''}
+      <div class="acts">
+        ${on && isOptional(d.slot) ? `<button data-do="off" data-uid="${p.uid}" ${lock}>外す</button>` : ''}
+        ${on ? '' : `<button class="go" data-do="equip" data-uid="${p.uid}" ${lock}>装備する</button>`}
+        ${p.level < drops.level.max ? `<button data-do="up" data-uid="${p.uid}" ${lock || (inv.money < cost ? 'disabled' : '')}>強化 ${cost.toLocaleString('ja-JP')} ${currency}</button>` : ''}
+        ${on || d.sell === 0 ? '' : `<button data-do="sell" data-uid="${p.uid}" ${lock}>売る +${sellPrice(p)}</button>`}
+      </div>
+      ${foot}
+      ${insert ? `<div class="acts pick">${insert}</div>` : ''}
+    </article>`;
+  }
+
+  private draw(top = false) {
+    const { inv, page } = this;
+    this.root.dataset.page = page;
+    this.root.classList.toggle('wide', !this.showsMech);
+    this.rail.innerHTML = PAGES.map((k) => `<button data-do="page" data-arg="${k.id}" aria-pressed="${k.id === page}"><b>${k.name}</b><kbd>${k.key}</kbd></button>`).join('') + '<button data-do="settings"><b>設定</b><kbd>O</kbd></button>';
+    const s = deriveStats(inv);
+    const lock = this.inTown ? '' : 'disabled';
+    this.panel.innerHTML = `
+      <header>
+        <h2>${PAGES.find((k) => k.id === page)!.name}</h2>
+        <span><b>${inv.money.toLocaleString('ja-JP')}</b> ${currency}</span>
+      </header>
+      ${this.inTown ? '' : `<p class="note">${page === 'bag' ? '売る、装備する、倉庫に入れるのは、街に戻るとできます。' : '変えられるのは街だけです。'}</p>`}
+      ${page === 'bag' ? this.bag() : page === 'gear' ? this.gear() : page === 'arts' ? artsPanel(inv.arts, lock) : `<p>素体は見た目だけを決めます。性能は変わりません。</p>${bodyPicker(inv.body, lock)}`}
+      ${this.showsMech ? `<footer>${loadMeter(s.mass, s.lift)}<span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * loadEffect('speed', s.mass / s.lift) * 100)}%</b></span><span>積載 部品 <b>${roomText(s.capacity)}</b></span></footer>` : ''}`;
+    if (top) this.panel.scrollTop = 0;
+  }
+
+  /** 所持品と、街でだけ見える倉庫 */
+  private bag(): string {
+    const { inv, kind, inTown } = this;
+    const tabs = KINDS.map((k) => `<button data-do="kind" data-arg="${k.id}" aria-pressed="${k.id === kind}">${k.name}<small>${countOf(inv, 'bag', k.id).toLocaleString('ja-JP')}</small></button>`).join('');
+    const sides = inTown ? `<div class="sides">${(['bag', 'store'] as const).map((p) => `<button data-do="side" data-arg="${p}" aria-pressed="${p === this.side}">${PLACE_NAME[p]}<small>${countOf(inv, p, kind).toLocaleString('ja-JP')}</small></button>`).join('')}</div>` : '';
+    return `<div class="tabs">${tabs}</div>${sides}
+      <div class="store ${inTown ? 'two' : ''}" data-side="${inTown ? this.side : 'bag'}">
+        ${this.pane('bag')}${inTown ? this.pane('store') : ''}${this.detail()}
+      </div>`;
+  }
+
+  private pane(at: Place): string {
+    const { inv, kind } = this;
+    const list = cells(inv, at, kind);
+    const cap = this.capacity;
+    const left = room(inv.cargo, cap);
+    const full = Math.min(100, Math.floor((1 - left / cap) * 100 + 0.01));
+    // 装備は1つで1マス使うので、あと何個入るかを空きのマスの数で見せる
+    const free = at === 'bag' && kind === 'gear' ? Math.floor(left / drops.partWeight + 1e-6) : 0;
+    const blank = Math.max(Math.min(free, MOST - list.length), FEWEST - list.length);
+    const value = kind === 'mat' ? matValue(holder(inv, at).mats) : 0;
+    const acts = !this.inTown ? '' : `<div class="acts">
+      ${list.length ? `<button data-do="moveAll" data-arg="${at}">${at === 'bag' ? 'すべて倉庫へ' : '入るだけ所持品へ'}</button>` : ''}
+      ${value ? `<button class="go" data-do="sellAll" data-arg="${at}">すべて売る +${money(value)}</button>` : ''}</div>`;
+    const shop = this.inTown && kind === 'supply' && at === 'store'
+      ? `<h3 class="sub">街で買う</h3><div class="shop">${SUPPLY_IDS.map((id) => `<button data-do="buy" data-arg="${id}" ${inv.money < supplyDef(id).price ? 'disabled' : ''}><b>${supplyDef(id).name}</b><small>${supplyLine(id)}</small><em>${money(supplyDef(id).price)}</em></button>`).join('')}</div>` : '';
+    return `<section class="pane" data-at="${at}">
+      <h3>${PLACE_NAME[at]}${at === 'bag' ? `<span>${kind === 'gear' ? `あと ${free}個　` : ''}収納 <b>${full}%</b></span>` : ''}</h3>
+      ${at === 'bag' ? `<div class="fill ${full >= 100 ? 'over' : full >= 80 ? 'near' : ''}"><i style="scale:${full / 100} 1"></i></div>` : ''}
+      ${acts}
+      <div class="grid">${list.map((c) => this.cell(c, at)).join('')}${Array.from({ length: blank }, (_, i) => `<i class="blank ${at === 'bag' && kind === 'gear' && i >= free ? 'none' : ''}"></i>`).join('')}</div>
+      ${shop}
+    </section>`;
+  }
+
+  private nameOf = (c: Cell) => (c.kind === 'part' ? itemDef(c.part.item).name : c.kind === 'chip' ? chipDef(c.id).name : c.kind === 'mat' ? matName(c.id) : supplyDef(c.id).name);
+
+  private cell(c: Cell, at: Place): string {
+    const on = this.pick?.key === c.key && this.pick.at === at;
+    const num = c.kind === 'part' ? (c.part.roll > 0 ? `+${Math.round(c.part.roll * 100)}%` : '') : c.n.toLocaleString('ja-JP');
+    const tag = c.kind !== 'part' ? '' : c.hand ? '抱え' : c.part.level ? `強${c.part.level}` : '';
+    return `<button class="cell ${c.kind}" data-do="cell" data-body="${at}" data-arg="${c.key}" aria-pressed="${on}" aria-label="${this.nameOf(c)} ${num}"><img alt="" src="${this.icons.of(c)}">${tag ? `<small>${tag}</small>` : ''}${num ? `<b>${num}</b>` : ''}</button>`;
+  }
+
+  /** 選んだマスの説明と、できること */
+  private detail(): string {
+    const c = this.chosen();
+    const { inv, inTown } = this;
+    if (!c) return `<aside class="detail none">マスを選ぶと、ここに説明が出ます。</aside>`;
+    const { at } = this.pick!;
+    const to = PLACE_NAME[other(at)];
+    const cap = this.capacity;
+    let body = '';
+    let acts = '';
+    if (c.kind === 'part') {
+      const d = itemDef(c.part.item);
+      const worn = equipped(inv, d.slot);
+      const now = worn ? facts(worn) : [];
+      body = `<p>${SLOT_NAME[d.slot]}に付ける。${d.desc}</p><table><tr><th></th><th>これ</th><th>いま</th></tr>${facts(c.part).map(([k, v]) => `<tr><th>${k}</th><td>${v}</td><td>${now.find(([n]) => n === k)?.[1] ?? '-'}</td></tr>`).join('')}</table>
+        ${c.part.sockets ? `<p>チップの枠 ${c.part.chips.length} / ${c.part.sockets}</p>` : ''}`;
+      const big = at === 'store' && (d.weight >= drops.bulky || room(inv.cargo, cap) < drops.partWeight);
+      acts = `<button class="go" data-do="equip" data-uid="${c.part.uid}">装備する</button>
+        <button data-do="move" ${big ? 'disabled' : ''}>${to}へ${big ? '（入らない）' : ''}</button>
+        ${d.sell ? `<button data-do="sell" data-uid="${c.part.uid}">売る +${sellPrice(c.part)}</button>` : ''}`;
+    } else {
+      const move = `<button data-do="move">${c.n > 1 ? 'すべて' : ''}${to}へ</button>${c.n > 1 ? `<button data-do="move" data-arg="1">1つ${to}へ</button>` : ''}`;
+      if (c.kind === 'chip') body = `<ul class="lines">${chipLines(c.id).map((t) => `<li>${t}</li>`).join('')}</ul><p>「装備」の画面で、武器などの空き枠に差します。</p>`;
+      if (c.kind === 'mat') body = `<p>1個 ${money(matPrice(c.id))}</p>`;
+      if (c.kind === 'supply') body = `<p>${supplyDef(c.id).desc}。${supplyLine(c.id)}</p><p>所持品にある分だけ、狩りの途中で使えます。</p>`;
+      acts = move + (c.kind === 'mat' ? `<button class="go" data-do="sellCell">売る +${(c.n * matPrice(c.id)).toLocaleString('ja-JP')}</button>` : c.kind === 'supply' ? `<button data-do="sellCell">1つ売る +${supplyDef(c.id).sell}</button>` : '');
+    }
+    return `<aside class="detail"><button class="shut" data-do="cell" data-body="${at}" data-arg="${c.key}" aria-label="説明を閉じる">×</button>
+      <div class="what"><img alt="" src="${this.icons.of(c)}"><h3>${c.kind === 'part' ? title(c.part) : this.nameOf(c)}<small>${PLACE_NAME[at]}${c.kind === 'part' ? '' : `に ${c.n.toLocaleString('ja-JP')}`}</small></h3></div>
+      ${body}${inTown ? `<div class="acts">${acts}</div>` : ''}</aside>`;
+  }
+
+  private gear(): string {
+    const { inv } = this;
+    const all = allParts(inv).filter((k) => itemDef(k.part.item).slot === this.slot);
+    const where = new Map(all.map((k) => [k.part, k.at]));
+    const list = all.map((k) => k.part).sort((a, b) => Number(isEquipped(inv, b)) - Number(isEquipped(inv, a)) || b.uid - a.uid);
+    return `<nav>${SLOTS.map((s) => `<button data-do="slot" data-arg="${s}" aria-pressed="${s === this.slot}">${SLOT_NAME[s]}<small>${equipped(inv, s) ? itemDef(equipped(inv, s)!.item).name : 'なし'}</small></button>`).join('')}</nav>${this.shelf(list, where)}`;
+  }
+
+  private shelf(list: Part[], where: Map<Part, Place>): string {
+    const { inv } = this;
+    const total = bonusLines(deriveStats(inv).bonus);
+    return `${list.length ? '' : '<p class="none">ここに付ける装備はまだありません。敵がまれに落とします。</p>'}
+      <div class="cards">${this.stacks(list, where)}</div>
+      <h3 class="sub">いま効いている効果</h3>
+      ${total.length ? `<ul class="lines total">${total.map((t) => `<li>${t}</li>`).join('')}</ul>` : '<p class="none">まだありません。両腕などの空き枠にチップを差すと増えます。</p>'}
+      <details class="rules"><summary>属性と状態のしくみ</summary>
+        <p>属性は${ATTRS.map((a) => `「${attrName(a)}」`).join('')}の4つ。敵ごとに弱点があり、狙うと画面の上に出ます。</p>
+        <ul>${STATES.map((k) => `<li><b>${stateDef(k).name}</b> ${stateDef(k).desc}${stateDef(k).base ? `。チップがなくてもダメージ +${Math.round(stateDef(k).base * 100)}%` : ''}</li>`).join('')}</ul>
+        <p>状態どうしの効果は足し算です。状態、属性、弱点、部位の4つは、互いに掛け算になります。違う種類をそろえるほど大きく伸びます。</p>
+        <p>クリティカルは${Math.round(dmg.crit.chance * 100)}%の確率で出て、ダメージが${dmg.crit.rate}倍になります。損傷した部位では、確率が${Math.round(dmg.crit.broken * 100)}%上がります。</p>
+      </details>
+`;
+  }
+}

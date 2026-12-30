@@ -19,8 +19,8 @@ const SHAPES: Record<PartId, string> = {
 };
 
 const KEYS: [string, string][] = [
-  ['移動', 'W A S D'], ['加速', 'Shift'], ['上昇', 'Space'], ['攻撃', 'クリック・J'], ['狙う所', 'Q E・矢印'], ['術', '1〜4'],
-  ['ロック', 'F'], ['視点', 'V'], ['ドローン', 'C'], ['格納庫', 'G'], ['拾う・建てる', 'R'], ['絵柄', 'B'], ['設定', 'O'], ['この一覧', 'H'],
+  ['移動', 'W A S D'], ['加速', 'Shift'], ['上昇', 'Space'], ['攻撃', 'クリック・J'], ['狙う所', 'Q E・矢印'], ['スキル', '1〜4'], ['消耗品', '5 6'],
+  ['ロック', 'F'], ['視点', 'V'], ['ドローン', 'C'], ['所持品', 'I'], ['装備', 'G'], ['スキル表', 'K'], ['拾う・建てる', 'R'], ['絵柄', 'B'], ['設定', 'O'], ['この一覧', 'H'],
 ];
 const FINGERS: [string, string][] = [['移動', '左半分をなぞる'], ['狙う所', '右側をはじく'], ['見回す', '右側をなぞる（ロック切）']];
 const HELP_KEY = 'mmorobot.help';
@@ -28,7 +28,7 @@ const HELP_KEY = 'mmorobot.help';
 export class Hud {
   onView = () => {};
   onLock = () => {};
-  onGarage = () => {};
+  onMenu = () => {};
   onDrone = () => {};
   onSettings = () => {};
   onAction = (_a: Action) => {};
@@ -57,7 +57,7 @@ export class Hud {
       <button class="drone" data-a="drone" aria-label="ドローンの映像を拡大"><span data-e="droneText">ドローン</span></button>
       <div class="signs" data-e="signs"></div>
       <div class="acts-bar" data-e="acts"></div>
-      <button class="cargo" data-a="garage" data-e="cargo"></button>
+      <button class="cargo" data-a="menu" data-e="cargo"></button>
       <div class="log" data-e="log" aria-live="polite"></div>
       <div class="call" data-e="call"></div>
       <div class="menu">
@@ -91,7 +91,7 @@ export class Hud {
     on('drone', () => this.onDrone());
     on('view', () => this.onView());
     on('settings', () => this.onSettings());
-    on('garage', () => this.onGarage());
+    on('menu', () => this.onMenu());
     on('lock', () => this.onLock());
   }
 
@@ -141,7 +141,7 @@ export class Hud {
     const over = mass > g.stats.lift;
     const held = cargo.hand ? `<small>左手 ${itemDef(cargo.hand.item).name}</small>` : '';
     const html = g.world.safe
-      ? `<b>格納庫を開く</b>${money(g.inv.money)}${matValue(g.inv.mats) ? `<small>素材を売ると +${matValue(g.inv.mats).toLocaleString('ja-JP')}</small>` : ''}`
+      ? `<b>メニューを開く</b>${money(g.inv.money)}${matValue(cargo.mats) ? `<small>持ち帰った素材 +${matValue(cargo.mats).toLocaleString('ja-JP')}</small>` : ''}`
       : `<b>収納 ${Math.min(100, Math.floor((w / g.stats.capacity) * 100 + 0.01))}%</b>${more || name}<small>${over ? '重すぎる ' : ''}${mass.toFixed(1)} / ${g.stats.lift} t</small>${held}`;
     if (this.cargoHtml === html) return;
     this.cargoHtml = html;

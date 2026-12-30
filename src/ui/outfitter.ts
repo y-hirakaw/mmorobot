@@ -3,11 +3,11 @@ import {
   type Body, type ItemId, type Picks, type Slot,
 } from '../core/inventory';
 import { createBook, type ArtBook } from '../core/arts';
-import { artsAct, artsPanel, tabs, type Tab } from './artsPanel';
+import { artsAct, artsPanel, pickArt, tabs, type Tab } from './artsPanel';
 import { bodyPicker } from './bodyPicker';
 import { loadEffect } from '../core/weight';
 import { loadMeter } from './loadMeter';
-import { room, SLOT_NAME } from './garage';
+import { roomText, SLOT_NAME } from './menu';
 
 interface Options {
   title: string;
@@ -63,6 +63,10 @@ export class Outfitter {
       this.panel.scrollTop = 0;
       return this.draw();
     }
+    if (what === 'artPick') {
+      pickArt(arg);
+      return this.draw();
+    }
     if (what.startsWith('art')) {
       if (artsAct(this.arts, what, arg)) this.draw();
       return;
@@ -102,6 +106,6 @@ export class Outfitter {
       ${tabs(tab, opt.finish === 'start' ? undefined : ['body', 'gear'])}
       ${tab !== 'gear' ? '' : `<nav>${SLOTS.map((k) => `<button data-do="slot" data-arg="${k}" aria-pressed="${k === slot}">${SLOT_NAME[k]}<small>${this.nameOf(k)}</small></button>`).join('')}</nav>`}
       ${tab === 'arts' ? artsPanel(this.arts) : tab === 'body' ? bodyPicker(this.body) : `<div class="wear">${this.choices(slot).map(card).join('')}</div>`}
-      <footer>${tab === 'arts' ? '' : `${loadMeter(s.mass, s.lift)}<span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * loadEffect('speed', s.mass / s.lift) * 100)}%</b></span><span>積載 部品 <b>${room(s.capacity)}</b></span>`}${last}</footer>`;
+      <footer>${tab === 'arts' ? '' : `${loadMeter(s.mass, s.lift)}<span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * loadEffect('speed', s.mass / s.lift) * 100)}%</b></span><span>積載 部品 <b>${roomText(s.capacity)}</b></span>`}${last}</footer>`;
   }
 }

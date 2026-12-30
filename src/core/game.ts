@@ -8,7 +8,7 @@ import { gainExp } from './arts';
 import { afterMove, beforeMove, cast, burst, createCasting, landed, type Casting } from './cast';
 import { deal, shotAttr } from './damage';
 import type { GameEvent } from './events';
-import { bank, bulky, cargoCount, createInventory, deriveStats, equipped, fits, itemDef, loseCargo, totalMass, townPlace, type Inventory, type ItemId, type Slot, type Stats } from './inventory';
+import { bulky, cargoCount, createInventory, deriveStats, equipped, fits, itemDef, loseCargo, totalMass, townPlace, type Inventory, type ItemId, type Slot, type Stats } from './inventory';
 import { guideFoes, stepGuide } from './guide';
 import { createSwings, mayUse, startSwing, stepSwings, type Swing } from './melee';
 import { emptyInput, type Input } from './input';
@@ -17,6 +17,7 @@ import { clamp, dist, distXZ, lerp, makeRng, toWorld, vec, type Vec3 } from './m
 import { createPlayer, stepPlayer, type Player } from './player';
 import { leadPoint, sweepSphere, velocityTo, type Shot } from './shots';
 import { createLock, defaultPart, enemyInDirection, partInDirection, updateLock, type Lock } from './targeting';
+import { SUPPLY_IDS, useSupply, type SupplyId } from './supplies';
 import { blocked, createWorld, floorAt, mapDef, PORTAL_RADIUS, SITE_RADIUS, type MapId, type World } from './world';
 
 export interface Game {
@@ -38,6 +39,8 @@ export interface Game {
   portalReady: boolean;
   drone: { left: number; stock: number };
   casting: Casting;
+  /** 消耗品を続けて使えるまでの残り秒数 */
+  supplyWait: Partial<Record<SupplyId, number>>;
   swing: Record<'armR' | 'armL', Swing>;
   rng: () => number;
 }
@@ -61,6 +64,7 @@ export function createGame(seed = 1, inv = createInventory()): Game {
     wait: { armR: 0, armL: 0 },
     nextShot: 1,
     casting: createCasting(),
+    supplyWait: {},
     swing: createSwings(),
     rng: makeRng(seed),
   };
@@ -243,6 +247,9 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   p.mass = totalMass(g.stats, g.inv.cargo) - p.lost.reduce((v, k) => v + (worn(g, k)?.weight ?? 0), 0);
   const art = g.inv.arts.set[input.art];
   if (art && !cast(g, art, events)) events.push({ type: 'castFail' });
+  for (const id of SUPPLY_IDS) g.supplyWait[id] = Math.max(0, (g.supplyWait[id] ?? 0) - dt);
+  const supply = SUPPLY_IDS[input.supply];
+  if (supply && !useSupply(g, supply, events)) events.push({ type: 'castFail' });
   beforeMove(g, dt);
   stepPlayer(p, input, dt, g.world, events, aim);
   afterMove(g, dt, events);
@@ -255,14 +262,13 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
     }
   }
 
-  // 街では修理され、積荷が倉庫に移る
+  // 街では修理される
   if (g.world.safe) {
     p.hp = Math.min(p.maxHp, p.hp + playerCfg.baseRepair * dt);
     if (p.hp === p.maxHp && p.lost.length) {
       p.lost = [];
       events.push({ type: 'repaired' });
     }
-    if (cargoCount(g.inv.cargo) > 0) events.push({ type: 'bank', cargo: bank(g.inv) });
   }
   g.drone.left = Math.max(0, g.drone.left - dt);
 

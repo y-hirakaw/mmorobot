@@ -380,6 +380,53 @@ export const RECIPES = {
     add(w, shape(filter(brown(0.6, r), 'lp', 320), (t) => Math.exp(-(((t - peak) / 0.09) ** 2))), 0, 1);
     return level(weigh(w), 0.6);
   } },
+  clash: { label: '剣が当たる（ガキン）', group: '当たる', takes: 5, echo: 0.3, make: (r) => {
+    const w = wave(0.95);
+    // 「ガ」。刃が装甲に食い込む、硬くて短い衝突
+    add(w, filter(crack(0.0005), 'hp', 700), 0, 1.3);
+    add(w, iron(r, { base: 210 * vary(r, 0.12), top: 4200, tau: 0.06, sec: 0.3, n: 80, rough: 0.0035 }), 0, 1.5);
+    add(w, boom(190, 72, 0.045), 0, 1.3);
+    add(w, filter(decay(noise(0.12, r), 0.02), 'bp', 900, 0.6), 0, 1.6);
+    // 「キン」。少し遅れて、刃と装甲の両方が高く鳴る
+    const at = 0.026 * vary(r, 0.2);
+    add(w, level(ring(plate(1480 * vary(r, 0.14), 0.2, 7), 0.85, r, 0.09), 1), at, 0.72);
+    add(w, iron(r, { base: 780, top: 8800, tau: 0.11, sec: 0.5, n: 90, rough: 0.004 }), at, 0.75);
+    // 刃が装甲の上を滑って離れる
+    add(w, shape(comb(filter(noise(0.22, r), 'bp', (t) => 5200 - 9000 * t, 1.1), (t) => 0.0006 + 0.002 * t, 0.7), (t) => Math.min(1, t / 0.01) * Math.exp(-t / 0.05)), at + 0.008, 0.5);
+    return level(drive(weigh(w), 1.7), 0.95);
+  } },
+  chopHit: { label: '斧が当たる（ガゴン）', group: '当たる', takes: 4, echo: 0.5, make: (r) => {
+    const w = wave(1.5);
+    // 分厚い刃が、装甲ごと叩き潰す
+    add(w, blast(0.006), 0, 1.4);
+    add(w, filter(crack(0.0007), 'hp', 450), 0, 1.3);
+    add(w, iron(r, { base: 88 * vary(r, 0.12), top: 3400, tau: 0.17, sec: 1, n: 100, rough: 0.007 }), 0, 1.7);
+    add(w, boom(130, 40, 0.11), 0, 1.7);
+    add(w, crush(r, 0.35, 95), 0.012, 0.7);
+    // 斧の刃そのものの鳴り。剣より低く、長い
+    const at = 0.032 * vary(r, 0.2);
+    add(w, level(ring(plate(690 * vary(r, 0.12), 0.3, 8), 1.3, r, 0.1), 1), at, 0.42);
+    add(w, iron(r, { base: 420, top: 6500, tau: 0.13, sec: 0.6, n: 80, rough: 0.005 }), at, 0.7);
+    add(w, rubble(r, 0.9, 0.22, 1.2), 0.07, 0.3);
+    return level(drive(weigh(w), 1.7), 1);
+  } },
+  cleave: { label: '真っ二つに断つ', group: '壊れる', takes: 3, echo: 0.8, make: (r) => {
+    const w = wave(2.4);
+    // 刃が一気に通り抜ける。高い音へ駆け上がる
+    add(w, shape(comb(filter(noise(0.3, r), 'bp', (t) => 900 + 26000 * t, 1), (t) => 0.0004 + 0.003 * t, 0.75), (t) => Math.min(1, t / 0.012) * Math.exp(-(((t - 0.1) / 0.07) ** 2))), 0, 2.4);
+    // 鋼が引き裂かれる、ざらついた悲鳴
+    const buzz = filter(noise(0.4, r), 'lp', 70);
+    const rip = shape(iron(r, { base: 330, top: 7600, tau: 0.3, sec: 0.4, n: 90, rough: 0.05 }), (t) => Math.exp(-(((t - 0.1) / 0.085) ** 2)));
+    add(w, rip.map((v, i) => v * (0.35 + 9 * Math.abs(buzz[i] ?? 0))), 0.02, 1.2);
+    // 断ち切れた瞬間。切り口が大きく鳴り、余韻が長く残る
+    add(w, crack(0.0008), 0.17, 1.4);
+    add(w, boom(105, 34, 0.16), 0.17, 1.8);
+    add(w, iron(r, { base: 120, top: 5200, tau: 0.24, sec: 1.3, n: 110, rough: 0.006 }), 0.17, 1.4);
+    add(w, level(ring(plate(1120 * vary(r, 0.1), 0.62, 7), 2, r, 0.12), 1), 0.18, 0.4);
+    // 半分になった機体がずれて、こすれる
+    add(w, crush(r, 0.7, 60), 0.5, 0.55);
+    return level(drive(weigh(w), 1.5), 1);
+  } },
   slash: { label: '縮地・斬撃', group: '術', takes: 3, echo: 0.3, make: (r) => {
     const w = wave(1);
     // 空気を裂き、鉄を削り取る

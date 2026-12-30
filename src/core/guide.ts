@@ -12,7 +12,7 @@ export const DONE = STEPS.length;
 export const stepOf = (inv: Inventory): Step | null => STEPS[inv.guide ?? DONE] ?? null;
 export const guidePlace = () => structuredClone(cfg.place) as Inventory['place'];
 export const guideItem = ENEMIES[cfg.foe.type as EnemyType].drops.parts.armR!;
-const have = (inv: Inventory) => [...inv.parts, ...inv.cargo.parts].some((p) => p.item === guideItem);
+const have = (inv: Inventory) => [...inv.parts, ...inv.cargo.parts, ...(inv.cargo.hand ? [inv.cargo.hand] : [])].some((p) => p.item === guideItem);
 
 /** 案内の間だけ、出口の近くを練習相手1体にする。ほかの敵は遠ざけておく */
 export function guideFoes(inv: Inventory, map: string, list: Enemy[]): Enemy[] {
@@ -56,7 +56,7 @@ export function stepGuide(g: Game, events: GameEvent[], give: (part: ReturnType<
       next();
     }
   } else if (step === 'pick') {
-    if (have(inv) || inv.cargo.hand) next();
+    if (have(inv)) next();
   } else if (step === 'lift') {
     if (g.enemies.some((e) => e.mode !== 'dead' && e.air > 0.5)) next();
   } else if (step === 'slam') {

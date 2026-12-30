@@ -29,7 +29,7 @@ export function report(runs: number, minutes: number): string {
     '画面なしで戦う単純な乗り手（`tools/balance/bot.ts`）の結果です。人の上手さや気持ちよさは表しません。数値を変える前と後を比べるのに使います。',
     '倒すまでの時間は55m離れた所から数え、被害は受けたダメージの合計です。どちらも中央の値です。強化やチップはなし。'];
   for (const arts of [false, true]) {
-    out.push('', `## 錆の荒野の敵：${arts ? '術も使う（衝天で浮かせ、重圧で落とす）' : '武器だけ'}`, '');
+    out.push('', `## 錆の荒野の敵：${arts ? 'スキルも使う（衝天で浮かせ、重圧で落とす）' : '武器だけ'}`, '');
     out.push(table(['装備', ...TYPES.map(name)], BUILDS.map((b) => [b.name, ...TYPES.map((t) => show(cell(b, t, 'waste', arts, runs)))])));
   }
   out.push('', '## 場所ごとの違い：初期の装備、武器だけ', '');

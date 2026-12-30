@@ -21,7 +21,7 @@ export function onFight(s: Scene) {
     const big = isBig(v.enemy);
     const tiny = size === 'tiny';
     v.bisect(cut.dir, cut.tilt, halves, floorAt(game.world, v.enemy.pos));
-    sound.shed(pos);
+    sound.cleave(pos, big);
     rig.shake(big ? 0.7 : 0.35);
     // 小さい敵を続けて斬るときは、流れを止めない
     clock.stop(big ? 0.13 : 0.08);

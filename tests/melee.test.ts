@@ -43,6 +43,27 @@ describe('近接武器', () => {
     const hit = new Set(of(run(0.3, { fire: true }), 'slash').map((e) => e.enemy));
     expect([...hit].sort()).toEqual([0, 1]);
   });
+  it.each(['axe', 'sword'] as ItemId[])('衝天で浮かせた敵へは、跳び上がって切り上げ、外さない（%s）', (item) => {
+    field([['howitzer', 0, 13]], item);
+    run(0.1);
+    g.wait.armR = item === 'axe' ? 99 : 0;
+    g.wait.armL = item === 'axe' ? 0 : 99;
+    g.enemies[0].parts.core = 99999;
+    g.inv.arts.set[0] = 'lift';
+    stepGame(g, { ...emptyInput(), art: 0 }, 1 / 60);
+    run(0.6);
+    expect(g.enemies[0].air).toBeGreaterThan(4);
+    let top = 0;
+    const events = Array.from({ length: 11 }, () => {
+      const out = run(0.1, { fire: true });
+      top = Math.max(top, g.player.pos.y);
+      return out;
+    }).flat();
+    expect(of(events, 'swing')[0].move).toBe('leap');
+    expect(of(events, 'swingHit').length).toBeGreaterThan(0);
+    for (const e of of(events, 'swingHit')) expect(e.hits).toBe(1);
+    expect(top).toBeGreaterThan(4);
+  });
   it('斬って倒すと切り口の向きが付き、撃って倒したときは付かない', () => {
     field([['howitzer', 0, 11]], 'axe');
     g.enemies[0].parts.core = 10;

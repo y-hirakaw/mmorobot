@@ -3,7 +3,7 @@
  * 使い方: npm run build && npm run screens   （画像は screens/ に出る）
  * 手元の Chromium を使うときは CHROME=実行ファイルの場所 を付ける。別の場所の出来上がりを見るときは DIR=dist
  */
-import { mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { PNG } from 'pngjs';
 import { preview } from 'vite';
@@ -47,7 +47,7 @@ for (const s of SIZES) {
   const page = await browser.newPage({ viewport: { width: s.width, height: s.height }, hasTouch: s.touch, isMobile: s.touch });
   page.on('pageerror', (e) => ng(`エラー ${e.message}`));
   const shot = (name) => page.screenshot({ path: `${OUT}/${s.name}-${name}.png` });
-  const press = (sel) => (s.touch ? page.locator(sel).tap({ timeout: 8000 }) : page.locator(sel).click({ timeout: 8000 }));
+  const press = (sel) => (s.touch ? page.locator(sel).first().tap({ timeout: 8000 }) : page.locator(sel).first().click({ timeout: 8000 }));
   const boxOf = (sel) => page.evaluate((q) => {
     const r = document.querySelector(q)?.getBoundingClientRect();
     return r && r.width ? { x: r.left, y: r.top, width: r.width, height: r.height } : null;
@@ -101,19 +101,44 @@ for (const s of SIZES) {
     await shot('3-field');
     await apart('.help', HUD.filter((k) => k !== '.aim .tag'));
 
+    // 野外の所持品
     await press('.cargo');
-    await page.waitForTimeout(1200);
-    if (!(await drawn(await boxOf('.garage .bay')))) ng('格納庫に機体が出ない');
-    await page.evaluate(() => (document.querySelector('.garage .panel').scrollTop = 500));
+    await page.waitForTimeout(600);
+    await shot('4-bag');
+    const page_ = async (id, name) => {
+      await press(`.rail [data-arg=${id}]`);
+      await page.waitForTimeout(700);
+      await shot(name);
+      // 横にはみ出した画面は、スマホで揺れて使いにくい
+      const over = await page.evaluate(() => { const p = document.querySelector('.menu-screen .panel'); return p.scrollWidth - p.clientWidth; });
+      if (over > 1) ng(`メニューの「${id}」が横に ${over}px はみ出す`);
+    };
+    await page_('arts', '5-skill');
+    await page_('gear', '6-gear');
+    if (!(await drawn(await boxOf('.menu-screen .bay')))) ng('装備の画面に機体が出ない');
+    await press('.menu-screen .close');
+    if (await page.locator('.menu-screen').isVisible()) ng('メニューが閉じない');
+
+    // 物を持って街に立っている状態の保存を読ませる
+    const save = readFileSync(new URL('./screens-save.json', import.meta.url), 'utf8');
+    await page.addInitScript((t) => localStorage.setItem('mmorobot.save', t), save);
+    await page.reload();
+    await page.waitForTimeout(3000);
+    await press('.cargo');
+    await page.waitForTimeout(900);
+    await shot('7-town');
+    await press('[data-side=bag] [data-at=bag] .cell, .store.two [data-at=bag] .cell');
     await page.waitForTimeout(300);
-    await shot('4-garage');
-    await press('.garage .close');
-    if (await page.locator('.garage').isVisible()) ng('格納庫が閉じない');
+    await shot('8-detail');
+    const acts = await boxOf('.detail .acts');
+    if (!acts || acts.y + acts.height > s.height) ng('選んだ物のボタンが画面の外');
+    await press('.rail [data-arg=bag]').catch(() => {});
+    await press('.menu-screen .close');
 
     await press('[data-a=settings]');
     await page.waitForTimeout(300);
     await page.evaluate(() => (document.querySelector('.settings').scrollTop = 300));
-    await shot('5-settings');
+    await shot('9-settings');
     await press('[data-k=close]');
     if (await page.locator('.settings').isVisible()) ng('設定が閉じない');
   } catch (e) {

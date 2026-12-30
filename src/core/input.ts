@@ -19,9 +19,11 @@ export interface Input {
   lock: boolean;
   /** 使う術の枠。押した瞬間だけ 0〜3、ほかは -1 */
   art: number;
+  /** 使う消耗品。押した瞬間だけ 0〜、ほかは -1 */
+  supply: number;
 }
 
 export const emptyInput = (): Input => ({
   moveX: 0, moveY: 0, lookX: 0, lookY: 0, boost: false, dash: false, rise: false,
-  fire: false, partX: 0, partY: 0, lock: false, art: -1,
+  fire: false, partX: 0, partY: 0, lock: false, art: -1, supply: -1,
 });

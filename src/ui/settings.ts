@@ -69,7 +69,7 @@ export class Settings {
       <p class="fine">どこまで進んだか、どれくらい遊んだかを、Google アナリティクスに送ります。Cookie を使います。名前や連絡先は送らず、広告にも使いません。</p>
       <div class="opts">${row('track', 'on', tracking(), '送る')}${row('track', 'off', !tracking(), '送らない')}</div>` : ''}
       <h3>データ</h3>
-      <div class="opts">${row('reset', '', this.sure, this.sure ? 'もう一度押すと、すべて消えます' : '最初からやり直す', '装備、素材、お金、術が消え、元に戻せません')}</div>
+      <div class="opts">${row('reset', '', this.sure, this.sure ? 'もう一度押すと、すべて消えます' : '最初からやり直す', '装備、素材、お金、スキルが消え、元に戻せません')}</div>
     </div>`;
   }
 }

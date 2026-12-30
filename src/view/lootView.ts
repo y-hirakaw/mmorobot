@@ -6,7 +6,7 @@ import { ACTOR, GLOW } from './layers';
 import { box, solid, toon } from './shapes';
 
 /** 縁の色。光の柱と同じ系統で、素材だけは柱がないので淡い黄色 */
-const RIM_COLOR = { mat: '#ffe08a', part: '#ff9ef0', chip: '#8ff0ff' };
+const RIM_COLOR = { mat: '#ffe08a', part: '#ff9ef0', chip: '#8ff0ff', supply: '#a6f59a' };
 export const LOOT_COLOR = { mat: '#c9b88a', part: '#ff9ef0', chip: '#4fe3ff' };
 
 export const PLACE_COLOR = { portal: '#ffd34d', site: '#5ff0c8', empty: '#c9c4b0' };
@@ -79,11 +79,12 @@ export class LootView {
   private marks: THREE.Group | null = null;
   private readonly part = new THREE.Group();
   private readonly chip = new THREE.Group();
+  private readonly supply = new THREE.Group().add(solid([box('#d8d2bd', 1, 1, 0.8, 0, 0.3, 0), box('#5fbf62', 1.04, 0.3, 0.84, 0, 0.3, 0)], toon({ emissive: '#a6f59a', emissiveIntensity: 0.25 })));
 
   constructor(private readonly scene: THREE.Scene) {
     this.part.add(solid([box('#e6dfca', 1.5, 0.9, 1.1, 0, 0.4, 0, 0.8), box('#34393a', 0.6, 0.6, 2, 0, 0.4, 0.5)], toon({ emissive: LOOT_COLOR.part, emissiveIntensity: 0.35 })), beam(LOOT_COLOR.part, 0.7, 26, 0.75));
     this.chip.add(solid([box('#12343c', 1.1, 0.2, 1.1, 0, 0.9, 0), box('#4fe3ff', 0.6, 0.3, 0.6, 0, 0.95, 0)], toon({ emissive: LOOT_COLOR.chip, emissiveIntensity: 0.8 })), beam(LOOT_COLOR.chip, 1.1, 60, 1));
-    for (const k of ['mat', 'part', 'chip'] as const) this[k].add(rim(this[k].children[0] as THREE.Mesh, RIM_COLOR[k]));
+    for (const k of ['mat', 'part', 'chip', 'supply'] as const) this[k].add(rim(this[k].children[0] as THREE.Mesh, RIM_COLOR[k]));
   }
 
   /** 移動ポイントと帰還ポイントの目印を、いまの場所のものに置き換える */

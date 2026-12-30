@@ -5,8 +5,9 @@ import { cargoWeight, fits, rollPart, type ChipId, type Inventory, type Part } f
 import { addMat, matCount, matOf, type MatId } from './materials';
 import { distXZ, type Vec3 } from './math';
 import type { Player } from './player';
+import { addSupply, SUPPLY_IDS, supplyDef, type SupplyId } from './supplies';
 
-export type LootContent = { kind: 'mat'; mat: MatId; amount: number } | { kind: 'part'; part: Part } | { kind: 'chip'; chip: ChipId };
+export type LootContent = { kind: 'mat'; mat: MatId; amount: number } | { kind: 'part'; part: Part } | { kind: 'chip'; chip: ChipId } | { kind: 'supply'; supply: SupplyId };
 export type Loot = LootContent & { id: number; pos: Vec3; life: number };
 
 /** 部位を壊したとき。壊した部位がそのまま部品として落ちることがある */
@@ -23,6 +24,7 @@ export function dropFromKill(e: Enemy, inv: Inventory, rng: () => number): LootC
   const out: LootContent[] = [{ kind: 'mat', mat: matOf(e.type, e.power.grade ?? 0), amount: matCount(e.type) }];
   if (rng() < drops.chipRate) out.push({ kind: 'chip', chip: t.chips[Math.floor(rng() * t.chips.length)] });
   if (rng() < t.rareRate) out.push({ kind: 'part', part: rollPart(inv, t.rare[Math.floor(rng() * t.rare.length)], rng) });
+  if (rng() < drops.supplyRate) out.push({ kind: 'supply', supply: SUPPLY_IDS[Math.floor(rng() * SUPPLY_IDS.length)] });
   return out;
 }
 
@@ -50,6 +52,9 @@ export function stepLoot(list: Loot[], p: Player, inv: Inventory, capacity: numb
         // 収納に入らない物は、拾うかどうかを本人が決める（actions の carry）
         if (!fits(l.part, cargo, capacity)) return l.life > 0;
         cargo.parts.push(l.part);
+      } else if (l.kind === 'supply') {
+        if (room < supplyDef(l.supply).weight) return l.life > 0;
+        addSupply(cargo.supplies, l.supply, 1);
       } else {
         cargo.chips.push(l.chip);
       }

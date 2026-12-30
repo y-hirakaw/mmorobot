@@ -3,7 +3,7 @@ import { whyNot } from '../core/cast';
 import type { Game } from '../core/game';
 import { SCHOOL } from '../view/artView';
 
-/** 術のボタン。待ち時間を暗い幕の高さで見せる */
+/** スキルのボタン。待ち時間を暗い幕の高さで見せる */
 export class ArtButtons {
   onPress = (_i: number) => {};
   private readonly root = document.createElement('div');
@@ -34,7 +34,7 @@ export class ArtButtons {
           k.name.textContent = artDef(id).name;
           k.b.dataset.art = id;
           k.b.style.setProperty('--c', SCHOOL[artDef(id).school][0]);
-          k.b.setAttribute('aria-label', `術 ${artDef(id).name}`);
+          k.b.setAttribute('aria-label', `スキル ${artDef(id).name}`);
         }
       }
       if (!id) return;

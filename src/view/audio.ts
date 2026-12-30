@@ -295,10 +295,15 @@ export class Sound {
   /** 近接武器を振り抜く */
   swing(heavy: boolean, hit: boolean, ground: boolean) {
     this.play('swing', { gain: heavy ? 1 : 0.7, rate: heavy ? 0.72 : 1.1 });
-    if (hit) this.play('slash', { gain: heavy ? 0.9 : 0.7, rate: heavy ? 0.75 : 1.08 });
-    if (heavy && (hit || ground)) this.play(hit ? 'heavyHit' : 'thud', { gain: 0.9, rate: 0.8 });
+    if (hit) this.play(heavy ? 'chopHit' : 'clash', { gain: heavy ? 1.15 : 0.95 });
+    else if (heavy && ground) this.play('thud', { gain: 0.9, rate: 0.8 });
   }
-  slash(at: Vec3) { this.play('slash', { gain: 0.9, at }); }
+  /** 斬って倒し、機体が2つに分かれた */
+  cleave(at: Vec3, big: boolean) { this.play('cleave', { gain: big ? 1.25 : 0.85, rate: big ? 1 : 1.25, at }); }
+  slash(at: Vec3) {
+    this.play('slash', { gain: 0.7, at });
+    this.play('clash', { gain: 0.75, rate: 1.06, at });
+  }
   land(p: number) { this.play('step', { gain: 0.6 + p * 0.6, rate: 0.8 }); if (p > 0.45) this.play('slam', { gain: p * 0.45, rate: 1.3 }); }
   tick() { this.play('pick', { gain: 0.35, rate: 1.3 }); }
   alert() { this.tone(0.2, 0.28, 330, 660, 'square'); }
@@ -307,8 +312,8 @@ export class Sound {
   incoming(at: Vec3, size: string) { this.play(size === 'large' ? 'howitzer' : size === 'medium' ? 'cannon' : 'rifle', { gain: 1, rate: size === 'large' || size === 'medium' ? 1 : 0.78, at }); }
   charge(at?: Vec3) { this.play('charge', { gain: 1.1, at }); }
   stomp(k: number, at: Vec3) { this.play('step', { gain: 1.4 * k, rate: 0.55, at }); }
-  pick(kind: 'mat' | 'part' | 'chip') {
-    if (kind === 'mat') this.play('pick', { gain: 0.45 });
+  pick(kind: 'mat' | 'part' | 'chip' | 'supply') {
+    if (kind === 'mat' || kind === 'supply') this.play('pick', { gain: 0.45 });
     else if (kind === 'part') this.play('pickPart', { gain: 0.75 });
     else this.play('jackpot', { gain: 0.5, rate: 1.12 });
   }
@@ -319,6 +324,10 @@ export class Sound {
   }
   travel() { this.play('liftOn', { gain: 0.5 }); }
   deny() { this.tone(0.2, 0.18, 220, 150, 'square'); }
+  /** 消耗品を使った */
+  supply(heal: boolean) {
+    this.play(heal ? 'latch' : 'liftOn', { gain: 0.7 });
+  }
   bank() { this.play('latch', { gain: 0.6 }); }
   blast(at: Vec3) { this.play('blast', { gain: 1, at, late: true }); }
   jam(on: boolean) { this.hiss(0.3, 0.5, on ? 6000 : 900, on ? 700 : 5000, 'bandpass', 2); }

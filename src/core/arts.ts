@@ -1,9 +1,20 @@
 import cfg from '../data/arts.json';
 
-/** 乗り手が使う術。装備とは別に覚え、4つまで持ち込む。生きた乗り手にしか応えない */
+/** 乗り手が使うスキル。コードの中では art と呼ぶ。装備とは別に覚え、4つまで持ち込む。生きた乗り手にしか応えない */
 export type ArtId = keyof typeof cfg.list;
 export const ART_IDS = Object.keys(cfg.list) as ArtId[];
 export const artDef = (id: ArtId) => cfg.list[id];
+/** 元になるスキルと、解放に要るそのレベル。始めから覚えられる物は null */
+export const rootOf = (id: ArtId): { from: ArtId; need: number } | null => {
+  const d = cfg.list[id] as { from?: ArtId; need?: number };
+  return d.from ? { from: d.from, need: d.need ?? 1 } : null;
+};
+export const branchesOf = (id: ArtId) => ART_IDS.filter((k) => rootOf(k)?.from === id);
+/** 覚えられる状態か。すでに覚えている物は、条件が変わっても取り上げない */
+export const unlocked = (b: ArtBook, id: ArtId) => {
+  const r = rootOf(id);
+  return !r || artLevel(b, id) > 0 || artLevel(b, r.from) >= r.need;
+};
 
 export interface ArtBook {
   level: number;
@@ -31,7 +42,7 @@ export function gainExp(b: ArtBook, amount: number): number {
 }
 
 export function learn(b: ArtBook, id: ArtId): boolean {
-  if (freePoints(b) <= 0 || artLevel(b, id) >= cfg.maxLevel) return false;
+  if (!unlocked(b, id) || freePoints(b) <= 0 || artLevel(b, id) >= cfg.maxLevel) return false;
   b.learned[id] = artLevel(b, id) + 1;
   // 初めて覚えたら、空いている枠へ入れる
   const open = b.set.indexOf(null);

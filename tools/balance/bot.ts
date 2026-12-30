@@ -183,7 +183,7 @@ export function hunt(build: Build, map: MapId, minutes: number, seed: number, ar
       target = null;
     }
     // 積荷は数えたら空にする。持ち帰る往復は含めない
-    g.inv.cargo = { mats: {}, parts: [], chips: [], hand: null };
+    g.inv.cargo = { mats: {}, parts: [], chips: [], supplies: {}, hand: null };
     const p = g.player;
     const ok = (e: Enemy) => e.mode !== 'dead' && e.arrive <= 0 && !isDeadly(e, p.maxHp);
     chase += DT;

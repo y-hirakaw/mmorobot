@@ -10,6 +10,7 @@ import type { Bonus, BonusKey } from './damage';
 import type { ShotKind } from './events';
 import { createBook, fixBook, type ArtBook } from './arts';
 import { addMat, isMat, matIds, matPrice, matTotal, type MatId, type Mats } from './materials';
+import { addSupply, SUPPLY_IDS, supplyWeight, type Supplies } from './supplies';
 import { rename, upgrade as migrate, VERSION } from './migrate';
 import { mapDef, type MapId } from './world';
 
@@ -103,20 +104,22 @@ export interface Cargo {
   mats: Mats;
   parts: Part[];
   chips: ChipId[];
+  supplies: Supplies;
   /** 収納に入らず、左手で抱えている部品 */
   hand: Part | null;
 }
 
 export interface Inventory {
   money: number;
-  /** 倉庫にある素材。売ると通貨になる */
+  /** ここから4つは街の倉庫の中身。parts には装備中の物も入る */
   mats: Mats;
   parts: Part[];
   chips: ChipId[];
+  supplies: Supplies;
   body: Body;
   /** 付けている部品の uid。0 は空き */
   equip: Record<Slot, number>;
-  /** まだ拠点へ持ち帰っていない物 */
+  /** 所持品。持ち歩いている物で、大破すると一部を失う */
   cargo: Cargo;
   /** 帰還ポイントを建てた場所 */
   sites: MapId[];
@@ -137,7 +140,7 @@ export interface Inventory {
 
 export const townPlace = (): Inventory['place'] => ({ map: 'town', at: mapDef('town').arrive! });
 
-const emptyCargo = (): Cargo => ({ mats: {}, parts: [], chips: [], hand: null });
+const emptyCargo = (): Cargo => ({ mats: {}, parts: [], chips: [], supplies: {}, hand: null });
 
 /** 場所ごとに選んだ装備。空けておくなら null */
 export type Picks = Record<Slot, ItemId | null>;
@@ -152,7 +155,7 @@ export function createInventory(body = startBody(), picks = startPicks()): Inven
   const items = [...new Set([...SLOTS.flatMap((s) => picks[s] ?? []), ...STANDARD])];
   const parts = items.map((item, i): Part => ({ uid: i + 1, item, roll: 0, level: 0, sockets: itemDef(item).weapon ? 1 : 0, chips: [] }));
   const equip = Object.fromEntries(SLOTS.map((s) => [s, parts.find((p) => p.item === picks[s])?.uid ?? 0])) as Inventory['equip'];
-  return { money: 0, mats: {}, parts, chips: [], body: { ...body }, equip, cargo: emptyCargo(), sites: [], place: townPlace(), nextUid: parts.length + 1, created: false, arts: createBook() };
+  return { money: 0, mats: {}, parts, chips: [], supplies: {}, body: { ...body }, equip, cargo: { ...emptyCargo(), supplies: { ...drops.startSupplies } }, sites: [], place: townPlace(), nextUid: parts.length + 1, created: false, arts: createBook() };
 }
 
 /** いま付けている装備を、機体を作る画面の形で返す */
@@ -276,16 +279,18 @@ export function unequip(inv: Inventory, p: Part): boolean {
 export const sellPrice = (p: Part) => Math.round(itemDef(p.item).sell * (1 + p.roll * 2) + p.level * drops.level.resale);
 
 export function sell(inv: Inventory, p: Part): boolean {
-  if (isEquipped(inv, p) || !inv.parts.includes(p) || itemDef(p.item).sell === 0) return false;
+  const h = p === inv.cargo.hand || inv.cargo.parts.includes(p) ? inv.cargo : inv;
+  if (isEquipped(inv, p) || (h === inv && !inv.parts.includes(p)) || itemDef(p.item).sell === 0) return false;
   inv.money += sellPrice(p);
-  inv.chips.push(...p.chips);
-  inv.parts = inv.parts.filter((k) => k !== p);
+  h.chips.push(...p.chips);
+  if (inv.cargo.hand === p) inv.cargo.hand = null;
+  else h.parts = h.parts.filter((k) => k !== p);
   return true;
 }
 
 /** 同じ種類で、p より弱く、手を入れていない余り。まとめて売る対象 */
 export const spares = (inv: Inventory, p: Part) =>
-  inv.parts.filter((k) => k !== p && k.item === p.item && !isEquipped(inv, k) && k.level === 0 && !k.chips.length && power(k) <= power(p) && itemDef(k.item).sell > 0);
+  [...inv.parts, ...inv.cargo.parts].filter((k) => k !== p && k.item === p.item && !isEquipped(inv, k) && k.level === 0 && !k.chips.length && power(k) <= power(p) && itemDef(k.item).sell > 0);
 export function sellSpares(inv: Inventory, p: Part): boolean {
   const list = spares(inv, p);
   list.forEach((k) => sell(inv, k));
@@ -303,9 +308,9 @@ export function upgrade(inv: Inventory, p: Part): boolean {
 }
 
 export function insertChip(inv: Inventory, p: Part, chip: ChipId): boolean {
-  const i = inv.chips.indexOf(chip);
-  if (i < 0 || p.chips.length >= p.sockets) return false;
-  inv.chips.splice(i, 1);
+  const from = [inv, inv.cargo].find((h) => h.chips.includes(chip));
+  if (!from || p.chips.length >= p.sockets) return false;
+  from.chips.splice(from.chips.indexOf(chip), 1);
   p.chips.push(chip);
   return true;
 }
@@ -318,7 +323,9 @@ export function removeChip(inv: Inventory, p: Part, index: number): boolean {
 }
 
 /** 積荷の量。小さく畳んで収納するので、素材は1つ matWeight、部品は1つ partWeight、チップは0 */
-export const cargoWeight = (c: Cargo) => matTotal(c.mats) * drops.matWeight + c.parts.length * drops.partWeight;
+export const cargoWeight = (c: Cargo) => matTotal(c.mats) * drops.matWeight + c.parts.length * drops.partWeight + supplyWeight(c.supplies);
+/** あとどれだけ入るか */
+export const room = (c: Cargo, capacity: number) => Math.max(0, capacity - cargoWeight(c));
 /** 畳めないほど大きい部品 */
 export const bulky = (p: Part) => itemDef(p.item).weight >= drops.bulky;
 export const fits = (p: Part, c: Cargo, capacity: number) => !bulky(p) && cargoWeight(c) + drops.partWeight <= capacity + 1e-6;
@@ -326,26 +333,15 @@ export const fits = (p: Part, c: Cargo, capacity: number) => !bulky(p) && cargoW
 /** 積荷も含めた、いまの重さ（トン） */
 export const totalMass = (s: Stats, c: Cargo) => s.mass + cargoWeight(c) * weightCfg.cargo + (c.hand ? Math.max(weightCfg.handMin, itemDef(c.hand.item).weight) : 0);
 
-export const cargoCount = (c: Cargo) => matTotal(c.mats) + c.parts.length + c.chips.length + (c.hand ? 1 : 0);
+export const cargoCount = (c: Cargo) => matTotal(c.mats) + c.parts.length + c.chips.length + Object.values(c.supplies).reduce((n, k) => n + k, 0) + (c.hand ? 1 : 0);
 
-/** 倉庫の素材を売る。id を省くとすべて売る */
-export function sellMats(inv: Inventory, id?: MatId): boolean {
-  const list = id ? [id] : matIds(inv.mats);
-  const got = list.reduce((v, k) => v + (inv.mats[k] ?? 0) * matPrice(k), 0);
-  for (const k of list) delete inv.mats[k];
+/** 素材を売る。from は inv なら倉庫、inv.cargo なら所持品。id を省くとすべて売る */
+export function sellMats(inv: Inventory, id?: MatId, from: { mats: Mats } = inv): boolean {
+  const list = id ? [id] : matIds(from.mats);
+  const got = list.reduce((v, k) => v + (from.mats[k] ?? 0) * matPrice(k), 0);
+  for (const k of list) delete from.mats[k];
   inv.money += got;
   return got > 0;
-}
-
-/** 積荷を拠点の倉庫へ移す */
-export function bank(inv: Inventory): Cargo {
-  const c = inv.cargo;
-  for (const k of matIds(c.mats)) addMat(inv.mats, k, c.mats[k]!);
-  if (c.hand) inv.parts.push(c.hand);
-  inv.parts.push(...c.parts);
-  inv.chips.push(...c.chips);
-  inv.cargo = emptyCargo();
-  return c;
 }
 
 /** 大破したときに積荷の一部を失う。装備と倉庫の中身は減らない */
@@ -356,6 +352,12 @@ export function loseCargo(inv: Inventory, rng: () => number): Cargo {
     const n = Math.ceil(c.mats[k]! * drops.lostRate);
     addMat(lost.mats, k, n);
     addMat(c.mats, k, -n);
+  }
+  for (const k of SUPPLY_IDS) {
+    const n = Math.floor((c.supplies[k] ?? 0) * drops.lostRate);
+    if (!n) continue;
+    addSupply(lost.supplies, k, n);
+    addSupply(c.supplies, k, -n);
   }
   // 抱えていた物は、倒れたときに必ず手から離れる
   lost.hand = c.hand;
@@ -384,6 +386,7 @@ export function deserialize(text: string | null): Inventory | null {
       c.mats = Object.fromEntries(Object.entries(c.mats ?? {}).filter(([k, n]) => isMat(k) && Number.isFinite(n)));
       c.parts = c.parts.filter(okPart);
       c.chips = c.chips.filter(okChip);
+      c.supplies = Object.fromEntries(SUPPLY_IDS.flatMap((k) => (Number(c.supplies?.[k]) > 0 ? [[k, c.supplies[k]]] : [])));
       for (const p of c.parts) p.chips = p.chips.filter(okChip);
     }
     inv.cargo.hand = inv.cargo.hand && okPart(inv.cargo.hand) ? inv.cargo.hand : null;

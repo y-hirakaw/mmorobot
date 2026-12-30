@@ -10,14 +10,14 @@ const FLICK = 34;
 export class Controls {
   onView = () => {};
   onDrone = () => {};
-  onGarage = () => {};
+  onMenu = (_page: 'bag' | 'gear' | 'arts' | 'body') => {};
   /** 開いている画面を閉じる */
   onEscape = () => {};
   onAction = () => {};
   onStyle = () => {};
   onSettings = () => {};
   onHelp = () => {};
-  /** 格納庫を開いている間は操作を受け取らない */
+  /** メニューを開いている間は操作を受け取らない */
   paused = false;
   onFirstInput = () => {};
   /** ロック中は、なぞる操作を視点ではなく部位の切り替えに使う */
@@ -157,7 +157,8 @@ export class Controls {
       if (e.code === 'KeyO') return this.onSettings();
       if (e.code === 'KeyH') return this.onHelp();
       if (this.paused && e.code === 'Escape') return this.onEscape();
-      if (e.code === 'KeyG') return this.onGarage();
+      const page = ({ KeyI: 'bag', KeyG: 'gear', KeyK: 'arts', KeyP: 'body' } as const)[e.code as 'KeyI'];
+      if (page) return e.repeat ? undefined : this.onMenu(page);
       if (this.paused) return;
       this.onFirstInput();
       document.body.classList.remove('uses-touch');
@@ -172,6 +173,8 @@ export class Controls {
       if (e.code === 'KeyF') this.input.lock = true;
       const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
       if (n >= 0) this.input.art = n;
+      const m = ['Digit5', 'Digit6'].indexOf(e.code);
+      if (m >= 0) this.input.supply = m;
       const dir = { KeyQ: [-1, 0], KeyE: [1, 0], ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.code];
       if (dir && (this.locked || e.code === 'KeyQ' || e.code === 'KeyE')) [this.input.partX, this.input.partY] = dir;
     });
@@ -183,7 +186,11 @@ export class Controls {
     this.input.lock = true;
   }
 
-  /** 画面のボタンから術を使う */
+  pressSupply(i: number) {
+    if (!this.paused) this.input.supply = i;
+  }
+
+  /** 画面のボタンからスキルを使う */
   pressArt(i: number) {
     if (!this.paused) this.input.art = i;
   }
@@ -203,7 +210,7 @@ export class Controls {
     i.lookX = i.lookY = 0;
     i.partX = i.partY = 0;
     i.dash = i.lock = false;
-    i.art = -1;
+    i.art = i.supply = -1;
     return out;
   }
 }

@@ -1,9 +1,10 @@
+import { allParts, wear } from '../src/core/storage';
 import { expect, it } from 'vitest';
 import type { GameEvent } from '../src/core/events';
 import { createGame, stepGame, type Game } from '../src/core/game';
 import { DONE, guideItem, guidePlace, stepOf } from '../src/core/guide';
 import { emptyInput, type Input } from '../src/core/input';
-import { createInventory, deserialize, equip, serialize } from '../src/core/inventory';
+import { createInventory, deserialize, serialize } from '../src/core/inventory';
 
 const run = (g: Game, s: number, input: Partial<Input> = {}) => {
   const out: GameEvent[] = [];
@@ -36,7 +37,7 @@ it('案内どおりに操作すると、腕をもいで持ち帰り、自分に�
     expect(g.player.down).toBe(0);
     g.player.pos = { x: 0, y: 0, z: -20 };
     until(g, 'equip', () => ({}));
-    expect(equip(g.inv, g.inv.parts.find((p) => p.item === guideItem)!)).toBe(true);
+    expect(wear(g.inv, allParts(g.inv).find((k) => k.part.item === guideItem)!.part, g.stats.capacity)).toBe(true);
     until(g, null, () => ({}));
     expect(g.inv.guide).toBe(DONE);
   }

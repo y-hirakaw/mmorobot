@@ -8,7 +8,7 @@ const TEXT: Record<Step, { head: string; touch: string; keys: string }> = {
   lift: { head: '敵を浮かせる', touch: '敵に近づき「衝天」を押す', keys: '敵に近づき 2 を押す' },
   slam: { head: '撃ち込んで、叩き落とす', touch: '浮いた敵を撃ち、落ちる前に「重圧」', keys: '浮いた敵を撃ち、落ちる前に 3 を押す' },
   home: { head: '腕を街へ持ち帰る', touch: '後ろの光の柱「地下口の街」へ入る', keys: '後ろの光の柱「地下口の街」へ入る' },
-  equip: { head: '腕を自分に付ける', touch: '「格納庫を開く」→ 左腕 → 装備する', keys: 'G で格納庫 → 左腕 → 装備する' },
+  equip: { head: '腕を自分に付ける', touch: '「メニューを開く」→ 左腕 → 装備する', keys: 'G で装備 → 左腕 → 装備する' },
 };
 
 export class GuideView {

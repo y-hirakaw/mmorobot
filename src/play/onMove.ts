@@ -82,13 +82,20 @@ export function onMove(s: Scene) {
     swing(e) {
       const heavy = e.arm === 'armL';
       fencer.ready({ move: e.move as Stroke['move'], side: heavy ? 'L' : 'R', color: heavy ? 'heavy' : 'steel', span: heavy ? [2.6, 5.4] : [1, 6.2], wind: e.time });
+      if (e.move === 'leap') {
+        // 地面を蹴って跳ぶ
+        if (player.grounded) fx.ring(player.pos, 20, 14, 2.8);
+        sound.dash();
+        s.mech.crouchVel += 9;
+      }
       if (player.dashTime > 0) rig.kickFov(8);
     },
     swingHit(e) {
       const heavy = e.arm === 'armL';
       const { last } = e;
       fencer.strike(s.mech, e.hits > 0);
-      sound.swing(heavy, e.hits > 0, e.move === 'chop');
+      // 真っ二つにしたときは、当たる音の代わりに断ち切る音（onFight の cutDown）を鳴らす
+      sound.swing(heavy, e.hits > 0 && !s.severed.size, e.move === 'chop' && !e.hits);
       if (e.move === 'chop') {
         // 空振りしても、斧は地面を叩く
         rig.shake(0.5);
