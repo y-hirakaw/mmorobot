@@ -236,6 +236,7 @@ export class Sound {
     else this.play('rifle', { gain: 0.55 });
   }
   hit(at: Vec3) { this.play('hit', { gain: 0.6, at }); }
+  crit(at: Vec3) { this.play('heavyHit', { gain: 0.5, rate: 1.25, at }); }
   heavyHit(at?: Vec3) { this.play('heavyHit', { gain: 0.9, at }); }
   shed(at?: Vec3) { this.play('tear', { gain: 0.75, at }); }
   breakOff(at?: Vec3) { this.play('breakOff', { gain: 1, at }); }
@@ -272,9 +273,15 @@ export class Sound {
   incoming(at: Vec3, scale: number) { this.play(scale > 1.5 ? 'howitzer' : scale > 0.9 ? 'cannon' : 'rifle', { gain: 1, rate: scale > 0.9 ? 1 : 0.78, at }); }
   charge(at?: Vec3) { this.play('charge', { gain: 1.1, at }); }
   stomp(k: number, at: Vec3) { this.play('step', { gain: 1.4 * k, rate: 0.55, at }); }
-  pick(kind: 'junk' | 'part' | 'chip') {
-    if (kind === 'junk') this.play('pick', { gain: 0.45 });
-    else this.play('pickPart', { gain: 0.6, rate: kind === 'chip' ? 1.5 : 1 });
+  pick(kind: 'mat' | 'part' | 'chip') {
+    if (kind === 'mat') this.play('pick', { gain: 0.45 });
+    else if (kind === 'part') this.play('pickPart', { gain: 0.75 });
+    else this.play('jackpot', { gain: 0.5, rate: 1.12 });
+  }
+  /** 地面に落ちた瞬間。めったに出ない物ほど派手に鳴る */
+  drop(kind: 'part' | 'chip', at: Vec3) {
+    if (kind === 'chip') this.play('jackpot', { gain: 1 });
+    else this.play('glint', { gain: 0.6, at });
   }
   travel() { this.play('liftOn', { gain: 0.5 }); }
   deny() { this.tone(0.2, 0.18, 220, 150, 'square'); }

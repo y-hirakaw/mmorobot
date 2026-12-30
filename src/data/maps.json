@@ -2,7 +2,7 @@
   "town": {
     "name": "地下口の街", "safe": true, "seed": 11, "radius": 78,
     "clusters": 26, "blocksPerCluster": [2, 4], "blockHalfSize": [2.5, 5.5], "blockHeight": [4, 11],
-    "power": { "hp": 1, "damage": 1, "roll": 0 },
+    "power": { "grade": 0, "hp": 1, "damage": 1, "roll": 0 },
     "look": { "haze": "#a8b7a6", "sky": "#46656a", "ground": "#c9d2bd" },
     "groups": [],
     "portals": [{ "x": 0, "z": 62, "to": "waste", "at": [0, 4, 0] }],
@@ -11,7 +11,7 @@
   "waste": {
     "name": "錆の荒野", "seed": 20261229, "radius": 300,
     "clusters": 26, "blocksPerCluster": [2, 5], "blockHalfSize": [3, 9], "blockHeight": [3, 26],
-    "power": { "hp": 1, "damage": 1, "roll": 0 },
+    "power": { "grade": 0, "hp": 1, "damage": 1, "roll": 0 },
     "look": { "haze": "#bdb089", "sky": "#4a6c78", "ground": "#ffffff" },
     "groups": [
       { "type": "watcher", "x": -8, "z": 78, "count": 1 },
@@ -30,12 +30,12 @@
       { "x": 0, "z": -20, "to": "town", "at": [0, 44, 3.1416] },
       { "x": -20, "z": 272, "to": "valley", "at": [0, -226, 0] }
     ],
-    "site": { "x": 20, "z": 205, "cost": 60 }
+    "site": { "x": 20, "z": 205, "cost": 600 }
   },
   "valley": {
     "name": "灰の谷", "seed": 7302, "radius": 280,
     "clusters": 32, "blocksPerCluster": [3, 6], "blockHalfSize": [4, 11], "blockHeight": [8, 38],
-    "power": { "hp": 1.8, "damage": 1.4, "roll": 0.1 },
+    "power": { "grade": 1, "hp": 1.8, "damage": 1.4, "roll": 0.1 },
     "look": { "haze": "#8f9499", "sky": "#3d4650", "ground": "#a7adb8" },
     "groups": [
       { "type": "watcher", "x": 30, "z": -150, "count": 3 },
@@ -50,12 +50,12 @@
       { "x": 0, "z": -252, "to": "waste", "at": [-20, 248, 3.1416] },
       { "x": 90, "z": 240, "to": "graveyard", "at": [0, -206, 0] }
     ],
-    "site": { "x": 60, "z": 130, "cost": 140 }
+    "site": { "x": 60, "z": 130, "cost": 1400 }
   },
   "graveyard": {
     "name": "巨砲の墓場", "seed": 4419, "radius": 260,
     "clusters": 14, "blocksPerCluster": [1, 3], "blockHalfSize": [5, 14], "blockHeight": [4, 20],
-    "power": { "hp": 2.8, "damage": 1.9, "roll": 0.2 },
+    "power": { "grade": 2, "hp": 2.8, "damage": 1.9, "roll": 0.2 },
     "look": { "haze": "#9c7468", "sky": "#40303c", "ground": "#b58f86" },
     "groups": [
       { "type": "howitzer", "x": 60, "z": -110, "count": 2 },
@@ -66,6 +66,6 @@
       { "type": "colossus", "x": 0, "z": 190, "count": 1 }
     ],
     "portals": [{ "x": 0, "z": -232, "to": "valley", "at": [90, 216, 3.1416] }],
-    "site": { "x": 0, "z": 0, "cost": 260 }
+    "site": { "x": 0, "z": 0, "cost": 2600 }
   }
 }

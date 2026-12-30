@@ -5,7 +5,7 @@ import { dispose } from './debris';
 import { ACTOR, GLOW } from './layers';
 import { box, solid, toon } from './shapes';
 
-export const LOOT_COLOR = { junk: '#c9b88a', part: '#ff9ef0', chip: '#4fe3ff' };
+export const LOOT_COLOR = { mat: '#c9b88a', part: '#ff9ef0', chip: '#4fe3ff' };
 
 export const PLACE_COLOR = { portal: '#ffd34d', site: '#5ff0c8', empty: '#c9c4b0' };
 
@@ -30,7 +30,7 @@ function beam(color: string, radius: number, height: number, strength: number) {
 /** 落ちている物と、移動ポイントなどの目印 */
 export class LootView {
   private readonly live = new Map<number, { obj: THREE.Object3D; age: number }>();
-  private readonly junk = solid([
+  private readonly mat = solid([
     box('#6d6a60', 0.9, 0.5, 0.7, 0, 0.1, 0, 0.7),
     box('#8c5a38', 0.4, 0.4, 0.9, 0.35, 0.3, 0.2),
     box('#a9a188', 0.5, 0.25, 0.5, -0.3, 0.4, -0.15),

@@ -49,6 +49,8 @@ export interface EnemyDef {
 }
 
 export interface Power {
+  /** 土地の等級。落とす素材が上等になる */
+  grade?: number;
   hp: number;
   damage: number;
 }

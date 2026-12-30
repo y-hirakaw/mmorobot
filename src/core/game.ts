@@ -9,10 +9,10 @@ import { gainExp } from './arts';
 import { afterMove, beforeMove, cast, burst, createCasting, landed, type Casting } from './cast';
 import { deal, shotAttr } from './damage';
 import type { GameEvent } from './events';
-import { bank, cargoCount, createInventory, deriveStats, equipped, itemDef, loseCargo, totalMass, townPlace, type Inventory, type Slot, type Stats } from './inventory';
+import { bank, bulky, cargoCount, createInventory, deriveStats, equipped, fits, itemDef, loseCargo, totalMass, townPlace, type Inventory, type ItemId, type Slot, type Stats } from './inventory';
 import { emptyInput, type Input } from './input';
 import { dropFromKill, dropFromPart, stepLoot, type Loot, type LootContent } from './loot';
-import { clamp, dist, lerp, makeRng, toWorld, vec, type Vec3 } from './math';
+import { clamp, dist, distXZ, lerp, makeRng, toWorld, vec, type Vec3 } from './math';
 import { createPlayer, stepPlayer, type Player } from './player';
 import { leadPoint, sweepSphere, velocityTo, type Shot } from './shots';
 import { createLock, defaultPart, enemyInDirection, partInDirection, updateLock, type Lock } from './targeting';
@@ -52,7 +52,7 @@ export function createGame(seed = 1, inv = createInventory()): Game {
     portalReady: false,
     drone: { left: 0, stock: drone.stock },
     world: { radius: 0, blocks: [] },
-    player: createPlayer(stats.maxHp, stats.speed),
+    player: createPlayer(stats.maxHp, stats.speed, stats.energy),
     enemies: [],
     shots: [],
     lock: createLock(stats.lock),
@@ -88,6 +88,9 @@ function enter(g: Game, place: Inventory['place']) {
 export type Action =
   | { do: 'build'; cost: number; ok: boolean }
   | { do: 'home' }
+  /** 収納に入らない部品を手で抱える、抱えた物を下ろす */
+  | { do: 'carry'; loot: number; item: ItemId; big: boolean }
+  | { do: 'putDown'; item: ItemId }
   | { do: 'warp'; map: MapId };
 
 /** いまの立ち位置でできること。画面のボタンになる */
@@ -95,9 +98,17 @@ export function actions(g: Game): Action[] {
   if (g.player.down > 0) return [];
   if (g.world.safe) return g.inv.sites.map((map) => ({ do: 'warp', map }));
   const { site } = g.world;
-  if (!site || Math.hypot(g.player.pos.x - site.x, g.player.pos.z - site.z) > SITE_RADIUS) return [];
-  if (g.inv.sites.includes(g.map)) return [{ do: 'home' }];
-  return [{ do: 'build', cost: site.cost, ok: g.inv.cargo.junk + g.inv.junk >= site.cost }];
+  const { cargo } = g.inv;
+  const out: Action[] = [];
+  if (site && Math.hypot(g.player.pos.x - site.x, g.player.pos.z - site.z) <= SITE_RADIUS) {
+    out.push(g.inv.sites.includes(g.map) ? { do: 'home' } : { do: 'build', cost: site.cost, ok: g.inv.money >= site.cost });
+  }
+  if (cargo.hand) out.push({ do: 'putDown', item: cargo.hand.item });
+  else {
+    const near = g.loot.filter((l) => l.kind === 'part' && !fits(l.part, cargo, g.stats.capacity)).map((l) => ({ l, d: distXZ(l.pos, g.player.pos) })).filter((k) => k.d < drops.pickRange * 1.6).sort((a, b) => a.d - b.d)[0]?.l;
+    if (near?.kind === 'part') out.push({ do: 'carry', loot: near.id, item: near.part.item, big: bulky(near.part) });
+  }
+  return out;
 }
 
 export function act(g: Game, a: Action): GameEvent[] {
@@ -108,11 +119,22 @@ export function act(g: Game, a: Action): GameEvent[] {
     const site = mapDef(now.map).site!;
     g.leaving = { map: now.map, at: [site.x, site.z, 0] };
   }
+  if (now.do === 'carry') {
+    const l = g.loot.find((k) => k.id === now.loot);
+    if (l?.kind !== 'part') return [];
+    g.loot = g.loot.filter((k) => k !== l);
+    g.inv.cargo.hand = l.part;
+    return [{ type: 'pickup', loot: l }, { type: 'carry', item: l.part.item }];
+  }
+  if (now.do === 'putDown') {
+    const events: GameEvent[] = [{ type: 'carry', item: null }];
+    const part = g.inv.cargo.hand!;
+    g.inv.cargo.hand = null;
+    scatter(g, g.player.pos, [{ kind: 'part', part }], events);
+    return events;
+  }
   if (now.do === 'build' && now.ok) {
-    // 手元の積荷から先に使う
-    const own = Math.min(g.inv.cargo.junk, now.cost);
-    g.inv.cargo.junk -= own;
-    g.inv.junk -= now.cost - own;
+    g.inv.money -= now.cost;
     g.inv.sites.push(g.map);
     return [{ type: 'built', map: g.map }];
   }
@@ -135,6 +157,8 @@ export function applyLoadout(g: Game) {
   p.hp = Math.min(stats.maxHp, (p.hp / p.maxHp) * stats.maxHp);
   p.maxHp = stats.maxHp;
   p.speed = stats.speed;
+  p.maxEnergy = stats.energy;
+  p.energy = Math.min(p.energy, p.maxEnergy);
   g.lock.range = stats.lock;
   p.lost = [];
 }
@@ -218,7 +242,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   if (down) {
     p.down -= dt;
     if (p.down <= 0) {
-      Object.assign(p, createPlayer(g.stats.maxHp, g.stats.speed));
+      Object.assign(p, createPlayer(g.stats.maxHp, g.stats.speed, g.stats.energy));
       g.leaving = townPlace();
       events.push({ type: 'playerSpawn' });
     }
@@ -239,7 +263,8 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   for (const arm of ['armR', 'armL'] as const) {
     const w = g.stats[arm];
     g.wait[arm] = Math.max(input.fire ? -dt : 0, g.wait[arm] - dt);
-    if (!input.fire || g.wait[arm] > 0) continue;
+    // 左手がふさがっていると、左腕の武器は撃てない
+    if (!input.fire || g.wait[arm] > 0 || (arm === 'armL' && g.inv.cargo.hand)) continue;
     g.wait[arm] += w.interval;
     const [mx, my, mz] = weapons.muzzle[arm];
     const from = toWorld(p.pos, p.yaw, vec(mx, my + Math.sin(p.pitch) * mz, mz * Math.cos(p.pitch)));

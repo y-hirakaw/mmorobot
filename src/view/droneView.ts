@@ -182,7 +182,7 @@ export class DroneView {
     this.dotCount = 0;
     for (const p of g.world.portals ?? []) this.edgeDot(p, unit * 1.7, '#ffe600');
     if (g.world.site) this.edgeDot(g.world.site, unit * 1.7, g.inv.sites.includes(g.map) ? '#28e0b0' : '#1c8f74');
-    for (const l of g.loot) if (l.kind !== 'junk') this.dot(l.pos.x, l.pos.z, unit * 1.5, l.kind === 'part' ? '#ff4fe0' : '#20c8ff');
+    for (const l of g.loot) if (l.kind !== 'mat') this.dot(l.pos.x, l.pos.z, unit * 1.5, l.kind === 'part' ? '#ff4fe0' : '#20c8ff');
     this.self.visible = p.down <= 0;
     this.self.position.set(p.pos.x, 16, p.pos.z);
     this.self.rotation.y = p.yaw;

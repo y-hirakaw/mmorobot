@@ -4,7 +4,8 @@ import { enemyDef, isDeadly, PART_IDS, partLabel, partPos, partRadius, partRatio
 import { statesOf, stateDef } from '../core/damage';
 import { weakLines } from '../core/describe';
 import { actions, droneOn, type Action, type Game } from '../core/game';
-import { cargoWeight, totalMass } from '../core/inventory';
+import { cargoWeight, itemDef, totalMass } from '../core/inventory';
+import { matTotal, matValue, money } from '../core/materials';
 import { mapDef } from '../core/world';
 import { clamp, wrapAngle, type Vec3 } from '../core/math';
 
@@ -100,13 +101,14 @@ export class Hud {
   private showCargo(g: Game) {
     const { cargo } = g.inv;
     const w = cargoWeight(cargo);
-    const more = [cargo.junk ? `素材 ${cargo.junk.toLocaleString('ja-JP')}` : '', cargo.parts.length ? `部品 ${cargo.parts.length}` : '', cargo.chips.length ? `チップ ${cargo.chips.length}` : ''].filter(Boolean).join('・');
+    const more = [matTotal(cargo.mats) ? `素材 ${matTotal(cargo.mats).toLocaleString('ja-JP')}` : '', cargo.parts.length ? `部品 ${cargo.parts.length}` : '', cargo.chips.length ? `チップ ${cargo.chips.length}` : ''].filter(Boolean).join('・');
     const { name } = mapDef(g.map);
     const mass = g.world.safe ? totalMass(g.stats, cargo) : g.player.mass;
     const over = mass > g.stats.lift;
+    const held = cargo.hand ? `<small>左手 ${itemDef(cargo.hand.item).name}</small>` : '';
     const html = g.world.safe
-      ? `<b>格納庫を開く</b>ジャンク ${g.inv.junk}`
-      : `<b>積荷 ${Math.min(100, Math.floor((w / g.stats.capacity) * 100 + 0.01))}%</b>${more || name}<small>${over ? '重すぎる ' : ''}${mass.toFixed(1)} / ${g.stats.lift} t</small>`;
+      ? `<b>格納庫を開く</b>${money(g.inv.money)}${matValue(g.inv.mats) ? `<small>素材を売ると +${matValue(g.inv.mats).toLocaleString('ja-JP')}</small>` : ''}`
+      : `<b>収納 ${Math.min(100, Math.floor((w / g.stats.capacity) * 100 + 0.01))}%</b>${more || name}<small>${over ? '重すぎる ' : ''}${mass.toFixed(1)} / ${g.stats.lift} t</small>${held}`;
     if (this.cargoHtml === html) return;
     this.cargoHtml = html;
     this.el.cargo.innerHTML = html;
@@ -118,7 +120,7 @@ export class Hud {
   private showActions(g: Game) {
     const list = actions(g);
     const label = (a: Action) =>
-      a.do === 'home' ? '街へ帰る' : a.do === 'warp' ? `${mapDef(a.map).name}へ飛ぶ` : `帰還ポイントを建てる　ジャンク ${a.cost}${a.ok ? '' : '（不足）'}`;
+      a.do === 'carry' ? `${itemDef(a.item).name}を手で持つ${a.big ? '' : '（収納がいっぱい）'}` : a.do === 'putDown' ? `${itemDef(a.item).name}を下ろす` : a.do === 'home' ? '街へ帰る' : a.do === 'warp' ? `${mapDef(a.map).name}へ飛ぶ` : `帰還ポイントを建てる　${money(a.cost)}${a.ok ? '' : '（不足）'}`;
     const key = list.map(label).join('|');
     if (key === this.actsKey) return;
     this.actsKey = key;
@@ -252,7 +254,8 @@ export class Hud {
     this.showActions(g);
     this.showSigns(g);
     e.speed.textContent = String(Math.round(Math.hypot(p.vel.x, p.vel.y, p.vel.z) * 3.6));
-    e.energy.style.scale = `${p.energy / cfg.energy.max} 1`;
+    e.energy.style.scale = `${p.energy / p.maxEnergy} 1`;
+    e.energyBar.style.width = `${(p.maxEnergy / cfg.energy.max) * 100}%`;
     e.energyBar.classList.toggle('hot', p.overheated);
     e.lift.hidden = !p.overheated;
     e.hp.style.scale = `${p.hp / p.maxHp} 1`;

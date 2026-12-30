@@ -66,14 +66,12 @@ describe('移動', () => {
 
 describe('帰還ポイント', () => {
   const site = mapDef('waste').site!;
-  it('ジャンクが足りないと建たず、足りれば建って街と行き来できる', () => {
+  it('通貨が足りないと建たず、足りれば建って街と行き来できる', () => {
     const g = startAt('waste', site.x, site.z);
     expect(act(g, actions(g)[0])).toEqual([]);
-    g.inv.cargo.junk = site.cost - 10;
-    g.inv.junk = 25;
+    g.inv.money = site.cost + 15;
     expect(act(g, actions(g)[0])).toEqual([{ type: 'built', map: 'waste' }]);
-    expect(g.inv.cargo.junk).toBe(0);
-    expect(g.inv.junk).toBe(15);
+    expect(g.inv.money).toBe(15);
     act(g, { do: 'home' });
     run(g, 0.1);
     expect(g.map).toBe('town');

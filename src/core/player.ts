@@ -32,6 +32,7 @@ export interface Player {
   boosting: boolean;
   rising: boolean;
   energy: number;
+  maxEnergy: number;
   overheated: boolean;
   regenWait: number;
   dashTime: number;
@@ -39,7 +40,7 @@ export interface Player {
   dashDir: { x: number; z: number };
 }
 
-export const createPlayer = (maxHp = cfg.hp, speed = 1): Player => ({
+export const createPlayer = (maxHp = cfg.hp, speed = 1, maxEnergy = cfg.energy.max): Player => ({
   hp: maxHp,
   maxHp,
   speed,
@@ -56,7 +57,8 @@ export const createPlayer = (maxHp = cfg.hp, speed = 1): Player => ({
   grounded: true,
   boosting: false,
   rising: false,
-  energy: cfg.energy.max,
+  energy: maxEnergy,
+  maxEnergy,
   overheated: false,
   regenWait: 0,
   dashTime: 0,
@@ -169,9 +171,9 @@ export function stepPlayer(
     p.regenWait = Math.max(0, p.regenWait - dt);
     if (p.regenWait === 0) {
       const regen = (p.grounded ? cfg.energy.regenGround : cfg.energy.regenAir) * loadEffect('regen', usual);
-      p.energy = Math.min(cfg.energy.max, p.energy + regen * dt);
+      p.energy = Math.min(p.maxEnergy, p.energy + regen * dt);
     }
-    if (p.overheated && p.energy >= cfg.energy.overheatRecoverAt) {
+    if (p.overheated && p.energy >= (cfg.energy.overheatRecoverAt / cfg.energy.max) * p.maxEnergy) {
       p.overheated = false;
       events.push({ type: 'liftBack' });
     }

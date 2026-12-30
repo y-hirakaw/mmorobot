@@ -79,8 +79,8 @@ describe('増えた装備の場所', () => {
     const { body: _, created: __, ...old } = createInventory();
     old.parts = old.parts.filter((p) => !isOptional(itemDef(p.item).slot));
     const { armR, armL, legs, head } = old.equip;
-    const back = deserialize(JSON.stringify({ v: 1, inv: { ...old, junk: 9, equip: { armR, armL, legs, head } } }))!;
-    expect(back.junk).toBe(9);
+    const back = deserialize(JSON.stringify({ v: 1, inv: { ...old, money: undefined, junk: 9, equip: { armR, armL, legs, head } } }))!;
+    expect(back.money).toBe(90);
     expect(back.body).toEqual(startBody());
     expect(back.created).toBe(false);
     expect(new Set(back.parts.map((p) => p.uid)).size).toBe(back.parts.length);
@@ -97,7 +97,7 @@ describe('増えた装備の場所', () => {
   });
   it('続きから機体を作り直しても、持ち物は減らない', () => {
     const inv = createInventory();
-    inv.junk = 5;
+    inv.money = 5;
     const mine = { ...rollPart(inv, 'missileArm', makeRng(1)), level: 3 };
     inv.parts.push(mine);
     equip(inv, mine);
@@ -105,7 +105,7 @@ describe('増えた装備の場所', () => {
     dressUp(inv, startBody(), { ...picksOf(inv), back: 'rack' });
     expect(equipped(inv, 'armR')).toBe(mine);
     expect(inv.parts).toHaveLength(n + 1);
-    expect(inv.junk).toBe(5);
+    expect(inv.money).toBe(5);
   });
   it('最初に選べる装備は、どの場所にもあり、奪う大物は入らない', () => {
     for (const s of SLOTS) expect(starters(s).length, s).toBeGreaterThan(0);

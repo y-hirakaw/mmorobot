@@ -13,7 +13,7 @@ export interface Recipe {
 const vary = (r: Rng, k: number) => 1 + (r() * 2 - 1) * k;
 
 /** 火砲。size 1 が30mm級の機関砲、4 で大型の榴弾砲 */
-function gun(r: Rng, size: number, o: { sec: number; snap: number; action: number; body?: number }): Wave {
+function gun(r: Rng, size: number, o: { sec: number; snap: number; action: number; body?: number; tail?: number }): Wave {
   const out = wave(o.sec);
   const s = size ** 0.7;
   // 弾の衝撃波。銃口の音より先に届く
@@ -37,7 +37,22 @@ function gun(r: Rng, size: number, o: { sec: number; snap: number; action: numbe
     // 胸に当たる高さ。低音だけだと、鳴っているのに押されない
     add(out, filter(decay(noise(0.3, r), 0.034), 'bp', 210, 0.7), 0.001, 5.5 * o.body);
   }
-  const hot = drive(level(weigh(drive(out, 1.25), 0.95, 0.45), 1), o.body ? 1.9 : 1);
+  let hot = drive(level(weigh(drive(out, 1.25), 0.95, 0.45), 1), o.body ? 1.6 : 1);
+  if (o.body) {
+    // 火薬が弾ける鋭い一瞬。低音と一緒に潰すと消えるので、あとから上に重ねる
+    const snap = wave(o.sec);
+    add(snap, filter(crack(0.00055), 'hp', 500), 0, 1.6);
+    add(snap, filter(decay(noise(0.03, r), 0.0032, 0.0001), 'hp', 1500), 0.0002, 1.9);
+    add(snap, filter(decay(noise(0.08, r), 0.0085, 0.0002), 'bp', 1500 * vary(r, 0.1), 0.5), 0.0004, 3.4);
+    add(snap, filter(decay(noise(0.14, r), 0.021, 0.0004), 'bp', 720 * vary(r, 0.1), 0.6), 0.0006, 2.4);
+    // 銃声が地面と空気を伝って伸びる「ーン」
+    const tail = shape(filter(noise(o.sec, r), 'bp', (t) => 1150 * Math.exp(-t / 0.13) + 330, 0.75), (t) => Math.min(1, t / 0.012) * Math.exp(-t / (o.tail ?? 0.12)));
+    add(snap, level(tail, 1), 0.004, 1.5);
+    const mix = wave(o.sec);
+    add(mix, hot, 0.0028, 0.5);
+    add(mix, drive(level(snap, 1), 1.5), 0, 0.9);
+    hot = drive(mix, 1.1);
+  }
   // 機関部。遊底が下がり、戻って閉じる
   if (o.action > 0) {
     for (const [t, base, g] of [[0.026, 1450, 0.5], [0.052, 1050, 0.75]] as const) {
@@ -150,8 +165,8 @@ function rotors(r: Rng, sec: number, speed: (t: number) => number): Wave {
 }
 
 export const RECIPES = {
-  rifle: { label: '機関砲（標準ライフル）', group: '撃つ', takes: 6, echo: 0.3, make: (r) => level(lower(gun(r, 1.7, { sec: 0.5, snap: 0.8, action: 0.8, body: 1 }), 0.86), 0.95) },
-  smg: { label: '軽機関銃', group: '撃つ', takes: 6, echo: 0.2, make: (r) => level(lower(gun(r, 1.05, { sec: 0.38, snap: 0.9, action: 1.1, body: 0.8 }), 0.88), 0.9) },
+  rifle: { label: '機関砲（標準ライフル）', group: '撃つ', takes: 6, echo: 0.75, make: (r) => level(lower(gun(r, 1.7, { sec: 0.8, snap: 0.8, action: 0.8, body: 1, tail: 0.15 }), 0.92), 0.95) },
+  smg: { label: '軽機関銃', group: '撃つ', takes: 6, echo: 0.5, make: (r) => level(lower(gun(r, 1.05, { sec: 0.55, snap: 0.9, action: 1.1, body: 0.8, tail: 0.095 }), 0.94), 0.9) },
   cannon: { label: '標準キャノン', group: '撃つ', takes: 3, echo: 0.7, make: (r) => {
     const w = add(wave(1.7), lower(gun(r, 4.6, { sec: 1.3, snap: 0.8, action: 0 }), 0.86));
     // 閉鎖機が開き、空の薬莢が落ちる
@@ -373,18 +388,53 @@ export const RECIPES = {
     add(w, rubble(r, 2.2, 0.6, 2), 0.05, 0.6);
     return level(drive(w, 1.3), 1);
   } },
-  pick: { label: 'ジャンクを拾う', group: '操作', takes: 6, echo: 0, make: (r) => {
+  pick: { label: '素材を拾う', group: '操作', takes: 6, echo: 0, make: (r) => {
     const w = wave(0.045);
     add(w, filter(decay(noise(0.03, r), 0.0035), 'bp', 3000 * vary(r, 0.2), 0.9), 0, 1.4);
     add(w, iron(r, { base: 900 * vary(r, 0.2), top: 6000, tau: 0.006, sec: 0.04, n: 20, rough: 0.001 }), 0, 0.5);
     return level(w, 0.5);
   } },
-  pickPart: { label: '部品・チップを拾う', group: '操作', takes: 3, echo: 0, make: (r) => {
-    const w = wave(0.16);
+  pickPart: { label: '部品・武器を拾う', group: '操作', takes: 3, echo: 0.05, make: (r) => {
+    // 手応えのある、がちゃ
+    const w = wave(0.34);
+    add(w, iron(r, { base: 150, top: 3800, tau: 0.035, sec: 0.25, n: 50, rough: 0.003 }), 0.05, 1.1);
+    add(w, boom(130, 62, 0.035), 0.05, 0.9);
+    add(w, iron(r, { base: 240, top: 5200, tau: 0.02, sec: 0.16, n: 40, rough: 0.002 }), 0.135 * vary(r, 0.1), 0.7);
     add(w, filter(decay(noise(0.03, r), 0.004), 'bp', 2400, 0.8), 0, 1.2);
     add(w, iron(r, { base: 420, top: 5500, tau: 0.016, sec: 0.1, n: 36, rough: 0.0015 }), 0.034, 0.9);
     add(w, boom(190, 120, 0.014), 0.034, 0.5);
     return level(w, 0.6);
+  } },
+  jackpot: { label: 'ICチップが出た', group: '操作', takes: 1, echo: 0.55, make: (r) => {
+    // キュピーン。素早く駆け上がり、澄んだ高い音が長く光る
+    const w = wave(2.2);
+    let p = 0;
+    add(w, wave(0.1).map((_, i) => {
+      const t = i / RATE;
+      p += (Math.PI * 2 * (1250 + 2900 * (t / 0.1) ** 1.7)) / RATE;
+      return (Math.sin(p) + 0.35 * Math.sin(p * 2)) * Math.min(1, t / 0.006) * Math.min(1, (0.1 - t) / 0.012);
+    }), 0, 0.55);
+    const bell = (hz: number, tau: number, at: number, g: number) => {
+      const len = tau * 6;
+      add(w, wave(len).map((_, i) => {
+        const t = i / RATE;
+        const a = Math.PI * 2 * hz * t;
+        // 2本をわずかにずらして、きらめきを作る
+        return (Math.sin(a) + 0.7 * Math.sin(a * 1.0028) + 0.32 * Math.sin(a * 2.004) * Math.exp(-t / (tau * 0.4)) + 0.2 * Math.sin(a * 2.76) * Math.exp(-t / 0.05)) * Math.exp(-t / tau) * Math.min(1, t / 0.0015);
+      }), at, g);
+    };
+    bell(2637, 0.34, 0.095, 0.5);
+    bell(3951, 0.3, 0.098, 0.42);
+    bell(5274, 0.2, 0.15, 0.22);
+    for (let i = 0; i < 9; i++) bell([3951, 4699, 5274, 6272, 7902][Math.floor(r() * 5)], 0.05 + r() * 0.05, 0.2 + i * 0.062 + r() * 0.03, 0.1 * Math.exp(-i / 6));
+    add(w, boom(120, 60, 0.05), 0.095, 0.35);
+    return level(w, 0.8);
+  } },
+  glint: { label: '部品が出た', group: '操作', takes: 2, echo: 0.3, make: (r) => {
+    const w = wave(0.7);
+    for (const [hz, tau, g] of [[1568, 0.09, 0.6], [2349, 0.07, 0.45], [4186 * vary(r, 0.01), 0.04, 0.25]]) add(w, wave(tau * 6).map((_, i) => Math.sin((i / RATE) * hz * 6.2832) * Math.exp(-i / RATE / tau) * Math.min(1, i / 60)), 0, g);
+    add(w, iron(r, { base: 320, top: 5000, tau: 0.03, sec: 0.25, n: 36, rough: 0.002 }), 0, 0.4);
+    return level(w, 0.55);
   } },
   latch: { label: '装備を付け替える', group: '操作', takes: 4, echo: 0, make: (r) => {
     // かちゃ。差し込んで、留め具が掛かる

@@ -1,6 +1,6 @@
 import type { ArtId } from './arts';
 import type { Attr } from './damage';
-import type { Cargo, Slot } from './inventory';
+import type { Cargo, ItemId, Slot } from './inventory';
 import type { Loot } from './loot';
 import type { Vec3 } from './math';
 import type { PartId } from './enemy';
@@ -22,6 +22,8 @@ export type GameEvent =
   | { type: 'loot'; loot: Loot }
   | { type: 'pickup'; loot: Loot }
   | { type: 'cargoFull' }
+  /** 部品を手に抱えた。null は手から離した */
+  | { type: 'carry'; item: ItemId | null }
   | { type: 'built'; map: MapId }
   /** 別の場所へ移った。必ずそのコマの最後に起きる */
   | { type: 'travel'; map: MapId }

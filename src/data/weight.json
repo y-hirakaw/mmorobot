@@ -1,6 +1,7 @@
 {
   "frame": 10,
   "cargo": 0.04,
+  "handMin": 2,
   "usual": 26,
   "overheatLift": 0.4,
   "recoil": 62,

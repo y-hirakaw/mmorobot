@@ -4,13 +4,14 @@ import playerCfg from './data/player.json';
 import { alive, enemyDef, isDeadly, jamAt, partLabel } from './core/enemy';
 import type { GameEvent } from './core/events';
 import { act, actions, applyLoadout, createGame, droneOn, launchDrone, stepGame, type Action } from './core/game';
-import { chipDef, createInventory, deserialize, dressUp, equipped, giveTrial, itemDef, picksOf, serialize, starters, type Slot } from './core/inventory';
+import { chipDef, createInventory, deserialize, dressUp, equipped, giveTrial, itemDef, picksOf, serialize, starters, type Cargo, type Slot } from './core/inventory';
 import { loadOf } from './core/player';
 import { loadEffect } from './core/weight';
 import { floorAt, mapDef } from './core/world';
 import { Controls } from './input/controls';
 import { ArtButtons } from './ui/artButtons';
 import { artDef } from './core/arts';
+import { matName, matTotal } from './core/materials';
 import { chipLines } from './core/describe';
 import { DamageText } from './ui/damageText';
 import { Garage } from './ui/garage';
@@ -23,6 +24,7 @@ import { Debris, dispose } from './view/debris';
 import { DroneView } from './view/droneView';
 import { Effects } from './view/effects';
 import { EnemyView } from './view/enemyView';
+import { buildCarried } from './view/carried';
 import { asActor } from './view/layers';
 import { LootView } from './view/lootView';
 import { ArtView } from './view/artView';
@@ -31,6 +33,7 @@ import schemes from './data/schemes.json';
 import { Booth, spin } from './view/booth';
 import { buildPlayer, buildStatue, outfitOf, outfitOfPicks } from './view/machine';
 import { animateMech } from './view/mechMotion';
+import { poseArm } from './view/hold';
 import { ShotsView } from './view/shotsView';
 import { Painter, STYLE_IDS, STYLE_INFO, type StyleId } from './view/painter';
 import { createStage } from './view/stage';
@@ -106,6 +109,8 @@ function assemble() {
   stage.scene.add(asActor(m.root));
   return m;
 }
+/** 左肩に担いでいる部品。敵からもいだ形のまま見せる */
+let carried: THREE.Object3D | null = null;
 let mech = assemble();
 let wounds = new Wounds(mech.root);
 /** 街を出てから、いちばん傷んだときの度合い。回復しても傷は残る */
@@ -208,10 +213,16 @@ function refit() {
   mech = assemble();
   wounds = new Wounds(mech.root);
   battered = 0;
+  carried = null;
+  showCarry();
 }
 garage.onChange = () => {
   refit();
   dress();
+  sound.bank();
+  save();
+};
+garage.onSell = () => {
   sound.bank();
   save();
 };
@@ -258,6 +269,7 @@ if (!game.inv.created) {
     hud.call(mapDef(game.map).name);
   };
 }
+showCarry();
 let helpTimer = 0;
 controls.onFirstInput = () => {
   sound.start();
@@ -409,6 +421,21 @@ function loseGear(slot: Slot, dir: { x: number; y: number; z: number }) {
   if (part) hud.call(`${itemDef(part.item).name}が吹き飛んだ`, `${itemDef(part.item).weight} t 軽くなった。街で直せる`);
 }
 
+const cargoText = (c: Cargo) =>
+  [matTotal(c.mats) ? `素材 ${matTotal(c.mats)}` : '', c.parts.length ? `部品 ${c.parts.length}` : '', c.chips.length ? `チップ ${c.chips.length}` : '', c.hand ? itemDef(c.hand.item).name : ''].filter(Boolean).join('・');
+
+function showCarry() {
+  if (carried) {
+    carried.parent?.remove(carried);
+    dispose(carried);
+    carried = null;
+  }
+  const part = game.inv.cargo.hand;
+  if (!part) return;
+  carried = asActor(buildCarried(part.item));
+  mech.upper.add(carried);
+}
+
 function handle(e: GameEvent) {
   switch (e.type) {
     case 'dash':
@@ -537,6 +564,14 @@ function handle(e: GameEvent) {
     }
     case 'damage':
       nums.add(e);
+      if (e.crit) {
+        // 当たった所で鋭く光る。文字の飾りではなく、当たりの手応えで伝える
+        for (let i = 0; i < 9; i++) {
+          const a = Math.random() * Math.PI * 2;
+          fx.sparks.emit({ ...e.pos, vx: Math.cos(a) * (14 + Math.random() * 16), vy: rnd(18) + 4, vz: Math.sin(a) * (14 + Math.random() * 16), size: 0.5, grow: 0.1, life: 0.16 + Math.random() * 0.14, color: i % 3 ? '#ffe9a0' : '#ffffff' });
+        }
+        sound.crit(e.pos);
+      }
       break;
     case 'spark':
       // 自機に当たったときは、壊れた所が見えるよう煙を抑える
@@ -553,20 +588,35 @@ function handle(e: GameEvent) {
       rig.shake(0.3 * near(e.pos));
       break;
     case 'loot':
-      if (e.loot.kind !== 'junk') sound.shed();
+      if (e.loot.kind !== 'mat') sound.drop(e.loot.kind, e.loot.pos);
+      if (e.loot.kind === 'chip') {
+        const { pos } = e.loot;
+        hud.call('ICチップが出た', chipDef(e.loot.chip).name);
+        slow = Math.max(slow, 0.5);
+        fx.light({ ...pos, y: pos.y + 3 }, 6);
+        for (let i = 0; i < 60; i++) {
+          const a = (i / 60) * Math.PI * 2;
+          fx.sparks.emit({ ...pos, y: pos.y + 0.5, vx: Math.sin(a) * 13, vy: 8 + Math.random() * 26, vz: Math.cos(a) * 13, size: 0.6, grow: 0.2, life: 0.5 + Math.random() * 0.6, color: i % 3 ? '#4fe3ff' : '#ffffff', gravity: 22 });
+        }
+      }
       break;
     case 'pickup': {
       const l = e.loot;
       sound.pick(l.kind);
-      if (l.kind === 'junk') hud.note(`ジャンク +${l.amount}`);
+      if (l.kind === 'mat') hud.note(`${matName(l.mat)} ×${l.amount}`);
       else if (l.kind === 'part') hud.note(`部品 ${itemDef(l.part.item).name}${l.part.roll ? ` +${Math.round(l.part.roll * 100)}%` : ''}`, 'part');
       else hud.call(chipDef(l.chip).name, chipLines(l.chip).join('、'));
       save();
       break;
     }
+    case 'carry':
+      showCarry();
+      if (e.item) hud.call(`${itemDef(e.item).name}を抱えた`, `${itemDef(e.item).weight} t。左腕の武器は使えない`);
+      save();
+      break;
     case 'cargoFull':
       sound.deny();
-      hud.call('積荷がいっぱい', '街へ帰って倉庫に入れよう');
+      hud.call('収納がいっぱい', '部品は、あと1つだけ手で持てる');
       break;
     case 'built':
       sound.breakOff();
@@ -587,11 +637,13 @@ function handle(e: GameEvent) {
       break;
     case 'bank':
       sound.bank();
-      hud.note(`倉庫へ ジャンク ${e.cargo.junk}${e.cargo.parts.length ? `・部品 ${e.cargo.parts.length}` : ''}${e.cargo.chips.length ? `・チップ ${e.cargo.chips.length}` : ''}`, 'part');
+      hud.note(`倉庫へ ${cargoText(e.cargo)}`, 'part');
+      showCarry();
       save();
       break;
     case 'cargoLost':
-      hud.note(`積荷を失った ジャンク ${e.cargo.junk}${e.cargo.parts.length ? `・部品 ${e.cargo.parts.length}` : ''}${e.cargo.chips.length ? `・チップ ${e.cargo.chips.length}` : ''}`);
+      hud.note(`失った ${cargoText(e.cargo)}`);
+      showCarry();
       save();
       break;
     case 'damageStage':
@@ -723,6 +775,10 @@ function frame(now: number) {
     tempo: Math.min(1.08, Math.max(0.62, 1.35 - loadOf(player) * 0.42)),
     burden,
   }, dt);
+  if (carried && mech.arms) {
+    // 左手を上げて、肩に担いだ荷を支える
+    poseArm(mech.arms.L, 1, -1.25);
+  }
   if (stepped && burden > 0.4) {
     rig.punch(3 + burden * 5);
     rig.shake(0.12 + burden * 0.22);

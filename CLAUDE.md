@@ -25,6 +25,7 @@
 チップは `chips.json` に書き、`drops.json` の `chips` で落とす敵につなぐ。説明文は書かず、`core/describe.ts` が数値から組み立てる。`trialChips` は試作の間だけ最初に渡す分。
 傷は `view/wounds.ts`。当たった点を機体の表面で探し、装甲（`plate` 属性が 1 の面）に穴を開けて中の骨組みを見せる。自機の装備が外れる残り耐久の割合は `player.json` の `shed`。
 音は録音素材を使わず計算で作る。`src/sound/recipes.ts` に音ごとの作り方、`dsp.ts` に波形の道具、`worker.ts` で起動時に別処理で波形を用意し、`view/audio.ts` が距離と方向を付けて鳴らす。`npm run build:sounds` で聴き比べのページを作る。
+素材（敵ごとの通常ドロップ）は `materials.json` と `core/materials.ts`。土地の等級は `maps.json` の `power.grade`。収納の許容量は脚などの `capacity`、入らない部品は `cargo.hand` に1つだけ抱える（`actions` の carry）。`drops.json` の `bulky` トン以上は、収納が空でも入らない。
 重さは `core/weight.ts` と `weight.json`。重さ ÷ 浮揚力を負荷と呼び、負荷ごとの倍率を表で決める。装備を足すときは `weight`（トン）も書く。
 立ち姿は `view/stance.ts`。足を置く場所と腰の高さを書くと、脚の角度は計算で決まる。格納庫とゲームの中で同じ値を使う。
 武器の持ち方（構えと休め）は `view/hold.ts`。こぶしの位置とひじの向きを書くと、腕の角度は計算で決まる。

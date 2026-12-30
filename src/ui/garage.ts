@@ -1,7 +1,8 @@
 import {
-  chipDef, deriveStats, equip, equipped, insertChip, isEquipped, itemDef, power, removeChip, sell, sellSpares, setBody, spares, unequip, isOptional, sellPrice, SLOTS, upgrade, upgradeCost,
+  chipDef, deriveStats, equip, equipped, insertChip, isEquipped, itemDef, power, removeChip, sell, sellMats, sellSpares, setBody, spares, unequip, isOptional, sellPrice, SLOTS, upgrade, upgradeCost,
   type Body, type ChipId, type Inventory, type Part, type Slot,
 } from '../core/inventory';
+import { currency, matIds, matName, matPrice, matValue, money, type MatId } from '../core/materials';
 import { loadEffect } from '../core/weight';
 import { attrName, ATTRS, shotAttr, STATES, stateDef } from '../core/damage';
 import { bonusLines, chipLines } from '../core/describe';
@@ -13,7 +14,7 @@ import drops from '../data/drops.json';
 
 export const SLOT_NAME: Record<Slot, string> = { armR: '右腕', armL: '左腕', head: '頭', shoulder: '肩', chest: '胴', waist: '腰', back: '背中', legs: 'すね' };
 
-/** 積める量を、部品の数に直す。素材だけなら、部品1個ぶんの場所に125個入る */
+/** 積める量を、部品の数に直す。素材は小さいので、部品1個ぶんの場所にたくさん入る */
 export const room = (capacity: number) => `${Math.floor(capacity / drops.partWeight)}個`;
 
 /** その部品の性能を、比べやすい短い項目にする */
@@ -39,7 +40,7 @@ function ability(p: Part): [string, string][] {
   if (a?.cannon) extra.push(['左腕の威力', `+${Math.round((a.cannon - 1) * 100)}%`]);
   const h = d.head;
   if (!h) return extra;
-  return [['ロック', `${Math.round(h.lock * (1 + (k - 1) * 0.4))} m`], ['ドローン', h.wired ? '有線' : '無線'], ...extra];
+  return [['ロック', `${Math.round(h.lock * (1 + (k - 1) * 0.4))} m`], ['ドローン', h.wired ? '有線' : '無線'], ...(h.energy ? [['エネルギー', `${h.energy}`] as [string, string]] : []), ...extra];
 }
 
 const title = (p: Part) =>
@@ -48,6 +49,7 @@ const title = (p: Part) =>
 /** 装備の付け替え、強化、売却、チップの差し替え */
 export class Garage {
   onChange = () => {};
+  onSell = () => {};
   onToggle = (_open: boolean) => {};
   onReset = () => {};
   isOpen = false;
@@ -106,6 +108,13 @@ export class Garage {
     if (what.startsWith('art')) {
       if (this.inTown && artsAct(inv.arts, what, arg)) {
         this.onChange();
+        this.draw();
+      }
+      return;
+    }
+    if (what === 'sellMat') {
+      if (this.inTown && sellMats(inv, (arg || undefined) as MatId | undefined)) {
+        this.onSell();
         this.draw();
       }
       return;
@@ -199,7 +208,7 @@ export class Garage {
       <div class="acts">
         ${on && isOptional(d.slot) ? `<button data-do="off" data-uid="${p.uid}" ${lock}>外す</button>` : ''}
         ${on ? '' : `<button class="go" data-do="equip" data-uid="${p.uid}" ${lock}>装備する</button>`}
-        ${p.level < drops.level.max ? `<button data-do="up" data-uid="${p.uid}" ${lock || (inv.junk < cost ? 'disabled' : '')}>強化 ${cost}</button>` : ''}
+        ${p.level < drops.level.max ? `<button data-do="up" data-uid="${p.uid}" ${lock || (inv.money < cost ? 'disabled' : '')}>強化 ${cost.toLocaleString('ja-JP')} ${currency}</button>` : ''}
         ${on || d.sell === 0 ? '' : `<button data-do="sell" data-uid="${p.uid}" ${lock}>売る +${sellPrice(p)}</button>`}
       </div>
       ${foot}
@@ -216,15 +225,25 @@ export class Garage {
     this.panel.innerHTML = `
       <header>
         <h2>格納庫</h2>
-        <span>ジャンク <b>${inv.junk}</b></span>
+        <span><b>${inv.money.toLocaleString('ja-JP')}</b> ${currency}</span>
         <button data-do="close">閉じる</button>
       </header>
       ${this.inTown ? '' : '<p class="note">付け替えは街でできます。拾った物も、街へ戻ると倉庫に入ります。</p>'}
-      ${tabs(tab)}
+      ${tabs(tab, ['body', 'gear', 'arts', 'mats'])}
       ${tab !== 'gear' ? '' : `<nav>${SLOTS.map((s) => `<button data-do="slot" data-arg="${s}" aria-pressed="${s === this.slot}">${SLOT_NAME[s]}<small>${equipped(inv, s) ? itemDef(equipped(inv, s)!.item).name : 'なし'}</small></button>`).join('')}</nav>`}
-      ${tab === 'arts' ? artsPanel(inv.arts, this.inTown ? '' : 'disabled') : tab === 'body' ? `<p>素体は見た目だけを決めます。性能は変わりません。</p>${bodyPicker(inv.body, this.inTown ? '' : 'disabled')}` : this.shelf(list)}
-      <button class="reset" data-do="reset">${this.confirmReset ? 'もう一度押すと、装備とジャンクがすべて消えます' : '最初からやり直す'}</button>
-      ${tab === 'arts' ? '' : `<footer>${loadMeter(s.mass, s.lift)}<span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * loadEffect('speed', s.mass / s.lift) * 100)}%</b></span><span>積載 部品 <b>${room(s.capacity)}</b></span></footer>`}`;
+      ${tab === 'mats' ? this.mats() : tab === 'arts' ? artsPanel(inv.arts, this.inTown ? '' : 'disabled') : tab === 'body' ? `<p>素体は見た目だけを決めます。性能は変わりません。</p>${bodyPicker(inv.body, this.inTown ? '' : 'disabled')}` : this.shelf(list)}
+      <button class="reset" data-do="reset">${this.confirmReset ? 'もう一度押すと、装備と素材がすべて消えます' : '最初からやり直す'}</button>
+      ${tab === 'arts' || tab === 'mats' ? '' : `<footer>${loadMeter(s.mass, s.lift)}<span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * loadEffect('speed', s.mass / s.lift) * 100)}%</b></span><span>積載 部品 <b>${room(s.capacity)}</b></span></footer>`}`;
+  }
+
+  /** 敵ごとの素材。売ると通貨になる */
+  private mats(): string {
+    const { inv } = this;
+    const lock = this.inTown ? '' : 'disabled';
+    const list = matIds(inv.mats);
+    if (!list.length) return '<p class="none">まだありません。敵を倒すと、敵ごとの素材を落とします。強い土地の敵ほど高く売れる物を落とします。</p>';
+    return `<button class="go all" data-do="sellMat" ${lock}>すべて売る +${money(matValue(inv.mats))}</button>
+      <ul class="mats">${list.map((k) => `<li><b>${matName(k)}</b><span>${inv.mats[k]}個</span><small>1個 ${matPrice(k)}</small><button data-do="sellMat" data-arg="${k}" ${lock}>売る +${(inv.mats[k]! * matPrice(k)).toLocaleString('ja-JP')}</button></li>`).join('')}</ul>`;
   }
 
   private shelf(list: Part[]): string {

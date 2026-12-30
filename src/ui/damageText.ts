@@ -60,7 +60,7 @@ export class DamageText {
       k = this.free.pop() ?? this.make();
       // 連射は左、重い一発は右の段に積み、互いに重ならないようにする
       this.row = joins ? this.row : (this.row + 1) % 3;
-      Object.assign(k, { key, joins, total: 0, age: 0, dx: joins ? -30 : 40, dy: joins ? -8 : -40 - this.row * 34, drift: joins ? -14 : 18 });
+      Object.assign(k, { key, joins, total: 0, age: 0, dx: joins ? -24 : 34, dy: joins ? -6 : -30 - this.row * 26, drift: joins ? -14 : 18 });
       this.list.push(k);
       this.root.append(k.node);
     }
@@ -72,7 +72,7 @@ export class DamageText {
     k.sub.textContent = !loud || k.total < 100 ? '' : [...(e.crit ? ['クリティカル'] : []), ...e.why].join('・') + (e.rate > 1.01 ? ` ×${e.rate.toFixed(1)}` : '');
     // ふだんは小さく控えめに。クリティカルと大きな一撃だけ、桁に応じて大きくする
     const tens = Math.max(0, Math.log10(k.total / 12));
-    const size = loud ? Math.min(60, 22 + tens * 13) : Math.min(21, 14 + tens * 3.5);
+    const size = loud ? Math.min(44, 17 + tens * 9.5) : Math.min(14.5, 11 + tens * 2);
     k.node.style.fontSize = `${size}px`;
     k.node.style.color = ATTR_COLOR[e.attr];
     k.node.classList.toggle('loud', loud);

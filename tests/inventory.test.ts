@@ -4,13 +4,14 @@ import enemies from '../src/data/enemies.json';
 import playerCfg from '../src/data/player.json';
 import { createEnemy, type EnemyType } from '../src/core/enemy';
 import type { GameEvent } from '../src/core/events';
-import { applyLoadout, createGame, stepGame, type Game } from '../src/core/game';
+import { act, actions, applyLoadout, createGame, stepGame, type Game } from '../src/core/game';
 import { emptyInput, type Input } from '../src/core/input';
 import {
-  cargoWeight, chipDef, createInventory, deriveStats, deserialize, equip, insertChip, itemDef, loseCargo, removeChip, rollPart, sell, sellSpares, serialize, upgrade,
+  cargoWeight, chipDef, createInventory, deriveStats, deserialize, equip, insertChip, itemDef, loseCargo, removeChip, rollPart, sell, sellMats, sellSpares, serialize, upgrade,
   type ChipId, type ItemId,
 } from '../src/core/inventory';
 import { dropFromKill, dropFromPart, type LootContent } from '../src/core/loot';
+import { matPrice, matTotal } from '../src/core/materials';
 import { makeRng, vec } from '../src/core/math';
 
 function run(g: Game, seconds: number, input: Partial<Input> = {}) {
@@ -47,14 +48,14 @@ describe('データの整合', () => {
 });
 
 describe('ドロップ', () => {
-  it('ジャンクは毎回、部品はたまに、壊した部位のものが落ちる', () => {
+  it('素材は毎回、部品はたまに、壊した部位のものが落ちる', () => {
     const rng = makeRng(5);
     const inv = createInventory();
     const e = createEnemy(0, 'howitzer', 0, 0);
     let parts = 0;
     for (let i = 0; i < 2000; i++) {
       const list = dropFromPart(e, 'armR', inv, rng);
-      expect(list[0].kind).toBe('junk');
+      expect(list[0].kind).toBe('mat');
       const p = list[1];
       if (p?.kind === 'part') {
         expect(p.part.item).toBe('howitzerArm');
@@ -77,22 +78,27 @@ describe('ドロップ', () => {
     expect(events.some((e) => e.type === 'enemyDown')).toBe(true);
     expect(g.loot.length).toBeGreaterThan(0);
     run(g, 3, { moveY: 1 });
-    expect(g.inv.cargo.junk).toBeGreaterThan(0);
-    expect(g.inv.junk).toBe(0);
+    expect(matTotal(g.inv.cargo.mats)).toBeGreaterThan(0);
+    expect(matTotal(g.inv.mats)).toBe(0);
     g.world.safe = true;
-    const got = g.inv.cargo.junk;
+    const got = matTotal(g.inv.cargo.mats);
     expect(run(g, 0.1).some((e) => e.type === 'bank')).toBe(true);
-    expect(g.inv.junk).toBeGreaterThanOrEqual(got);
-    expect(g.inv.cargo.junk).toBe(0);
+    expect(matTotal(g.inv.mats)).toBeGreaterThanOrEqual(got);
+    expect(matTotal(g.inv.cargo.mats)).toBe(0);
+    expect(sellMats(g.inv)).toBe(true);
+    expect(g.inv.money).toBeGreaterThanOrEqual(got * matPrice('watcher.0'));
+    expect(matTotal(g.inv.mats)).toBe(0);
   });
   it('大破すると積荷の一部を失うが、装備と倉庫は減らない', () => {
     const inv = createInventory();
-    inv.junk = 50;
-    inv.cargo.junk = 21;
+    inv.money = 50;
+    inv.cargo.mats = { 'crawler.0': 21 };
+    inv.cargo.hand = rollPart(inv, 'colossusArm', makeRng(1));
     const lost = loseCargo(inv, makeRng(1));
-    expect(lost.junk + inv.cargo.junk).toBe(21);
-    expect(lost.junk).toBeGreaterThan(0);
-    expect(inv.junk).toBe(50);
+    expect(lost.mats['crawler.0']! + inv.cargo.mats['crawler.0']!).toBe(21);
+    expect(lost.mats['crawler.0']).toBeGreaterThan(0);
+    expect(inv.cargo.hand).toBeNull();
+    expect(inv.money).toBe(50);
     expect(inv.parts).toHaveLength(createInventory().parts.length);
   });
 });
@@ -101,24 +107,57 @@ describe('積載', () => {
   const drop = (g: Game, l: LootContent) => g.loot.push({ ...l, id: 99 + g.loot.length, pos: vec(), life: 50 });
   it('上限までしか拾えず、残りは地面に残る', () => {
     const g = arena();
-    drop(g, { kind: 'junk', amount: g.stats.capacity / drops.junkWeight + 30 });
+    drop(g, { kind: 'mat', mat: 'crawler.0', amount: g.stats.capacity / drops.matWeight + 30 });
     const events = run(g, 0.2);
-    expect(g.inv.cargo.junk).toBe(g.stats.capacity / drops.junkWeight);
+    expect(matTotal(g.inv.cargo.mats)).toBe(g.stats.capacity / drops.matWeight);
     expect(g.loot[0]).toMatchObject({ amount: 30 });
     expect(events.filter((e) => e.type === 'cargoFull')).toHaveLength(1);
   });
-  it('いっぱいのときに部品を拾うと、ジャンクを捨てて場所を空ける', () => {
-    const g = arena();
-    g.inv.cargo.junk = g.stats.capacity / drops.junkWeight;
+  it('収納に入らない部品は、自分で選んだときだけ手に持ち、左腕が使えず重くなる', () => {
+    const g = arena(['howitzer', 0, 40]);
+    g.inv.cargo.mats = { 'crawler.0': g.stats.capacity / drops.matWeight };
     drop(g, { kind: 'part', part: rollPart(g.inv, 'smg', makeRng(1)) });
-    run(g, 0.1);
-    expect(g.inv.cargo.parts).toHaveLength(1);
-    expect(cargoWeight(g.inv.cargo)).toBeCloseTo(g.stats.capacity);
+    run(g, 0.2);
+    expect(g.inv.cargo.parts).toHaveLength(0);
+    expect(g.inv.cargo.hand).toBeNull();
+    const [a] = actions(g);
+    expect(a).toMatchObject({ do: 'carry', item: 'smg', big: false });
+    const before = g.player.mass;
+    act(g, a);
+    const fired = run(g, 1, { fire: true }).filter((e) => e.type === 'fire');
+    expect(fired.some((e) => e.arm === 'armR')).toBe(true);
+    expect(fired.some((e) => e.arm === 'armL')).toBe(false);
+    expect(g.player.mass).toBeGreaterThan(before);
+    act(g, actions(g).find((k) => k.do === 'putDown')!);
+    expect(g.inv.cargo.hand).toBeNull();
+    expect(g.loot.some((l) => l.kind === 'part')).toBe(true);
+  });
+  it('巨砲は収納が空でも畳めず、本来の重さで担いで帰る', () => {
+    const g = arena();
+    run(g, 0.05);
+    const before = g.player.mass;
+    drop(g, { kind: 'part', part: rollPart(g.inv, 'colossusArm', makeRng(1)) });
+    run(g, 0.2);
+    expect(actions(g)[0]).toMatchObject({ do: 'carry', big: true });
+    act(g, actions(g)[0]);
+    run(g, 0.05);
+    expect(g.player.mass).toBeCloseTo(before + itemDef('colossusArm').weight);
+    g.world.safe = true;
+    run(g, 0.05);
+    expect(g.inv.parts.some((p) => p.item === 'colossusArm')).toBe(true);
+  });
+  it('強い土地の敵ほど、高く売れる素材を落とす', () => {
+    const price = (grade: number) => {
+      const [l] = dropFromKill(createEnemy(0, 'crawler', 0, 0, 0, { hp: 1, damage: 1, grade }), createInventory(), makeRng(1));
+      return l.kind === 'mat' ? matPrice(l.mat) * l.amount : 0;
+    };
+    expect(price(1)).toBeGreaterThan(price(0) * 2);
+    expect(price(2)).toBeGreaterThan(price(1) * 2);
   });
   it('30分こもれるよう、部品25個と素材2000個を一度に積める', () => {
     const s = deriveStats(createInventory());
     const parts = Array.from({ length: 25 }, () => rollPart(createInventory(), 'smg', makeRng(1)));
-    expect(cargoWeight({ junk: 2000, parts, chips: [] })).toBeLessThanOrEqual(s.capacity);
+    expect(cargoWeight({ mats: { 'crawler.0': 2000 }, parts, chips: [], hand: null })).toBeLessThanOrEqual(s.capacity);
   });
   it('同じ物の余りはまとめて売れ、良い物と手を入れた物は残る', () => {
     const inv = createInventory();
@@ -136,9 +175,9 @@ describe('格納庫', () => {
     const p = inv.parts[0];
     const before = deriveStats(inv).armR.damage;
     expect(upgrade(inv, p)).toBe(false);
-    inv.junk = drops.level.cost;
+    inv.money = drops.level.cost;
     expect(upgrade(inv, p)).toBe(true);
-    expect(inv.junk).toBe(0);
+    expect(inv.money).toBe(0);
     expect(deriveStats(inv).armR.damage).toBeGreaterThan(before);
   });
   it('装備中と標準の部品は売れない。売るとチップは手元に戻る', () => {
@@ -150,7 +189,7 @@ describe('格納庫', () => {
     expect(sell(inv, p)).toBe(false);
     equip(inv, inv.parts[0]);
     expect(sell(inv, p)).toBe(true);
-    expect(inv.junk).toBeGreaterThan(0);
+    expect(inv.money).toBeGreaterThan(0);
     expect(inv.chips).toEqual(['watcher']);
   });
   it('チップは空き枠の数だけ差せて、外せば戻る', () => {
@@ -202,27 +241,27 @@ describe('装備の効果', () => {
 describe('保存', () => {
   it('書き出して読み戻すと同じになる', () => {
     const inv = createInventory();
-    inv.junk = 12;
+    inv.money = 12;
     inv.cargo.parts.push(rollPart(inv, 'smg', makeRng(2)));
     expect(deserialize(serialize(inv))).toEqual(inv);
   });
   it('場所の仕組みができる前の保存も、持ち物を残して街から始まる', () => {
     const old = createInventory() as Partial<ReturnType<typeof createInventory>>;
-    old.junk = 33;
+    old.money = 33;
     delete old.sites;
     delete old.place;
     const back = deserialize(JSON.stringify({ v: 1, inv: old }))!;
-    expect(back.junk).toBe(33);
+    expect(back.money).toBe(33);
     expect(back.place.map).toBe('town');
   });
   it('壊れた内容は読まず、無くなった部品だけのときは標準の装備で補う', () => {
     expect(deserialize('{')).toBeNull();
     expect(deserialize(null)).toBeNull();
     const inv = createInventory();
-    inv.junk = 7;
+    inv.money = 7;
     (inv.parts[0] as { item: string }).item = 'removed';
     const back = deserialize(serialize(inv))!;
-    expect(back.junk).toBe(7);
+    expect(back.money).toBe(7);
     expect(deriveStats(back).armR.damage).toBeGreaterThan(0);
   });
 });

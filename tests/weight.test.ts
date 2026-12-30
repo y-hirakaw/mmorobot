@@ -69,9 +69,9 @@ describe('重さと浮揚', () => {
   it('積荷を拾うと重くなり、最初の機体は満載でちょうど支えきれる', () => {
     const g = createGame(1);
     const empty = totalMass(g.stats, g.inv.cargo);
-    g.inv.cargo.junk = g.stats.capacity / drops.junkWeight;
+    g.inv.cargo.mats = { 'crawler.0': g.stats.capacity / drops.matWeight };
     stepGame(g, emptyInput(), 1 / 60);
-    expect(totalMass(g.stats, { junk: g.stats.capacity / drops.junkWeight, parts: [], chips: [] })).toBeGreaterThan(empty + 3);
+    expect(totalMass(g.stats, { mats: { 'crawler.0': g.stats.capacity / drops.matWeight }, parts: [], chips: [], hand: null })).toBeGreaterThan(empty + 3);
     expect(empty / g.stats.lift).toBeLessThan(0.9);
     expect((empty + g.stats.capacity * 0.04) / g.stats.lift).toBeLessThan(1.02);
   });

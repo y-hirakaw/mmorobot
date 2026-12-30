@@ -41,7 +41,7 @@ export function artsAct(b: ArtBook, what: string, arg: string): boolean {
   return true;
 }
 
-export type Tab = 'body' | 'gear' | 'arts';
+export type Tab = 'body' | 'gear' | 'arts' | 'mats';
 /** 素体、装備、術の切り替え */
 export const tabs = (now: Tab, list: Tab[] = ['body', 'gear', 'arts']) =>
-  `<div class="tabs">${list.map((t) => `<button data-do="tab" data-arg="${t}" aria-pressed="${t === now}">${{ body: '素体', gear: '装備', arts: '術' }[t]}</button>`).join('')}</div>`;
+  `<div class="tabs">${list.map((t) => `<button data-do="tab" data-arg="${t}" aria-pressed="${t === now}">${{ body: '素体', gear: '装備', arts: '術', mats: '素材' }[t]}</button>`).join('')}</div>`;
