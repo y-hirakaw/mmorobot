@@ -118,19 +118,36 @@ for (const s of SIZES) {
     await press('.menu-screen .close');
     if (await page.locator('.menu-screen').isVisible()) ng('メニューが閉じない');
 
-    // 物を持って街に立っている状態の保存を読ませる
-    const save = readFileSync(new URL('./screens-save.json', import.meta.url), 'utf8');
-    await page.addInitScript((t) => localStorage.setItem('mmorobot.save', t), save);
-    await page.reload();
-    await page.waitForTimeout(3000);
-    await press('.cargo');
-    await page.waitForTimeout(900);
-    await shot('7-town');
-    await press('[data-side=bag] [data-at=bag] .cell, .store.two [data-at=bag] .cell');
+    // 物を持って街の施設の前に立っている状態の保存を読ませて、入る
+    const save = JSON.parse(readFileSync(new URL('./screens-save.json', import.meta.url), 'utf8'));
+    const { shops } = JSON.parse(readFileSync(new URL('../src/data/maps.json', import.meta.url), 'utf8')).town;
+    const visit = async (id, name) => {
+      const { x, z, hx } = shops[id];
+      const side = Math.sign(x);
+      save.inv.place = { map: 'town', at: [x - side * (hx + 6), z, side * (Math.PI / 2)] };
+      await page.evaluate((t) => {
+        // 閉じるときの保存に負けないよう、読み直す直前に書く
+        addEventListener('pagehide', () => localStorage.setItem('mmorobot.save', t));
+      }, JSON.stringify(save));
+      await page.reload();
+      await page.waitForTimeout(3000);
+      await shot(`${name}-town`);
+      await press('.acts-bar button');
+      await page.waitForTimeout(900);
+      await shot(name);
+      const over = await page.evaluate(() => { const p = document.querySelector('.menu-screen .panel'); return p.scrollWidth - p.clientWidth; });
+      if (over > 1) ng(`「${id}」が横に ${over}px はみ出す`);
+    };
+    await visit('trade', '7-trade');
+    await press('[data-do=kind][data-arg=gear]');
+    await press('.store.two [data-at=bag] .cell');
     await page.waitForTimeout(300);
-    await shot('8-detail');
+    await shot('7-trade-pick');
     const acts = await boxOf('.detail .acts');
     if (!acts || acts.y + acts.height > s.height) ng('選んだ物のボタンが画面の外');
+    await visit('depot', '8-depot');
+    await visit('forge', '8-forge');
+    await visit('hangar', '8-hangar');
     await page_('pilots', '8-pilots');
     await press('[data-do=create]');
     await page.waitForTimeout(700);
@@ -142,9 +159,6 @@ for (const s of SIZES) {
     await press('[data-do=start]');
     await page.waitForTimeout(1500);
     if (await page.locator('.outfitter').count()) ng('新しい乗り手で始められない');
-    await press('.cargo');
-    await page_('pilots', '8-pilots-two');
-    await press('.menu-screen .close');
 
     await press('[data-a=settings]');
     await page.waitForTimeout(300);

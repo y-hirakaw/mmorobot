@@ -9,7 +9,7 @@ ramp.needsUpdate = true;
 export const toon = (extra: THREE.MeshToonMaterialParameters = {}) =>
   new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: ramp, ...extra });
 
-function paint(g: THREE.BufferGeometry, color: string, shade = 0.28): THREE.BufferGeometry {
+export function paint(g: THREE.BufferGeometry, color: string, shade = 0.28): THREE.BufferGeometry {
   const flat = g.index ? g.toNonIndexed() : g;
   flat.deleteAttribute('uv');
   flat.computeVertexNormals();

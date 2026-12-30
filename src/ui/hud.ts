@@ -8,7 +8,7 @@ import { attrIcon, unknownIcon } from './attrIcons';
 import { actions, droneOn, type Action, type Game } from '../core/game';
 import { cargoWeight, itemDef, totalMass } from '../core/inventory';
 import { matTotal, matValue, money } from '../core/materials';
-import { mapDef } from '../core/world';
+import { doorOf, mapDef, shopDef, SHOP_IDS } from '../core/world';
 import { clamp, wrapAngle, type Vec3 } from '../core/math';
 
 // 敵を正面から見た図。敵の右腕は画面の左にくる
@@ -22,7 +22,7 @@ const SHAPES: Record<PartId, string> = {
 
 const KEYS: [string, string][] = [
   ['移動', 'W A S D'], ['加速', 'Shift'], ['上昇', 'Space'], ['攻撃', 'クリック・J'], ['狙う所', 'Q E・矢印'], ['スキル', '1〜4'], ['消耗品', '5 6'],
-  ['ロック', 'F'], ['視点', 'V'], ['ドローン', 'C'], ['所持品', 'I'], ['装備', 'G'], ['育成', 'K'], ['乗り手', 'L'], ['拾う・建てる', 'R'], ['絵柄', 'B'], ['設定', 'O'], ['この一覧', 'H'],
+  ['ロック', 'F'], ['視点', 'V'], ['ドローン', 'C'], ['所持品', 'I'], ['装備', 'G'], ['育成', 'K'], ['拾う・建てる・入る', 'R'], ['絵柄', 'B'], ['設定', 'O'], ['この一覧', 'H'],
 ];
 const FINGERS: [string, string][] = [['移動', '左半分をなぞる'], ['狙う所', '右側をはじく'], ['見回す', '右側をなぞる（ロック切）']];
 const HELP_KEY = 'mmorobot.help';
@@ -144,7 +144,7 @@ export class Hud {
     const over = mass > g.stats.lift;
     const held = cargo.hand ? `<small>左手 ${itemDef(cargo.hand.item).name}</small>` : '';
     const html = g.world.safe
-      ? `<b>メニューを開く</b>${money(g.inv.money)}${matValue(cargo.mats) ? `<small>持ち帰った素材 +${matValue(cargo.mats).toLocaleString('ja-JP')}</small>` : ''}`
+      ? `<b>メニューを開く</b>${money(g.inv.money)}${matValue(cargo.mats) ? `<small>交易所で売れる素材 +${matValue(cargo.mats).toLocaleString('ja-JP')}</small>` : ''}`
       : `<b>収納 ${Math.min(100, Math.floor((w / g.stats.capacity) * 100 + 0.01))}%</b>${more || name}<small>${over ? '重すぎる ' : ''}${mass.toFixed(1)} / ${g.stats.lift} t</small>${held}`;
     if (this.cargoHtml === html) return;
     this.cargoHtml = html;
@@ -157,7 +157,7 @@ export class Hud {
   private showActions(g: Game) {
     const list = actions(g);
     const label = (a: Action) =>
-      a.do === 'carry' ? `${itemDef(a.item).name}を手で持つ${a.big ? '' : '（収納がいっぱい）'}` : a.do === 'putDown' ? `${itemDef(a.item).name}を下ろす` : a.do === 'home' ? '街へ帰る' : a.do === 'swap' ? `${a.name}と交代する` : a.do === 'warp' ? `${mapDef(a.map).name}へ飛ぶ` : `帰還ポイントを建てる　${money(a.cost)}${a.ok ? '' : '（不足）'}`;
+      a.do === 'carry' ? `${itemDef(a.item).name}を手で持つ${a.big ? '' : '（収納がいっぱい）'}` : a.do === 'putDown' ? `${itemDef(a.item).name}を下ろす` : a.do === 'home' ? 'コロニーへ帰る' : a.do === 'enter' ? `${shopDef(a.shop).name}に入る` : a.do === 'swap' ? `${a.name}と交代する` : a.do === 'warp' ? `${mapDef(a.map).name}へ飛ぶ` : `帰還ポイントを建てる　${money(a.cost)}${a.ok ? '' : '（不足）'}`;
     const key = list.map(label).join('|');
     if (key === this.actsKey) return;
     this.actsKey = key;
@@ -175,7 +175,11 @@ export class Hud {
 
   /** 移動ポイントなどの行き先と距離を、光の柱の上に出す */
   private showSigns(g: Game) {
-    const list: { x: number; z: number; text: string; more?: string }[] = (g.world.portals ?? []).map((p) => ({ x: p.x, z: p.z, text: mapDef(p.to).name }));
+    const list: { x: number; z: number; text: string; more?: string; y?: number; color?: string }[] = (g.world.portals ?? []).map((p) => ({ x: p.x, z: p.z, text: mapDef(p.to).name }));
+    if (g.world.safe) for (const id of SHOP_IDS) {
+      const { h } = mapDef('town').shops![id];
+      list.push({ ...doorOf(id), y: h + (id === 'depot' ? 13.6 : 7.8), text: shopDef(id).name, more: `　${shopDef(id).desc}`, color: shopDef(id).color });
+    }
     // 街で待っている乗り手は、機体の上に名前を出す
     if (g.world.safe) for (const b of berths(g.inv)) if (!b.out) list.push({ x: b.x, z: b.z, text: b.pilot.name, more: `　${pilotType(b.pilot.type).name} Lv ${b.pilot.arts.level}` });
     const { site } = g.world;
@@ -187,13 +191,14 @@ export class Hud {
       // 同じ方向にあっても文字が重ならないよう、段をずらす
       const p = list[i];
       node.style.marginTop = `${p?.more ? 0 : i * -20}px`;
+      node.style.color = p?.color ?? '';
       const d = p ? Math.hypot(p.x - g.player.pos.x, p.z - g.player.pos.z) : 0;
       // 戦っている間は、敵の情報と重なるので出さない
       if (!p || (d < 9 && !p.more) || busy) {
         node.style.display = 'none';
         return;
       }
-      if (this.place(node, { x: p.x, y: p.more ? 9.6 : 13 + d * 0.05, z: p.z }, this.cam)) node.textContent = p.more ? p.text + (d < 12 ? p.more : '') : `${p.text} ${Math.round(d)} m`;
+      if (this.place(node, { x: p.x, y: p.y ?? (p.more ? 9.6 : 13 + d * 0.05), z: p.z }, this.cam)) node.textContent = p.more ? p.text + (d < (p.color ? 34 : 12) ? p.more : '') : `${p.text} ${Math.round(d)} m`;
     });
   }
 

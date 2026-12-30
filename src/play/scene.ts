@@ -17,6 +17,7 @@ import type { LootView } from '../view/lootView';
 import type { buildPlayer } from '../view/machine';
 import type { Wounds } from '../view/wounds';
 import type { Clock } from './clock';
+import type { ShopId } from '../core/world';
 
 /** 出来事の演出が触る物。入れ替わる物（mech など）は、分けて取り出さずに s.mech と書いて読む */
 export interface Scene {
@@ -50,6 +51,8 @@ export interface Scene {
   showGuide: () => void;
   /** 土地を移ったあと、並べ直して暗転から戻す */
   enter: () => void;
+  /** 街の施設の画面を開く */
+  openShop: (id: ShopId) => void;
   /** 乗り手が替わったので、街に立たせ直す */
   board: () => void;
 }

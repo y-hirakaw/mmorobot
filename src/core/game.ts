@@ -20,7 +20,7 @@ import { createPlayer, spend, stepPlayer, type Player } from './player';
 import { leadPoint, sweepSphere, velocityTo, type Shot } from './shots';
 import { createLock, defaultPart, enemyInDirection, partInDirection, updateLock, type Lock } from './targeting';
 import { SUPPLY_IDS, useSupply, type SupplyId } from './supplies';
-import { blocked, createWorld, floorAt, mapDef, PORTAL_RADIUS, SITE_RADIUS, type MapId, type World, hitBlock, wallBetween } from './world';
+import { blocked, createWorld, doorOf, roofAt, SHOP_IDS, type ShopId, floorAt, mapDef, PORTAL_RADIUS, SITE_RADIUS, type MapId, type World, hitBlock, wallBetween } from './world';
 
 /** 少しあとに爆発する場所 */
 export interface Zone { id: number; pos: Vec3; radius: number; left: number; time: number; damage: number }
@@ -112,6 +112,8 @@ export type Action =
   | { do: 'putDown'; item: ItemId }
   /** 街で待っている乗り手と交代する */
   | { do: 'swap'; slot: number; name: string }
+  /** 街の施設に入る */
+  | { do: 'enter'; shop: ShopId }
   | { do: 'warp'; map: MapId };
 
 /** いまの立ち位置でできること。画面のボタンになる */
@@ -121,7 +123,8 @@ export function actions(g: Game): Action[] {
     const { pos } = g.player;
     const { reach } = mapDef('town').berth!;
     const next = berths(g.inv).filter((b) => !b.out).map((b) => ({ b, d: Math.hypot(b.x - pos.x, b.z - pos.z) })).filter((k) => k.d < reach).sort((a, b) => a.d - b.d)[0]?.b;
-    return [...(next ? [{ do: 'swap' as const, slot: next.slot, name: next.pilot.name }] : []), ...g.inv.sites.map((map) => ({ do: 'warp' as const, map }))];
+    const shop = SHOP_IDS.map((id) => ({ id, d: Math.hypot(doorOf(id).x - pos.x, doorOf(id).z - pos.z) })).filter((k) => k.d < mapDef('town').reach!).sort((a, b) => a.d - b.d)[0]?.id;
+    return [...(shop ? [{ do: 'enter' as const, shop }] : []), ...(next ? [{ do: 'swap' as const, slot: next.slot, name: next.pilot.name }] : []), ...g.inv.sites.map((map) => ({ do: 'warp' as const, map }))];
   }
   const { site } = g.world;
   const { cargo } = g.inv;
@@ -141,6 +144,7 @@ export function act(g: Game, a: Action): GameEvent[] {
   const now = actions(g).find((k) => k.do === a.do && (k.do !== 'warp' || a.do !== 'warp' || k.map === a.map));
   if (!now) return [];
   if (now.do === 'swap') return swapPilot(g.inv, now.slot) ? [{ type: 'swap', slot: now.slot }] : [];
+  if (now.do === 'enter') return [{ type: 'enterShop', shop: now.shop }];
   if (now.do === 'home') g.leaving = townPlace();
   if (now.do === 'warp') {
     const site = mapDef(now.map).site!;
@@ -168,9 +172,14 @@ export function act(g: Game, a: Action): GameEvent[] {
   return [];
 }
 
-/** 街で待っている機体を、すり抜けない */
+/** 街で待っている機体と、町を覆う幕を、すり抜けない */
 function keepOff(g: Game) {
-  const { pos } = g.player;
+  const { pos, vel } = g.player;
+  const top = roofAt(Math.hypot(pos.x, pos.z)) - playerCfg.bodyHeight * 2.2;
+  if (pos.y > top) {
+    pos.y = top;
+    vel.y = Math.min(0, vel.y);
+  }
   const r = mapDef('town').berth!.size + playerCfg.radius;
   for (const b of berths(g.inv)) {
     const d = Math.hypot(pos.x - b.x, pos.z - b.z);

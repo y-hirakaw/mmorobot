@@ -1,5 +1,5 @@
 import {
-  canWear, chipDef, deriveStats, equipped, insertChip, isEquipped, itemDef, power, removeChip, room, sell, sellMats, sellSpares, setBody, spares, unequip, isOptional, sellPrice, SLOTS, upgrade, upgradeCost,
+  canWear, chipDef, deriveStats, equipped, insertChip, isEquipped, itemDef, power, removeChip, room, sell, sellMats, setBody, spares, unequip, isOptional, sellPrice, SLOTS, upgrade, upgradeCost,
   type Body, type ChipId, type Inventory, type Part, type Slot, type Stats,
 } from '../core/inventory';
 import { currency, matName, matPrice, matValue, money } from '../core/materials';
@@ -14,6 +14,7 @@ import { attrName, ATTRS, shotAttr, STATES, stateDef } from '../core/damage';
 import { bonusLines, chipLines, focusLines } from '../core/describe';
 import { NAME_MAX } from '../core/names';
 import { esc } from './escape';
+import { shopDef, type ShopId } from '../core/world';
 import type { Icons } from '../view/icons';
 import { attrIcon } from './attrIcons';
 import { loadMeter } from './loadMeter';
@@ -23,10 +24,17 @@ import dmg from '../data/damage.json';
 import drops from '../data/drops.json';
 
 /** メニューの大項目。キーは PC のショートカット */
-export type Page = 'bag' | 'gear' | 'arts' | 'body' | 'pilots';
+export type Page = 'bag' | 'gear' | 'arts' | 'forge' | 'trade' | 'depot' | 'body' | 'pilots';
 const PAGES: { id: Page; name: string; key: string }[] = [
-  { id: 'bag', name: '所持品', key: 'I' }, { id: 'gear', name: '装備', key: 'G' }, { id: 'arts', name: '育成', key: 'K' }, { id: 'body', name: '見た目', key: 'P' }, { id: 'pilots', name: '乗り手', key: 'L' },
+  { id: 'bag', name: '所持品', key: 'I' }, { id: 'gear', name: '装備', key: 'G' }, { id: 'arts', name: '育成', key: 'K' }
 ];
+/** 街の施設の中のページ。メニューからは開けない */
+const ROOMS: Record<ShopId, { id: Page; name: string; key: string }[]> = {
+  forge: [{ id: 'forge', name: '強化', key: '' }],
+  trade: [{ id: 'trade', name: '売買', key: '' }],
+  depot: [{ id: 'depot', name: '出し入れ', key: '' }],
+  hangar: [{ id: 'body', name: '見た目', key: '' }, { id: 'pilots', name: '乗り手', key: '' }],
+};
 const KINDS: { id: Kind; name: string }[] = [{ id: 'supply', name: '消耗品' }, { id: 'gear', name: '装備' }, { id: 'mat', name: '素材' }];
 const PLACE_NAME: Record<Place, string> = { bag: '所持品', store: '倉庫' };
 /** 空きのマスを含めて、少なくともこれだけ並べる */
@@ -125,6 +133,10 @@ export class Menu {
   private readonly panel = document.createElement('div');
   private readonly rail = document.createElement('nav');
   private inTown = false;
+  /** 入っている施設。メニューを開いているときは null */
+  private room: ShopId | null = null;
+  /** 交易所で、買う側を見ているか */
+  private buying = false;
   /** 同じ物の余りを広げて見せている種類 */
   private shown = '';
   /** 一覧で見ている乗り手と、消してよいか確かめている所 */
@@ -164,12 +176,24 @@ export class Menu {
 
   /** 機体を見せているページか */
   get showsMech() {
-    return this.page === 'gear' || this.page === 'body' || this.page === 'pilots';
+    return ['gear', 'forge', 'body', 'pilots'].includes(this.page);
   }
 
+  /** 街の施設に入る */
+  visit(room: ShopId) {
+    this.close();
+    if (room === 'trade') {
+      // 売る物がある欄から見せる
+      const { cargo } = this.inv;
+      this.buying = false;
+      this.kind = !Object.keys(cargo.mats).length && cargo.parts.length ? 'gear' : 'mat';
+    }
+    this.open(ROOMS[room][0].id, true, undefined, room);
+  }
   /** そのページを開く。もう開いていれば閉じる */
-  open(page: Page, inTown: boolean, slot?: Slot) {
+  open(page: Page, inTown: boolean, slot?: Slot, room: ShopId | null = null) {
     if (this.isOpen && this.page === page) return this.close();
+    this.room = room;
     const first = !this.isOpen;
     this.isOpen = true;
     this.inTown = inTown;
@@ -201,7 +225,7 @@ export class Menu {
       this.close();
       return this.onSettings();
     }
-    if (what === 'page') return void (this.page !== arg && this.open(arg as Page, this.inTown));
+    if (what === 'page') return void (this.page !== arg && this.open(arg as Page, this.inTown, undefined, this.room));
     if (what === 'slot') {
       this.slot = arg as Slot;
       return this.draw(true);
@@ -211,7 +235,8 @@ export class Menu {
       return this.draw(true);
     }
     if (what === 'kind') {
-      this.kind = arg as Kind;
+      this.buying = arg === 'buy';
+      if (!this.buying) this.kind = arg as Kind;
       this.pick = this.clearing = null;
       return this.draw(true);
     }
@@ -228,7 +253,7 @@ export class Menu {
     if (what === 'tidy') {
       tidy(inv, arg as Place);
       this.pick = null;
-      this.clearing = leftovers(inv, arg as Place).length && this.inTown ? (arg as Place) : null;
+      this.clearing = leftovers(inv, arg as Place).length && this.page === 'trade' ? (arg as Place) : null;
       this.onSell();
       return this.draw();
     }
@@ -306,7 +331,6 @@ export class Menu {
       : what === 'equip' ? wear(inv, p, cap)
       : what === 'off' ? unequip(inv, p)
       : what === 'sell' ? sell(inv, p)
-      : what === 'spares' ? sellSpares(inv, p)
       : what === 'up' ? upgrade(inv, p)
       : what === 'chip' ? insertChip(inv, p, arg as ChipId)
       : what === 'unchip' ? removeChip(inv, p, Number(arg))
@@ -340,10 +364,8 @@ export class Menu {
       if (hidden.has(p)) return this.shown === p.item ? this.card(p, where) : '';
       if (!best.has(p)) return this.card(p, where);
       const rest = spares(inv, p);
-      const sum = rest.reduce((v, k) => v + sellPrice(k), 0);
       return this.card(p, where, `<p class="stack">同じ物の余り ${rest.length}個
-        <button data-do="more" data-arg="${p.item}">${this.shown === p.item ? 'たたむ' : '見る'}</button>
-        <button data-do="spares" data-uid="${p.uid}" ${this.inTown ? '' : 'disabled'}>まとめて売る +${sum}</button></p>`);
+        <button data-do="more" data-arg="${p.item}">${this.shown === p.item ? 'たたむ' : '見る'}</button></p>`);
     }).join('');
   }
 
@@ -352,6 +374,7 @@ export class Menu {
     const on = isEquipped(inv, p);
     const d = itemDef(p.item);
     const lock = this.inTown ? '' : 'disabled';
+    const forge = this.page === 'forge';
     const chips = [...inv.cargo.chips, ...inv.chips];
     const cost = upgradeCost(p);
     const worn = equipped(inv, d.slot);
@@ -375,23 +398,36 @@ export class Menu {
       <p>${d.desc}</p>
       ${focusText(p)}
       <dl>${stat}</dl>
-      ${sockets ? `<div class="sockets">${sockets}</div>` : ''}
-      <div class="acts">
+      ${sockets && !forge ? `<div class="sockets">${sockets}</div>` : ''}
+      ${forge ? this.raising(p, cost) : `<div class="acts">
         ${on && isOptional(d.slot) ? `<button data-do="off" data-uid="${p.uid}" ${lock}>外す</button>` : ''}
         ${on ? '' : `<button class="go" data-do="equip" data-uid="${p.uid}" ${lock || (canWear(inv.type, p.item) ? '' : 'disabled')}>装備する</button>`}
-        ${p.level < drops.level.max && raise(p) ? `<button data-do="up" data-uid="${p.uid}" ${lock || (inv.money < cost ? 'disabled' : '')}>強化 ${cost.toLocaleString('ja-JP')} ${currency}<small>${raise(p)}</small></button>` : ''}
-        ${on || d.sell === 0 ? '' : `<button data-do="sell" data-uid="${p.uid}" ${lock}>売る +${sellPrice(p)}</button>`}
-      </div>
+      </div>`}
       ${foot}
       ${insert ? `<div class="acts pick">${insert}</div>` : ''}
     </article>`;
   }
 
+  /** 工房の強化の欄。いまと、上げたあとを並べる */
+  private raising(p: Part, cost: number): string {
+    const { money: have } = this.inv;
+    const { max } = drops.level;
+    const pips = `<span class="pips" aria-label="強化 ${p.level} / ${max}">${Array.from({ length: max }, (_, i) => `<s class="${i < p.level ? 'lit' : i === p.level ? 'next' : ''}"></s>`).join('')}</span>`;
+    if (!raise(p)) return `${pips}<p class="fig">強化しても変わる性能がありません。</p>`;
+    if (p.level >= max) return `${pips}<p class="fig">最大まで強化しました。</p>`;
+    return `${pips}<div class="acts"><button class="go" data-do="up" data-uid="${p.uid}" ${have < cost ? 'disabled' : ''}>強化する　${cost.toLocaleString('ja-JP')} ${currency}<small>${raise(p)}</small></button></div>${have < cost ? `<p class="why">あと ${(cost - have).toLocaleString('ja-JP')} ${currency} 足りません</p>` : ''}`;
+  }
+
   private draw(top = false) {
     const { inv, page } = this;
+    const { room } = this;
+    const pages = room ? ROOMS[room] : PAGES;
     this.root.dataset.page = page;
+    this.root.dataset.room = room ?? '';
+    this.root.style.setProperty('--room', room ? shopDef(room).color : '');
+    this.root.querySelector('.close')!.textContent = room ? '外へ出る' : '閉じる';
     this.root.classList.toggle('wide', !this.showsMech);
-    this.rail.innerHTML = PAGES.map((k) => `<button data-do="page" data-arg="${k.id}" aria-pressed="${k.id === page}"><b>${k.name}</b><kbd>${k.key}</kbd></button>`).join('') + '<button data-do="settings"><b>設定</b><kbd>O</kbd></button>';
+    this.rail.innerHTML = pages.map((k) => `<button data-do="page" data-arg="${k.id}" aria-pressed="${k.id === page}"><b>${k.name}</b>${k.key ? `<kbd>${k.key}</kbd>` : ''}</button>`).join('') + '<button data-do="settings"><b>設定</b><kbd>O</kbd></button>';
     const s = deriveStats(inv);
     const lock = this.inTown ? '' : 'disabled';
     // キーボードで続けて押せるよう、描き直しても同じボタンに戻す
@@ -400,11 +436,12 @@ export class Menu {
     const slid = this.panel.querySelector('.pcb')?.scrollLeft ?? 0;
     this.panel.innerHTML = `
       <header>
-        <h2>${PAGES.find((k) => k.id === page)!.name}</h2>
+        <h2>${room ? shopDef(room).name : PAGES.find((k) => k.id === page)!.name}</h2>
         <span><b>${inv.money.toLocaleString('ja-JP')}</b> ${currency}</span>
       </header>
-      ${this.inTown ? '' : `<p class="note">${page === 'bag' ? '売る、装備する、倉庫に入れるのは、街に戻るとできます。' : page === 'pilots' ? '乗り手を替えられるのは街だけです。' : '変えられるのは街だけです。'}</p>`}
-      ${page === 'bag' ? this.bag() : page === 'gear' ? this.gear() : page === 'pilots' ? this.pilots() : page === 'arts' ? this.growth(s, lock) : `<p>素体は見た目だけを決めます。性能は変わりません。</p>${bodyPicker(inv.body, lock)}`}
+      ${this.inTown ? '' : `<p class="note">${page === 'bag' ? '売るのは交易所、預けるのは倉庫です。どちらもコロニーにあります。' : '変えられるのはコロニーだけです。'}</p>`}
+      ${room ? `<p class="lead">${shopDef(room).lead}</p>` : ''}
+      ${page === 'bag' || page === 'trade' || page === 'depot' ? this.bag() : page === 'gear' || page === 'forge' ? this.gear() : page === 'pilots' ? this.pilots() : page === 'arts' ? this.growth(s, lock) : `<p>素体は見た目だけを決めます。性能は変わりません。</p>${bodyPicker(inv.body, lock)}`}
       ${this.showsMech ? `<footer>${loadMeter(s.mass, s.lift)}<span>火力 <b>${Math.round(s.fire.any)}</b></span><span>魔導力 <b>${s.magic}</b></span><span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * loadEffect('speed', s.mass / s.lift) * 100)}%</b></span><span>積載 部品 <b>${roomText(s.capacity)}</b></span></footer>` : ''}`;
     if (top) this.panel.scrollTop = 0;
     else if (slid) this.panel.querySelector('.pcb')?.scrollTo({ left: slid });
@@ -414,15 +451,31 @@ export class Menu {
     }
   }
 
-  /** 所持品と、街でだけ見える倉庫 */
+  /** 倉庫の中身も並べて見せるか。施設の中だけ */
+  private get both() {
+    return this.page === 'trade' || this.page === 'depot';
+  }
+
+  /** 所持品。交易所と倉庫では、預けてある物も並べる */
   private bag(): string {
-    const { inv, kind, inTown } = this;
-    const tabs = KINDS.map((k) => `<button data-do="kind" data-arg="${k.id}" aria-pressed="${k.id === kind}">${k.name}<small>${countOf(inv, 'bag', k.id).toLocaleString('ja-JP')}</small></button>`).join('');
-    const sides = inTown ? `<div class="sides">${(['bag', 'store'] as const).map((p) => `<button data-do="side" data-arg="${p}" aria-pressed="${p === this.side}">${PLACE_NAME[p]}<small>${countOf(inv, p, kind).toLocaleString('ja-JP')}</small></button>`).join('')}</div>` : '';
+    const { inv, kind, both, page } = this;
+    const buying = page === 'trade' && this.buying;
+    const sum = (k: Kind) => countOf(inv, 'bag', k) + (page === 'trade' ? countOf(inv, 'store', k) : 0);
+    const order = page === 'trade' ? [KINDS[2], KINDS[1], KINDS[0]] : KINDS;
+    const tabs = order.map((k) => `<button data-do="kind" data-arg="${k.id}" aria-pressed="${!buying && k.id === kind}">${k.name}${page === 'trade' ? '<span>を売る</span>' : ''}<small>${sum(k.id).toLocaleString('ja-JP')}</small></button>`).join('')
+      + (page === 'trade' ? `<button data-do="kind" data-arg="buy" aria-pressed="${buying}">買う</button>` : '');
+    if (buying) return `<div class="tabs">${tabs}</div>${this.shop()}`;
+    const sides = both ? `<div class="sides">${(['bag', 'store'] as const).map((p) => `<button data-do="side" data-arg="${p}" aria-pressed="${p === this.side}">${PLACE_NAME[p]}<small>${countOf(inv, p, kind).toLocaleString('ja-JP')}</small></button>`).join('')}</div>` : '';
     return `<div class="tabs">${tabs}</div>${sides}
-      <div class="store ${inTown ? 'two' : ''}" data-side="${inTown ? this.side : 'bag'}">
-        ${this.pane('bag')}${inTown ? this.pane('store') : ''}${this.detail()}
+      <div class="store ${both ? 'two' : ''}" data-side="${both ? this.side : 'bag'}">
+        ${this.pane('bag')}${both ? this.pane('store') : ''}${this.detail()}
       </div>`;
+  }
+
+  /** 交易所で買える物 */
+  private shop(): string {
+    const { inv } = this;
+    return `<p>買った物は所持品に入ります。</p><div class="shop">${SUPPLY_IDS.map((id) => `<button data-do="buy" data-arg="${id}" ${inv.money < supplyDef(id).price ? 'disabled' : ''}><img alt="" src="${this.icons.of({ kind: 'supply', id, n: 1, key: id })}"><b>${supplyDef(id).name}</b><small>${supplyLine(id)}</small><small>持っている数 ${inv.cargo.supplies[id] ?? 0}</small><em>${money(supplyDef(id).price)}</em></button>`).join('')}</div>`;
   }
 
   private pane(at: Place): string {
@@ -441,17 +494,14 @@ export class Menu {
     const ask = rest.length ? `<div class="clear"><p>同じ装備でもっと良い物があります。余り<b>${rest.length}個</b>を売りますか？</p><p class="fig">${names.join('、')}</p><p class="fig">強化した物、チップを差した物、チップの枠が多い物は残します。</p>
       <div class="acts"><button class="go" data-do="clear" data-arg="${at}">売る +${money(leftoverPrice(rest))}</button><button data-do="keep">売らない</button></div></div>` : '';
     const sort = kind === 'gear' && list.length > 1 ? `<button data-do="tidy" data-arg="${at}">整理する</button>` : '';
-    const acts = !this.inTown ? (sort ? `<div class="acts">${sort}</div>` : '') : `<div class="acts">
-      ${sort}${list.length ? `<button data-do="moveAll" data-arg="${at}">${at === 'bag' ? 'すべて倉庫へ' : '入るだけ所持品へ'}</button>` : ''}
-      ${value ? `<button class="go" data-do="sellAll" data-arg="${at}">すべて売る +${money(value)}</button>` : ''}</div>`;
-    const shop = this.inTown && kind === 'supply' && at === 'store'
-      ? `<h3 class="sub">街で買う</h3><div class="shop">${SUPPLY_IDS.map((id) => `<button data-do="buy" data-arg="${id}" ${inv.money < supplyDef(id).price ? 'disabled' : ''}><b>${supplyDef(id).name}</b><small>${supplyLine(id)}</small><em>${money(supplyDef(id).price)}</em></button>`).join('')}</div>` : '';
+    const acts = `<div class="acts">
+      ${sort}${list.length && this.page === 'depot' ? `<button data-do="moveAll" data-arg="${at}">${at === 'bag' ? 'すべて倉庫へ' : '入るだけ所持品へ'}</button>` : ''}
+      ${value && this.page === 'trade' ? `<button class="go" data-do="sellAll" data-arg="${at}">すべて売る +${money(value)}</button>` : ''}</div>`;
     return `<section class="pane" data-at="${at}">
       <h3>${PLACE_NAME[at]}${at === 'bag' ? `<span>${kind === 'gear' ? `あと ${free}個　` : ''}収納 <b>${full}%</b></span>` : ''}</h3>
       ${at === 'bag' ? `<div class="fill ${full >= 100 ? 'over' : full >= 80 ? 'near' : ''}"><i style="scale:${full / 100} 1"></i></div>` : ''}
       ${acts}${ask}
       <div class="grid">${list.map((c) => this.cell(c, at, c.kind === 'part' && rest.includes(c.part))).join('')}${Array.from({ length: blank }, (_, i) => `<i class="blank ${at === 'bag' && kind === 'gear' && i >= free ? 'none' : ''}"></i>`).join('')}</div>
-      ${shop}
     </section>`;
   }
 
@@ -472,6 +522,8 @@ export class Menu {
     const { at } = this.pick!;
     const to = PLACE_NAME[other(at)];
     const cap = this.capacity;
+    const trade = this.page === 'trade';
+    const depot = this.page === 'depot';
     let body = '';
     let acts = '';
     if (c.kind === 'part') {
@@ -481,15 +533,15 @@ export class Menu {
       body = `<p>${SLOT_NAME[d.slot]}に付ける。${d.desc}</p>${focusText(c.part)}<table><tr><th></th><th>これ</th><th>いま</th></tr>${facts(c.part).map(([k, v]) => `<tr><th>${k}</th><td>${v}</td><td>${now.find(([n]) => n === k)?.[1] ?? '-'}</td></tr>`).join('')}</table>
         ${c.part.sockets ? `<p>チップの枠 ${c.part.chips.length} / ${c.part.sockets}</p>` : ''}`;
       const big = at === 'store' && (d.weight >= drops.bulky || room(inv.cargo, cap) < drops.partWeight);
-      acts = `<button class="go" data-do="equip" data-uid="${c.part.uid}" ${canWear(inv.type, c.part.item) ? '' : 'disabled'}>装備する</button>
-        <button data-do="move" ${big ? 'disabled' : ''}>${to}へ${big ? '（入らない）' : ''}</button>
-        ${d.sell ? `<button data-do="sell" data-uid="${c.part.uid}">売る +${sellPrice(c.part)}</button>` : ''}`;
+      acts = `${trade ? '' : `<button class="go" data-do="equip" data-uid="${c.part.uid}" ${canWear(inv.type, c.part.item) ? '' : 'disabled'}>装備する</button>`}
+        ${depot ? `<button data-do="move" ${big ? 'disabled' : ''}>${to}へ${big ? '（入らない）' : ''}</button>` : ''}
+        ${trade && d.sell ? `<button class="go" data-do="sell" data-uid="${c.part.uid}">売る +${sellPrice(c.part)}</button>` : ''}`;
     } else {
-      const move = `<button data-do="move">${c.n > 1 ? 'すべて' : ''}${to}へ</button>${c.n > 1 ? `<button data-do="move" data-arg="1">1つ${to}へ</button>` : ''}`;
+      const move = !depot ? '' : `<button data-do="move">${c.n > 1 ? 'すべて' : ''}${to}へ</button>${c.n > 1 ? `<button data-do="move" data-arg="1">1つ${to}へ</button>` : ''}`;
       if (c.kind === 'chip') body = `<ul class="lines">${chipLines(c.id).map((t) => `<li>${t}</li>`).join('')}</ul><p>「装備」の画面で、武器などの空き枠に差します。</p>`;
       if (c.kind === 'mat') body = `<p>1個 ${money(matPrice(c.id))}</p>`;
       if (c.kind === 'supply') body = `<p>${supplyDef(c.id).desc}。${supplyLine(c.id)}</p><p>所持品にある分だけ、狩りの途中で使えます。</p>`;
-      acts = move + (c.kind === 'mat' ? `<button class="go" data-do="sellCell">売る +${(c.n * matPrice(c.id)).toLocaleString('ja-JP')}</button>` : c.kind === 'supply' ? `<button data-do="sellCell">1つ売る +${supplyDef(c.id).sell}</button>` : '');
+      acts = move + (!trade ? '' : c.kind === 'mat' ? `<button class="go" data-do="sellCell">売る +${(c.n * matPrice(c.id)).toLocaleString('ja-JP')}</button>` : c.kind === 'supply' ? `<button data-do="sellCell">1つ売る +${supplyDef(c.id).sell}</button>` : '');
     }
     return `<aside class="detail"><button class="shut" data-do="cell" data-body="${at}" data-arg="${c.key}" aria-label="説明を閉じる">×</button>
       <div class="what"><img alt="" src="${this.icons.of(c)}"><h3>${c.kind === 'part' ? title(c.part) : this.nameOf(c)}<small>${PLACE_NAME[at]}${c.kind === 'part' ? '' : `に ${c.n.toLocaleString('ja-JP')}`}</small></h3></div>

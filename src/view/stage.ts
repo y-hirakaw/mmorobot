@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { makeRng } from '../core/math';
 import { mapDef, type Block, type MapId, type World } from '../core/world';
+import { buildColony, type Colony } from './colony';
 import { dispose } from './debris';
-import { asActor, GLOW, MAIN_ONLY, PARTICLE_DEPTH_HEAD, PARTICLE_DEPTH_TEST, particleDepth } from './layers';
+import { GLOW, MAIN_ONLY, PARTICLE_DEPTH_HEAD, PARTICLE_DEPTH_TEST, particleDepth } from './layers';
 import { box, solid, toon } from './shapes';
 
 const HAZE = '#b7a878';
@@ -21,13 +22,12 @@ function buildPlace(world: World, seed: number, ruins: Map<number, Range>): THRE
     geos.push(box(c, b.hx * 2, b.h, b.hz * 2, b.x, b.h / 2, b.z));
     geos.push(box('#4d4a40', b.hx * 2 + 0.7, 0.9, b.hz * 2 + 0.7, b.x, 0.45, b.z));
     geos.push(box('#575549', b.hx * 2 + 0.4, 0.5, b.hz * 2 + 0.4, b.x, b.h - 0.1, b.z));
-    if (!world.safe) ruin(geos, b, c, rng);
+    ruin(geos, b, c, rng);
     // 崩すときに動かせるよう、1つにまとめた形のどこがこの建物かを覚える
     const n = geos.slice(from).reduce((v, g) => v + g.getAttribute('position').count, 0);
     if (b.id !== undefined) ruins.set(b.id, { from: count, n });
     count += n;
   }
-  if (world.safe) dressTown(place, world, rng);
   // 外周の向こうに見える塔。届かない
   for (let i = 0; i < 22; i++) {
     const a = (i / 22) * Math.PI * 2 + rng() * 0.2;
@@ -40,7 +40,7 @@ function buildPlace(world: World, seed: number, ruins: Map<number, Range>): THRE
   place.add(walled);
 
   // 小石と鉄くず
-  const stones = world.safe ? 60 : 900;
+  const stones = 900;
   const rocks = new THREE.InstancedMesh(box('#ffffff', 1, 0.6, 0.8, 0, 0.2, 0, 0.6), toon(), stones);
   const mat = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -189,58 +189,6 @@ function ruin(geos: THREE.BufferGeometry[], b: Block, wall: string, rng: () => n
   }
 }
 
-/** 街。囲いの壁、明かりのついた窓、街灯、人。人の小ささで機体の大きさを見せる */
-function dressTown(place: THREE.Group, world: World, rng: () => number) {
-  const lit: THREE.BufferGeometry[] = [];
-  const geos: THREE.BufferGeometry[] = [];
-  for (const b of world.blocks) {
-    for (let y = 2.2; y < b.h - 0.8; y += 2.6) {
-      for (const [n, along] of [[b.hx, true], [b.hz, false]] as const) {
-        for (let k = -n + 1.2; k < n - 0.6; k += 2.2) {
-          for (const side of [-1, 1]) {
-            if (rng() < 0.45) continue;
-            lit.push(along
-              ? box('#ffd58a', 1, 0.9, 0.12, b.x + k, y, b.z + side * (b.hz + 0.05))
-              : box('#ffd58a', 0.12, 0.9, 1, b.x + side * (b.hx + 0.05), y, b.z + k));
-          }
-        }
-      }
-    }
-  }
-  const wall = 40;
-  for (let i = 0; i < wall; i++) {
-    const a = (i / wall) * Math.PI * 2;
-    const g = box(i % 2 ? '#5b665f' : '#525d57', (world.radius * 2 * Math.PI) / wall + 1, 15, 2.5, 0, 7.5, world.radius + 5, 1, 0.7);
-    geos.push(g.rotateY(a));
-    if (i % 4 === 0) lit.push(box('#ffd58a', 1.2, 0.6, 0.6, 0, 13, world.radius + 3.4).rotateY(a));
-  }
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2 + 0.3;
-    const x = Math.sin(a) * 27;
-    const z = Math.cos(a) * 27;
-    geos.push(box('#3b423e', 0.35, 7, 0.35, x, 3.5, z));
-    lit.push(box('#ffe3a8', 1, 0.4, 1, x, 7, z));
-  }
-  const people: THREE.BufferGeometry[] = [];
-  const cloth = ['#c8573a', '#3f7f86', '#d9a441', '#e6dfca', '#6b5a7a'];
-  for (let i = 0; i < 46; i++) {
-    const a = rng() * Math.PI * 2;
-    const d = 20 + rng() * 40;
-    const x = Math.sin(a) * d;
-    const z = Math.cos(a) * d;
-    if (world.blocks.some((b) => Math.abs(x - b.x) < b.hx + 0.6 && Math.abs(z - b.z) < b.hz + 0.6)) continue;
-    const c = cloth[Math.floor(rng() * cloth.length)];
-    people.push(box('#3a3a3c', 0.4, 0.8, 0.3, x, 0.4, z), box(c, 0.55, 0.7, 0.35, x, 1.1, z, 0.8), box('#c99b78', 0.28, 0.3, 0.28, x, 1.62, z));
-  }
-  place.add(solid(geos, toon()));
-  if (people.length) place.add(asActor(solid(people, toon())));
-  if (lit.length) {
-    const m = solid(lit, cutaway(new THREE.MeshBasicMaterial({ vertexColors: true })));
-    m.castShadow = m.receiveShadow = false;
-    place.add(m);
-  }
-}
-
 export interface Stage {
   scene: THREE.Scene;
   /** 場所ごとの建物と色に入れ替える */
@@ -371,6 +319,7 @@ export function createStage(): Stage {
 
   const offset = new THREE.Vector3(0.55, 0.8, 0.62).normalize().multiplyScalar(90);
   let place: THREE.Group | null = null;
+  let colony: Colony | null = null;
   const ruins = new Ruins();
   let last = 0;
   return {
@@ -382,7 +331,9 @@ export function createStage(): Stage {
       }
       const { look, seed } = mapDef(id);
       ruins.reset();
-      place = buildPlace(world, seed + 1, ruins.ranges);
+      colony = world.safe ? buildColony(world, seed + 1, cutaway) : null;
+      place = colony?.group ?? buildPlace(world, seed + 1, ruins.ranges);
+      dustPoints.visible = !colony;
       const { geometry } = place.getObjectByName('walls') as THREE.Mesh;
       ruins.pos = geometry.getAttribute('position') as THREE.BufferAttribute;
       ruins.color = geometry.getAttribute('color') as THREE.BufferAttribute;
@@ -392,12 +343,17 @@ export function createStage(): Stage {
       skyMat.uniforms.low.value.set(look.haze);
       skyMat.uniforms.high.value.set(look.sky);
       floorMat.color.set(look.ground);
+      // 幕を通った光は、砂埃の色が抜けて白い
+      sun.color.set(colony ? '#fff8ea' : '#ffe9bd');
+      ambient.color.set(colony ? '#d6e6e0' : '#cfd3b0');
+      ambient.groundColor.set(colony ? '#7d8a80' : '#6b5140');
     },
     scar: (b) => ruins.scar(b),
     fall: (b) => ruins.fall(b),
     update(focus, time, height, player) {
       ruins.update(Math.max(0, Math.min(0.05, time - last)));
       last = time;
+      colony?.update(time);
       cutTo.value.set(player.x, player.y + 4.5, player.z);
       // 影の範囲を格子に合わせて動かし、縁のちらつきを抑える
       const g = 96 / 1024 * 8;

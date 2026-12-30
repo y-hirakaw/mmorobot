@@ -6,7 +6,7 @@ import type { Step } from './guide';
 import type { Loot } from './loot';
 import type { Vec3 } from './math';
 import type { PartId } from './enemy';
-import type { Block, MapId } from './world';
+import type { Block, MapId, ShopId } from './world';
 
 /** 斬って倒した。tilt は切り口の傾き（ラジアン。右上がりが +、縦に割ると π/2 に近い）、clean は無傷の相手を一撃で倒したとき */
 export interface Cut { dir: Vec3; tilt: number; clean: boolean }
@@ -25,6 +25,8 @@ export type GameEvent =
   | { type: 'damage'; enemy: number; part: PartId; amount: number; attr: Attr; rate: number; why: string[]; crit: boolean; pos: Vec3 }
   /** 敵の弱点を初めて突いた */
   | { type: 'weakFound'; enemy: number; attr: Attr }
+  /** 街の施設に入った */
+  | { type: 'enterShop'; shop: ShopId }
   | { type: 'blast'; pos: Vec3; radius: number }
   | { type: 'loot'; loot: Loot }
   | { type: 'pickup'; loot: Loot }

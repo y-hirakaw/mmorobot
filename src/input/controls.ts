@@ -158,7 +158,7 @@ export class Controls {
       if (e.code === 'KeyO') return this.onSettings();
       if (e.code === 'KeyH') return this.onHelp();
       if (this.paused && e.code === 'Escape') return this.onEscape();
-      const page = ({ KeyI: 'bag', KeyG: 'gear', KeyK: 'arts', KeyP: 'body', KeyL: 'pilots' } as const)[e.code as 'KeyI'];
+      const page = ({ KeyI: 'bag', KeyG: 'gear', KeyK: 'arts' } as const)[e.code as 'KeyI'];
       if (page) return e.repeat ? undefined : this.onMenu(page);
       if (this.paused) return;
       this.onFirstInput();

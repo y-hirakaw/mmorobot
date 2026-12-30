@@ -14,6 +14,10 @@ const cargoText = (c: Cargo) =>
 export function onGoods(s: Scene) {
   const { game, player, fx, sound, hud, nums, lootView, clock } = s;
   return {
+    enterShop(e) {
+      sound.tick();
+      s.openShop(e.shop);
+    },
     swap() {
       s.board();
     },

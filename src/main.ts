@@ -166,6 +166,9 @@ const scene: Scene = {
   near: (p) => Math.max(0, 1 - Math.hypot(p.x - player.pos.x, p.z - player.pos.z) / 150),
   mote, save, refit, showCarry,
   board: () => relieve(),
+  openShop: (id) => {
+    if (!settings.isOpen && !maker && !title) garage.visit(id);
+  },
   showGuide: () => showGuide(),
   enter() {
     loadPlace();

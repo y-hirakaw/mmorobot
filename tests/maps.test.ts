@@ -6,7 +6,7 @@ import { act, actions, applyLoadout, createGame, droneOn, launchDrone, stepGame,
 import { emptyInput, type Input } from '../src/core/input';
 import { createInventory, equip } from '../src/core/inventory';
 import { vec } from '../src/core/math';
-import { createWorld, floorAt, mapDef, PORTAL_RADIUS, type MapId } from '../src/core/world';
+import { createWorld, doorOf, floorAt, mapDef, PORTAL_RADIUS, roofAt, SHOP_IDS, type MapId } from '../src/core/world';
 
 const ids = Object.keys(maps) as MapId[];
 function run(g: Game, seconds: number, input: Partial<Input> = {}) {
@@ -53,11 +53,30 @@ describe('マップのつながり', () => {
 
 describe('移動', () => {
   it('街の移動ポイントへ歩くと荒野に着き、そのまま立っていても戻されない', () => {
-    const g = createGame();
-    expect(g.map).toBe('town');
+    const g = startAt('town', 0, -6);
     const events = run(g, 3, { moveY: 1, boost: true });
     expect(events.filter((e) => e.type === 'travel')).toEqual([{ type: 'travel', map: 'waste' }]);
     expect(run(g, 2).some((e) => e.type === 'travel')).toBe(false);
+  });
+  it('施設の扉の前でだけ入れて、待っている機体や壁に重ならない', () => {
+    for (const id of SHOP_IDS) {
+      const d = doorOf(id);
+      const g = startAt('town', d.x, d.z);
+      run(g, 0.3);
+      expect(Math.hypot(g.player.pos.x - d.x, g.player.pos.z - d.z), id).toBeLessThan(1.5);
+      expect(act(g, actions(g)[0])).toEqual([{ type: 'enterShop', shop: id }]);
+      for (const [x, z] of mapDef('town').berth!.at) expect(Math.hypot(x - d.x, z - d.z), id).toBeGreaterThan(5);
+    }
+    // 通りの真ん中では、何も出ない
+    expect(actions(startAt('town', 0, 34)).filter((a) => a.do === 'enter')).toEqual([]);
+  });
+  it('街の建物は重ならず、幕の外へは飛び出せない', () => {
+    const { blocks } = createWorld('town');
+    blocks.forEach((a, i) => blocks.slice(i + 1).forEach((b) => expect(Math.abs(a.x - b.x) >= a.hx + b.hx || Math.abs(a.z - b.z) >= a.hz + b.hz, `${a.kind} ${a.x},${a.z} と ${b.kind} ${b.x},${b.z}`).toBe(true)));
+    const g = startAt('town', 0, 20);
+    g.player.pos.y = 90;
+    run(g, 0.1);
+    expect(g.player.pos.y).toBeLessThan(roofAt(20));
   });
   it('街では撃てない', () => {
     expect(run(createGame(), 1, { fire: true }).some((e) => e.type === 'fire')).toBe(false);

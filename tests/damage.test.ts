@@ -62,6 +62,7 @@ describe('衝天の溜め', () => {
     g.enemies = [createEnemy(0, 'howitzer', 0, 40), createEnemy(1, 'howitzer', 8, 40)];
     for (const e of g.enemies) e.stun = 99;
     g.player.pos = vec();
+    g.player.yaw = 0;
     const events: GameEvent[] = [];
     const step = (s: number, art = -1) => {
       for (let i = 0; i < s * 60; i++) events.push(...stepGame(g, { ...emptyInput(), art: i ? -1 : art }, 1 / 60));

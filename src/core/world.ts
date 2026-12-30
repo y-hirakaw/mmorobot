@@ -1,6 +1,8 @@
 import maps from '../data/maps.json';
 import ruins from '../data/ruins.json';
+import shops from '../data/shops.json';
 import type { GameEvent } from './events';
+import playerCfg from '../data/player.json';
 import { clamp, makeRng, type Vec3 } from './math';
 
 /** 軸に沿った直方体の障害物。上に乗れる */
@@ -15,10 +17,15 @@ export interface Block {
   hp?: number;
   /** 演出用。元の耐久と、傷んだ見た目にしたか */
   most?: number;
+  /** 街の建物の種類。見た目を選ぶ */
+  kind?: string;
   scarred?: boolean;
 }
 
 export type MapId = keyof typeof maps;
+export type ShopId = keyof typeof shops;
+export const SHOP_IDS = Object.keys(shops) as ShopId[];
+export const shopDef = (id: ShopId) => shops[id];
 
 /** at は移動先での立ち位置 [x, z, 向き] */
 export interface Portal {
@@ -55,6 +62,13 @@ export interface MapDef {
   /** 街へ運ばれたときの立ち位置 */
   arrive?: number[];
   /** ほかの乗り手の機体が待つ場所。reach まで近づくと交代でき、size は機体の太さ */
+  /** 街の施設。壁の寸法は半分の幅。扉は街の中心の通り（x = 0）の側にあり、reach まで近づくと入れる */
+  shops?: Record<ShopId, Omit<Block, 'id'>>;
+  reach?: number;
+  /** 町を覆う幕。縁の高さと、そこから天井までの高さ */
+  roof?: { base: number; rise: number };
+  /** 施設のほかに、決まった場所に置く建物 */
+  buildings?: Block[];
   berth?: { at: number[][]; reach: number; size: number };
 }
 
@@ -101,9 +115,23 @@ export function createWorld(id: MapId): World {
       if (clear.every((s) => Math.hypot(b.x - s.x, b.z - s.z) - size > s.r)) blocks.push(b);
     }
   }
+  for (const id of SHOP_IDS) if (cfg.shops) blocks.push({ ...cfg.shops[id], kind: id });
+  for (const b of cfg.buildings ?? []) blocks.push({ ...b });
   // 街の建物は壊れない
   blocks.forEach((b, id) => Object.assign(b, { id }, cfg.safe ? {} : { hp: ruins.hp.base + ruins.hp.perSize * Math.sqrt(4 * b.hx * b.hz * b.h) }));
   return { radius: cfg.radius, blocks, safe: cfg.safe, portals: cfg.portals, site: cfg.site };
+}
+
+/** 施設の扉の前 */
+export function doorOf(id: ShopId): { x: number; z: number } {
+  const s = mapDef('town').shops![id];
+  return { x: s.x - Math.sign(s.x) * (s.hx + playerCfg.radius), z: s.z };
+}
+
+/** 中心から r 離れた所の、幕の高さ */
+export function roofAt(r: number): number {
+  const { roof, radius } = mapDef('town');
+  return roof!.base + roof!.rise * Math.sqrt(Math.max(0, 1 - (r / (radius + 7)) ** 2));
 }
 
 const STEP = 0.8;

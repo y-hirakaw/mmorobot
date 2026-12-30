@@ -4,7 +4,8 @@
  *   npm run shot -- tree tuner       そのタイプのスキルツリーを、PCとスマホの大きさで
  *   npm run shot -- art bulwark      そのタイプのスキルを1つずつ使った瞬間
  *   npm run shot -- focus tuner      そのタイプの器官と触媒を、後ろから
- *   npm run shot -- page gear        メニューの画面（bag gear arts body pilots）
+ *   npm run shot -- page gear        メニューの画面（bag gear arts）と、街の施設の中（forge trade depot hangar）
+ *   npm run shot -- town all         コロニーを、門、通り、施設の前などから
  * dev サーバーは自分で立てて、終わると止める
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -16,10 +17,13 @@ const [mode, name] = process.argv.slice(2);
 const read = (f) => JSON.parse(readFileSync(new URL(`../src/data/${f}`, import.meta.url), 'utf8'));
 const arts = read('arts.json');
 const TYPES = Object.keys(arts.types).filter((t) => arts.types[t].ready);
-const KEYS = { bag: 'i', gear: 'g', arts: 'k', body: 'p', pilots: 'l' };
-const names = { enemy: Object.values(read('maps.json')).flatMap((m) => m.groups.map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: Object.keys(KEYS) }[mode];
+const KEYS = { bag: 'i', gear: 'g', arts: 'k' };
+const SHOPS = Object.keys(read('shops.json'));
+/** 立つ所 [x, z, 向き, 見上げる角度, 高さ] */
+const SPOTS = { gate: [0, 40, 3.14, 0.12, 0], plaza: [0, 14, 3.14, 0.3, 0], trade: [10, 28, 1.57, 0.12, 0], forge: [-10, 28, -1.57, 0.12, 0], depot: [14, -7, 1.57, 0.16, 0], hangar: [-13, -7, -1.57, 0.16, 0], back: [0, -20, 0, 0.2, 0], sky: [0, 50, 3.14, -0.35, 42] };
+const names = { enemy: Object.values(read('maps.json')).flatMap((m) => m.groups.map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], town: ['all', ...Object.keys(SPOTS)] }[mode];
 if (!names?.includes(name)) {
-  console.error(names ? `${mode} に使える名前：${[...new Set(names)].join(' ')}` : '使い方：npm run shot -- enemy|tree|art|focus|page 名前');
+  console.error(names ? `${mode} に使える名前：${[...new Set(names)].join(' ')}` : '使い方：npm run shot -- enemy|tree|art|focus|page|town 名前');
   process.exit(1);
 }
 
@@ -91,6 +95,7 @@ if (mode === 'enemy') {
       await snap(page);
       await page.keyboard.press('k');
     }
+    await page.close();
   }
 } else if (mode === 'art') {
   const page = await open(720, 480);
@@ -131,17 +136,30 @@ if (mode === 'enemy') {
       }
       booth.angle = 2.5;
     }, [name, it]);
-    await page.keyboard.press('p');
+    await page.evaluate(() => garage.open('body', true));
     await page.waitForTimeout(600);
     await snap(page, { x: 104, y: 60, width: 300, height: 420 });
-    await page.keyboard.press('p');
+    await page.evaluate(() => garage.close());
+  }
+} else if (mode === 'town') {
+  const page = await open(960, 600);
+  for (const [x, z, yaw, pitch, y] of name === 'all' ? Object.values(SPOTS) : [SPOTS[name]]) {
+    await page.evaluate(([x, z, yaw, pitch, y]) => {
+      Object.assign(player.pos, { x, z, y });
+      Object.assign(player, { yaw, pitch, energy: 999, maxEnergy: 999 });
+      player.vel.x = player.vel.y = player.vel.z = 0;
+    }, [x, z, yaw, pitch, y]);
+    await page.waitForTimeout(y ? 120 : 900);
+    await snap(page);
   }
 } else {
   for (const [w, h] of [[1280, 800], [390, 844], [844, 390]]) {
     const page = await open(w, h);
-    await page.keyboard.press(KEYS[name]);
+    if (KEYS[name]) await page.keyboard.press(KEYS[name]);
+    else await page.evaluate((id) => garage.visit(id), name);
     await page.waitForTimeout(900);
     await snap(page);
+    await page.close();
   }
 }
 await browser.close();
