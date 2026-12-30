@@ -126,7 +126,7 @@ export function board(b: ArtBook, mine: ArtId[], picked: ArtId, free: number, sp
     const can = act && !lv && open && free > 0;
     const next = act && lv > 0 && free > 0 && lv < cfg.maxLevel;
     const state = lv ? `レベル${lv}` : open ? '覚えられる' : '未解放';
-    return `<button class="chip ${passiveOf(id) ? 'part' : ''} ${lv ? 'on' : ''} ${open ? '' : 'shut'} ${slot >= 0 ? 'set' : ''} ${can ? 'can' : ''} ${id === spark ? 'surge' : ''}" style="left:${x}px;top:${y}px;--c:${color(id)}" data-do="artPick" data-arg="${id}" aria-pressed="${picked === id}" aria-label="${artDef(id).name}、${state}${slot >= 0 ? `、${slot + 1}番に持ち込み中` : ''}">
+    return `<button class="stone ${passiveOf(id) ? 'part' : ''} ${lv ? 'on' : ''} ${open ? '' : 'shut'} ${slot >= 0 ? 'set' : ''} ${can ? 'can' : ''} ${id === spark ? 'surge' : ''}" style="left:${x}px;top:${y}px;--c:${color(id)}" data-do="artPick" data-arg="${id}" aria-pressed="${picked === id}" aria-label="${artDef(id).name}、${state}${slot >= 0 ? `、${slot + 1}番に持ち込み中` : ''}">
       <span class="body"><q aria-hidden="true">${passiveOf(id) ? 'R' : 'U'}${mine.indexOf(id) + 1}</q><i><svg viewBox="0 0 24 24"><path pathLength="1" d="${MARKS[id]}"/></svg></i>${slot >= 0 ? `<u>${slot + 1}</u>` : ''}</span>
       <b>${artShort(id)}</b>
       <span class="leds">${Array.from({ length: cfg.maxLevel }, (_, i) => `<s class="${i < lv ? 'lit' : next && i === lv ? 'next' : ''}"></s>`).join('')}</span>

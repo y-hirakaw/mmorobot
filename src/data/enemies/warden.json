@@ -1,0 +1,53 @@
+{
+  "name": "楯守",
+  "weak": {"fire": 0.4, "gravity": 0.3},
+  "scale": 1,
+  "size": "medium",
+  "radius": 2.7,
+  "parts": {
+    "core": {"label": "胴体", "hp": 1100, "offset": [0, 5.4, 0], "radius": 1.7},
+    "armR": {"label": "散弾砲", "hp": 420, "offset": [-2.7, 4.7, 1.6], "radius": 1.2, "lost": "散弾が止まった"},
+    "armL": {"label": "大盾", "hp": 780, "offset": [1.1, 4.4, 2.9], "radius": 1.9, "lost": "盾が砕け、荒れ狂う"},
+    "legs": {"label": "脚部", "hp": 620, "offset": [0, 2, 0.2], "radius": 1.5}
+  },
+  "aimOrder": ["armL", "core"],
+  "breakCoreDamage": 0.22,
+  "repair": 0.4,
+  "respawn": 22,
+  "exp": 52,
+  "sense": {"aggroRange": 62, "giveUpRange": 130, "leash": 150},
+  "move": {"armed": "warden", "unarmed": "close", "range": 17, "speed": 12.5, "speedNoLegs": 4, "turnRate": 1.35, "turnRateNoLegs": 0.7, "wander": 14},
+  "attacks": {
+    "range": 46,
+    "spread": 0.075,
+    "spreadNoHead": 0.075,
+    "ram": {"range": 8.5, "cooldown": 1.7, "damage": 75}
+  },
+  "shield": {"part": "armL", "arc": 130, "rate": 0.55},
+  "special": {"id": "warden", "label": "散弾 15×8、盾の突き飛ばし 95", "arm": "armR", "charge": 0.55, "interval": 2.5, "pellets": 8, "damage": 15, "speed": 95, "life": 0.52, "size": 1.5, "near": 11.5, "brace": 0.75, "rush": 0.24, "lunge": 34, "reach": 8.5, "shove": 95, "push": 58, "shoveWait": 3.4, "rage": 0.55, "rageSpeed": 1.6, "rageRange": 0.5, "muzzleX": -2.7, "muzzleY": 4.4, "muzzleZ": 4.6},
+  "material": {"names": ["割れた盾板", "重ね打ちの盾板", "紺鋼の盾板"], "price": 125, "count": 2},
+  "drops": {
+    "chips": ["warden", "pinShot", "edge"],
+    "partRate": 0.35,
+    "parts": {"armR": "scatterArm", "armL": "wardPlate", "legs": "heavyLegs"},
+    "rareRate": 0.2,
+    "rare": ["towerShield", "sideShield", "helm", "lames", "sword", "axe", "mantle", "ringHeavy", "hornStore", "ventCrack", "conduit"]
+  },
+  "look": {
+    "shape": "warden",
+    "colors": {"main": "#2f5b66", "sub": "#d9c79a", "frame": "#30363a", "dark": "#171b1e", "glow": "#ffd23d"},
+    "legLength": 4,
+    "legWidth": 1,
+    "footLength": 2.6,
+    "hipWidth": 1.35,
+    "torso": [3.6, 2.5, 2.8],
+    "shoulderWidth": 2.5,
+    "shoulderSize": 1.6,
+    "armLength": 3,
+    "armWidth": 0.9,
+    "headSize": 1,
+    "armR": "none",
+    "armL": "none",
+    "back": "none"
+  }
+}

@@ -61,6 +61,8 @@ export interface Weapon {
   /** 爆発の半径。0 なら爆発しない */
   blast: number;
   size: number;
+  /** 1回で撃つ弾の数。damage は1発分 */
+  pellets?: number;
   /** 杖の弾が、魔導力の何倍を威力に足すか。属性は乗り手のタイプで決まる */
   magic?: number;
   attr?: Attr;
@@ -295,7 +297,7 @@ export function deriveStats(inv: Inventory): Stats {
   const armR = weapon('armR');
   const armL = weapon('armL');
   // 杖の弾は魔導力の分を含むので、火力には数えない
-  const perSecond = (w: Weapon) => (w.magic ? 0 : (w.damage * meanBlow(w)) / w.interval);
+  const perSecond = (w: Weapon) => (w.magic ? 0 : (w.damage * (w.pellets ?? 1) * meanBlow(w)) / w.interval);
   const bonus = addTo(sumBonus(chips), skill.bonus);
   if (own.crit) bonus.crit = (bonus.crit ?? 0) + own.crit;
   return {

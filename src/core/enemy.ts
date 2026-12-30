@@ -22,6 +22,8 @@ interface PartDef {
   hp: number;
   offset: number[];
   radius: number;
+  /** 壊したときに画面へ出す一言。省くと部位ごとの決まり文句になる */
+  lost?: string;
 }
 
 /** 敵1種類分。src/data/enemies/ の1ファイル。体の長さは scale を掛ける前の値で書く（距離は除く） */
@@ -54,8 +56,8 @@ export interface EnemyDef {
     missile?: { interval: number; count: number; gap: number; speed: number; homing: number; damage: number; life: number; muzzle: number[] };
     ram: { range: number; cooldown: number; damage: number };
   };
-  /** その敵だけの攻撃。core/foes の SPECIALS から id で選び、ほかの数値はそのまま渡る */
-  special?: { id: string } & Record<string, number | string>;
+  /** その敵だけの攻撃。core/foes の SPECIALS から id で選び、ほかの数値はそのまま渡る。arm は撃つ部位で、残っている間は撃ち合いの動きをする。charge は溜めの秒数 */
+  special?: { id: string; arm?: PartId; charge?: number } & Record<string, number | string>;
   /** 正面を守る盾。part が残っている間、正面 arc 度から来た攻撃は part が代わりに受け、rate 倍に減る */
   shield?: { part: PartId; arc: number; rate: number };
   /** ドローンの映像を妨害する範囲。edge は外縁で弱まる幅 */
@@ -211,6 +213,8 @@ export const partRadius = (e: Enemy, part: PartId) => partDef(e, part).radius * 
 export const partMax = (e: Enemy, part: PartId) => partDef(e, part).hp * e.power.hp;
 export const partRatio = (e: Enemy, part: PartId) => e.parts[part] / partMax(e, part);
 export const partLabel = (e: Enemy, part: PartId) => partDef(e, part).label;
+/** 撃つ前の溜めの長さ（秒） */
+export const chargeTime = (e: Pick<Enemy, 'type'>) => enemyDef(e).attacks.shell?.charge ?? enemyDef(e).special?.charge ?? 1;
 /** 1発で大破させてくる相手か */
 export const isDeadly = (e: Enemy, maxHp: number) => (enemyDef(e).attacks.shell?.damage ?? 0) * e.power.damage >= maxHp;
 
@@ -317,7 +321,7 @@ export function stepEnemy(
     const aim = vec(t.pos.x, t.pos.y + t.height, t.pos.z);
     const sees = !blocked(world, chest, aim);
     e.hidden = sees ? 0 : e.hidden + dt;
-    const armed = (!!def.attacks.shell && alive(e, 'armR')) || (!!def.attacks.missile && alive(e, 'armL'));
+    const armed = (!!def.attacks.shell && alive(e, 'armR')) || (!!def.attacks.missile && alive(e, 'armL')) || (!!def.special?.arm && alive(e, def.special.arm));
     // 大きな敵は迂回せず、建物を踏み潰して進む
     const way = def.size === 'large' || (sees && armed) ? null : wayTo(world, e.pos, t.pos, def.radius * def.scale);
     const face = way && !sees && e.hidden < ruins.patience ? way : { x: nx, z: nz };

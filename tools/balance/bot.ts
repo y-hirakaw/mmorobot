@@ -1,4 +1,4 @@
-import { alive, createEnemy, enemyDef, isDeadly, type Enemy, type EnemyType, type PartId } from '../../src/core/enemy';
+import { alive, chargeTime, createEnemy, enemyDef, isDeadly, type Enemy, type EnemyType, type PartId } from '../../src/core/enemy';
 import { abilityTotal } from '../../src/core/abilities';
 import { artDef, type ArtId, type PilotType } from '../../src/core/arts';
 import { storeMax, whyNot } from '../../src/core/cast';
@@ -100,8 +100,7 @@ export class Bot {
       const s = this.dodge.get(k.id) ?? { t: 0, will: this.rng() > MISS };
       s.t += DT;
       this.dodge.set(k.id, s);
-      const def = enemyDef(k).attacks.shell!;
-      if (s.will && s.t >= REACT && k.charge < Math.min(0.12, def.charge) && p.dashCooldown === 0 && p.energy > 25) {
+      if (s.will && s.t >= REACT && k.charge < Math.min(0.12, chargeTime(k)) && p.dashCooldown === 0 && p.energy > 25) {
         i.dash = true;
         i.moveY = 0;
         i.moveX = this.side;

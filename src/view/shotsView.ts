@@ -35,6 +35,8 @@ export class ShotsView {
       if (!m) {
         m = this.pool[s.kind].pop() ?? new THREE.Mesh(this.geo, this.mats[s.kind]);
         m.name = s.kind;
+        // 敵の散弾は、自分の弾と見分けられるよう赤くする
+        if (s.kind === 'rifle') m.material = s.arm ? this.mats.rifle : this.mats.shell;
         m.layers.set(ACTOR);
         const [w, l] = LOOK[s.kind].size;
         m.scale.set(w * s.size, w * s.size, l * s.size);

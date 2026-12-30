@@ -262,6 +262,9 @@ export class Sound {
     else if (item === 'hornetGun') this.play('smg', { gain: 0.34, rate: 1.35 });
     else if (item === 'howitzerArm') this.play('howitzer', { gain: 0.85, rate: 1.18 });
     else if (item === 'colossusArm') this.play('howitzer', { gain: 1.15, rate: 0.86 });
+    else if (item === 'mortarArm') this.play('mortarShot', { gain: 0.9 });
+    else if (item === 'scatterArm') this.play('wardenShot', { gain: 0.8, rate: 1.08 });
+    else if (item === 'longRifle') this.play('sniperShot', { gain: 0.75, rate: 1.1 });
     else if (item === 'cannon') this.play('cannon', { gain: 0.85 });
     else this.play('rifle', { gain: 0.55 });
   }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { alive, isBig, enemyDef, PART_IDS, partRatio, type Enemy, type PartId } from '../core/enemy';
+import { alive, chargeTime, isBig, enemyDef, PART_IDS, partRatio, type Enemy, type PartId } from '../core/enemy';
 import { damp, makeRng, type Vec3 } from '../core/math';
 import { dispose, type Debris } from './debris';
 import type { Effects } from './effects';
@@ -313,7 +313,7 @@ export class EnemyView {
       else if (e.chill[id] > 0) mat.color.lerp(COLD, 0.7);
       mat.emissive.copy(AIM);
       let glow = id === aimed ? 0.16 + Math.sin(time * 9) * 0.08 : 0;
-      if (id === 'armR' && e.charge > 0) glow = 0.25 + 0.75 * (1 - e.charge / enemyDef(e).attacks.shell!.charge);
+      if (id === 'armR' && e.charge > 0) glow = 0.25 + 0.75 * (1 - e.charge / chargeTime(e));
       mat.emissiveIntensity = glow;
       if (this.flash[id] > 0.02) {
         mat.emissive.lerp(WHITE, this.flash[id]);

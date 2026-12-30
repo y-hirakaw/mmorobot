@@ -323,13 +323,14 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
     const to = target
       ? leadPoint(from, partPos(target, g.lock.part), target.vel, w.speed)
       : toWorld(eye(p), p.yaw, vec(0, Math.sin(p.pitch) * 150, Math.cos(p.pitch) * 150));
-    g.shots.push({
+    const { pellets = 1 } = w;
+    for (let i = 0; i < pellets; i++) g.shots.push({
       id: g.nextShot++, kind: w.kind, arm, blast: w.blast, pos: from, vel: velocityTo(from, to, w.speed, w.spread, g.rng),
       life: w.life, damage: w.damage, homing: w.homing, size: w.size, attr: w.attr,
       aim: target ? { enemy: target.id, part: g.lock.part } : null,
     });
     // 重い一発ほど反動で押し戻され、軽い機体ほど大きく下がる
-    if (arm === 'armL') push(p, vec(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)), weightCfg.recoil * Math.sqrt(w.damage / weapons.heavyDamage));
+    if (arm === 'armL') push(p, vec(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)), weightCfg.recoil * Math.sqrt((w.damage * pellets) / weapons.heavyDamage));
     events.push({ type: 'fire', arm, kind: w.kind });
   }
 
@@ -444,7 +445,7 @@ function stepShot(g: Game, s: Shot, dt: number, events: GameEvent[]): boolean {
       events.push({ type: 'hit', enemy: hit.e.id, part: hit.part, heavy: s.damage >= weapons.heavyDamage, damage: s.damage, pos: at(hit.t), dir });
       alert(hit.e, events);
       deal(g, hit.e, hit.part, s.damage, shotAttr(s), dir, events, at(hit.t));
-      if (s.arm !== 'art') enchantHit(g, hit.e, hit.part, s.arm, 1, events);
+      if (s.arm !== 'art') enchantHit(g, hit.e, hit.part, s.arm, 1 / (g.stats[s.arm].pellets ?? 1), events);
       if (s.blast > 0) explode(g, at(hit.t), s.blast, s.damage * weapons.blastRate, hit.e.id, events);
       return false;
     }

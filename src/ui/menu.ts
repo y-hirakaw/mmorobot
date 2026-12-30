@@ -50,7 +50,7 @@ function ability(p: Part): [string, string][] {
   }
   if (d.weapon) {
     const w = d.weapon;
-    const list: [string, string][] = [['属性', attrName(shotAttr(w))], ['威力', String(Math.round(w.damage * k))], ['毎秒', String(Math.round((w.damage * k) / w.interval))]];
+    const list: [string, string][] = [['属性', attrName(shotAttr(w))], ['威力', `${Math.round(w.damage * k)}${w.pellets ? ` ×${w.pellets}` : ''}`], ['毎秒', String(Math.round((w.damage * k * (w.pellets ?? 1)) / w.interval))]];
     if (w.melee) {
       const { combo, reach, lunge } = w.melee;
       const mean = combo.reduce((v, c) => v + c.rate, 0) / combo.length;
@@ -250,7 +250,7 @@ export class Menu {
     if (what === 'artPick') {
       pickArt(arg);
       this.draw();
-      return this.panel.querySelector('.chip[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      return this.panel.querySelector('.stone[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
     if (what === 'pickChip') {
       this.picking = this.picking === uid ? 0 : uid;
@@ -409,7 +409,7 @@ export class Menu {
     else if (slid) this.panel.querySelector('.pcb')?.scrollTo({ left: slid });
     if (on?.do) {
       const same = [...this.panel.querySelectorAll<HTMLButtonElement>(`[data-do="${on.do}"]`)].find((k) => k.dataset.arg === on.arg && k.dataset.uid === on.uid && k.dataset.key === on.key && !k.disabled);
-      (same ?? (page === 'arts' ? this.panel.querySelector<HTMLElement>('.chip[aria-pressed="true"]') : null))?.focus({ preventScroll: true });
+      (same ?? (page === 'arts' ? this.panel.querySelector<HTMLElement>('.stone[aria-pressed="true"]') : null))?.focus({ preventScroll: true });
     }
   }
 

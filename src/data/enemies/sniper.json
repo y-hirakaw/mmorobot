@@ -1,0 +1,52 @@
+{
+  "name": "遠鷺",
+  "weak": {"bullet": 0.4, "blast": 0.3},
+  "scale": 1,
+  "size": "medium",
+  "radius": 2.4,
+  "parts": {
+    "core": {"label": "胴体", "hp": 1050, "offset": [0, 7.6, -0.4], "radius": 1.4},
+    "head": {"label": "照準器", "hp": 220, "offset": [0.35, 10, 0.7], "radius": 0.9, "lost": "照準線がぶれている"},
+    "armR": {"label": "長銃", "hp": 480, "offset": [-1.15, 7.4, 2.2], "radius": 1.2, "lost": "狙撃が止まった"},
+    "legs": {"label": "三脚", "hp": 340, "offset": [0, 3.6, 0], "radius": 1.7}
+  },
+  "aimOrder": ["armR", "core"],
+  "breakCoreDamage": 0.3,
+  "repair": 0.25,
+  "respawn": 24,
+  "exp": 40,
+  "sense": {"aggroRange": 118, "giveUpRange": 190, "leash": 180},
+  "move": {"armed": "sniper", "unarmed": "close", "range": 96, "speed": 15, "speedNoLegs": 4, "turnRate": 2.6, "turnRateNoLegs": 1.2, "wander": 12},
+  "attacks": {
+    "range": 150,
+    "spread": 0.0,
+    "spreadNoHead": 0.14,
+    "ram": {"range": 7.5, "cooldown": 1.8, "damage": 45}
+  },
+  "special": {"id": "sniper", "label": "狙撃 260（照準線のあと）", "arm": "armR", "charge": 1.2, "lock": 0.3, "interval": 1.1, "shift": 2.1, "speed": 300, "damage": 260, "size": 1.4, "beam": 175, "muzzleX": -1.15, "muzzleY": 7.4, "muzzleZ": 7.6},
+  "material": {"names": ["曲がった銃芯", "磨いた銃芯", "黒曜の銃芯"], "price": 115, "count": 2},
+  "drops": {
+    "chips": ["sniper", "keen", "piercer"],
+    "partRate": 0.35,
+    "parts": {"armR": "longRifle", "head": "farSight"},
+    "rareRate": 0.18,
+    "rare": ["cowl", "harness", "jetShoulder", "heelJets", "tails", "hornLong", "ventFrost", "reservoir", "wand"]
+  },
+  "look": {
+    "shape": "sniper",
+    "colors": {"main": "#5f7d9c", "sub": "#e6dec9", "frame": "#3a3d42", "dark": "#1b1d21", "glow": "#ff2a4a"},
+    "legLength": 6.4,
+    "legWidth": 1,
+    "footLength": 2.6,
+    "hipWidth": 0.7,
+    "torso": [1.7, 1.8, 3],
+    "shoulderWidth": 1.1,
+    "shoulderSize": 1.6,
+    "armLength": 3,
+    "armWidth": 0.9,
+    "headSize": 1,
+    "armR": "none",
+    "armL": "none",
+    "back": "none"
+  }
+}

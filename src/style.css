@@ -789,57 +789,57 @@ body.in-garage .supply-bar { visibility: hidden; }
 .core em b { font-size: 14px; }
 .gate { position: absolute; translate: -50% -50%; padding: 2px 5px; border-radius: 9px; background: #0a1613; border: 1.5px solid var(--cu); color: #b9a87d; font-size: 12px; font-weight: 700; line-height: 1.1; white-space: nowrap; }
 .gate.met { border-color: var(--c); color: var(--c); }
-.garage .chip { position: absolute; width: 92px; height: 94px; min-height: 0; margin: -30px 0 0 -46px; padding: 0; display: grid; justify-items: center; align-content: start; background: none; border: 0; border-radius: 4px; color: #e9f2ec; }
-.chip .body { position: relative; isolation: isolate; display: grid; place-items: center; width: 58px; height: 58px; border-radius: 3px; background: linear-gradient(150deg, #303736, #121716 55%); box-shadow: inset 0 0 0 1px #47514e, 0 4px 7px #000b; }
-.chip .body::before { content: ''; position: absolute; inset: -5px; background: repeating-linear-gradient(90deg, #a78c50 0 4px, transparent 4px 10px) 7px 0 / calc(100% - 14px) 5px no-repeat, repeating-linear-gradient(90deg, #a78c50 0 4px, transparent 4px 10px) 7px 100% / calc(100% - 14px) 5px no-repeat, repeating-linear-gradient(0deg, #a78c50 0 4px, transparent 4px 10px) 0 7px / 5px calc(100% - 14px) no-repeat, repeating-linear-gradient(0deg, #a78c50 0 4px, transparent 4px 10px) 100% 7px / 5px calc(100% - 14px) no-repeat; }
+.garage .stone { position: absolute; width: 92px; height: 94px; min-height: 0; margin: -30px 0 0 -46px; padding: 0; display: grid; justify-items: center; align-content: start; background: none; border: 0; border-radius: 4px; color: #e9f2ec; }
+.stone .body { position: relative; isolation: isolate; display: grid; place-items: center; width: 58px; height: 58px; border-radius: 3px; background: linear-gradient(150deg, #303736, #121716 55%); box-shadow: inset 0 0 0 1px #47514e, 0 4px 7px #000b; }
+.stone .body::before { content: ''; position: absolute; inset: -5px; background: repeating-linear-gradient(90deg, #a78c50 0 4px, transparent 4px 10px) 7px 0 / calc(100% - 14px) 5px no-repeat, repeating-linear-gradient(90deg, #a78c50 0 4px, transparent 4px 10px) 7px 100% / calc(100% - 14px) 5px no-repeat, repeating-linear-gradient(0deg, #a78c50 0 4px, transparent 4px 10px) 0 7px / 5px calc(100% - 14px) no-repeat, repeating-linear-gradient(0deg, #a78c50 0 4px, transparent 4px 10px) 100% 7px / 5px calc(100% - 14px) no-repeat; }
 /* 石の窓。通電すると、中の回路が光る */
-.chip i { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid #3a4441; background: #0c1110; }
-.chip i svg { width: 32px; height: 32px; fill: none; stroke: #a9b7b0; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.stone i { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid #3a4441; background: #0c1110; }
+.stone i svg { width: 32px; height: 32px; fill: none; stroke: #a9b7b0; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 /* 型番の印刷 */
-.chip q { position: absolute; right: -10px; top: -15px; quotes: none; font-size: 9px; font-weight: 700; color: #6d8478; }
+.stone q { position: absolute; right: -10px; top: -15px; quotes: none; font-size: 9px; font-weight: 700; color: #6d8478; }
 .print { position: absolute; left: 14px; top: 10px; font-size: 9px; font-weight: 700; letter-spacing: 0.08em; color: #6d8478; writing-mode: vertical-rl; }
-.chip.on i { border-color: var(--c); background: radial-gradient(circle, color-mix(in srgb, var(--c) 58%, #000), color-mix(in srgb, var(--c) 20%, #000)); box-shadow: 0 0 12px color-mix(in srgb, var(--c) 55%, transparent); }
-.chip.on i svg { stroke: #fff; filter: drop-shadow(0 0 2px var(--c)) drop-shadow(0 0 4px var(--c)); }
-.chip b { margin-top: 11px; font-size: 13px; line-height: 1.1; white-space: nowrap; padding: 0 3px; background: #0a1613; }
+.stone.on i { border-color: var(--c); background: radial-gradient(circle, color-mix(in srgb, var(--c) 58%, #000), color-mix(in srgb, var(--c) 20%, #000)); box-shadow: 0 0 12px color-mix(in srgb, var(--c) 55%, transparent); }
+.stone.on i svg { stroke: #fff; filter: drop-shadow(0 0 2px var(--c)) drop-shadow(0 0 4px var(--c)); }
+.stone b { margin-top: 11px; font-size: 13px; line-height: 1.1; white-space: nowrap; padding: 0 3px; background: #0a1613; }
 .leds { display: inline-flex; gap: 3px; margin-top: 3px; padding: 1px 3px; }
-.chip .leds { background: #0a1613; }
+.stone .leds { background: #0a1613; }
 .leds s { width: 8px; height: 5px; border-radius: 1px; background: #33403b; }
 .leds .lit { background: var(--c); box-shadow: 0 0 5px var(--c); }
 .garage .skill h3 .leds s { width: 12px; height: 7px; }
 /* 覚えているだけで効くスキルは、両端に銀の端子が付いた小さな部品 */
-.chip.part .body { width: 50px; height: 38px; margin: 10px 0; border-radius: 2px; }
-.chip.part .body::before { inset: 0 -3px; border: solid #b4bdb9; border-width: 0 8px; border-radius: 2px; background: none; }
-.chip.part i { width: 32px; height: 32px; }
-.chip.part i svg { width: 26px; height: 26px; }
-.chip.part q { top: -13px; }
-.chip.part b { margin-top: 0; }
-.chip.shut b { color: #93a19a; }
+.stone.part .body { width: 50px; height: 38px; margin: 10px 0; border-radius: 2px; }
+.stone.part .body::before { inset: 0 -3px; border: solid #b4bdb9; border-width: 0 8px; border-radius: 2px; background: none; }
+.stone.part i { width: 32px; height: 32px; }
+.stone.part i svg { width: 26px; height: 26px; }
+.stone.part q { top: -13px; }
+.stone.part b { margin-top: 0; }
+.stone.shut b { color: #93a19a; }
 .leds .next { background: #fff; animation: ready 1.4s ease-in-out infinite; }
 @keyframes ready { 50% { opacity: 0.25; } }
 /* 未解放は、まだ石が載っていない場所。端子の跡と、印刷の枠だけが見える */
-.chip.shut .body { background: none; box-shadow: none; outline: 1px dashed #6d8478; outline-offset: -5px; }
-.chip.shut .body::before { opacity: 0.45; }
-.chip.shut i { background: none; border-color: transparent; }
-.chip.shut i svg { stroke: #6f857a; stroke-width: 1.3; }
-.chip.shut.part .body { outline-offset: -2px; }
-.chip.set .body { box-shadow: inset 0 0 0 1px #47514e, 0 0 0 2px #0a1613, 0 0 0 3px var(--c), 0 0 12px color-mix(in srgb, var(--c) 35%, transparent); }
-.chip u { position: absolute; left: -9px; top: -9px; display: grid; place-items: center; width: 19px; height: 19px; border-radius: 3px; background: var(--c); color: #0a1613; font-size: 13px; font-weight: 800; text-decoration: none; }
-.chip.can::after { content: '+'; position: absolute; left: 64px; top: -8px; display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; background: #fff; color: #0a1613; font-weight: 800; line-height: 1; }
-.garage .chip[aria-pressed='true'] { background: none; color: #fff; }
-.garage .chip[aria-pressed='true'] { z-index: 1; }
+.stone.shut .body { background: none; box-shadow: none; outline: 1px dashed #6d8478; outline-offset: -5px; }
+.stone.shut .body::before { opacity: 0.45; }
+.stone.shut i { background: none; border-color: transparent; }
+.stone.shut i svg { stroke: #6f857a; stroke-width: 1.3; }
+.stone.shut.part .body { outline-offset: -2px; }
+.stone.set .body { box-shadow: inset 0 0 0 1px #47514e, 0 0 0 2px #0a1613, 0 0 0 3px var(--c), 0 0 12px color-mix(in srgb, var(--c) 35%, transparent); }
+.stone u { position: absolute; left: -9px; top: -9px; display: grid; place-items: center; width: 19px; height: 19px; border-radius: 3px; background: var(--c); color: #0a1613; font-size: 13px; font-weight: 800; text-decoration: none; }
+.stone.can::after { content: '+'; position: absolute; left: 64px; top: -8px; display: grid; place-items: center; width: 19px; height: 19px; border-radius: 50%; background: #fff; color: #0a1613; font-weight: 800; line-height: 1; }
+.garage .stone[aria-pressed='true'] { background: none; color: #fff; }
+.garage .stone[aria-pressed='true'] { z-index: 1; }
 /* 狭い画面では、石を少し小さくして5列まで収める */
 @media (max-width: 760px) {
-  .garage .chip { width: 70px; margin-left: -35px; }
-  .chip.can::after { left: 54px; }
-  .chip b { font-size: 12px; letter-spacing: -0.03em; padding: 0 1px; }
-  .chip:not(.part) .body { width: 50px; height: 50px; margin: 4px 0; }
-  .chip:not(.part) i { width: 34px; height: 34px; }
-  .chip:not(.part) i svg { width: 28px; height: 28px; }
-  .chip:not(.part) b { margin-top: 7px; }
+  .garage .stone { width: 70px; margin-left: -35px; }
+  .stone.can::after { left: 54px; }
+  .stone b { font-size: 12px; letter-spacing: -0.03em; padding: 0 1px; }
+  .stone:not(.part) .body { width: 50px; height: 50px; margin: 4px 0; }
+  .stone:not(.part) i { width: 34px; height: 34px; }
+  .stone:not(.part) i svg { width: 28px; height: 28px; }
+  .stone:not(.part) b { margin-top: 7px; }
   .leds { gap: 2px; }
 }
-.chip[aria-pressed='true'] .body { outline: 2px solid #fff; outline-offset: 6px; }
-.chip[aria-pressed='true'] b { color: #0a1613; background: #fff; }
+.stone[aria-pressed='true'] .body { outline: 2px solid #fff; outline-offset: 6px; }
+.stone[aria-pressed='true'] b { color: #0a1613; background: #fff; }
 /* 持ち込む4つは、石を差す台 */
 .garage .art-slots button { position: relative; padding: 16px 4px 10px; text-align: center; font-weight: 700; font-size: 17px; color: #fff; background: linear-gradient(160deg, color-mix(in srgb, var(--c) 34%, #101514), #101514); border: 2px solid var(--c); border-radius: 3px; box-shadow: inset 0 0 0 3px #0a1613; }
 .garage .art-slots .empty { color: #a9b7b0; background: #0a1613; border: 2px solid #3f5249; }
@@ -849,18 +849,18 @@ body.in-garage .supply-bar { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .sheet .flow { animation: none; stroke: none; } }
 /* 覚えた瞬間、配線を電気が走って石に火が入る */
 .sheet .surge .halo { animation: surge 0.7s ease-out; }
-.chip.surge .body { animation: ignite 0.7s 0.1s ease-out backwards; }
+.stone.surge .body { animation: ignite 0.7s 0.1s ease-out backwards; }
 @keyframes surge { from { stroke-width: 26; opacity: 0.9; } }
 @keyframes ignite { from { filter: brightness(3.2); } }
-@media (prefers-reduced-motion: reduce) { .sheet .surge .halo, .chip.surge .body { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sheet .surge .halo, .stone.surge .body { animation: none; } }
 .skill h3 svg { width: 26px; height: 26px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.chip.surge i svg path { stroke-dasharray: 1; animation: etch 0.7s 0.15s ease-out backwards; }
+.stone.surge i svg path { stroke-dasharray: 1; animation: etch 0.7s 0.15s ease-out backwards; }
 @keyframes etch { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 .grow .soon { opacity: 1; box-shadow: inset 0 0 0 1px var(--c); }
 .skill .grow th:first-child { white-space: nowrap; font-size: 12px; }
 .garage .skill .why { margin: 6px 0; font-size: 13px; color: #ffcf9f; }
 .skill .acts small { margin-left: 6px; font-weight: 500; opacity: 0.85; }
-@media (prefers-reduced-motion: reduce) { .leds .next, .chip.surge i svg path { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .leds .next, .stone.surge i svg path { animation: none; } }
 /* 説明を横に置けない画面では、基板を見たまま読めるよう下から重ねる。ボタンは見出しのすぐ下 */
 @media (max-width: 1240px) and (min-height: 461px) {
   .menu-screen.wide .skills { display: block; }
@@ -869,7 +869,7 @@ body.in-garage .supply-bar { visibility: hidden; }
   .menu-screen .skill > h3 { order: 0; margin-bottom: 4px; }
   .menu-screen .skill > h3 + p { order: 1; margin: 0 0 4px; }
   .menu-screen .skill > .why, .menu-screen .skill > .acts { order: 2; }
-  .menu-screen .chip { scroll-margin: 90px 0 calc(40vh + 10px); }
+  .menu-screen .stone { scroll-margin: 90px 0 calc(40vh + 10px); }
 }
 @media (max-height: 460px) {
   .menu-screen.wide .skills { grid-template-columns: minmax(0, 1fr) 280px; }
@@ -882,4 +882,10 @@ body.in-garage .supply-bar { visibility: hidden; }
   .menu-screen .skill > * { order: 3; flex: none; }
   .menu-screen .skill > h3 { order: 0; }
   .menu-screen .skill > .why, .menu-screen .skill > .acts { order: 1; }
+}
+/* 背の低い縦画面では、基板が隠れすぎないよう説明を低くし、前置きを省く */
+@media (max-width: 760px) and (min-height: 461px) and (max-height: 760px) {
+  .menu-screen .skill { max-height: 32vh; }
+  .menu-screen .tabs ~ p.how { display: none; }
+  .menu-screen .stone { scroll-margin-bottom: calc(32vh + 10px); }
 }
