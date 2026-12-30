@@ -35,6 +35,10 @@ export class EnemyView {
   private readonly flash = Object.fromEntries(PART_IDS.map((p) => [p, 0])) as Record<PartId, number>;
   private stumps: { obj: THREE.Object3D; next: number }[] = [];
   private sag = 0;
+  /** 重い一発でのけぞる傾きと、その勢い */
+  private readonly reel = { x: 0, z: 0, vx: 0, vz: 0 };
+  /** 傷口から火花を噴き続ける残り秒数 */
+  private gush = 0;
   private wounds!: Wounds;
   private seen = {} as Record<PartId, number>;
   /** このコマに弾で受けた部位。弾によらない傷みと分けるため */
@@ -58,7 +62,8 @@ export class EnemyView {
     this.mech.root.scale.setScalar(this.scale);
     this.mech.root.rotation.order = 'YXZ';
     this.stumps = [];
-    this.sag = 0;
+    this.sag = this.gush = 0;
+    Object.assign(this.reel, { x: 0, z: 0, vx: 0, vz: 0 });
     this.wounds = new Wounds(this.mech.root);
     this.seen = { ...this.enemy.parts };
     this.scene.add(asActor(this.mech.root));
@@ -69,7 +74,16 @@ export class EnemyView {
     this.shot.add(part);
     const size = woundSize(damage);
     const at = this.wounds.strike(pos, dir, size, this.mech.parts[part]) ?? this.wounds.strike(pos, dir, size);
-    if (at && (size > 0.4 || Math.random() < 0.16)) this.debris.chips(at, dir, this.mech.spec.colors.main, size > 0.4 ? 3 : 1, Math.max(0.35, size));
+    const big = size > 0.45;
+    if (at && (big || Math.random() < 0.3)) this.debris.chips(at, dir, this.mech.spec.colors.main, big ? 6 : 1, Math.max(0.4, size * 1.1));
+    if (!at || !big) return;
+    this.fx.spill(at, dir, 14);
+    this.gush = Math.max(this.gush, 0.9);
+    // 機体から見た弾の向きへ、上体を持っていかれる
+    const { yaw } = this.enemy;
+    const k = Math.min(7, 2.4 + damage / 90) / Math.max(1, this.scale);
+    this.reel.vx += (dir.x * Math.sin(yaw) + dir.z * Math.cos(yaw)) * k;
+    this.reel.vz -= (dir.x * Math.cos(yaw) - dir.z * Math.sin(yaw)) * k;
   }
 
   /** 爆発や術など、弾によらないダメージで体のあちこちが傷む */
@@ -134,7 +148,13 @@ export class EnemyView {
     const out = { x: Math.cos(yaw) * side, z: -Math.sin(yaw) * side };
     const obj = part === 'legs' ? m.legL.thigh : m.parts[part];
     obj.getWorldPosition(tmp);
-    this.fx.burst({ ...tmp }, dir, 1.15 * Math.sqrt(this.scale));
+    this.fx.burst({ ...tmp }, dir, 1.3 * Math.sqrt(this.scale));
+    this.fx.spill({ ...tmp }, dir, 34);
+    this.debris.chips({ ...tmp }, dir, m.spec.colors.main, 9, 0.9 * Math.min(1.6, this.scale));
+    this.wounds.batter(5, 0.75 * Math.min(1.5, this.scale));
+    this.gush = 1.8;
+    this.reel.vx += 3 * (Math.random() < 0.5 ? -1 : 1);
+    this.reel.vz += side * 4;
     if (part === 'legs') {
       this.debris.throw(obj, { x: out.x * 9 + dir.x * 6, y: 9, z: out.z * 9 + dir.z * 6 }, 5, 7);
       this.stump(m.parts.legs, m.spec.hipWidth, 0, 0, 1);
@@ -208,6 +228,19 @@ export class EnemyView {
       m.root.rotation.z = -0.2 + Math.sin(time * 3) * 0.03;
       m.parts.legs.position.y -= 1.1;
       m.upper.position.y -= 1.1;
+    }
+
+    const q = this.reel;
+    q.vx += (-q.x * 70 - q.vx * 9) * dt;
+    q.vz += (-q.z * 70 - q.vz * 9) * dt;
+    q.x = Math.max(-0.5, Math.min(0.5, q.x + q.vx * dt));
+    q.z = Math.max(-0.5, Math.min(0.5, q.z + q.vz * dt));
+    m.upper.rotation.x = q.x;
+    m.upper.rotation.z = q.z;
+    if (this.gush > 0) {
+      this.gush -= dt;
+      const p = this.wounds.vent();
+      if (p) for (let i = 0; i < 3; i++) this.fx.sparks.emit({ x: p.x, y: p.y, z: p.z, vx: this.r(9), vy: 3 + Math.random() * 9, vz: this.r(9), size: 0.34, grow: 0.3, life: 0.45, color: i ? '#ffb347' : '#fff6d8', gravity: 32 });
     }
 
     // 傷んだ腕と頭は、力が抜けて垂れる

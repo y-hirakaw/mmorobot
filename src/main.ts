@@ -62,6 +62,16 @@ const player = game.player;
 const stage = createStage();
 const rig = new CameraRig(stage.scene);
 const fx = new Effects(stage.scene);
+/** 少しあとに起きること。止まっている間は進まない */
+let later: { t: number; run: () => void }[] = [];
+const after = (t: number, run: () => void) => later.push({ t, run });
+function runLater(dt: number) {
+  for (const k of later) k.t -= dt;
+  const due = later.filter((k) => k.t <= 0);
+  later = later.filter((k) => k.t > 0);
+  due.forEach((k) => k.run());
+}
+
 const sound = new Sound();
 const painter = new Painter(renderer);
 const drone = new DroneView(stage.scene);
@@ -80,6 +90,7 @@ function loadPlace() {
   fx.sparks.clear();
   drone.clear();
   artView.clear();
+  later.length = 0;
   stage.load(game.map, game.world);
   lootView.load(game.world, game.inv.sites.includes(game.map));
   enemies = game.enemies.map((e) => new EnemyView(stage.scene, fx, debris, e));
@@ -100,7 +111,7 @@ let battered = 0;
 /** 自機からの近さ。遠くの音と揺れを弱める */
 const near = (p: { x: number; z: number }) => Math.max(0, 1 - Math.hypot(p.x - player.pos.x, p.z - player.pos.z) / 150);
 debris.onThud = (p, heavy) => {
-  sound.thud(heavy);
+  sound.thud(heavy, p);
   fx.ring(p, heavy ? 8 : 2, heavy ? 8 : 4, heavy ? 1.8 : 1);
   if (heavy) rig.shake(0.15 * near(p));
 };
@@ -114,7 +125,7 @@ controls.onView = hud.onView = () => {
 };
 controls.onDrone = hud.onDrone = () => {
   if (droneOn(game)) hud.toggleDrone();
-  else if (launchDrone(game)) sound.dash();
+  else if (launchDrone(game)) sound.drone();
   else sound.deny();
 };
 hud.onAction = (a: Action) => act(game, a).forEach(handle);
@@ -337,6 +348,31 @@ function timeScale(dt: number): number {
   return 1;
 }
 
+/** 倒した機体の弾薬と燃料が、時間差で誘爆して燃え残る */
+function cookOff(p: { x: number; y: number; z: number }, scale: number) {
+  const at = { ...p };
+  const ground = floorAt(game.world, at);
+  const n = scale < 0.9 ? 1 : scale > 1.5 ? 7 : 3;
+  for (let i = 0; i < n; i++) {
+    after(0.22 + i * 0.24 + Math.random() * 0.2, () => {
+      const q = { x: at.x + rnd(4 * scale), y: ground + 1 + Math.random() * 4 * scale, z: at.z + rnd(4 * scale) };
+      fx.burst(q, { x: 0, y: 1, z: 0 }, (0.35 + Math.random() * 0.4) * Math.min(1.8, scale));
+      debris.chips(q, { x: 0, y: -1, z: 0 }, '#4a443c', 3, 0.8 * Math.min(1.5, scale));
+      if (scale > 0.9) sound.play('pop', { gain: 0.6, at: q, late: true });
+      rig.shake(0.16 * near(q));
+    });
+  }
+  if (scale < 0.9) return;
+  for (let i = 0; i < 46; i++) {
+    after(0.5 + i * 0.11, () => {
+      const k = 1 - i / 46;
+      const q = { x: at.x + rnd(1.6 * scale), y: ground + 0.6, z: at.z + rnd(1.6 * scale) };
+      fx.sparks.emit({ ...q, vx: rnd(1.5), vy: 5 + Math.random() * 6, vz: rnd(1.5), size: (1.6 + Math.random() * 1.8) * k * Math.min(1.6, scale), grow: 0.2, life: 0.45, color: i % 3 ? '#ff7a2b' : '#ffd27a' });
+      if (i % 3 === 0) fx.puffs({ ...q, y: ground + 4 }, 1, 1, 1.7 * scale, '#2b2826', 1.9);
+    });
+  }
+}
+
 /** 自機の、弾が来た側に傷を付ける */
 function woundPlayer(damage: number, dir: { x: number; y: number; z: number }) {
   const n = damage > 100 ? 3 : 1;
@@ -345,7 +381,7 @@ function woundPlayer(damage: number, dir: { x: number; y: number; z: number }) {
     const p = wounds.strike(at, dir, woundSize(damage) * (i ? 0.6 : 1));
     if (!p || rig.mode === 'cockpit') continue;
     fx.hit(p, dir, damage > 60);
-    debris.chips(p, dir, schemes[game.inv.body.scheme].main, damage > 60 ? 3 : 1, 0.5);
+    debris.chips(p, dir, schemes[game.inv.body.scheme].main, damage > 60 ? 5 : 2, 0.6);
   }
 }
 
@@ -441,8 +477,8 @@ function handle(e: GameEvent) {
     case 'enemyLand':
       fx.ring(e.pos, e.hard ? 22 : 9, e.hard ? 16 : 8, e.hard ? 3 : 2);
       rig.shake((e.hard ? 0.5 : 0.2) * near(e.pos));
-      if (e.hard) sound.slam();
-      else sound.thud(true);
+      if (e.hard) sound.slam(e.pos);
+      else sound.thud(true, e.pos);
       enemies[e.enemy].hit('core', true);
       break;
     case 'levelUp':
@@ -456,14 +492,14 @@ function handle(e: GameEvent) {
       if (rig.mode === 'chase') fx.muzzle(v, player.yaw, heavy);
       else fx.light(v, heavy ? 5 : 1);
       if (heavy) {
-        sound.cannon();
+        sound.gun(equipped(game.inv, 'armL')!.item);
         rig.shake(0.3);
         rig.punch(2.5);
         mech.recoilL = 1;
         rig.recoilL = 1;
       } else {
         if (e.kind === 'missile') sound.missile();
-        else sound.rifle();
+        else sound.gun(equipped(game.inv, 'armR')!.item);
         rig.shake(0.035);
         mech.recoilR = 1;
         rig.recoilR = 1;
@@ -476,10 +512,10 @@ function handle(e: GameEvent) {
       enemies[e.enemy].hit(e.part, heavy);
       enemies[e.enemy].wound(e.part, e.pos, e.dir, e.damage);
       if (heavy) {
-        sound.heavyHit();
+        sound.heavyHit(e.pos);
         freeze = Math.max(freeze, 0.03);
       } else {
-        sound.hit();
+        sound.hit(e.pos);
       }
       break;
     }
@@ -488,13 +524,13 @@ function handle(e: GameEvent) {
       if (Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) < 5 && e.kind !== 'rifle') fx.light(e.pos, 3);
       else fx.impact(e.pos, e.kind);
       if (e.kind === 'shell') {
-        sound.heavyHit();
+        sound.heavyHit(e.pos);
         rig.shake(0.5 * near(e.pos));
       }
       break;
     case 'blast':
       fx.burst(e.pos, { x: 0, y: 1, z: 0 }, Math.min(1.5, e.radius / 11));
-      sound.blast(near(e.pos));
+      sound.blast(e.pos);
       rig.shake(0.3 * near(e.pos));
       break;
     case 'loot':
@@ -540,13 +576,13 @@ function handle(e: GameEvent) {
       break;
     case 'damageStage':
       enemies[e.enemy].shed(e.part, e.stage, e.dir);
-      sound.shed();
+      sound.shed(enemies[e.enemy].enemy.pos);
       break;
     case 'partBreak': {
       const jammer = enemyDef(enemies[e.enemy].enemy).jam && e.part === 'head';
       const effect = jammer ? 'ドローンの映像が戻った' : { armR: '砲撃が止まった', armL: 'ミサイルが止まった', head: '照準が乱れた', legs: '動きが鈍った', core: '' }[e.part];
       enemies[e.enemy].break(e.part, e.dir);
-      sound.breakOff();
+      sound.breakOff(e.pos);
       rig.shake(0.75);
       rig.punch(5);
       hud.call(`${partLabel(enemies[e.enemy].enemy, e.part)} 破壊`, effect);
@@ -556,7 +592,8 @@ function handle(e: GameEvent) {
     }
     case 'enemyDown':
       enemies[e.enemy].explode();
-      sound.explode();
+      sound.explode(e.pos, enemyDef(enemies[e.enemy].enemy).scale > 0.9);
+      cookOff(e.pos, enemyDef(enemies[e.enemy].enemy).scale);
       // 小さい敵は続けて倒すので、演出を短くして流れを止めない
       if (enemyDef(enemies[e.enemy].enemy).scale < 0.9) {
         rig.shake(0.24);
@@ -583,17 +620,18 @@ function handle(e: GameEvent) {
       break;
     case 'enemyFire':
       if (e.kind === 'shell') {
-        sound.incoming();
+        sound.incoming(e.pos, enemyDef(enemies[e.enemy].enemy).scale);
         fx.burst(e.pos, { x: 0, y: 0, z: 0 }, enemyDef(enemies[e.enemy].enemy).scale > 0.9 ? 0.3 : 0.08);
       } else {
-        sound.missile();
+        sound.missile(e.pos);
         fx.puffs(e.pos, 4, 3, 1.2, '#cfc3a5', 0.7);
       }
       break;
     case 'enemyRam':
       break;
     case 'playerHit':
-      sound.hurt();
+      sound.hurt(e.damage);
+      mech.crouchVel += Math.min(14, e.damage / 22);
       hud.hurt(e.damage);
       woundPlayer(e.damage, e.dir);
       rig.shake(0.18 + e.damage / 220);
@@ -628,6 +666,8 @@ function frame(now: number) {
   last = now;
   const bay = maker ?? (garage.isOpen ? garage : null);
   if (bay) {
+    sound.hold('jet', 0);
+    sound.hold('hover', 0);
     booth.render(renderer, painter, bay.window.getBoundingClientRect());
     return;
   }
@@ -685,6 +725,11 @@ function frame(now: number) {
       if (Math.random() < 0.4) for (let i = 0; i < 5; i++) fx.sparks.emit({ x: p.x, y: p.y, z: p.z, vx: rnd(6), vy: 2 + Math.random() * 5, vz: rnd(6), size: 0.28, grow: 0.3, life: 0.4, color: '#ffc46a', gravity: 30 });
     }
   }
+  sound.listen(player.pos, player.yaw);
+  const thrust = player.dashTime > 0 ? 1 : player.boosting ? 0.62 : 0;
+  sound.hold('jet', settings.isOpen || player.down > 0 ? 0 : Math.max(thrust, player.rising ? 0.75 : 0) * 0.34);
+  sound.hold('hover', game.drone.left > 0 && !settings.isOpen ? 0.03 : 0);
+  runLater(dt);
   artView.update(dt, game.casting, player.pos, time);
   artButtons.update(game);
 
@@ -696,7 +741,7 @@ function frame(now: number) {
     // 大きい敵は、姿が霧に隠れていても足音と揺れで分かる
     const k = near(v.enemy.pos);
     if (scale > 2 && k > 0) {
-      sound.stomp(k);
+      sound.stomp(k, v.enemy.pos);
       rig.shake(0.3 * k);
     }
   }

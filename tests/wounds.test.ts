@@ -27,7 +27,7 @@ describe('自機の壊れ方', () => {
     expect(shoot(g, g.player.maxHp * 0.3)).toContainEqual(expect.objectContaining({ type: 'gearLost', slot: 'shoulder' }));
     stepGame(g, emptyInput(), 1 / 60);
     expect(g.player.mass).toBeCloseTo(mass - 3);
-    shoot(g, g.player.maxHp * 0.3);
+    shoot(g, g.player.maxHp * 0.15);
     expect(g.player.lost).toEqual(['shoulder', 'waist']);
   });
   it('回復しても戻らず、街で直りきると戻る', () => {

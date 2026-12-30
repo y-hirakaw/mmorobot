@@ -1,0 +1,98 @@
+import './sounds.css';
+import { RECIPES, SOUND_IDS, type SoundId } from './sound/recipes';
+import { Sound } from './view/audio';
+
+/** 効果音を1つずつ鳴らして確かめるページ */
+const sound = new Sound();
+let far = 0;
+const at = (side = 0) => (far ? { x: side * far, y: 0, z: far } : undefined);
+const play = (id: SoundId, gain = 0.9, side = 0) => sound.play(id, { gain, at: at(side), late: true });
+const LOOPS: SoundId[] = ['jet', 'hover'];
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** ゲームで続けて起きる場面 */
+const SCENES: [string, () => Promise<void>][] = [
+  ['軽機関銃を撃ち続けて当てる', async () => {
+    for (let i = 0; i < 22; i++) {
+      sound.play('smg', { gain: 0.5 });
+      if (i % 2) setTimeout(() => sound.play('hit', { gain: 0.6, at: { x: 4, y: 0, z: 22 } }), 90);
+      await wait(85);
+    }
+  }],
+  ['砲で腕をもぐ', async () => {
+    sound.play('cannon', { gain: 0.85 });
+    await wait(170);
+    sound.play('heavyHit', { gain: 0.9, at: { x: 0, y: 0, z: 25 } });
+    sound.play('breakOff', { gain: 1, at: { x: 0, y: 0, z: 25 } });
+    await wait(1100);
+    sound.play('thud', { gain: 0.8, rate: 0.85, at: { x: -6, y: 0, z: 22 } });
+  }],
+  ['砲腕機を倒す', async () => {
+    const p = { x: 5, y: 0, z: 30 };
+    for (let i = 0; i < 3; i++) {
+      sound.play('cannon', { gain: 0.85 });
+      await wait(160);
+      sound.play('heavyHit', { gain: 0.9, at: p });
+      sound.play('tear', { gain: 0.75, at: p });
+      await wait(620);
+    }
+    sound.play('explode', { gain: 1.2, at: p, late: true });
+    for (let i = 0; i < 3; i++) {
+      await wait(330);
+      sound.play('pop', { gain: 0.6, at: { x: 5 + i * 4 - 4, y: 0, z: 30 }, late: true });
+    }
+  }],
+  ['撃たれて、装甲が飛ぶ', async () => {
+    sound.play('cannon', { gain: 1, at: { x: -25, y: 0, z: 60 } });
+    await wait(500);
+    sound.play('hurt', { gain: 1.1 });
+    sound.play('tear', { gain: 0.8 });
+    await wait(700);
+    sound.play('thud', { gain: 0.6, at: { x: 8, y: 0, z: 3 } });
+  }],
+  ['ドローンを上げる', async () => {
+    sound.drone();
+    await wait(3300);
+    sound.hold('hover', 0.1);
+    await wait(2200);
+    sound.hold('hover', 0);
+  }],
+];
+
+const groups = [...new Set(SOUND_IDS.map((id) => RECIPES[id].group))];
+const app = document.querySelector<HTMLDivElement>('#app')!;
+app.innerHTML = `
+  <header><h1>音の聴き比べ</h1>
+    <p>ボタンを押すと鳴ります。音ごとに数種類あり、押すたびに少し変わります。低い音はイヤホンで分かりやすくなります。</p>
+    <div class="far" role="radiogroup" aria-label="距離">${[[0, 'すぐ近く'], [35, '35m先'], [90, '90m先']].map(([d, l]) => `<button role="radio" aria-checked="${d === 0}" data-far="${d}">${l}</button>`).join('')}</div>
+  </header>
+  <section><h2>場面で聴く</h2><div class="grid">${SCENES.map(([l], i) => `<button data-scene="${i}">${l}</button>`).join('')}</div></section>
+  ${groups.map((g) => `<section><h2>${g}</h2><div class="grid">${SOUND_IDS.filter((id) => RECIPES[id].group === g).map((id) => `<button data-id="${id}" disabled>${RECIPES[id].label}</button>`).join('')}</div></section>`).join('')}`;
+
+const timer = setInterval(() => {
+  const ready = sound.ready;
+  for (const id of ready) app.querySelector<HTMLButtonElement>(`[data-id="${id}"]`)!.disabled = false;
+  if (ready.length === SOUND_IDS.length) clearInterval(timer);
+}, 150);
+
+let busy = false;
+app.addEventListener('click', async (e) => {
+  const b = (e.target as HTMLElement).closest('button');
+  if (!b) return;
+  sound.start();
+  if (b.dataset.far) {
+    far = Number(b.dataset.far);
+    app.querySelectorAll('[data-far]').forEach((k) => k.setAttribute('aria-checked', String(k === b)));
+  } else if (b.dataset.scene && !busy) {
+    busy = true;
+    b.classList.add('on');
+    await SCENES[Number(b.dataset.scene)][1]();
+    b.classList.remove('on');
+    busy = false;
+  } else if (b.dataset.id) {
+    const id = b.dataset.id as SoundId;
+    if (LOOPS.includes(id)) sound.hold(id, b.classList.toggle('on') ? 0.4 : 0);
+    else play(id);
+  }
+});
+Object.assign(window, { sound });

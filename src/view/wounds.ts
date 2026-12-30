@@ -66,7 +66,7 @@ export function hurtable(m: THREE.MeshToonMaterial, kind: string, scars = blank(
 }
 
 /** 威力から傷の大きさ（m）を決める */
-export const woundSize = (damage: number) => Math.min(1.25, 0.2 * (damage / 12) ** 0.42);
+export const woundSize = (damage: number) => Math.min(1.5, 0.25 * (damage / 12) ** 0.42);
 
 /** 装甲として扱う部品に印を付ける */
 export function markPlate(g: THREE.BufferGeometry) {
@@ -166,7 +166,7 @@ export class Wounds {
     // 近い傷は重ねずに広げる。同じ所を撃ち続けると大穴になる
     if (best >= 0 && (gap < s.wound.value[best].w * 0.8 || n >= MAX)) {
       const w = s.wound.value[best];
-      w.w = Math.min(1.15, Math.cbrt(w.w ** 3 + r ** 3));
+      w.w = Math.min(1.4, Math.cbrt(w.w ** 3 + r ** 3));
       s.heat.value[best] = 1;
       return;
     }

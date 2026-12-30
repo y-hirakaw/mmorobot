@@ -60,6 +60,17 @@ export class Effects {
     }
   }
 
+  /** 油と冷却液が噴き出す。黒いしずくになって落ちる */
+  spill(p: Vec3, dir: Vec3, n: number) {
+    for (let i = 0; i < n; i++) {
+      const v = 5 + Math.random() * 13;
+      this.smoke.emit({
+        ...p, vx: -dir.x * v * 0.7 + rnd(6), vy: 3 + Math.random() * 9, vz: -dir.z * v * 0.7 + rnd(6),
+        size: 0.35 + Math.random() * 0.4, grow: 0.7, life: 0.7 + Math.random() * 0.5, color: i % 4 ? '#17120e' : '#4a2c16', alpha: 1, gravity: 34,
+      });
+    }
+  }
+
   puffs(p: Vec3, n: number, spread: number, size: number, color = '#3b3835', life = 1) {
     for (let i = 0; i < n; i++) {
       this.smoke.emit({

@@ -1,0 +1,125 @@
+/** 波形を作る道具。ブラウザの機能を使わないので、テストや検査もできる */
+export const RATE = 44100;
+export type Wave = Float32Array;
+export type Rng = () => number;
+export const wave = (sec: number): Wave => new Float32Array(Math.max(1, Math.round(sec * RATE)));
+const TAU = Math.PI * 2;
+
+export const add = (out: Wave, src: Wave, at = 0, gain = 1): Wave => {
+  const o = Math.max(0, Math.round(at * RATE));
+  const n = Math.min(src.length, out.length - o);
+  for (let i = 0; i < n; i++) out[o + i] += src[i] * gain;
+  return out;
+};
+export const noise = (sec: number, r: Rng): Wave => wave(sec).map(() => r() * 2 - 1);
+/** 低い音ほど強い雑音。遠雷や地鳴りの元 */
+export const brown = (sec: number, r: Rng): Wave => {
+  let v = 0;
+  return wave(sec).map(() => (v = v * 0.996 + (r() * 2 - 1) * 0.09));
+};
+/** 音量の形を掛ける。f は秒から倍率を返す */
+export const shape = (w: Wave, f: (t: number) => number): Wave => {
+  for (let i = 0; i < w.length; i++) w[i] *= f(i / RATE);
+  return w;
+};
+export const decay = (w: Wave, tau: number, attack = 0.0004) => shape(w, (t) => Math.min(1, t / attack) * Math.exp(-t / tau));
+
+type Kind = 'lp' | 'hp' | 'bp';
+/** 通す高さを時間で動かせるフィルター */
+export function filter(w: Wave, kind: Kind, hz: number | ((t: number) => number), q = 0.707): Wave {
+  let a = 0;
+  let b = 0;
+  for (let i = 0; i < w.length; i++) {
+    const f = typeof hz === 'number' ? hz : hz(i / RATE);
+    const g = Math.tan((Math.PI * Math.min(f, RATE * 0.45)) / RATE);
+    const k = 1 / q;
+    const h = 1 / (1 + g * (g + k));
+    const v3 = w[i] - b;
+    const v1 = h * a + g * h * v3;
+    const v2 = b + g * h * a + g * g * h * v3;
+    a = 2 * v1 - a;
+    b = 2 * v2 - b;
+    w[i] = kind === 'lp' ? v2 : kind === 'bp' ? v1 * k : w[i] - k * v1 - v2;
+  }
+  return w;
+}
+
+/** 爆風の圧力。一瞬で立ち上がり、下がりすぎてから戻る */
+export const blast = (sec: number, len = sec * 7): Wave => wave(len).map((_, i) => {
+  const x = i / RATE / sec;
+  return (1 - x) * Math.exp(-1.1 * x) * (x < 6 ? 1 : Math.exp(-(x - 6) * 3));
+});
+/** 音より速い弾が残す、N字の衝撃波 */
+export const crack = (sec: number): Wave => wave(sec).map((_, i, w) => 1 - (2 * i) / w.length);
+
+/** 高さが滑り落ちる低い響き。胸に来る成分 */
+export const boom = (from: number, to: number, tau: number, sec = tau * 5): Wave => {
+  let p = 0;
+  return wave(sec).map((_, i) => {
+    const t = i / RATE;
+    p += (TAU * (to + (from - to) * Math.exp(-t / (tau * 0.35)))) / RATE;
+    return Math.sin(p) * Math.exp(-t / tau) * Math.min(1, t / 0.002) * Math.min(1, (sec - t) / (sec * 0.25));
+  });
+};
+
+/** 金属の鳴り。板や筒は、倍音がきれいに並ばない。modes は [高さ, 余韻, 強さ] */
+export function ring(modes: [number, number, number][], sec: number, r: Rng, spread = 0.06): Wave {
+  const out = wave(sec);
+  for (const [hz, tau, amp] of modes) {
+    const w = (TAU * hz * (1 + (r() * 2 - 1) * spread)) / RATE;
+    // わずかにずれた2つを重ね、うなりを作る
+    const w2 = w * (1 + 0.0015 + r() * 0.004);
+    const p = r() * 1.2;
+    const c = Math.exp(-1 / (tau * RATE));
+    let a = amp;
+    for (let i = 0; i < out.length && a > 1e-4; i++) {
+      out[i] += (Math.sin(w * i + p) + 0.6 * Math.sin(w2 * i)) * a * Math.min(1, i / 8);
+      a *= c;
+    }
+  }
+  return out;
+}
+/** 板の大きさから鳴りの並びを作る。base が低いほど大きく厚い */
+export const plate = (base: number, tau: number, n = 9): [number, number, number][] =>
+  [1, 1.59, 2.14, 2.3, 2.92, 3.5, 4.06, 4.6, 5.42, 6.21, 7.3, 8.7].slice(0, n).map((k, i) => [base * k, tau / (1 + i * 0.42), 0.8 / (1 + i * 0.35)]);
+
+/** 細かな音の粒をばらまく。破片や火のはぜる音。rate は秒から毎秒の粒数を返す */
+export function scatter(sec: number, r: Rng, rate: (t: number) => number, grain: (t: number) => Wave, gain: (t: number) => number = () => 1): Wave {
+  const out = wave(sec);
+  let t = 0;
+  while (t < sec) {
+    const k = rate(t);
+    t += k > 0 ? -Math.log(1 - r()) / k : 0.02;
+    if (t < sec && k > 0) add(out, grain(t), t, gain(t) * (0.3 + r() ** 2));
+  }
+  return out;
+}
+
+/** 音割れの手前まで詰めて、近くで鳴ったときの圧を出す */
+export const drive = (w: Wave, k: number): Wave => w.map((v) => Math.tanh(v * k));
+export function level(w: Wave, peak: number): Wave {
+  let m = 0;
+  for (const v of w) m = Math.max(m, Math.abs(v));
+  const g = peak / (m || 1);
+  // 終わりを切ったときの雑音を防ぐ
+  const f = Math.min(400, w.length >> 2);
+  for (let i = 0; i < w.length; i++) w[i] *= g * Math.min(1, (w.length - 1 - i) / f);
+  return w;
+}
+/** 最初と最後をつないで、切れ目なく繰り返せるようにする */
+export function loop(w: Wave, fade: number): Wave {
+  const f = Math.round(fade * RATE);
+  const out = w.slice(0, w.length - f);
+  for (let i = 0; i < f; i++) {
+    const k = i / f;
+    out[i] = w[i] * Math.sqrt(k) + w[w.length - f + i] * Math.sqrt(1 - k);
+  }
+  return out;
+}
+
+/** 低音をいくらか倍音に置き換える。低い音の出ないスマホの小さなスピーカーでも、重さが伝わる */
+export function weigh(w: Wave, keep = 0.5, harm = 0.5): Wave {
+  const low = filter(w.slice(), 'lp', 125);
+  const up = filter(low.map((v) => Math.tanh(v * 3.2) + 0.35 * Math.abs(v)), 'bp', 260, 0.5);
+  return w.map((v, i) => v - low[i] * (1 - keep) + up[i] * harm);
+}
