@@ -53,7 +53,7 @@
       { "type": "crawler", "x": 130, "z": 70, "count": 8 },
       { "type": "howitzer", "x": -130, "z": 60, "count": 2 },
       { "type": "colossus", "x": -40, "z": 165, "count": 1 },
-      { "type": "hornet", "x": 80, "z": 190, "count": 6 },
+      { "type": "hornet", "x": -200, "z": -110, "count": 6 },
       { "type": "hornet", "x": 155, "z": -150, "count": 5 },
       { "type": "hound", "x": 85, "z": -190, "count": 3 },
       { "type": "hound", "x": -170, "z": 150, "count": 2 },
