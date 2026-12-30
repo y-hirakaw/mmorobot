@@ -12,7 +12,7 @@ import { buildPlayer, buildStatue } from '../src/view/machine';
 import { animateMech } from '../src/view/mechMotion';
 
 const ids = Object.keys(items) as ItemId[];
-const box = (o: THREE.Object3D) => new THREE.Box3().setFromObject(o);
+const box = (o: THREE.Object3D) => new THREE.Box3().setFromObject(o, true);
 
 describe('素体と装備の形', () => {
   it('装備に書いた形が、その場所の形として用意されている', () => {
@@ -112,6 +112,14 @@ describe('増えた装備の場所', () => {
     const all = SLOTS.flatMap(starters);
     for (const i of ['missileArm', 'howitzerArm', 'colossusArm', 'colossusLegs'] as const) expect(all).not.toContain(i);
     for (const s of SLOTS) if (startPicks()[s]) expect(starters(s)).toContain(startPicks()[s]);
+  });
+  it('腕を下ろしても、武器が地面に刺さらない', () => {
+    for (const build of ['slim', 'heavy'] as const) for (const legs of ['human', 'reverse'] as const) for (const id of ids) {
+      const { slot, gear } = itemDef(id);
+      if (slot !== 'armR' && slot !== 'armL') continue;
+      const o = buildStatue({ ...startBody(), build, legs }, { [slot]: gear });
+      expect(box(o).min.y, `${build} ${legs} ${id}`).toBeGreaterThan(-0.06);
+    }
   });
   it('構えると銃口が正面を向き、休めでは外れる', () => {
     const m = buildPlayer(startBody(), { armR: 'rifle', armL: 'cannon' });

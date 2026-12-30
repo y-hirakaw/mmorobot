@@ -145,7 +145,9 @@ export const GEAR: Record<Slot, Record<string, (r: Rig, S: Shape) => void>> = {
     greave: (r, S) => {
       const L = S.limb;
       const K = S.shin;
-      r.both('shin', move(slab('main', [[-0.24, 0.42], [0, 0.56], [0.24, 0.42], [0.3, -0.1], [0.2, -0.86], [-0.2, -0.86], [-0.3, -0.1]].map(([x, y]) => [x * L, y * K * 0.52]), 0.09, [1.1, 0.12]), 0, -K * 0.34, 0.36 * L, 0.06), move(slab('sub', [[-0.08, 0.36], [0.08, 0.36], [0.05, -0.5], [-0.05, -0.5]].map(([x, y]) => [x * L, y * K * 0.5]), 0.05), 0, -K * 0.38, 0.44 * L, 0.06));
+      // 足元へ広がる厚い前板と、くるぶしの外板
+      const front = (tone: 'main' | 'sub', k: number, thick: number): THREE.BufferGeometry => slab(tone, [[-0.2, 0.5], [0, 0.6], [0.2, 0.5], [0.3, -0.3], [0.38, -0.95], [-0.38, -0.95], [-0.3, -0.3]].map(([x, y]) => [x * L * k, y * K * 0.55 * (k < 1 ? 0.8 : 1)]), thick, [0.9 / L, 0.02]);
+      r.both('shin', move(front('main', 1, 0.12), 0, -K * 0.4, 0.36 * L, -0.07), move(front('sub', 0.45, 0.06), 0, -K * 0.4, 0.36 * L + 0.11, -0.07), move(slab('main', [[-0.3, 0.3], [0.26, 0.36], [0.36, -0.36], [-0.36, -0.36]].map(([x, y]) => [x * L, y * K * 0.5]), 0.09), 0.36 * L, -K * 0.74, 0, 0, Math.PI / 2, 0.06));
     },
     heel: (r, S) => {
       const L = S.limb;
@@ -155,8 +157,8 @@ export const GEAR: Record<Slot, Record<string, (r: Rig, S: Shape) => void>> = {
     stolen: (r, S) => {
       const L = S.limb;
       const K = S.shin;
-      r.both('shin', shell('loot', [{ y: -K * 0.78, w: 0.74 * L, f: 0.42 * L, b: 0.4 * L, e: 4 }, { y: -K * 0.36, w: 0.96 * L, f: 0.52 * L, b: 0.6 * L, e: 4 }, { y: -K * 0.33, w: 0.9 * L, f: 0.48 * L, b: 0.56 * L, e: 4, c: 'dark' }, { y: -K * 0.3, w: 0.96 * L, f: 0.52 * L, b: 0.6 * L, e: 4 }, { y: -K * 0.02, w: 0.7 * L, f: 0.42 * L, b: 0.4 * L, e: 4 }], 18));
-      r.both('shin', move(slab('lootMark', [[-0.2, 0.34], [0.2, 0.34], [0.13, -0.42], [-0.13, -0.42]], 0.07), 0, -K * 0.36, 0.5 * L), ...pair(rod('metal', [0.5 * L, -K * 0.1, 0], [0.42 * L, -K * 0.74, 0], 0.06)));
+      r.both('shin', shell('loot', [{ y: -K * 0.94, w: 1.12 * L, f: 0.6 * L, b: 0.62 * L, e: 4 }, { y: -K * 0.6, w: 1.0 * L, f: 0.52 * L, b: 0.56 * L, e: 4 }, { y: -K * 0.575, w: 0.93 * L, f: 0.48 * L, b: 0.52 * L, e: 4, c: 'dark' }, { y: -K * 0.55, w: 1.0 * L, f: 0.52 * L, b: 0.56 * L, e: 4 }, { y: -K * 0.04, w: 0.78 * L, f: 0.44 * L, b: 0.42 * L, e: 4 }], 18));
+      r.both('shin', move(slab('lootMark', [[-0.2, 0.34], [0.2, 0.34], [0.13, -0.42], [-0.13, -0.42]], 0.07), 0, -K * 0.42, 0.5 * L, -0.08), ...pair(rod('metal', [0.44 * L, -K * 0.1, 0], [0.56 * L, -K * 0.84, 0], 0.07)));
     },
   },
   armR: {
@@ -206,6 +208,7 @@ export const GEAR: Record<Slot, Record<string, (r: Rig, S: Shape) => void>> = {
     },
     colossus: (r, S) => {
     stolenArm(r, S, 'L', 1.22);
+    r.hold.L = 'huge';
     r.add('gripL', howitzer(1.42), ...pair(move(slab('lootMark', [[-0.7, 0.4], [0.4, 0.5], [0.9, 0], [0.4, -0.5], [-0.7, -0.4]], 0.1), 0.6, 0, 0.5, 0, Math.PI / 2)));
     r.muzzles.L = [0, 0, 3.8];
     },

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Body } from '../core/inventory';
 import type { Hold } from './hold';
-import { cable, disc, flip, join, loft, move, paint, pair, rod, shell, skin, slab, type Scheme, type V } from './sculpt';
+import { cable, disc, flip, join, loft, move, paint, pair, rod, shell, skin, slab, type Cut, type Scheme, type Tone, type V } from './sculpt';
 
 export type Side = 'L' | 'R';
 export type Limb = 'shoulder' | 'forearm' | 'hand' | 'grip' | 'thigh' | 'shin' | 'foot' | 'toe';
@@ -126,38 +126,40 @@ function legs(r: Rig, kind: FrameChoice['legs'], S: Shape) {
   const L = S.limb * (kind === 'pillar' ? 1.24 : 1);
   const T = S.thigh;
   const K = S.shin;
-  r.both('thigh', disc('frame', 0.27 * L, 0.36 * L), loft('frame', [{ y: -T, w: 0.28 * L, f: 0.16 * L }, { y: -0.1, w: 0.34 * L, f: 0.2 * L }]), rod('metal', [0.02, -0.3, -0.24 * L], [0.02, -T * 0.86, -0.2 * L], 0.035, 0.035, 0.06));
+  // もも。股から膝まで、ほぼ同じ太さで下りる
+  r.both('thigh', disc('frame', 0.27 * L, 0.36 * L), loft('frame', [{ y: -T, w: 0.34 * L, f: 0.2 * L }, { y: -0.1, w: 0.36 * L, f: 0.21 * L }]), rod('metal', [0.02, -0.3, -0.24 * L], [0.02, -T * 0.92, -0.2 * L], 0.035, 0.035, 0.06));
   r.both('thigh', shell('main', [
-    { y: -T * 0.82, w: 0.46 * L, f: 0.3 * L, b: 0.18 * L }, { y: -T * 0.5, w: 0.62 * L, f: 0.38 * L, b: 0.26 * L, k: 0.05 }, { y: -T * 0.47, w: 0.58 * L, f: 0.35 * L, b: 0.24 * L, k: 0.05, c: 'dark' }, { y: -T * 0.44, w: 0.62 * L, f: 0.38 * L, b: 0.26 * L, k: 0.05 }, { y: -T * 0.14, w: 0.56 * L, f: 0.32 * L, b: 0.28 * L },
-  ], 16), move(slab('sub', [[-0.12, 0.3], [0.1, 0.34], [0.12, -0.22], [-0.05, -0.34]], 0.05), 0.31 * L, -T * 0.36, 0.02, 0, Math.PI / 2, 0));
+    { y: -T * 0.86, w: 0.54 * L, f: 0.33 * L, b: 0.2 * L, k: 0.04, e: 4 }, { y: -T * 0.47, w: 0.58 * L, f: 0.35 * L, b: 0.25 * L, k: 0.05, e: 4 }, { y: -T * 0.45, w: 0.54 * L, f: 0.32 * L, b: 0.23 * L, k: 0.05, e: 4, c: 'dark' }, { y: -T * 0.43, w: 0.58 * L, f: 0.35 * L, b: 0.25 * L, k: 0.05, e: 4 }, { y: -T * 0.12, w: 0.6 * L, f: 0.34 * L, b: 0.28 * L, e: 4 },
+  ], 16), move(slab('sub', [[-0.12, 0.3], [0.12, 0.34], [0.12, -0.3], [-0.08, -0.4]], 0.05), 0.29 * L, -T * 0.4, 0.02, 0, Math.PI / 2, 0));
   // 膝
-  r.both('shin', disc('metal', 0.23 * L, 0.42 * L), move(slab('main', [[-0.15 * L, 0.18], [0.15 * L, 0.18], [0.19 * L, -0.02], [0.08 * L, -0.27], [-0.08 * L, -0.27], [-0.19 * L, -0.02]], 0.12, [0.8, 0.5]), 0, 0.03, 0.24 * L));
+  r.both('shin', disc('metal', 0.24 * L, 0.5 * L), move(slab('main', [[-0.18 * L, 0.2], [0.18 * L, 0.2], [0.23 * L, -0.02], [0.13 * L, -0.3], [-0.13 * L, -0.3], [-0.23 * L, -0.02]], 0.12, [0.7, 0.4]), 0, 0.03, 0.25 * L));
   if (kind === 'reverse') {
     // 逆関節。すねが後ろへ引け、足の甲が長く前へ伸びる
-    r.both('shin', loft('frame', [{ y: -K * 0.72, w: 0.26 * L, f: 0.15 * L }, { y: 0, w: 0.3 * L, f: 0.18 * L }]), shell('main', [{ y: -K * 0.62, w: 0.4 * L, f: 0.22 * L, b: 0.22 * L }, { y: -K * 0.24, w: 0.6 * L, f: 0.26 * L, b: 0.42 * L }, { y: -K * 0.1, w: 0.48 * L, f: 0.25 * L, b: 0.32 * L }], 16));
-    r.both('shin', ...[rod('metal', [0, -K * 0.15, -0.36 * L], [0, -K * 0.68, -0.3 * L], 0.04, 0.04, 0.07)], move(disc('metal', 0.19 * L, 0.36 * L), 0, -K * 0.72, 0));
-    r.both('foot', loft('frame', [{ y: -K * 0.62, w: 0.2 * L, f: 0.12 * L }, { y: 0, w: 0.26 * L, f: 0.15 * L }]), shell('sub', [{ y: -K * 0.52, w: 0.3 * L, f: 0.18 * L }, { y: -K * 0.1, w: 0.42 * L, f: 0.22 * L, b: 0.2 * L }]));
+    const A = K * 0.72;
+    r.both('shin', loft('frame', [{ y: -A, w: 0.32 * L, f: 0.18 * L }, { y: 0, w: 0.32 * L, f: 0.19 * L }]), shell('main', [{ y: -A * 0.88, w: 0.52 * L, f: 0.26 * L, b: 0.3 * L, e: 4 }, { y: -A * 0.4, w: 0.54 * L, f: 0.27 * L, b: 0.36 * L, e: 4 }, { y: -A * 0.12, w: 0.5 * L, f: 0.26 * L, b: 0.32 * L, e: 4 }], 16));
+    r.both('shin', rod('metal', [0, -A * 0.2, -0.36 * L], [0, -A * 0.96, -0.34 * L], 0.045, 0.045, 0.08), move(disc('metal', 0.23 * L, 0.5 * L), 0, -A, 0));
+    r.both('foot', loft('frame', [{ y: -K * 0.62, w: 0.3 * L, f: 0.17 * L }, { y: 0, w: 0.3 * L, f: 0.17 * L }]), shell('sub', [{ y: -K * 0.6, w: 0.56 * L, f: 0.3 * L, b: 0.28 * L, e: 4 }, { y: -K * 0.12, w: 0.44 * L, f: 0.24 * L, b: 0.22 * L, e: 4 }]));
     return;
   }
-  const calf = kind === 'pillar' ? 1.12 : 1;
-  r.both('shin', loft('frame', [{ y: -K, w: 0.24 * L, f: 0.14 * L }, { y: 0, w: 0.28 * L, f: 0.16 * L }]), shell('main', [
-    { y: -K * 0.88, w: 0.38 * L * calf, f: 0.22 * L, b: 0.2 * L, k: 0.04 }, { y: -K * 0.6, w: 0.5 * L * calf, f: 0.27 * L, b: 0.36 * L, k: 0.08 }, { y: -K * 0.34, w: 0.6 * L * calf, f: 0.3 * L, b: 0.46 * L, k: 0.1 },
-    { y: -K * 0.32, w: 0.56 * L * calf, f: 0.28 * L, b: 0.43 * L, k: 0.1, c: 'dark' }, { y: -K * 0.3, w: 0.6 * L * calf, f: 0.3 * L, b: 0.45 * L, k: 0.1 }, { y: -K * 0.13, w: 0.5 * L * calf, f: 0.29 * L, b: 0.32 * L, k: 0.05 },
+  // すね。膝から足元へ向かって太くなり、裾が足首を覆う
+  const q = kind === 'pillar' ? 1.12 : 1;
+  const cut = (y: number, w: number, f: number, b: number): Cut => ({ y: -K * y, w: w * L * q, f: f * L, b: b * L, k: 0.05 * L, e: 4 });
+  r.both('shin', loft('frame', [{ y: -K, w: 0.4 * L, f: 0.22 * L }, { y: 0, w: 0.32 * L, f: 0.19 * L }]), shell('main', [
+    cut(0.95, 0.76, 0.4, 0.42), cut(0.74, 0.68, 0.34, 0.38), { ...cut(0.725, 0.63, 0.31, 0.35), c: 'dark' }, cut(0.71, 0.67, 0.335, 0.375), cut(0.4, 0.6, 0.31, 0.35), cut(0.12, 0.54, 0.3, 0.31),
   ], 18));
-  r.both('shin', move(slab('sub', [[-0.1, 0.32], [0.08, 0.38], [0.1, -0.3], [-0.05, -0.42]], 0.05), 0.29 * L * calf, -K * 0.42, -0.06, 0, Math.PI / 2, 0), ...[0, 1, 2].map((i) => move(slab('dark', [[-0.1, 0.02], [0.1, 0.02], [0.1, -0.02], [-0.1, -0.02]], 0.04), 0, -K * (0.36 + i * 0.05), -0.43 * L, 0, Math.PI)));
+  r.both('shin', move(slab('sub', [[-0.12, 0.42], [0.1, 0.42], [0.18, -0.62], [-0.18, -0.62]], 0.05), 0.31 * L * q, -K * 0.42, -0.03, 0, Math.PI / 2, 0.05), ...[0, 1, 2].map((i) => move(slab('dark', [[-0.13, 0.02], [0.13, 0.02], [0.13, -0.02], [-0.13, -0.02]], 0.04), 0, -K * (0.46 + i * 0.06), -0.36 * L, 0, Math.PI)));
 }
 
-/** 足先 */
+/** 足先。すねの裾より幅のある、平たく大きな足で重さを受ける */
 function feet(r: Rig, kind: FrameChoice['legs'], S: Shape) {
   const L = S.limb * (kind === 'pillar' ? 1.24 : 1);
-  const w = kind === 'pillar' ? 1.25 : 1;
-  const sole = loft('frame', [{ y: -0.52 * L, w: 0.34 * L * w, f: 0.09 * L, z: -0.02 }, { y: -0.3 * L, w: 0.36 * L * w, f: 0.14 * L, z: -0.04 }, { y: 0.5 * L, w: 0.46 * L * w, f: 0.13 * L, z: -0.05 }, { y: 0.92 * L, w: 0.34 * L * w, f: 0.05 * L, z: -0.12 }]).rotateX(Math.PI / 2);
-  // 前後に寝かせた断面なので、つま先は -Y から +Z へ回してある
-  r.both('toe', move(sole, 0, -0.18 * L, 0));
-  r.both('toe', move(disc('metal', 0.13 * L, 0.34 * L), 0, 0, 0));
-  const top: [number, number][] = [[-0.17 * L * w, 0], [0.17 * L * w, 0], [0.2 * L * w, 0.42 * L], [0.1 * L * w, 0.72 * L], [-0.1 * L * w, 0.72 * L], [-0.2 * L * w, 0.42 * L]];
-  r.both('toe', move(slab('main', top, 0.12 * L, [1.2, 0]), 0, -0.06 * L, 0.16 * L, Math.PI / 2 - Math.PI + 0.2, Math.PI, 0));
-  r.both('toe', move(slab('sub', [[-0.12 * L, 0.2 * L], [0.12 * L, 0.2 * L], [0.1 * L, -0.16 * L], [-0.1 * L, -0.16 * L]], 0.07, [1, 0]), 0, 0.04 * L, -0.2 * L, 0.2, Math.PI));
+  const w = L * (kind === 'pillar' ? 1.2 : 1);
+  // 前後に寝かせた断面。y がつま先の向き、f が下、b が上の厚み
+  const lay = (tone: Tone, cuts: Cut[]) => move(loft(tone, cuts.map((c) => ({ ...c, y: c.y * L, w: c.w * w, f: c.f * L, b: (c.b ?? c.f) * L })), 16).rotateX(Math.PI / 2), 0, -0.2 * L, 0);
+  r.both('toe', lay('frame', [{ y: -0.56, w: 0.5, f: 0.1, b: 0.04, e: 5 }, { y: -0.42, w: 0.66, f: 0.13, b: 0.04, e: 5 }, { y: 0.55, w: 0.78, f: 0.13, b: 0.03, e: 5 }, { y: 0.98, w: 0.54, f: 0.1, b: 0.02, e: 5 }]));
+  r.both('toe', lay('main', [{ y: -0.5, w: 0.44, f: 0.01, b: 0.14, e: 4 }, { y: -0.36, w: 0.58, f: 0.01, b: 0.26, e: 4 }, { y: 0.2, w: 0.64, f: 0.01, b: 0.27, e: 4 }, { y: 0.42, w: 0.68, f: 0.01, b: 0.17, e: 4 }, { y: 0.45, w: 0.62, f: 0.01, b: 0.13, e: 4, c: 'dark' }, { y: 0.48, w: 0.68, f: 0.01, b: 0.15, e: 4 }, { y: 0.9, w: 0.5, f: 0.01, b: 0.06, e: 4 }]));
+  // 足首と、甲を引く軸
+  r.both('toe', disc('metal', 0.18 * L, 0.5 * w), loft('frame', [{ y: -0.05 * L, w: 0.42 * L, f: 0.24 * L }, { y: 0.16 * L, w: 0.34 * L, f: 0.19 * L }]));
 }
 
 function head(r: Rig, kind: FrameChoice['head'], q: number) {
