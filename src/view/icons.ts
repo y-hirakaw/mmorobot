@@ -12,7 +12,7 @@ import { armor, axle, box, solid, toon, tube } from './shapes';
 
 /** 絵の一辺（画素） */
 const SIZE = 144;
-const FLESH = { head: 'visor', build: 'middle', legs: 'reverse' } as const;
+const FLESH = { head: 'visor', build: 'middle', arms: 'plain', legs: 'reverse' } as const;
 
 /** 装備だけを、体に付いているときの形のまま取り出す */
 function gearModel(id: ItemId): THREE.Object3D {

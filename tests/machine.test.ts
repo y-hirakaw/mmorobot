@@ -33,6 +33,17 @@ describe('素体と装備の形', () => {
       expect(b.max.y).toBeLessThan(9.5);
     }
   });
+  it('腕の種類で形が変わり、武器の銃口の位置は変わらない', () => {
+    const made = Object.keys(BODY_OPTIONS.arms).map((arms) => {
+      const m = buildPlayer({ ...startBody(), arms } as Body, { armR: 'rifle', armL: 'cannon' });
+      m.root.updateMatrixWorld(true);
+      let n = 0;
+      m.root.traverse((o) => (n += (o as THREE.Mesh).geometry?.attributes.position.count ?? 0));
+      return { n, at: m.muzzleR.getWorldPosition(new THREE.Vector3()) };
+    });
+    expect(new Set(made.map((k) => k.n)).size).toBe(made.length);
+    for (const k of made) expect(k.at.distanceTo(made[0].at)).toBeLessThan(0.01);
+  });
   it('どの装備を付けても形が作れて、銃口は前にある', () => {
     for (const id of ids) {
       const { slot, gear } = itemDef(id);

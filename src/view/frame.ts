@@ -8,7 +8,7 @@ export type Limb = 'shoulder' | 'forearm' | 'hand' | 'grip' | 'thigh' | 'shin' |
 export type Joint = 'pelvis' | 'skirt' | 'chest' | 'head' | `${Limb}${Side}`;
 const LIMBS: Limb[] = ['shoulder', 'forearm', 'hand', 'grip', 'thigh', 'shin', 'foot', 'toe'];
 const JOINTS: Joint[] = ['pelvis', 'skirt', 'chest', 'head', ...LIMBS.flatMap((l): Joint[] => [`${l}L`, `${l}R`])];
-export type FrameChoice = Pick<Body, 'head' | 'build' | 'legs'>;
+export type FrameChoice = Pick<Body, 'head' | 'build' | 'arms' | 'legs'>;
 
 /** 関節ごとに部品を集める入れ物。左右は x が正の側を作り、右へ写す */
 export class Rig {
@@ -105,35 +105,83 @@ export function buildFrame(r: Rig, c: FrameChoice): Shape {
   r.name('backPack', 'chest', ...pair(nozzle0([0.2 * W, 0.34, -0.56], 0.12)));
   r.jet('chest', [0.2 * W, 0.0, -0.56]);
 
-  // 腕
-  r.both('shoulder', disc('frame', 0.25 * L, 0.34), loft('frame', [{ y: -S.upper, w: 0.24 * L, f: 0.13 * L }, { y: -0.1, w: 0.3 * L, f: 0.16 * L }]));
-  r.both('shoulder', move(shell('main', [{ y: -S.upper * 0.74, w: 0.36 * L, f: 0.21 * L, b: 0.2 * L }, { y: -0.34, w: 0.46 * L, f: 0.26 * L, b: 0.25 * L }, { y: -0.18, w: 0.42 * L, f: 0.23 * L }]), 0.02, 0, 0));
-  const cap = (g: THREE.BufferGeometry) => g;
-  const pad = cap(join([move(shell('main', [{ y: -0.3, w: 0.44 * L, f: 0.36 * L, b: 0.34 * L }, { y: 0.02, w: 0.54 * L, f: 0.42 * L, b: 0.4 * L }, { y: 0.26, w: 0.36 * L, f: 0.26 * L }]), 0.16, 0.08, 0, 0, 0, 0.16), move(slab('sub', [[-0.1, 0.12], [0.1, 0.12], [0.1, -0.16], [-0.1, -0.16]], 0.04), 0.4 * L, 0.08, 0, 0, Math.PI / 2, 0)]));
+  arms(r, c.arms, S);
+  legs(r, c.legs, S);
+  feet(r, c.legs, S);
+  head(r, c.head, c.build === 'heavy' ? 1.08 : 1);
+  return S;
+}
+
+/** 腕。肩当てと武器は装備で替わるので、二の腕、前腕、手で違いを出す。関節の位置はどれも同じ */
+function arms(r: Rig, kind: FrameChoice['arms'], S: Shape) {
+  const L = S.limb;
+  const U = S.upper;
+  const F = S.fore;
+  const both = (name: 'fore', g: THREE.BufferGeometry) => {
+    r.name(`${name}L`, 'forearmL', g);
+    r.name(`${name}R`, 'forearmR', flip(g));
+  };
+  // どの腕にも通る骨と関節
+  r.both('shoulder', disc('frame', 0.25 * L, 0.34), loft('frame', [{ y: -U, w: 0.24 * L, f: 0.13 * L }, { y: -0.1, w: 0.3 * L, f: 0.16 * L }]));
+  r.both('shoulder', move(disc('metal', (kind === 'bare' ? 0.21 : 0.17) * L, (kind === 'bare' ? 0.42 : 0.36) * L), 0, -U, 0));
+  const pad = join([move(shell('main', [{ y: -0.3, w: 0.44 * L, f: 0.36 * L, b: 0.34 * L }, { y: 0.02, w: 0.54 * L, f: 0.42 * L, b: 0.4 * L }, { y: 0.26, w: 0.36 * L, f: 0.26 * L }]), 0.16, 0.08, 0, 0, 0, 0.16), move(slab('sub', [[-0.1, 0.12], [0.1, 0.12], [0.1, -0.16], [-0.1, -0.16]], 0.04), 0.4 * L, 0.08, 0, 0, Math.PI / 2, 0)]);
   r.name('padL', 'shoulderL', pad);
   r.name('padR', 'shoulderR', flip(pad));
-  r.both('shoulder', move(disc('metal', 0.17 * L, 0.36 * L), 0, -S.upper, 0));
-  const F = S.fore;
-  r.both('forearm', loft('frame', [{ y: -F, w: 0.2 * L, f: 0.1 * L }, { y: 0, w: 0.24 * L, f: 0.13 * L }]));
-  const fore = join([
+
+  if (kind === 'gauntlet') {
+    // 二の腕まで覆い、手首へ向けて大きく広がる籠手。拳も厚い
+    r.both('shoulder', move(shell('main', [{ y: -U * 0.8, w: 0.5 * L, f: 0.29 * L, b: 0.27 * L, e: 4 }, { y: -U * 0.5, w: 0.56 * L, f: 0.32 * L, b: 0.3 * L, e: 4 }, { y: -U * 0.47, w: 0.51 * L, f: 0.29 * L, b: 0.27 * L, e: 4, c: 'dark' }, { y: -U * 0.44, w: 0.56 * L, f: 0.32 * L, b: 0.3 * L, e: 4 }, { y: -0.18, w: 0.48 * L, f: 0.27 * L, e: 4 }]), 0.03, 0, 0));
+    r.both('forearm', loft('frame', [{ y: -F, w: 0.24 * L, f: 0.13 * L }, { y: 0, w: 0.26 * L, f: 0.14 * L }]));
+    both('fore', join([
+      shell('main', [{ y: -F * 0.98, w: 0.86 * L, f: 0.44 * L, b: 0.48 * L, k: 0.06 * L, e: 4 }, { y: -F * 0.72, w: 0.86 * L, f: 0.44 * L, b: 0.5 * L, k: 0.06 * L, e: 4 }, { y: -F * 0.69, w: 0.77 * L, f: 0.39 * L, b: 0.45 * L, k: 0.05 * L, e: 4, c: 'dark' }, { y: -F * 0.66, w: 0.82 * L, f: 0.42 * L, b: 0.47 * L, k: 0.05 * L, e: 4 }, { y: -F * 0.3, w: 0.56 * L, f: 0.3 * L, b: 0.33 * L, e: 4 }, { y: -F * 0.08, w: 0.46 * L, f: 0.25 * L, b: 0.27 * L, e: 4 }], 16),
+      // 外側に重ねた厚板。肘より上へ張り出す
+      move(slab('sub', [[-0.2 * L, 0.5 * F], [0.12 * L, 0.42 * F], [0.24 * L, -0.4 * F], [0, -0.52 * F], [-0.24 * L, -0.4 * F]], 0.12, [0.5, 0]), 0.42 * L, -F * 0.45, -0.02, 0, Math.PI / 2, 0),
+      ...[0.2, 0.36].map((k) => move(disc('metal', 0.045 * L, 0.05), 0.52 * L, -F * k, 0)),
+    ]));
+    r.both('hand', ...fist(L * 1.2));
+  } else if (kind === 'bare') {
+    // 装甲を付けず、2本の骨と油圧の筒と配線を見せる
+    r.both('shoulder', rod('metal', [0.15 * L, -0.24, 0.1 * L], [0.13 * L, -U * 0.92, 0.1 * L], 0.045 * L, 0.045 * L, 0.085 * L), rod('metal', [0.02, -0.24, -0.17 * L], [0.02, -U * 0.92, -0.14 * L], 0.04 * L, 0.04 * L, 0.075 * L), cable('accent', [-0.1 * L, -0.2, 0.12 * L], [-0.06 * L, -U * 0.96, 0.14 * L], [-0.05, 0, 0.1], 0.03 * L));
+    r.both('shoulder', loft('sub', [{ y: -U * 0.62, w: 0.36 * L, f: 0.2 * L }, { y: -U * 0.46, w: 0.36 * L, f: 0.2 * L }]));
+    both('fore', join([
+      rod('frame', [0.12 * L, 0, 0], [0.09 * L, -F, 0], 0.085 * L), rod('frame', [-0.12 * L, 0, 0], [-0.09 * L, -F, 0], 0.075 * L),
+      rod('metal', [0, -0.1, -0.16 * L], [0, -F * 0.86, -0.13 * L], 0.045 * L, 0.045 * L, 0.09 * L),
+      loft('metal', [{ y: -F * 0.34, w: 0.42 * L, f: 0.15 * L }, { y: -F * 0.26, w: 0.42 * L, f: 0.15 * L }]), loft('sub', [{ y: -F * 0.98, w: 0.38 * L, f: 0.17 * L }, { y: -F * 0.8, w: 0.42 * L, f: 0.19 * L }]),
+      cable('accent', [0.16 * L, -0.06, 0.12 * L], [0.1 * L, -F * 0.86, 0.15 * L], [0.1, 0, 0.08], 0.03 * L),
+    ]));
+    r.both('hand', ...fist(L));
+  } else if (kind === 'claw') {
+    // 肘から後ろへ伸びる刃と、長く曲がった爪
+    r.both('shoulder', move(shell('main', [{ y: -U * 0.8, w: 0.3 * L, f: 0.18 * L, b: 0.17 * L }, { y: -0.36, w: 0.42 * L, f: 0.24 * L, b: 0.22 * L }, { y: -0.18, w: 0.38 * L, f: 0.21 * L }]), 0.02, 0, 0));
+    r.both('forearm', loft('frame', [{ y: -F, w: 0.2 * L, f: 0.11 * L }, { y: 0, w: 0.24 * L, f: 0.13 * L }]));
+    both('fore', join([
+      shell('main', [{ y: -F * 0.94, w: 0.32 * L, f: 0.19 * L, b: 0.17 * L }, { y: -F * 0.5, w: 0.4 * L, f: 0.23 * L, b: 0.25 * L }, { y: -F * 0.1, w: 0.46 * L, f: 0.24 * L, b: 0.32 * L }]),
+      // 薄い板を前後に向けて立てる。手首の外から、肘の後ろへ
+      move(slab('sub', [[-0.12 * L, -F * 0.42], [0.1 * L, -F * 0.46], [0.24 * L, F * 0.1], [0.66 * L, F * 0.86], [0.12 * L, F * 0.42]], 0.07), 0.2 * L, -F * 0.5, -0.06 * L, 0, Math.PI / 2, 0),
+    ]));
+    r.both('hand', loft('frame', [{ y: -0.26 * L, w: 0.26 * L, f: 0.09 * L }, { y: 0, w: 0.2 * L, f: 0.1 * L }]), move(slab('main', [[-0.13, 0.1], [0.13, 0.1], [0.15, -0.12], [-0.15, -0.12]].map(([x, y]): [number, number] => [x * L, y * L]), 0.05), 0, -0.13 * L, 0.09 * L));
+    const claw = (x: number, l: number) => [rod('metal', [x, -0.24 * L, 0], [x * 1.25, -(0.24 + l * 0.55) * L, 0.12 * L], 0.042 * L), rod('dark', [x * 1.25, -(0.24 + l * 0.55) * L, 0.12 * L], [x * 1.1, -(0.24 + l) * L, 0.36 * L], 0.042 * L, 0.006 * L)];
+    r.both('hand', ...claw(-0.1 * L, 0.46), ...claw(0, 0.52), ...claw(0.1 * L, 0.46), rod('metal', [-0.13 * L, -0.08 * L, 0.02], [-0.24 * L, -0.26 * L, 0.12 * L], 0.04 * L), rod('dark', [-0.24 * L, -0.26 * L, 0.12 * L], [-0.16 * L, -0.46 * L, 0.32 * L], 0.04 * L, 0.006 * L));
+  } else {
+    r.both('shoulder', move(shell('main', [{ y: -U * 0.74, w: 0.36 * L, f: 0.21 * L, b: 0.2 * L }, { y: -0.34, w: 0.46 * L, f: 0.26 * L, b: 0.25 * L }, { y: -0.18, w: 0.42 * L, f: 0.23 * L }]), 0.02, 0, 0));
+    r.both('forearm', loft('frame', [{ y: -F, w: 0.2 * L, f: 0.1 * L }, { y: 0, w: 0.24 * L, f: 0.13 * L }]));
+    both('fore', join([
     shell('main', [{ y: -F * 0.9, w: 0.42 * L, f: 0.23 * L, b: 0.26 * L }, { y: -F * 0.62, w: 0.5 * L, f: 0.25 * L, b: 0.32 * L }, { y: -F * 0.59, w: 0.47 * L, f: 0.23 * L, b: 0.3 * L, c: 'dark' }, { y: -F * 0.56, w: 0.5 * L, f: 0.25 * L, b: 0.32 * L }, { y: -F * 0.2, w: 0.38 * L, f: 0.2 * L, b: 0.22 * L }]),
     move(slab('sub', [[-0.07, 0.24], [0.07, 0.24], [0.09, -0.26], [-0.09, -0.26]], 0.05), 0.23 * L, -F * 0.58, 0, 0, Math.PI / 2, 0),
-  ]);
-  r.name('foreL', 'forearmL', fore);
-  r.name('foreR', 'forearmR', flip(fore));
-  // 手。指を2節に分ける
+  ]));
+    r.both('hand', ...fist(L));
+  }
+}
+
+/** 手。指を2節に分ける */
+function fist(L: number): THREE.BufferGeometry[] {
   const hand: THREE.BufferGeometry[] = [loft('frame', [{ y: -0.27 * L, w: 0.25 * L, f: 0.09 * L }, { y: 0, w: 0.2 * L, f: 0.1 * L }]), move(slab('sub', [[-0.09, 0.07], [0.09, 0.07], [0.1, -0.09], [-0.1, -0.09]], 0.03), 0, -0.14 * L, 0.085 * L)];
   for (let i = 0; i < 4; i++) {
     const x = (i - 1.5) * 0.068 * L;
     hand.push(rod('metal', [x, -0.26 * L, 0], [x, -0.42 * L, 0.09 * L], 0.032 * L), rod('dark', [x, -0.42 * L, 0.09 * L], [x, -0.46 * L, 0.25 * L], 0.028 * L, 0.02 * L));
   }
   hand.push(rod('metal', [-0.13 * L, -0.1 * L, 0.03], [-0.2 * L, -0.26 * L, 0.13 * L], 0.036 * L), rod('dark', [-0.2 * L, -0.26 * L, 0.13 * L], [-0.13 * L, -0.36 * L, 0.24 * L], 0.03 * L, 0.022 * L));
-  r.both('hand', ...hand);
-
-  legs(r, c.legs, S);
-  feet(r, c.legs, S);
-  head(r, c.head, c.build === 'heavy' ? 1.08 : 1);
-  return S;
+  return hand;
 }
 
 const nozzle0 = (p: V, q: number) => join([loft('dark', [{ y: -0.3, w: q * 2.4, f: q * 1.2, e: 2 }, { y: -0.27, w: q * 2.4, f: q * 1.2, e: 2, c: 'metal' }, { y: -0.2, w: q * 2, f: q, e: 2, c: 'frame' }, { y: 0.1, w: q * 1.6, f: q * 0.8, e: 2 }])]).translate(...p);

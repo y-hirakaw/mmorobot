@@ -1,7 +1,7 @@
 import { BODY_KEYS, BODY_OPTIONS, type Body } from '../core/inventory';
 import schemes from '../data/schemes.json';
 
-const LABEL: Record<keyof Body, string> = { head: '顔', build: '体つき', legs: '足', scheme: '配色' };
+const LABEL: Record<keyof Body, string> = { head: '顔', build: '体つき', arms: '腕', legs: '足', scheme: '配色' };
 
 /** 素体を選ぶボタンの並び。data-body に項目、data-arg に値が入る */
 export const bodyPicker = (body: Body, lock = '') =>

@@ -26,12 +26,14 @@ export const isOptional = (s: Slot) => s === 'shoulder' || s === 'chest' || s ==
 export interface Body {
   head: keyof typeof bodyData.head;
   build: keyof typeof bodyData.build;
+  arms: keyof typeof bodyData.arms;
   legs: keyof typeof bodyData.legs;
   scheme: keyof typeof schemeData;
 }
 export const BODY_OPTIONS: Record<keyof Body, Record<string, string>> = {
   head: bodyData.head,
   build: bodyData.build,
+  arms: bodyData.arms,
   legs: bodyData.legs,
   scheme: Object.fromEntries(Object.entries(schemeData).map(([k, v]) => [k, v.name])),
 };

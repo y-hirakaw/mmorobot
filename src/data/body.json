@@ -1,6 +1,7 @@
 {
   "head": { "visor": "一文字", "twin": "双眼", "mask": "仮面", "cluster": "複眼" },
   "build": { "slim": "細身", "middle": "中くらい", "heavy": "重量" },
+  "arms": { "plain": "標準", "gauntlet": "重装", "bare": "骨組み", "claw": "肘の刃" },
   "legs": { "human": "人型", "reverse": "逆関節", "pillar": "柱脚" },
-  "start": { "head": "cluster", "build": "heavy", "legs": "human", "scheme": "bone" }
+  "start": { "head": "cluster", "build": "heavy", "arms": "plain", "legs": "human", "scheme": "bone" }
 }
