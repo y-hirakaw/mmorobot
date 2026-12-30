@@ -87,3 +87,7 @@ export const warden: Special = (f, p) => {
     f.cue('aim', e.pos);
   }
 };
+
+/** この敵が持つ攻撃（special.id）と動き方（move） */
+export const specials = { warden };
+export const steers = { warden: wardenSteer };

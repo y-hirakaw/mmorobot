@@ -30,7 +30,7 @@ export interface Works { hatch?: Hatch; stacks: THREE.Object3D[]; doors: THREE.O
 export const worksOf = (m: Mech) => m.root.userData.works as Works;
 
 /** 歯車。厚みは x の向き */
-const gear = (tone: Tone, r: number, thick: number, n: number) => join([
+const cog = (tone: Tone, r: number, thick: number, n: number) => join([
   disc(tone, r * 0.86, thick), disc('dark', r * 0.5, thick * 1.12, 'x', 'metal'), disc('metal', r * 0.2, thick * 1.5),
   ...Array.from({ length: n }, (_, i) => move(slab(tone, [[-0.13 * r, 0], [0.13 * r, 0], [0.08 * r, 0.26 * r], [-0.08 * r, 0.26 * r]], thick * 0.86, [0, 0], 0.02), -thick * 0.43, 0, 0, 0, Math.PI / 2).translate(0, r * 0.8, 0).rotateX((i / n) * Math.PI * 2)),
 ]);
@@ -58,7 +58,7 @@ function pod(t: Titan, side: number) {
   return { g, low, high, wheels, dist: 0, turn: 0 };
 }
 
-export function carrierBody(spec: MechSpec): Mech {
+export function body(spec: MechSpec): Mech {
   const t = new Titan(spec, '#c4552a', '#9a978c');
   const { core, head, armR, armL, legs } = t.parts;
   core.add(head, armR, armL);
@@ -89,7 +89,7 @@ export function carrierBody(spec: MechSpec): Mech {
   }
   // 横腹でむき出しに回る大歯車と、押し引きする棒
   const gears = [-1, 1].flatMap((q) => [[1.15, 0.2, 0.95, 14], [-0.28, 0.66, 0.62, 9]].map(([z, y, r, n], i) => {
-    const m = t.solid('core', core, gear(i ? 'metal' : 'accent', r, 0.24, n));
+    const m = t.solid('core', core, cog(i ? 'metal' : 'accent', r, 0.24, n));
     m.position.set(q * (2.24 + i * 0.03), y, z);
     return { m, rate: (i ? -14 / 9 : 1) * q };
   }));
@@ -247,7 +247,7 @@ export function carrierBody(spec: MechSpec): Mech {
 }
 
 /** 背負う仕事場と、履帯を巻いた胸の装甲 */
-export const carrierGear: Partial<Record<Slot, Record<string, (r: Rig, S: Shape) => void>>> = {
+export const gear: Partial<Record<Slot, Record<string, (r: Rig, S: Shape) => void>>> = {
   back: {
     workshop: (r, S) => {
       const q = S.W;
@@ -255,7 +255,7 @@ export const carrierGear: Partial<Record<Slot, Record<string, (r: Rig, S: Shape)
         // 角の丸い大きな箱。蓋と底を別の色で挟む
         move(shell('main', [{ y: -0.75, w: 1.15 * q, f: 0.42, e: 5 }, { y: -0.5, w: 1.4 * q, f: 0.52, e: 5 }, { y: 0.22, w: 1.46 * q, f: 0.54, e: 5 }, { y: 0.25, w: 1.36 * q, f: 0.5, e: 5, c: 'dark' }, { y: 0.31, w: 1.5 * q, f: 0.56, e: 5, c: 'sub' }, { y: 0.75, w: 1.4 * q, f: 0.5, e: 5, c: 'sub' }, { y: 0.92, w: 1.0 * q, f: 0.36, e: 5 }], 22), 0, 0.72, -1.18),
         // 横腹で回る歯車
-        ...pair(move(gear('metal', 0.36, 0.13, 10), 0.77 * q, 0.6, -1.2)), ...pair(move(gear('accent', 0.21, 0.13, 7), 0.77 * q, 1.02, -1.42)),
+        ...pair(move(cog('metal', 0.36, 0.13, 10), 0.77 * q, 0.6, -1.2)), ...pair(move(cog('accent', 0.21, 0.13, 7), 0.77 * q, 1.02, -1.42)),
         // 背面の作業口と、積み荷を締める帯
         move(slab('sub', [[-0.42 * q, 0.34], [0.42 * q, 0.34], [0.5 * q, -0.28], [-0.5 * q, -0.28]], 0.08), 0, 0.52, -1.7, 0, Math.PI),
         ...[-0.26, 0, 0.26].map((x) => move(slab('dark', [[-0.07, 0.2], [0.07, 0.2], [0.07, -0.18], [-0.07, -0.18]], 0.05), x * q, 0.52, -1.77, 0, Math.PI)),
@@ -287,7 +287,7 @@ export const carrierGear: Partial<Record<Slot, Record<string, (r: Rig, S: Shape)
 };
 
 /** 太い歯の歯車に、欠けと軸穴 */
-export const carrierMat = ([a, b, c]: string[]) => [
+export const mat = ([a, b, c]: string[]) => [
   axle(a, 0.78, 0.42), axle(b, 0.5, 0.5), axle(c, 0.26, 0.62),
   ...Array.from({ length: 9 }, (_, i) => (i === 2 ? box(b, 0.36, 0.12, 0.26, 0, 0.78, 0, 0.7) : armor(a, 0.42, 0.34, 0.3, 0, 0.88, 0, 0.75)).rotateX((i / 9) * Math.PI * 2)),
 ].map((g) => g.rotateX(0.2).rotateY(-0.1));

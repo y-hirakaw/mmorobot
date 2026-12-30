@@ -1,7 +1,7 @@
 import { add, blast, decay, drive, filter, iron, level, noise, shape, swell, turbine, wave, weigh } from '../dsp';
 import { gun, vary, type Recipe } from '../recipes';
 
-export const warden = {
+export const sounds = {
   wardenShot: { label: '散弾砲', group: '撃つ', takes: 4, echo: 0.8, make: (r) => {
     const w = wave(1);
     add(w, gun(r, 2.8, { sec: 0.95, snap: 1.1, action: 0.4, body: 1.1, tail: 0.17 }), 0, 1);

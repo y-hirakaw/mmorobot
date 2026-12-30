@@ -64,7 +64,7 @@ function wheel(r: number, wide: number): THREE.BufferGeometry[] {
 
 interface Moving { belts: THREE.Mesh[]; frames: THREE.BufferGeometry[]; wheels: { o: THREE.Object3D; r: number }[]; barrel: THREE.Group; slide: THREE.Group; spade: THREE.Group; up: number }
 
-export function mortarBody(spec: MechSpec): Mech {
+export function body(spec: MechSpec): Mech {
   const f = forge(spec);
   const { mech: m } = f;
   const { core, armR, head } = m.parts;
@@ -221,7 +221,7 @@ const triple = () => {
   ]).rotateX(Math.PI / 2);
 };
 
-export const mortarGear = {
+export const gear = {
   armL: { mortar: (r: Rig, S: Shape) => held(r, S, 'L', triple(), 0.42, 0.25, 1.5) },
   legs: {
     // すねの外側に吊った小さな履帯。後ろで車輪をつなぐ
@@ -243,7 +243,7 @@ export const mortarGear = {
 };
 
 /** 履板。歯の付いた板を2枚、軸でつなぐ */
-export const mortarMat = ([a, b, c]: string[]) => [
+export const mat = ([a, b, c]: string[]) => [
   ...[-0.48, 0.48].flatMap((z) => [armor(a, 1.9, 0.34, 0.8, 0, 0, z, 0.94), box(b, 1.7, 0.3, 0.2, 0, 0.28, z, 0.9, 0.4)]),
   axle(c, 0.16, 2.1, 0, 0, 0), axle(b, 0.2, 0.3, -0.6, 0, 0), axle(b, 0.2, 0.3, 0.6, 0, 0),
 ];

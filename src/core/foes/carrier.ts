@@ -42,3 +42,7 @@ export function carrier({ e, def, dt, fallen, revive, cue }: Fight, p: Params) {
 export function crawl({ def, d, armed }: Fight): ReturnType<Steer> {
   return armed ? { near: clamp((d - def.move.range) / 15, -1, 1), side: 0 } : { near: d > 4 ? (def.special!.rush as number) : 0, side: 0 };
 }
+
+/** この敵が持つ攻撃（special.id）と動き方（move） */
+export const specials = { carrier };
+export const steers = { crawl };

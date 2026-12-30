@@ -70,7 +70,7 @@ function limb(t: Titan) {
   return { thigh, shin, foot };
 }
 
-export function striderBody(spec: MechSpec): Mech {
+export function body(spec: MechSpec): Mech {
   const t = new Titan(spec, '#d08a3c');
   const { core, head, armR, armL, legs } = t.parts;
   core.add(head, armR, armL);
@@ -349,7 +349,7 @@ const tint = new THREE.Color();
 const q3 = (c: string) => tint.set(c);
 
 /** 奪った光線砲と、長い脚を継いだすね当て */
-export const striderGear: Partial<Record<Slot, Record<string, (r: Rig, S: Shape) => void>>> = {
+export const gear: Partial<Record<Slot, Record<string, (r: Rig, S: Shape) => void>>> = {
   armL: {
     ray: (r, S) => {
       stolenArm(r, S, 'L', 1.05, ['sub', 'accent']);
@@ -385,7 +385,7 @@ export const striderGear: Partial<Record<Slot, Record<string, (r: Rig, S: Shape)
   },
 };
 /** 脚を引く、撚った鋼の束。2か所を金具で締めてある */
-export const striderMat = ([a, b, c]: string[]) => [
+export const mat = ([a, b, c]: string[]) => [
   ...[0, 1, 2, 3, 4].map((i) => tube(i % 2 ? b : a, 0.2, 2.1, 0, 0, 0, 0.2, 7).rotateX(0.16).translate(0, 0.3, 0).rotateZ((i / 5) * Math.PI * 2)),
   tube(b, 0.17, 2.3, 0, 0, 0, 0.17, 7),
   ...[-0.55, 0.55].map((z) => tube(c, 0.62, 0.3, 0, 0, z, 0.62, 12)),

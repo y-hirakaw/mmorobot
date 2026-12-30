@@ -1,18 +1,19 @@
 import type { Fight, Steer } from '../attacks';
-import { strafe, swarm } from './hornet';
-import { pounce, prowl } from './hound';
-import { mortar, mortarSteer } from './mortar';
-import { sniper, sniperSteer } from './sniper';
-import { warden, wardenSteer } from './warden';
-import { carrier, crawl } from './carrier';
-import { stride, strider } from './strider';
 
 /** 敵のデータの special に書いた数値 */
 export type Params = Record<string, number>;
 /** その敵だけの攻撃。毎コマ呼ばれる。覚えておく数は f.e.mem に入れる（出直すと空になる） */
 export type Special = (f: Fight, p: Params) => void;
 
-/** 敵ごとの特別な攻撃。special.id で選ぶ。中身は <敵>.ts に書き、ここに足す */
-export const SPECIALS: Record<string, Special> = { strafe, pounce, mortar, warden, sniper, strider, carrier };
-/** 敵ごとの動き方。move.armed と move.unarmed で選ぶ */
-export const FOE_STEERS: Record<string, Steer> = { swarm, prowl, mortar: mortarSteer, warden: wardenSteer, sniper: sniperSteer, stride, crawl };
+/** <敵>.ts の specials（special.id で選ぶ攻撃）と steers（move.armed と move.unarmed で選ぶ動き方）を集める */
+// ここから下は npm run foes が書く。手で直さない
+import * as hornet from './hornet';
+import * as hound from './hound';
+import * as sniper from './sniper';
+import * as mortar from './mortar';
+import * as warden from './warden';
+import * as carrier from './carrier';
+import * as strider from './strider';
+
+export const SPECIALS: Record<string, Special> = { ...hornet.specials, ...hound.specials, ...sniper.specials, ...mortar.specials, ...warden.specials, ...carrier.specials, ...strider.specials };
+export const FOE_STEERS: Record<string, Steer> = { ...hornet.steers, ...hound.steers, ...sniper.steers, ...mortar.steers, ...warden.steers, ...carrier.steers, ...strider.steers };

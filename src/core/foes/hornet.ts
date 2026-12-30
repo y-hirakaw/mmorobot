@@ -97,3 +97,7 @@ export const strafe: Special = (f, p) => {
   // 頭の上を通っただけではぶつからない
   if (gun || e.alt > p.low + 1.5) e.ramWait = Math.max(e.ramWait, 2 * dt);
 };
+
+/** この敵が持つ攻撃（special.id）と動き方（move） */
+export const specials = { strafe };
+export const steers = { swarm };

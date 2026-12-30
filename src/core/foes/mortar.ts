@@ -49,3 +49,7 @@ export const mortar: Special = (f, p) => {
     f.cue('lay', e.pos);
   }
 };
+
+/** この敵が持つ攻撃（special.id）と動き方（move） */
+export const specials = { mortar };
+export const steers = { mortar: mortarSteer };

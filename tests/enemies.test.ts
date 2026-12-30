@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+// @ts-expect-error 型の無い道具
+import { foes } from '../tools/foes.mjs';
 import chips from '../src/data/chips';
 import items from '../src/data/items';
 import maps from '../src/data/maps.json';
@@ -9,6 +11,10 @@ import { ENEMIES, ENEMY_TYPES } from '../src/core/enemy';
 import { chipDef, itemDef } from '../src/core/inventory';
 import { ATTRS, attrName } from '../src/core/damage';
 import { mapDef, type MapId } from '../src/core/world';
+
+it('敵の登録が、いまあるファイルと揃っている', () => {
+  expect(foes(), 'npm run foes を動かしてください').toEqual([]);
+});
 
 const mapIds = Object.keys(maps) as MapId[];
 const placed = (t: string) => mapIds.filter((m) => mapDef(m).groups.some((g) => g.type === t));

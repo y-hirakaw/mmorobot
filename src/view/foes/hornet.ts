@@ -20,7 +20,7 @@ const flat = (g: THREE.BufferGeometry) => g.rotateX(-Math.PI / 2);
 const scaled = (p: [number, number][], k: number): [number, number][] => p.map(([x, y]) => [x * k, y * k]);
 
 /** 羽音。黒い胴に黄の帯、垂れた尾、震える4枚の羽 */
-export function buildHornet(spec: MechSpec): Mech {
+export function body(spec: MechSpec): Mech {
   const k = skeleton(spec, { accent: '#f1cf6a', metal: '#8b9298' });
   const { parts, body } = k;
   const { core, armR, legs } = parts;
@@ -117,7 +117,7 @@ export function buildHornet(spec: MechSpec): Mech {
   });
 }
 
-export const HORNET_GEAR: Partial<Record<Slot, Record<string, (r: Rig, S: Shape) => void>>> = {
+export const gear: Partial<Record<Slot, Record<string, (r: Rig, S: Shape) => void>>> = {
   armR: {
     /** 羽音の機関砲を、あごの付け根ごと腕に継ぐ */
     needle: (r, S) => {
@@ -161,7 +161,7 @@ export const HORNET_GEAR: Partial<Record<Slot, Record<string, (r: Rig, S: Shape)
 };
 
 /** 素材の絵。1枚の羽と、根元の節 */
-export const hornetMat = ([a, b, c]: string[]): THREE.BufferGeometry[] => [
+export const mat = ([a, b, c]: string[]): THREE.BufferGeometry[] => [
   ...[0, 1, 2, 3].map((i) => armor(a, 0.62 + i * 0.13 - (i === 3 ? 0.3 : 0), 0.1, 0.62, -0.75 + i * 0.52, i * 0.05, 0.06 * i, 0.86)),
   tube(c, 0.07, 2.4, 0, 0, 0, 0.03, 6).rotateY(Math.PI / 2).translate(0.1, 0.12, 0.36),
   tube(c, 0.045, 1.5, 0, 0, 0, 0.02, 6).rotateY(Math.PI / 2 + 0.3).translate(0.1, 0.12, -0.02),

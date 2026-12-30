@@ -1,27 +1,7 @@
 {
- "howitzer": {
-  "win": 1,
-  "time": 6.8,
-  "hurt": 0
- },
- "watcher": {
-  "win": 1,
-  "time": 1.5,
-  "hurt": 0
- },
  "crawler": {
   "win": 1,
   "time": 3.2,
-  "hurt": 0
- },
- "colossus": {
-  "win": 0.4,
-  "time": 57.2,
-  "hurt": 2000
- },
- "jammer": {
-  "win": 1,
-  "time": 2,
   "hurt": 0
  },
  "hornet": {
@@ -29,7 +9,22 @@
   "time": 6.8,
   "hurt": 84
  },
+ "watcher": {
+  "win": 1,
+  "time": 1.5,
+  "hurt": 0
+ },
  "hound": {
+  "win": 1,
+  "time": 3.1,
+  "hurt": 0
+ },
+ "jammer": {
+  "win": 1,
+  "time": 2,
+  "hurt": 0
+ },
+ "sniper": {
   "win": 1,
   "time": 3.1,
   "hurt": 0
@@ -39,14 +34,19 @@
   "time": 4.9,
   "hurt": 0
  },
+ "howitzer": {
+  "win": 1,
+  "time": 6.8,
+  "hurt": 0
+ },
  "warden": {
   "win": 1,
   "time": 8.8,
   "hurt": 0
  },
- "sniper": {
+ "carrier": {
   "win": 1,
-  "time": 3.1,
+  "time": 34.5,
   "hurt": 0
  },
  "strider": {
@@ -54,9 +54,9 @@
   "time": 44.8,
   "hurt": 140
  },
- "carrier": {
-  "win": 1,
-  "time": 34.5,
-  "hurt": 0
+ "colossus": {
+  "win": 0.4,
+  "time": 57.2,
+  "hurt": 2000
  }
 }

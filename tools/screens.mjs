@@ -1,30 +1,29 @@
 /**
  * 作ったページを実際に開き、画面の大きさごとに崩れていないかを確かめて、画像を残す。
  * 使い方: npm run build && npm run screens   （画像は screens/ に出る）
- * 手元の Chromium を使うときは CHROME=実行ファイルの場所 を付ける。別の場所の出来上がりを見るときは DIR=dist
+ * 大きさを絞るときは npm run screens -- tate pc。別の場所の出来上がりを見るときは DIR=dist
  */
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
-import { chromium } from 'playwright';
 import { PNG } from 'pngjs';
 import { preview } from 'vite';
+import { openBrowser } from './browser.mjs';
 
 const OUT = 'screens';
+const only = process.argv.slice(2);
 const SIZES = [
   { name: 'tate', width: 390, height: 844, touch: true },
   { name: 'tate-hikui', width: 390, height: 664, touch: true },
   { name: 'tate-chiisai', width: 360, height: 640, touch: true },
   { name: 'yoko', width: 844, height: 390, touch: true },
   { name: 'pc', width: 1280, height: 720, touch: false },
-];
+].filter((s) => !only.length || only.includes(s.name));
+if (!SIZES.length) throw new Error(`${only.join('、')} という大きさはありません`);
 const problems = [];
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT);
 
 const server = await preview({ preview: { port: 4179, strictPort: true }, build: { outDir: process.env.DIR ?? 'dist' }, logLevel: 'error' });
-const browser = await chromium.launch({
-  executablePath: process.env.CHROME || undefined,
-  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
-});
+const browser = await openBrowser();
 
 /**
  * 画面の一部にある色の数。3Dが描かれていれば多く、無地なら1〜2色になる。

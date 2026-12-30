@@ -5,7 +5,7 @@ import type { Cue } from './index';
 const at = new THREE.Vector3();
 
 /** 盾持ちの演出。受ける、引いて溜める、突き飛ばす、散弾を撃つ */
-export function warden(s: Scene, e: Cue) {
+export function cue(s: Scene, e: Cue) {
   const v = s.enemies[e.enemy];
   const { mech, enemy } = v;
   const { fx, sound } = s;

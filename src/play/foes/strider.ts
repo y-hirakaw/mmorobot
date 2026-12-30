@@ -7,7 +7,7 @@ type Cue = Extract<GameEvent, { type: 'foe' }>;
 const HOLD = 0.09;
 
 /** 高脚楼。予告の線、光線、足踏みを、体と音と揺れで見せる */
-export function strider(s: Scene, e: Cue) {
+export function cue(s: Scene, e: Cue) {
   const { fx, rig, sound } = s;
   const v = s.enemies[e.enemy];
   const show = showOf(v.mech);

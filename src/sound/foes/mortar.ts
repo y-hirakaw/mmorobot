@@ -1,7 +1,7 @@
 import { add, blast, boom, brown, decay, drive, filter, howl, iron, level, noise, shape, swell, wave, weigh } from '../dsp';
 import { vary, type Recipe } from '../recipes';
 
-export const mortar = {
+export const sounds = {
   mortarShot: { label: '臼砲（ズポンと抜ける）', group: '撃つ', takes: 3, echo: 0.9, make: (r) => {
     const w = wave(1.3);
     // 太く短い筒の中で鳴ってから、口が開いて抜ける

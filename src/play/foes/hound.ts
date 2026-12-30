@@ -3,7 +3,7 @@ import { strike } from '../../view/foes/hound';
 import { rnd, type Scene } from '../scene';
 
 /** 伏せて唸る、跳ぶ、着地する */
-export function houndCue(s: Scene, e: Extract<GameEvent, { type: 'foe' }>) {
+export function cue(s: Scene, e: Extract<GameEvent, { type: 'foe' }>) {
   const { fx, sound, rig } = s;
   const { mech } = s.enemies[e.enemy];
   const sec = e.size ?? 1;

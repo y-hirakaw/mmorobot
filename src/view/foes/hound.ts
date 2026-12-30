@@ -22,7 +22,7 @@ const TALL = 4.9;
 const fin = (tone: Parameters<typeof slab>[0], pts: [number, number][], thick: number) => both(slab(tone, pts, thick / 2)).rotateY(Math.PI / 2);
 
 /** 追い牙。白い殻、深い胸、背から尾へ流れる刃を持つ四つ脚 */
-export function buildHound(spec: MechSpec): Mech {
+export function body(spec: MechSpec): Mech {
   const k = skeleton(spec, { accent: '#c98a2e', metal: '#8f9599' });
   const { parts, body } = k;
   const { core, head, legs } = parts;
@@ -198,7 +198,7 @@ export function buildHound(spec: MechSpec): Mech {
   });
 }
 
-export const HOUND_GEAR: Partial<Record<Slot, Record<string, (r: Rig, S: Shape) => void>>> = {
+export const gear: Partial<Record<Slot, Record<string, (r: Rig, S: Shape) => void>>> = {
   armR: {
     /** 前脚の甲ごと、腕に継いだ3本の長い爪 */
     claw: (r, S) => {
@@ -242,7 +242,7 @@ export const HOUND_GEAR: Partial<Record<Slot, Record<string, (r: Rig, S: Shape) 
 };
 
 /** 素材の絵。根元の軸に付いた、曲がった牙 */
-export const houndMat = ([a, b, c]: string[]): THREE.BufferGeometry[] => [
+export const mat = ([a, b, c]: string[]): THREE.BufferGeometry[] => [
   ...[0, 1, 2, 3, 4].map((i): THREE.BufferGeometry => {
     const q = 0.2 + i * 0.27;
     return tube(a, 0.42 - i * 0.075, 0.56, 0, 0, 0, 0.42 - (i + 1) * 0.082, 8).rotateX(-Math.PI / 2 - q * 0.55).translate(0, -0.55 + i * 0.44, -0.42 * (i * 0.27) ** 2 * 3);

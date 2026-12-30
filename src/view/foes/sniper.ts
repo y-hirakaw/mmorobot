@@ -25,7 +25,7 @@ const STAND = 0.64;
 
 interface Leg { thigh: THREE.Group; shin: THREE.Group; foot: THREE.Group; at: number; home: THREE.Vector3; hip: THREE.Vector3; down: boolean }
 
-export function sniperBody(spec: MechSpec): Mech {
+export function body(spec: MechSpec): Mech {
   const f = forge(spec);
   const { mech: m } = f;
   const { legs, core, armR, head } = m.parts;
@@ -182,7 +182,7 @@ const lance = () => join([
   ...pair(rod('metal', [0.08, 1.7, 0.08], [0.12, 0.95, 0.16], 0.025)),
 ]).rotateX(Math.PI / 2).scale(1.12, 1.12, 1.12);
 
-export const sniperGear = {
+export const gear = {
   armR: {
     longRifle: (r: Rig, S: Shape) => {
       held(r, S, 'R', lance(), 0.24, 0.12, 4.3);
@@ -206,6 +206,6 @@ export const sniperGear = {
 };
 
 /** 銃芯。細長い棒を束ねて輪で留める */
-export const sniperMat = ([a, b, c]: string[]) => [
+export const mat = ([a, b, c]: string[]) => [
   axle(a, 0.3, 2.3, 0, 0, 0), axle(b, 0.18, 2.6, 0.05, 0.36, 0.2), axle(b, 0.16, 1.9, -0.2, -0.32, 0.24), axle(c, 0.46, 0.26, -0.55, 0, 0.05), axle(c, 0.46, 0.2, 0.62, 0, 0.05), armor(a, 0.4, 0.5, 0.5, 1.2, 0, 0, 0.8), box(b, 0.1, 0.2, 0.2, -1.2, 0, 0),
 ];

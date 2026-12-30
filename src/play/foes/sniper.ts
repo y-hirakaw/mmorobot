@@ -27,7 +27,7 @@ function beamOf(id: number): Beam {
 }
 
 /** 狙撃機の演出。照準線は、core から毎コマ届く知らせで引き直す */
-export function sniper(s: Scene, e: Cue) {
+export function cue(s: Scene, e: Cue) {
   const { mech } = s.enemies[e.enemy];
   const { fx, sound } = s;
   const u = mech.root.userData;

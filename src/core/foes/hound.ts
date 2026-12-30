@@ -114,3 +114,7 @@ export const pounce: Special = (f, p) => {
     e.vel.z *= k;
   }
 };
+
+/** この敵が持つ攻撃（special.id）と動き方（move） */
+export const specials = { pounce };
+export const steers = { prowl };

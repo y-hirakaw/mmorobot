@@ -8,6 +8,10 @@
     "dev:lan": "vite --host",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "check": "tsc --noEmit && vitest run",
+    "foes": "node tools/foes.mjs",
+    "shot": "node tools/shot.mjs",
+    "hooks": "git config core.hooksPath .githooks",
     "build": "tsc --noEmit && vite build",
     "build:single": "npm run build && node scripts/single.mjs",
     "build:lineup": "tsc --noEmit && PAGE=lineup vite build && node scripts/single.mjs lineup",
@@ -17,7 +21,7 @@
     "evolve": "node tools/evolve.mjs",
     "preview": "vite preview",
     "screens": "node tools/screens.mjs",
-    "docs": "vitest run tests/enemies.test.ts -u",
+    "docs": "node tools/foes.mjs && vitest run tests/enemies.test.ts -u",
     "balance": "node tools/balance/run.mjs"
   },
   "dependencies": {

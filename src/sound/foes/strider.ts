@@ -15,3 +15,5 @@ export const striderBeam = { label: '高脚楼の光線', group: '敵', takes: 2
   add(w, sizzle(r, 0.8, 0.25), 2.0, 0.5);
   return level(drive(weigh(w, 0.8, 0.5), 1.4), 0.85);
 } };
+
+export const sounds = { striderBeam };

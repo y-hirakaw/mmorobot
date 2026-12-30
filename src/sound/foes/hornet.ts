@@ -20,3 +20,5 @@ export const hornetDive: Recipe = {
     return level(drive(filter(w, 'hp', 90), 1.4), 0.8);
   },
 };
+
+export const sounds = { hornetDive };

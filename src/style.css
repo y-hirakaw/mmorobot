@@ -884,6 +884,7 @@ body.in-garage .supply-bar { visibility: hidden; }
   .menu-screen .skill > .why, .menu-screen .skill > .acts { order: 1; }
 }
 /* 背の低い縦画面では、基板が隠れすぎないよう説明を低くし、前置きを省く */
+@media (max-width: 760px) { .menu-screen .tabs ~ p.how { display: none; } }
 @media (max-width: 760px) and (min-height: 461px) and (max-height: 760px) {
   .menu-screen .skill { max-height: 32vh; }
   .menu-screen .tabs ~ p.how { display: none; }

@@ -8,7 +8,7 @@ const RATE = 40;
 const ARC = 0.55;
 
 /** 臼砲の演出。砲身を起こし、火を噴いて沈み、弾が山なりに落ちてくる */
-export function mortar(s: Scene, e: Cue) {
+export function cue(s: Scene, e: Cue) {
   const { mech } = s.enemies[e.enemy];
   const { fx, sound, clock } = s;
   const seat = mech.root.userData;

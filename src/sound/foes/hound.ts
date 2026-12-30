@@ -19,3 +19,5 @@ export const houndGrowl: Recipe = {
     return level(drive(w, 1.5), 0.9);
   },
 };
+
+export const sounds = { houndGrowl };

@@ -12,7 +12,7 @@ import { forge, wall } from './forge';
 const SHIELD: [number, number][] = [[-1.55, 2.5], [-0.62, 3.15], [0.62, 3.15], [1.55, 2.5], [1.8, 0.6], [1.5, -2.0], [0.62, -3.3], [-0.62, -3.3], [-1.5, -2.0], [-1.8, 0.6]];
 const HALF = 2;
 
-export function wardenBody(spec: MechSpec): Mech {
+export function body(spec: MechSpec): Mech {
   const f = forge(spec);
   const { mech: m } = f;
   const { legs, core, armR, armL, head } = m.parts;
@@ -160,7 +160,7 @@ const twin = () => join([
   move(disc('lootMark', 0.36, 0.34, 'x', 'dark'), 0, 0.1, 0.42), move(disc('metal', 0.12, 0.42, 'x'), 0, 0.1, 0.42),
 ]).rotateX(Math.PI / 2).scale(1.15, 1.15, 1.15);
 
-export const wardenGear = {
+export const gear = {
   armR: { scatter: (r: Rig, S: Shape) => held(r, S, 'R', twin(), 0.24, 0.2, 2.1) },
   shoulder: {
     // 盾を割って重ねた肩。外へ大きく張り出し、帯の色で元の持ち主が分かる
@@ -180,6 +180,6 @@ export const wardenGear = {
 };
 
 /** 盾の欠片。反った厚板に帯が1本残る */
-export const wardenMat = ([a, b, c]: string[]) => [
+export const mat = ([a, b, c]: string[]) => [
   armor(a, 1.7, 1.5, 0.36, 0, 0, 0, 0.72, 0.9), armor(b, 1.2, 0.8, 0.3, 0.42, -0.4, -0.3, 0.7), box(c, 0.34, 1.42, 0.12, -0.08, 0, 0.2, 0.8), axle(b, 0.12, 0.2, -0.55, 0.3, 0.15),
 ];

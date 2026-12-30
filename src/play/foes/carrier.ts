@@ -5,7 +5,7 @@ import { rnd, type Scene } from '../scene';
 type Cue = Extract<GameEvent, { type: 'foe' }>;
 
 /** 母工廠。煙突の煙、扉の開け閉め、群れの飛び降りを見せる */
-export function carrier(s: Scene, e: Cue) {
+export function cue(s: Scene, e: Cue) {
   const { fx, rig, sound } = s;
   const { mech } = s.enemies[e.enemy];
   const works = worksOf(mech);

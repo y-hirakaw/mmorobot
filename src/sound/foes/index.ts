@@ -1,10 +1,10 @@
-import { hornetDive } from './hornet';
-import { houndGrowl } from './hound';
-import { mortar } from './mortar';
-import { sniper } from './sniper';
-import { warden } from './warden';
-import { striderBeam } from './strider';
+/** 敵ごとに足した音。<敵>.ts の sounds を集める。音の名前は敵の種類で始める */
+// ここから下は npm run foes が書く。手で直さない
+import * as hornet from './hornet';
+import * as hound from './hound';
+import * as sniper from './sniper';
+import * as mortar from './mortar';
+import * as warden from './warden';
+import * as strider from './strider';
 
-/** 敵ごとに足した音。<敵>.ts に作り方を書き、ここに足す。名前は敵の種類で始める */
-export const FOE_SOUNDS = { hornetDive, houndGrowl, ...mortar, ...warden, ...sniper, striderBeam };
-
+export const FOE_SOUNDS = { ...hornet.sounds, ...hound.sounds, ...sniper.sounds, ...mortar.sounds, ...warden.sounds, ...strider.sounds };

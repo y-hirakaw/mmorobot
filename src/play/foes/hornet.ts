@@ -3,7 +3,7 @@ import { enrage } from '../../view/foes/hornet';
 import { rnd, type Scene } from '../scene';
 
 /** 降りてくる羽音、掃射、墜落 */
-export function hornetCue(s: Scene, e: Extract<GameEvent, { type: 'foe' }>) {
+export function cue(s: Scene, e: Extract<GameEvent, { type: 'foe' }>) {
   const { fx, sound } = s;
   const { mech } = s.enemies[e.enemy];
   if (e.cue === 'drop') {

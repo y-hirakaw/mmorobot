@@ -1,7 +1,7 @@
 import { add, decay, filter, iron, level, noise, shape, swell, turbine, wave } from '../dsp';
 import { gun, vary, type Recipe } from '../recipes';
 
-export const sniper = {
+export const sounds = {
   sniperShot: { label: '長銃（遠くまで裂ける一発）', group: '撃つ', takes: 3, echo: 1, make: (r) => {
     const w = wave(1.7);
     add(w, gun(r, 3.4, { sec: 1.6, snap: 1.6, action: 0.7, body: 1, tail: 0.34 }), 0, 1);

@@ -59,3 +59,7 @@ export const sniper: Special = (f, p) => {
   m.shift = p.shift;
   m.side = rng() < 0.5 ? -1 : 1;
 };
+
+/** この敵が持つ攻撃（special.id）と動き方（move） */
+export const specials = { sniper };
+export const steers = { sniper: sniperSteer };

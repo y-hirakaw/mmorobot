@@ -2,15 +2,17 @@
 
 1種類の敵は、自分の名前のファイルだけで完結させる。ほかの敵のファイルや共通の処理は、必要がなければ触らない。`<敵>` は英小文字の名前。
 
-| ファイル | 中身 | つなぐ所 |
+| ファイル | 中身 | 書き出す名前 |
 | --- | --- | --- |
-| `src/data/enemies/<敵>.json` | 強さ、見た目、動き、攻撃、落とし物、素材、経験 | `enemies/index.ts` |
-| `src/data/loot/<敵>.json` | その敵が落とす新しい装備とチップ `{ "items": {}, "chips": {} }`。書き方は `items.json` と `chips.json` と同じ | `loot/index.ts` |
-| `src/core/foes/<敵>.ts` | その敵だけの攻撃（Special）と動き方（Steer） | `core/foes/index.ts` |
-| `src/view/foes/<敵>.ts` | 体の形（2本脚でないとき）、新しい装備の形、素材の絵 | `view/foes/index.ts` |
-| `src/play/foes/<敵>.ts` | 特別な攻撃の演出（光、煙、音、揺れ） | `play/foes/index.ts` |
-| `src/sound/foes/<敵>.ts` | 新しい音（要るときだけ） | `sound/foes/index.ts` |
+| `src/data/enemies/<敵>.json` | 強さ、見た目、動き、攻撃、落とし物、素材、経験 | 必須 |
+| `src/data/loot/<敵>.json` | その敵が落とす新しい装備とチップ `{ "items": {}, "chips": {} }`。書き方は `items.json` と `chips.json` と同じ | `items`、`chips` |
+| `src/core/foes/<敵>.ts` | その敵だけの攻撃（Special）と動き方（Steer） | `specials`、`steers` |
+| `src/view/foes/<敵>.ts` | 体の形（2本脚でないとき）、新しい装備の形、素材の絵 | `body`、`gear`、`mat` |
+| `src/play/foes/<敵>.ts` | 特別な攻撃の演出（光、煙、音、揺れ） | `cue` |
+| `src/sound/foes/<敵>.ts` | 新しい音（要るときだけ） | `sounds` |
 | `src/data/maps.json` | どの土地に何体置くか | `groups` のいちばん下 |
+
+ファイルを足したら `npm run foes` を動かす。上の表の名前で書き出した物が、各 `index.ts` に自動でつながる。`index.ts` は手で直さない。何人かで分けて作ったときは、合わせたあとに `npm run foes`、`npm run docs`、`npm run balance` の順に動かせばよい（`index.ts` や作り直す表がぶつかったら、どちらを採ってもかまわない）。
 
 ## 使える部品
 
@@ -40,4 +42,7 @@
 
 ## 確かめ方
 
-`npm run docs`（一覧を作り直す）→ `npm test` → `npm run build`。強さは `npm run balance` の表に自動で並ぶ。
+1. `npm run foes`（登録）
+2. 強さは `npm run balance -- <敵>`（数秒）を見ながら決める
+3. 見た目は `npm run shot -- enemy <敵>` で撮る（`shots/enemy-<敵>.png`）
+4. `npm run docs`、`npm run check`、最後に `npm run balance` と `npm run build`

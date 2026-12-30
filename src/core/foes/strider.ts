@@ -116,3 +116,7 @@ export function stride({ e, def, d }: Fight): ReturnType<Steer> {
   if (d < p.under) return { near: 0, side: 0 };
   return { near: clamp((d - def.move.range) / 12, -1, 1), side: e.strafe * 0.4 };
 }
+
+/** この敵が持つ攻撃（special.id）と動き方（move） */
+export const specials = { strider };
+export const steers = { stride };

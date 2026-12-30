@@ -1,16 +1,16 @@
-import carrier from './carrier.json';
-import colossus from './colossus.json';
+/** 敵の一覧。増やすときは、1種類を1つのJSONに書いて npm run foes を動かし、maps.json で置く */
+// ここから下は npm run foes が書く。手で直さない
 import crawler from './crawler.json';
 import hornet from './hornet.json';
-import hound from './hound.json';
-import howitzer from './howitzer.json';
-import jammer from './jammer.json';
-import mortar from './mortar.json';
-import sniper from './sniper.json';
-import warden from './warden.json';
 import watcher from './watcher.json';
+import hound from './hound.json';
+import jammer from './jammer.json';
+import sniper from './sniper.json';
+import mortar from './mortar.json';
+import howitzer from './howitzer.json';
+import warden from './warden.json';
+import carrier from './carrier.json';
 import strider from './strider.json';
+import colossus from './colossus.json';
 
-/** 敵の一覧。増やすときは、1種類を1つのJSONに書いてここに足し、maps.json で置く */
-export default { howitzer, watcher, crawler, colossus, jammer, hornet, hound, mortar, warden, sniper, strider, carrier };
-
+export default { crawler, hornet, watcher, hound, jammer, sniper, mortar, howitzer, warden, carrier, strider, colossus };

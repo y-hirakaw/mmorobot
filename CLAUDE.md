@@ -10,7 +10,11 @@
 - `npm run build:workshop` で、装備をすべて試着できるページを作る
 - `npm run build:single` で `dist/single.html`（1ファイル版）を作る
 - `npm run build:site` で、公開用の `site/` を作る。手元で見るためのもので、コミットしない。公開は本人が GitHub の Actions で「site を公開」を動かしたときだけ起き、テストとビルドも GitHub の上で行う
-- `npm run screens`（先に build）で画面の崩れを見る。`npm run balance` で強さの表、`npm run docs` で敵の一覧を作り直す。生成した docs と `tests/balance.json` もコミットする
+- `npm run check` で型検査とテスト（25秒ほど）。push の前に必ず通す。`npm run hooks` を1回動かすと、push のたびに自動で確かめる
+- `npm run shot -- enemy hornet` で見た目を1枚の画像にまとめて撮る（`shots/`。ほかに `tree`、`art`、`focus`、`page`）。見た目を直したら、撮影の道具を自作せずにこれを使う
+- `npm run screens -- tate`（先に build）で画面の崩れを見る。大きさを省くと5つ全部で6分かかるので、手元では絞り、全部は GitHub に任せる
+- `npm run balance -- hornet` でその敵だけの強さを数秒で見る。決まったら `npm run balance` で表を作り直す（1分ほど）
+- `npm run foes` で敵の登録（各 `index.ts`）、`npm run docs` で登録と敵の一覧を作り直す。生成した docs と `tests/balance.json` もコミットする
 
 ## 構成
 
@@ -20,7 +24,7 @@
 - `src/input/` キーボードとタッチを同じ `Input` にまとめる
 - `src/ui/` HUDと格納庫（DOM）
 
-敵は `src/data/enemies/<種類>.json` に1種類ずつ書く（強さ、見た目、動き、攻撃、落とし物、素材、経験）。足すときは `index.ts` に載せ、`maps.json` で置く。動き方は `core/attacks.ts` の STEERS から選び、新しい動きや攻撃はそこに部品として足す。
+敵は `src/data/enemies/<種類>.json` に1種類ずつ書く（強さ、見た目、動き、攻撃、落とし物、素材、経験）。足すときは `npm run foes` で登録し、`maps.json` で置く。動き方は `core/attacks.ts` の STEERS から選び、新しい動きや攻撃はそこに部品として足す。
 出来事の演出は `src/play/`（`onMove`、`onFight`、`onGoods`）。`main.ts` は組み立てと毎コマの更新だけを持つ。`GameEvent` を足すと、演出を書くまで型検査に通らない。
 自機は素体（顔・体つき・腕・足・配色、`body.json` と `schemes.json`、形は `view/frame.ts`）に、9か所の装備（形は `view/gear.ts`）を付けて組む。素体は性能を変えない。
 部品を足すには `items.json` に1件書き、`src/data/enemies/` の落とす敵の `drops.parts`（部位）か `drops.rare` につなぐ。`gear` に書いた名前の形を `view/gear.ts` の同じ場所に作る（`tests/machine.test.ts` が確かめる）。
