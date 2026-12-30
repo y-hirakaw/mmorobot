@@ -10,6 +10,7 @@ import type { Bonus, BonusKey } from './damage';
 import type { ShotKind } from './events';
 import { createBook, fixBook, type ArtBook } from './arts';
 import { addMat, isMat, matIds, matPrice, matTotal, type MatId, type Mats } from './materials';
+import { rename, upgrade as migrate, VERSION } from './migrate';
 import { mapDef, type MapId } from './world';
 
 export type Slot = 'armR' | 'armL' | 'head' | 'shoulder' | 'chest' | 'waist' | 'back' | 'legs';
@@ -365,16 +366,15 @@ export function loseCargo(inv: Inventory, rng: () => number): Cargo {
   return lost;
 }
 
-const VERSION = 1;
 export const serialize = (inv: Inventory) => JSON.stringify({ v: VERSION, inv });
 
 /** 保存した内容を読む。形が合わなければ null。消えた種類の部品やチップは取り除く */
 export function deserialize(text: string | null): Inventory | null {
   if (!text) return null;
   try {
-    const d = JSON.parse(text) as { v: number; inv: Inventory };
-    if (d.v !== VERSION) return null;
-    const { inv } = d;
+    const raw = migrate(JSON.parse(text));
+    if (!raw) return null;
+    const inv = rename(raw) as unknown as Inventory;
     // 場所の仕組みができる前の保存も読めるようにする
     inv.sites = (inv.sites ?? []).filter((m) => mapDef(m)?.site);
     if (!inv.place || !mapDef(inv.place.map) || inv.place.at?.length !== 3) inv.place = townPlace();

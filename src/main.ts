@@ -64,7 +64,14 @@ document.body.classList.toggle('uses-touch', matchMedia('(pointer: coarse)').mat
 const SAVE_KEY = 'mmorobot.save';
 function load() {
   try {
-    return deserialize(localStorage.getItem(SAVE_KEY));
+    const text = localStorage.getItem(SAVE_KEY);
+    const inv = deserialize(text);
+    // 読めない保存を新しい記録で上書きしても、あとで取り戻せるように控えを残す
+    if (text && !inv) {
+      localStorage.setItem(`${SAVE_KEY}.unread`, text);
+      trackOnce('save_unread');
+    }
+    return inv;
   } catch {
     return null;
   }

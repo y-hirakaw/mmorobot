@@ -1,0 +1,464 @@
+{
+ "v": 1,
+ "inv": {
+  "money": 1234,
+  "mats": {
+   "howitzer.0": 3,
+   "howitzer.1": 3,
+   "howitzer.2": 3,
+   "watcher.0": 3,
+   "watcher.1": 3,
+   "watcher.2": 3,
+   "crawler.0": 3,
+   "crawler.1": 3,
+   "crawler.2": 3,
+   "colossus.0": 3,
+   "colossus.1": 3,
+   "colossus.2": 3,
+   "jammer.0": 3,
+   "jammer.1": 3,
+   "jammer.2": 3
+  },
+  "parts": [
+   {
+    "uid": 1,
+    "item": "smg",
+    "roll": 0,
+    "level": 0,
+    "sockets": 1,
+    "chips": []
+   },
+   {
+    "uid": 2,
+    "item": "cannon",
+    "roll": 0,
+    "level": 0,
+    "sockets": 1,
+    "chips": []
+   },
+   {
+    "uid": 3,
+    "item": "wiredHead",
+    "roll": 0,
+    "level": 0,
+    "sockets": 0,
+    "chips": []
+   },
+   {
+    "uid": 4,
+    "item": "wings",
+    "roll": 0,
+    "level": 0,
+    "sockets": 0,
+    "chips": []
+   },
+   {
+    "uid": 5,
+    "item": "mantle",
+    "roll": 0,
+    "level": 0,
+    "sockets": 0,
+    "chips": []
+   },
+   {
+    "uid": 6,
+    "item": "tails",
+    "roll": 0,
+    "level": 0,
+    "sockets": 0,
+    "chips": []
+   },
+   {
+    "uid": 7,
+    "item": "boosters",
+    "roll": 0,
+    "level": 0,
+    "sockets": 0,
+    "chips": []
+   },
+   {
+    "uid": 8,
+    "item": "heelJets",
+    "roll": 0,
+    "level": 0,
+    "sockets": 0,
+    "chips": []
+   },
+   {
+    "uid": 9,
+    "item": "rifle",
+    "roll": 0,
+    "level": 0,
+    "sockets": 1,
+    "chips": []
+   },
+   {
+    "uid": 10,
+    "item": "head",
+    "roll": 0,
+    "level": 0,
+    "sockets": 0,
+    "chips": []
+   },
+   {
+    "uid": 11,
+    "item": "legs",
+    "roll": 0,
+    "level": 0,
+    "sockets": 0,
+    "chips": []
+   },
+   {
+    "uid": 12,
+    "item": "sword",
+    "roll": 0,
+    "level": 0,
+    "sockets": 1,
+    "chips": []
+   },
+   {
+    "uid": 13,
+    "item": "axe",
+    "roll": 0,
+    "level": 0,
+    "sockets": 1,
+    "chips": []
+   },
+   {
+    "uid": 14,
+    "item": "rifle",
+    "roll": 0,
+    "level": 2,
+    "sockets": 0,
+    "chips": []
+   },
+   {
+    "uid": 15,
+    "item": "smg",
+    "roll": 0.17,
+    "level": 2,
+    "sockets": 2,
+    "chips": []
+   },
+   {
+    "uid": 16,
+    "item": "missileArm",
+    "roll": 0.07,
+    "level": 2,
+    "sockets": 1,
+    "chips": []
+   },
+   {
+    "uid": 17,
+    "item": "cannon",
+    "roll": 0.03,
+    "level": 2,
+    "sockets": 1,
+    "chips": []
+   },
+   {
+    "uid": 18,
+    "item": "howitzerArm",
+    "roll": 0.18,
+    "level": 2,
+    "sockets": 2,
+    "chips": [
+     "edge",
+     "keen"
+    ]
+   },
+   {
+    "uid": 19,
+    "item": "colossusArm",
+    "roll": 0.02,
+    "level": 2,
+    "sockets": 0,
+    "chips": []
+   },
+   {
+    "uid": 20,
+    "item": "sword",
+    "roll": 0.1,
+    "level": 2,
+    "sockets": 1,
+    "chips": []
+   },
+   {
+    "uid": 21,
+    "item": "axe",
+    "roll": 0.06,
+    "level": 2,
+    "sockets": 0,
+    "chips": []
+   },
+   {
+    "uid": 22,
+    "item": "legs",
+    "roll": 0.11,
+    "level": 2,
+    "sockets": 0,
+    "chips": []
+   },
+   {
+    "uid": 23,
+    "item": "heavyLegs",
+    "roll": 0.29,
+    "level": 2,
+    "sockets": 0,
+    "chips": []
+   },
+   {
+    "uid": 24,
+    "item": "colossusLegs",
+    "roll": 0.24,
+    "level": 2,
+    "sockets": 0,
+    "chips": []
+   },
+   {
+    "uid": 25,
+    "item": "head",
+    "roll": 0.01,
+    "level": 2,
+    "sockets": 0,
+    "chips": []
+   },
+   {
+    "uid": 26,
+    "item": "scope",
+    "roll": 0.04,
+    "level": 2,
+    "sockets": 0,
+    "chips": []
+   },
+   {
+    "uid": 27,
+    "item": "wiredHead",
+    "roll": 0.19,
+    "level": 2,
+    "sockets": 1,
+    "chips": []
+   },
+   {
+    "uid": 28,
+    "item": "heelJets",
+    "roll": 0.26,
+    "level": 2,
+    "sockets": 0,
+    "chips": []
+   },
+   {
+    "uid": 29,
+    "item": "cowl",
+    "roll": 0.14,
+    "level": 2,
+    "sockets": 1,
+    "chips": []
+   },
+   {
+    "uid": 30,
+    "item": "helm",
+    "roll": 0.28,
+    "level": 2,
+    "sockets": 1,
+    "chips": []
+   },
+   {
+    "uid": 31,
+    "item": "lames",
+    "roll": 0.26,
+    "level": 2,
+    "sockets": 1,
+    "chips": []
+   },
+   {
+    "uid": 32,
+    "item": "wings",
+    "roll": 0,
+    "level": 2,
+    "sockets": 1,
+    "chips": []
+   },
+   {
+    "uid": 33,
+    "item": "jetShoulder",
+    "roll": 0.06,
+    "level": 2,
+    "sockets": 0,
+    "chips": []
+   },
+   {
+    "uid": 34,
+    "item": "sideShield",
+    "roll": 0,
+    "level": 2,
+    "sockets": 0,
+    "chips": []
+   },
+   {
+    "uid": 35,
+    "item": "prow",
+    "roll": 0.2,
+    "level": 2,
+    "sockets": 0,
+    "chips": []
+   },
+   {
+    "uid": 36,
+    "item": "harness",
+    "roll": 0.08,
+    "level": 2,
+    "sockets": 0,
+    "chips": []
+   },
+   {
+    "uid": 37,
+    "item": "mantle",
+    "roll": 0.27,
+    "level": 2,
+    "sockets": 1,
+    "chips": []
+   },
+   {
+    "uid": 38,
+    "item": "tails",
+    "roll": 0.17,
+    "level": 2,
+    "sockets": 1,
+    "chips": []
+   },
+   {
+    "uid": 39,
+    "item": "skirt",
+    "roll": 0.06,
+    "level": 2,
+    "sockets": 0,
+    "chips": []
+   },
+   {
+    "uid": 40,
+    "item": "pods",
+    "roll": 0.01,
+    "level": 2,
+    "sockets": 0,
+    "chips": []
+   },
+   {
+    "uid": 41,
+    "item": "boosters",
+    "roll": 0.05,
+    "level": 2,
+    "sockets": 2,
+    "chips": []
+   },
+   {
+    "uid": 42,
+    "item": "rack",
+    "roll": 0.14,
+    "level": 2,
+    "sockets": 0,
+    "chips": []
+   },
+   {
+    "uid": 43,
+    "item": "feeder",
+    "roll": 0,
+    "level": 2,
+    "sockets": 0,
+    "chips": []
+   }
+  ],
+  "chips": [
+   "watcher",
+   "crawler",
+   "howitzer",
+   "jammer",
+   "colossus",
+   "airShot",
+   "pinShot",
+   "finisher",
+   "piercer",
+   "powder",
+   "gravity",
+   "keen",
+   "edge"
+  ],
+  "body": {
+   "head": "cluster",
+   "build": "heavy",
+   "legs": "human",
+   "scheme": "bone"
+  },
+  "equip": {
+   "armR": 1,
+   "armL": 18,
+   "head": 3,
+   "shoulder": 4,
+   "chest": 5,
+   "waist": 6,
+   "back": 7,
+   "legs": 8
+  },
+  "cargo": {
+   "mats": {
+    "crawler.0": 5
+   },
+   "parts": [
+    {
+     "uid": 44,
+     "item": "smg",
+     "roll": 0.26,
+     "level": 0,
+     "sockets": 1,
+     "chips": []
+    }
+   ],
+   "chips": [],
+   "hand": {
+    "uid": 45,
+    "item": "colossusArm",
+    "roll": 0.22,
+    "level": 0,
+    "sockets": 1,
+    "chips": []
+   }
+  },
+  "sites": [
+   "waste",
+   "valley"
+  ],
+  "place": {
+   "map": "valley",
+   "at": [
+    10,
+    20,
+    0.5
+   ]
+  },
+  "nextUid": 46,
+  "created": true,
+  "arts": {
+   "level": 9,
+   "exp": 0,
+   "learned": {
+    "pull": 1,
+    "lift": 1,
+    "press": 1,
+    "drop": 1,
+    "rush": 1,
+    "shards": 1,
+    "ward": 1,
+    "feather": 1
+   },
+   "set": [
+    "rush",
+    "lift",
+    "press",
+    "drop"
+   ]
+  },
+  "trial": 8,
+  "trialParts": 2,
+  "guide": 5
+ }
+}

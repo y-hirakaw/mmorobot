@@ -1,0 +1,53 @@
+import renames from '../data/renames.json';
+
+/**
+ * 昔の保存を、いまの形へ直す。
+ * 形を変えるときは VERSION を1つ上げ、STEPS に「その版から次の版へ」の直し方を足す。古い直し方は消さない。
+ * 名前だけを変えるときは、VERSION はそのままで renames.json に「前の名前: 新しい名前」を書く。
+ */
+export const VERSION = 1;
+type Raw = Record<string, unknown>;
+/** 番号は直す前の版。例: 1 は、版1の保存を版2の形にする */
+const STEPS: Record<number, (inv: Raw) => Raw> = {};
+
+/** 続けて直す。いまの版より新しい保存や、直し方の分からない保存は null */
+export function upgrade(data: { v: number; inv: Raw }, to = VERSION, steps = STEPS): Raw | null {
+  let { v, inv } = data;
+  if (!Number.isInteger(v) || v < 1 || v > to || !inv) return null;
+  for (; v < to; v++) {
+    if (!steps[v]) return null;
+    inv = steps[v](inv);
+  }
+  return inv;
+}
+
+type Table = Partial<Record<string, string>>;
+type Renames = Record<'items' | 'chips' | 'arts' | 'mats' | 'maps', Table>;
+/** 変えた名前を置き換える */
+export function rename(inv: Raw, table: Renames = renames): Raw {
+  const to = (t: Table, k: string) => t[k] ?? k;
+  interface Part { item: string; chips?: string[] }
+  interface Bag { parts?: Part[]; chips?: string[]; mats?: Record<string, number>; hand?: Part | null }
+  const part = (p: Part) => {
+    p.item = to(table.items, p.item);
+    p.chips = p.chips?.map((c) => to(table.chips, c));
+  };
+  for (const bag of [inv, inv.cargo] as (Bag | undefined)[]) {
+    if (!bag) continue;
+    bag.parts?.forEach(part);
+    if (bag.hand) part(bag.hand);
+    if (bag.chips) bag.chips = bag.chips.map((c) => to(table.chips, c));
+    if (bag.mats) {
+      const out: Record<string, number> = {};
+      for (const [k, n] of Object.entries(bag.mats)) out[to(table.mats, k)] = (out[to(table.mats, k)] ?? 0) + n;
+      bag.mats = out;
+    }
+  }
+  const place = inv.place as { map: string } | undefined;
+  if (place) place.map = to(table.maps, place.map);
+  if (Array.isArray(inv.sites)) inv.sites = inv.sites.map((m: string) => to(table.maps, m));
+  const arts = inv.arts as { learned?: Record<string, number>; set?: (string | null)[] } | undefined;
+  if (arts?.learned) arts.learned = Object.fromEntries(Object.entries(arts.learned).map(([k, n]) => [to(table.arts, k), n]));
+  if (arts?.set) arts.set = arts.set.map((k) => k && to(table.arts, k));
+  return inv;
+}
