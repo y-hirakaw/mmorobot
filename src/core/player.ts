@@ -1,6 +1,7 @@
 import cfg from '../data/player.json';
 import weightCfg from '../data/weight.json';
 import type { GameEvent } from './events';
+import type { Slot } from './inventory';
 import type { Input } from './input';
 import { clamp, damp, turnToward, vec, wrapAngle, type Vec3 } from './math';
 import { collide, floorAt, type World } from './world';
@@ -18,6 +19,8 @@ export interface Player {
   dive: number;
   /** エネルギーの減りに掛ける倍率 */
   thrift: number;
+  /** 壊れて外れた装備。街で直るまで戻らない */
+  lost: Slot[];
   /** 0より大きい間は大破中 */
   down: number;
   pos: Vec3;
@@ -40,6 +43,7 @@ export const createPlayer = (maxHp = cfg.hp, speed = 1): Player => ({
   hp: maxHp,
   maxHp,
   speed,
+  lost: [],
   mass: weightCfg.usual,
   lift: weightCfg.usual / 0.8,
   dive: 0,

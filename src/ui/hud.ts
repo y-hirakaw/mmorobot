@@ -100,7 +100,7 @@ export class Hud {
     const w = cargoWeight(cargo);
     const more = [cargo.parts.length ? `部品 ${cargo.parts.length}` : '', cargo.chips.length ? `チップ ${cargo.chips.length}` : ''].filter(Boolean).join('・');
     const { name } = mapDef(g.map);
-    const mass = totalMass(g.stats, cargo);
+    const mass = g.world.safe ? totalMass(g.stats, cargo) : g.player.mass;
     const over = mass > g.stats.lift;
     const html = g.world.safe
       ? `<b>格納庫を開く</b>ジャンク ${g.inv.junk}`

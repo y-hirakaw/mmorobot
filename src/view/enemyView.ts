@@ -7,6 +7,7 @@ import type { Effects } from './effects';
 import { buildMech, type Mech, type MechSpec } from './mechModel';
 import { asActor } from './layers';
 import { animateMech } from './mechMotion';
+import { Wounds, woundSize } from './wounds';
 import { box, solid, toon } from './shapes';
 
 const specs: Record<string, MechSpec> = mechs;
@@ -34,6 +35,10 @@ export class EnemyView {
   private readonly flash = Object.fromEntries(PART_IDS.map((p) => [p, 0])) as Record<PartId, number>;
   private stumps: { obj: THREE.Object3D; next: number }[] = [];
   private sag = 0;
+  private wounds!: Wounds;
+  private seen = {} as Record<PartId, number>;
+  /** このコマに弾で受けた部位。弾によらない傷みと分けるため */
+  private readonly shot = new Set<PartId>();
 
   constructor(private readonly scene: THREE.Scene, private readonly fx: Effects, private readonly debris: Debris, readonly enemy: Enemy) {
     this.reset();
@@ -54,7 +59,31 @@ export class EnemyView {
     this.mech.root.rotation.order = 'YXZ';
     this.stumps = [];
     this.sag = 0;
+    this.wounds = new Wounds(this.mech.root);
+    this.seen = { ...this.enemy.parts };
     this.scene.add(asActor(this.mech.root));
+  }
+
+  /** 弾が当たった所に穴を開け、欠片を飛ばす */
+  wound(part: PartId, pos: Vec3, dir: Vec3, damage: number) {
+    this.shot.add(part);
+    const size = woundSize(damage);
+    const at = this.wounds.strike(pos, dir, size, this.mech.parts[part]) ?? this.wounds.strike(pos, dir, size);
+    if (at && (size > 0.4 || Math.random() < 0.16)) this.debris.chips(at, dir, this.mech.spec.colors.main, size > 0.4 ? 3 : 1, Math.max(0.35, size));
+  }
+
+  /** 爆発や術など、弾によらないダメージで体のあちこちが傷む */
+  private batter() {
+    const now = this.enemy.parts;
+    for (const id of PART_IDS) {
+      const lost = (this.seen[id] ?? 0) - now[id];
+      if (lost > 25 && now[id] > 0 && !this.shot.has(id)) {
+        const list = this.wounds.batter(Math.min(6, 2 + Math.round(lost / 80)), Math.min(0.8, woundSize(lost * 0.5)), this.mech.parts[id]);
+        list.slice(0, 3).forEach((p) => this.debris.chips(p, { x: 0, y: -1, z: 0 }, this.mech.spec.colors.main, 1, 0.6));
+      }
+      this.seen[id] = now[id];
+    }
+    this.shot.clear();
   }
 
   hit(part: PartId, heavy: boolean) {
@@ -150,6 +179,8 @@ export class EnemyView {
     const e = this.enemy;
     const m = this.mech;
     if (e.mode === 'dead') return false;
+    this.batter();
+    this.wounds.update(dt);
     const s = Math.sin(e.yaw);
     const c = Math.cos(e.yaw);
     m.root.position.set(e.pos.x, e.pos.y, e.pos.z);
@@ -177,6 +208,15 @@ export class EnemyView {
       m.root.rotation.z = -0.2 + Math.sin(time * 3) * 0.03;
       m.parts.legs.position.y -= 1.1;
       m.upper.position.y -= 1.1;
+    }
+
+    // 傷んだ腕と頭は、力が抜けて垂れる
+    for (const id of ['armR', 'armL', 'head'] as const) {
+      const bad = alive(e, id) ? Math.max(0, 0.5 - partRatio(e, id)) * 2 : 0;
+      if (!bad) continue;
+      const side = id === 'armR' ? -1 : id === 'armL' ? 1 : 0.6;
+      m.parts[id].rotation.x += bad * (0.3 + Math.sin(time * 7 + e.id) * 0.06);
+      m.parts[id].rotation.z = side * bad * (0.26 + Math.sin(time * 5 + e.id) * 0.05);
     }
 
     // 溜めている間は砲腕が明るくなる

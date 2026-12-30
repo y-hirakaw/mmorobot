@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { hurtable } from './wounds';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /**
@@ -259,8 +260,11 @@ export function skin(): THREE.MeshToonMaterial {
         #endif
         #include <opaque_fragment>`);
   };
-  return m;
+  return hurtable(m, 'skin');
 }
+
+/** 撃たれると穴が開く外装の色 */
+const ARMORED = new Set<Tone>(['main', 'sub', 'accent', 'loot', 'lootMark']);
 
 /** 役割の番号を、配色の色と光沢に直して1つの部品にまとめる */
 export function paint(list: THREE.BufferGeometry[], s: Scheme, material: THREE.Material): THREE.Mesh {
@@ -269,6 +273,7 @@ export function paint(list: THREE.BufferGeometry[], s: Scheme, material: THREE.M
   const shade = g.getAttribute('shade');
   const col = new Float32Array(tone.count * 3);
   const gloss = new Float32Array(tone.count);
+  const plate = new Float32Array(tone.count);
   const table = TONES.map((t) => new THREE.Color(s[t]));
   for (let i = 0; i < tone.count; i++) {
     const n = tone.getX(i);
@@ -276,9 +281,11 @@ export function paint(list: THREE.BufferGeometry[], s: Scheme, material: THREE.M
     const c = table[n];
     col.set([Math.min(1, c.r * k), Math.min(1, c.g * k), Math.min(1, c.b * k)], i * 3);
     gloss[i] = GLOSS[TONES[n]];
+    plate[i] = ARMORED.has(TONES[n]) ? 1 : 0;
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.setAttribute('gloss', new THREE.BufferAttribute(gloss, 1));
+  g.setAttribute('plate', new THREE.BufferAttribute(plate, 1));
   g.deleteAttribute('tone');
   g.deleteAttribute('shade');
   const m = new THREE.Mesh(g, material);

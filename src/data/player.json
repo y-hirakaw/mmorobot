@@ -1,6 +1,7 @@
 {
   "hp": 1000,
   "downTime": 2.6,
+  "shed": { "shoulder": 0.72, "waist": 0.52, "chest": 0.34, "back": 0.16 },
   "baseRepair": 260,
   "bodyHeight": 4.8,
   "hitRadius": 2.6,

@@ -8,7 +8,7 @@ import { alert, alive, createEnemy, damagePart, enemyDef, PART_IDS, partPos, par
 import { gainExp } from './arts';
 import { afterMove, beforeMove, cast, createCasting, exposed, type Casting } from './cast';
 import type { GameEvent } from './events';
-import { bank, cargoCount, createInventory, deriveStats, loseCargo, totalMass, townPlace, type Inventory, type Stats } from './inventory';
+import { bank, cargoCount, createInventory, deriveStats, equipped, itemDef, loseCargo, totalMass, townPlace, type Inventory, type Slot, type Stats } from './inventory';
 import { emptyInput, type Input } from './input';
 import { dropFromKill, dropFromPart, stepLoot, type Loot, type LootContent } from './loot';
 import { clamp, dist, lerp, makeRng, toWorld, vec, type Vec3 } from './math';
@@ -135,6 +135,7 @@ export function applyLoadout(g: Game) {
   p.maxHp = stats.maxHp;
   p.speed = stats.speed;
   g.lock.range = stats.lock;
+  p.lost = [];
 }
 
 function scatter(g: Game, at: Vec3, list: LootContent[], events: GameEvent[]) {
@@ -207,7 +208,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
     aim = { yaw: Math.atan2(to.x - from.x, to.z - from.z), pitch: Math.atan2(to.y - from.y, Math.hypot(to.x - from.x, to.z - from.z)) };
   }
 
-  p.mass = totalMass(g.stats, g.inv.cargo);
+  p.mass = totalMass(g.stats, g.inv.cargo) - p.lost.reduce((v, k) => v + (worn(g, k)?.weight ?? 0), 0);
   const art = g.inv.arts.set[input.art];
   if (art && !cast(g, art, events)) events.push({ type: 'castFail' });
   beforeMove(g, dt);
@@ -225,6 +226,10 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   // 街では修理され、積荷が倉庫に移る
   if (g.world.safe) {
     p.hp = Math.min(p.maxHp, p.hp + playerCfg.baseRepair * dt);
+    if (p.hp === p.maxHp && p.lost.length) {
+      p.lost = [];
+      events.push({ type: 'repaired' });
+    }
     if (cargoCount(g.inv.cargo) > 0) events.push({ type: 'bank', cargo: bank(g.inv) });
   }
   g.drone.left = Math.max(0, g.drone.left - dt);
@@ -254,7 +259,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   const seen = { pos: p.pos, vel: p.vel, height: playerCfg.bodyHeight, active: p.down <= 0 };
   for (const e of g.enemies) {
     const { ram } = stepEnemy(e, seen, dt, g.world, g.rng, (s) => g.shots.push({ ...s, id: g.nextShot++ }), events);
-    if (ram) hurt(p, enemyDef(e).ram.damage * e.power.damage, vec(Math.sin(e.yaw), 0, Math.cos(e.yaw)), events);
+    if (ram) hurt(g, enemyDef(e).ram.damage * e.power.damage, vec(Math.sin(e.yaw), 0, Math.cos(e.yaw)), events);
   }
 
   separate(g.enemies);
@@ -324,7 +329,7 @@ function stepShot(g: Game, s: Shot, dt: number, events: GameEvent[]): boolean {
       }
     }
     if (hit && !blocked(g.world, a, at(hit.t))) {
-      events.push({ type: 'hit', enemy: hit.e.id, part: hit.part, heavy: s.damage >= weapons.heavyDamage, pos: at(hit.t), dir });
+      events.push({ type: 'hit', enemy: hit.e.id, part: hit.part, heavy: s.damage >= weapons.heavyDamage, damage: s.damage, pos: at(hit.t), dir });
       alert(hit.e, events);
       damagePart(hit.e, hit.part, s.damage * exposed(hit.e) * (hit.part === 'core' ? 1 : g.stats.partDamage), dir, events);
       if (s.blast > 0) explode(g, at(hit.t), s.blast, s.damage * weapons.blastRate, hit.e.id, events);
@@ -334,7 +339,7 @@ function stepShot(g: Game, s: Shot, dt: number, events: GameEvent[]): boolean {
     const t = sweepSphere(a, b, body, playerCfg.hitRadius + (s.size - 1) * 0.5);
     if (t !== null && !blocked(g.world, a, at(t))) {
       events.push({ type: 'spark', pos: at(t), kind: s.kind });
-      hurt(p, s.damage, dir, events);
+      hurt(g, s.damage, dir, events);
       return false;
     }
   }
@@ -363,17 +368,29 @@ function steer(s: Shot, to: Vec3, dt: number) {
   s.vel = vec(n.x * l, n.y * l, n.z * l);
 }
 
+const worn = (g: Game, slot: Slot) => {
+  const p = equipped(g.inv, slot);
+  return p && itemDef(p.item);
+};
+
 /** 横へ押す。重い機体ほど動かない */
 function push(p: Player, dir: Vec3, force: number) {
   p.vel.x += (dir.x * force) / p.mass;
   p.vel.z += (dir.z * force) / p.mass;
 }
 
-function hurt(p: Player, damage: number, dir: Vec3, events: GameEvent[]) {
+function hurt(g: Game, damage: number, dir: Vec3, events: GameEvent[]) {
+  const p = g.player;
   if (p.down > 0) return;
   p.hp = Math.max(0, p.hp - damage);
   push(p, dir, Math.min(damage, weightCfg.staggerMax) * weightCfg.stagger);
   events.push({ type: 'playerHit', damage, dir });
+  // 傷みが進むと、外側の装備から吹き飛ぶ。軽くはなるが、街まで戻らない
+  for (const [slot, at] of Object.entries(playerCfg.shed) as [Slot, number][]) {
+    if (p.hp / p.maxHp > at || p.lost.includes(slot) || !worn(g, slot)) continue;
+    p.lost.push(slot);
+    events.push({ type: 'gearLost', slot, dir });
+  }
   if (p.hp === 0) {
     p.down = playerCfg.downTime;
     events.push({ type: 'playerDown' });

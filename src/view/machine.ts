@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { itemDef, picksOf, SLOTS, type Body, type Inventory, type Picks, type Slot } from '../core/inventory';
+import { isOptional, itemDef, picksOf, SLOTS, type Body, type Inventory, type Picks, type Slot } from '../core/inventory';
 import mechs from '../data/mechs.json';
 import schemes from '../data/schemes.json';
 import { BENT, buildFrame, link, metaOf, Rig, RISE, shinOf, soleOf } from './frame';
@@ -19,9 +19,12 @@ export const outfitOf = (inv: Inventory) => outfitOfPicks(picksOf(inv));
 function build(body: Body, outfit: Outfit) {
   const r = new Rig();
   const S = buildFrame(r, body);
+  r.see();
   for (const s of SLOTS) {
     const g = outfit[s];
     if (g) GEAR[s][g]?.(r, S);
+    if (isOptional(s)) r.own(s);
+    else r.see();
   }
   return { r, S, ...link(r, S, body.legs, { ...schemes[body.scheme], ...LOOT }) };
 }
@@ -54,7 +57,7 @@ export function buildStatue(body: Body, outfit: Outfit, aim = false): THREE.Grou
 
 /** ゲームで動かす自機。敵と同じ mechMotion で動く */
 export function buildPlayer(body: Body, outfit: Outfit): Mech {
-  const { r, S, root: figure, at } = build(body, outfit);
+  const { r, S, root: figure, at, gear, material } = build(body, outfit);
   figure.remove(at.pelvis);
   const root = new THREE.Group();
   const lower = new THREE.Group();
@@ -82,7 +85,8 @@ export function buildPlayer(body: Body, outfit: Outfit): Mech {
     root, lower, upper,
     parts: { core: at.chest, head: at.head, armR: at.shoulderR, armL: at.shoulderL, legs: at.pelvis },
     plates: Object.fromEntries(ids.map((i) => [i, []])) as unknown as Mech['plates'],
-    materials: {} as Mech['materials'],
+    materials: Object.fromEntries(ids.map((i) => [i, material])) as Mech['materials'],
+    gear,
     glow: new THREE.MeshBasicMaterial(),
     legR: leg('R'), legL: leg('L'),
     muzzleR: point(at.gripR, r.muzzles.R), muzzleL: point(at.gripL, r.muzzles.L),

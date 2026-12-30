@@ -4,7 +4,7 @@ import playerCfg from './data/player.json';
 import { alive, enemyDef, isDeadly, jamAt, partLabel } from './core/enemy';
 import type { GameEvent } from './core/events';
 import { act, actions, applyLoadout, createGame, droneOn, launchDrone, stepGame, type Action } from './core/game';
-import { chipDef, createInventory, deserialize, dressUp, itemDef, picksOf, serialize, starters } from './core/inventory';
+import { chipDef, createInventory, deserialize, dressUp, equipped, itemDef, picksOf, serialize, starters, type Slot } from './core/inventory';
 import { loadOf } from './core/player';
 import { loadEffect } from './core/weight';
 import { floorAt, mapDef } from './core/world';
@@ -24,6 +24,8 @@ import { EnemyView } from './view/enemyView';
 import { asActor } from './view/layers';
 import { LootView } from './view/lootView';
 import { ArtView } from './view/artView';
+import { Wounds, woundSize } from './view/wounds';
+import schemes from './data/schemes.json';
 import { Booth, spin } from './view/booth';
 import { buildPlayer, buildStatue, outfitOf, outfitOfPicks } from './view/machine';
 import { animateMech } from './view/mechMotion';
@@ -91,6 +93,9 @@ function assemble() {
   return m;
 }
 let mech = assemble();
+let wounds = new Wounds(mech.root);
+/** 街を出てから、いちばん傷んだときの度合い。回復しても傷は残る */
+let battered = 0;
 
 /** 自機からの近さ。遠くの音と揺れを弱める */
 const near = (p: { x: number; z: number }) => Math.max(0, 1 - Math.hypot(p.x - player.pos.x, p.z - player.pos.z) / 150);
@@ -186,6 +191,8 @@ function refit() {
   stage.scene.remove(mech.root);
   dispose(mech.root);
   mech = assemble();
+  wounds = new Wounds(mech.root);
+  battered = 0;
 }
 garage.onChange = () => {
   refit();
@@ -330,6 +337,37 @@ function timeScale(dt: number): number {
   return 1;
 }
 
+/** 自機の、弾が来た側に傷を付ける */
+function woundPlayer(damage: number, dir: { x: number; y: number; z: number }) {
+  const n = damage > 100 ? 3 : 1;
+  for (let i = 0; i < n; i++) {
+    const at = { x: player.pos.x + rnd(1.5), y: player.pos.y + 2 + Math.random() * 6, z: player.pos.z + rnd(1.5) };
+    const p = wounds.strike(at, dir, woundSize(damage) * (i ? 0.6 : 1));
+    if (!p || rig.mode === 'cockpit') continue;
+    fx.hit(p, dir, damage > 60);
+    debris.chips(p, dir, schemes[game.inv.body.scheme].main, damage > 60 ? 3 : 1, 0.5);
+  }
+}
+
+/** 壊れた装備を機体から外して飛ばす */
+function loseGear(slot: Slot, dir: { x: number; y: number; z: number }) {
+  const part = equipped(game.inv, slot);
+  const list = mech.gear?.[slot] ?? [];
+  for (const m of list) {
+    m.getWorldPosition(tmp);
+    const side = { x: Math.cos(player.yaw), z: -Math.sin(player.yaw) };
+    const out = Math.sign((tmp.x - player.pos.x) * side.x + (tmp.z - player.pos.z) * side.z) || rnd(1);
+    if (rig.mode === 'cockpit') m.parent?.remove(m);
+    else debris.throw(m, { x: dir.x * 9 + side.x * out * 9, y: 13 + Math.random() * 5, z: dir.z * 9 + side.z * out * 9 }, 7, 0.45);
+  }
+  mech.gear![slot] = [];
+  for (let i = 0; i < 26; i++) fx.sparks.emit({ x: player.pos.x + rnd(1.5), y: player.pos.y + 4 + rnd(2.5), z: player.pos.z + rnd(1.5), vx: rnd(18), vy: rnd(12) + 6, vz: rnd(18), size: 0.4, grow: 0.3, life: 0.3 + Math.random() * 0.4, color: i % 3 ? '#ffb347' : '#fff6d8', gravity: 34 });
+  sound.breakOff();
+  rig.shake(0.6);
+  slow = Math.max(slow, 0.25);
+  if (part) hud.call(`${itemDef(part.item).name}が吹き飛んだ`, `${itemDef(part.item).weight} t 軽くなった。街で直せる`);
+}
+
 function handle(e: GameEvent) {
   switch (e.type) {
     case 'dash':
@@ -436,6 +474,7 @@ function handle(e: GameEvent) {
       const { heavy } = e;
       fx.hit(e.pos, e.dir, heavy);
       enemies[e.enemy].hit(e.part, heavy);
+      enemies[e.enemy].wound(e.part, e.pos, e.dir, e.damage);
       if (heavy) {
         sound.heavyHit();
         freeze = Math.max(freeze, 0.03);
@@ -445,7 +484,9 @@ function handle(e: GameEvent) {
       break;
     }
     case 'spark':
-      fx.impact(e.pos, e.kind);
+      // 自機に当たったときは、壊れた所が見えるよう煙を抑える
+      if (Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) < 5 && e.kind !== 'rifle') fx.light(e.pos, 3);
+      else fx.impact(e.pos, e.kind);
       if (e.kind === 'shell') {
         sound.heavyHit();
         rig.shake(0.5 * near(e.pos));
@@ -554,6 +595,7 @@ function handle(e: GameEvent) {
     case 'playerHit':
       sound.hurt();
       hud.hurt(e.damage);
+      woundPlayer(e.damage, e.dir);
       rig.shake(0.18 + e.damage / 220);
       rig.punch(Math.min(4, 0.6 + e.damage / 40));
       break;
@@ -564,10 +606,16 @@ function handle(e: GameEvent) {
       slow = 0.8;
       break;
     case 'playerSpawn':
+    case 'repaired':
+      refit();
+      break;
+    case 'gearLost':
+      loseGear(e.slot, e.dir);
       break;
   }
 }
 
+const SOOT = new THREE.Color('#5c5048');
 /** 撃ったあと、しばらく構えを保つ残り秒数 */
 const AIM_HOLD = 1.6;
 let aimLeft = 0;
@@ -626,6 +674,17 @@ function frame(now: number) {
   mech.root.updateWorldMatrix(true, true);
   if (player.down <= 0) thrusters();
   motes();
+  battered = Math.max(battered, 1 - player.hp / player.maxHp);
+  mech.materials.core.color.setScalar(1).lerp(SOOT, battered * 0.45);
+  wounds.update(dt);
+  // 傷口から、傷みに応じて煙と火花を出す
+  if (rig.mode === 'chase' && player.down <= 0 && Math.random() < dt * 6 * Math.max(0, battered - 0.3)) {
+    const p = wounds.vent();
+    if (p) {
+      fx.puffs(p, 1, 0.8, 0.6, '#3a3632', 0.9);
+      if (Math.random() < 0.4) for (let i = 0; i < 5; i++) fx.sparks.emit({ x: p.x, y: p.y, z: p.z, vx: rnd(6), vy: 2 + Math.random() * 5, vz: rnd(6), size: 0.28, grow: 0.3, life: 0.4, color: '#ffc46a', gravity: 30 });
+    }
+  }
   artView.update(dt, game.casting, player.pos, time);
   artButtons.update(game);
 

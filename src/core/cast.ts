@@ -72,9 +72,12 @@ export function cast(g: Game, id: ArtId, events: GameEvent[]): boolean {
         // 浮遊からの連携。叩きつける分は、着地したときに入る
         e.float = 0;
         e.airVel = -70;
-        e.fall += cfg.list.press.crash * power;
+        // 空中で倒れると叩きつけが見えないので、ダメージは着地にまとめる
+        e.fall += (cfg.list.press.crash + cfg.list.press.damage) * power;
+        alert(e, events);
+      } else {
+        strike(g, e, 'core', cfg.list.press.damage * power, events);
       }
-      strike(g, e, 'core', cfg.list.press.damage * power, events);
     }
   } else if (id === 'drop') {
     c.drop = { rise: p.pos.y > 6 ? 0 : cfg.list.drop.rise, top: p.pos.y, level };

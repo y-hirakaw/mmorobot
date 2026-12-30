@@ -1,6 +1,10 @@
 import * as THREE from 'three';
 import type { Vec3 } from '../core/math';
+import { armor, toon } from './shapes';
+import { asActor } from './layers';
 import type { Effects } from './effects';
+
+const chipMat = toon();
 
 interface Piece {
   holder: THREE.Group;
@@ -45,7 +49,19 @@ export class Debris {
       rest: Math.max(0.15, Math.min(size.x, size.y, size.z) * 0.42),
       age: 0, life, fire, settled: false, bounced: false,
     });
-    while (this.pieces.length > 70) this.remove(this.pieces.shift()!);
+    while (this.pieces.length > 90) this.remove(this.pieces.shift()!);
+  }
+
+  /** 割れた装甲の欠片を飛ばす */
+  chips(p: Vec3, dir: Vec3, color: string, n: number, size = 0.5) {
+    for (let i = 0; i < n; i++) {
+      const s = size * (0.5 + Math.random() * 0.9);
+      const m = new THREE.Mesh(armor(color, s, s * 0.35, s * (0.6 + Math.random() * 0.7), 0, 0, 0, 0.5 + Math.random() * 0.5), chipMat);
+      m.position.set(p.x, p.y, p.z);
+      m.rotation.set(Math.random() * 6, Math.random() * 6, 0);
+      const r = () => (Math.random() - 0.5) * 16;
+      this.throw(asActor(m), { x: -dir.x * 7 + r(), y: 6 + Math.random() * 10, z: -dir.z * 7 + r() }, 16, 0, 9);
+    }
   }
 
   clear() {

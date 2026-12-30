@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import type { Slot } from '../core/inventory';
 import type { Arm } from './hold';
+import { hurtable, markPlate } from './wounds';
 import { armor, axle, box, solid, toon, tube } from './shapes';
 
 export interface MechSpec {
@@ -59,6 +61,8 @@ export interface Mech {
   nozzles: THREE.Object3D[];
   spec: MechSpec;
   gait: Gait;
+  /** 壊れると外れる装備 */
+  gear?: Partial<Record<Slot, THREE.Mesh[]>>;
   /** 走るとなびく裾 */
   skirt?: THREE.Group;
   /** 休めと構えを行き来する腕。無ければ肩を上下に振るだけ */
@@ -75,7 +79,7 @@ export interface Mech {
 export function buildMech(spec: MechSpec): Mech {
   const { main, sub, frame, dark } = spec.colors;
   const ids: PartId[] = ['core', 'head', 'armR', 'armL', 'legs'];
-  const materials = Object.fromEntries(ids.map((id) => [id, toon()])) as Mech['materials'];
+  const materials = Object.fromEntries(ids.map((id) => [id, hurtable(toon(), 'toon')])) as Mech['materials'];
   const plates = Object.fromEntries(ids.map((id) => [id, [] as THREE.Mesh[]])) as Mech['plates'];
   const glow = new THREE.MeshBasicMaterial({ color: spec.colors.glow });
   const root = new THREE.Group();
@@ -85,6 +89,7 @@ export function buildMech(spec: MechSpec): Mech {
 
   const plate = (part: PartId, parent: THREE.Object3D, x: number, y: number, z: number, geos: THREE.BufferGeometry[]) => {
     const m = solid(geos, materials[part]);
+    markPlate(m.geometry);
     m.position.set(x, y, z);
     parent.add(m);
     plates[part].push(m);

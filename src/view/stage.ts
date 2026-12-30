@@ -156,7 +156,7 @@ function dressTown(place: THREE.Group, world: World, rng: () => number) {
   place.add(solid(geos, toon()));
   if (people.length) place.add(asActor(solid(people, toon())));
   if (lit.length) {
-    const m = solid(lit, new THREE.MeshBasicMaterial({ vertexColors: true }));
+    const m = solid(lit, cutaway(new THREE.MeshBasicMaterial({ vertexColors: true })));
     m.castShadow = m.receiveShadow = false;
     place.add(m);
   }

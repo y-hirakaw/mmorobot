@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Body } from '../core/inventory';
+import type { Body, Slot } from '../core/inventory';
 import type { Hold } from './hold';
 import { cable, disc, flip, join, loft, move, paint, pair, rod, shell, skin, slab, type Cut, type Scheme, type Tone, type V } from './sculpt';
 
@@ -23,6 +23,14 @@ export class Rig {
 
   constructor() {
     for (const j of JOINTS) this.geo[j] = [];
+  }
+  /** いままでに足した部品のうち、印の無い物をその装備の物とする */
+  own(slot: Slot) {
+    for (const j of JOINTS) for (const g of this.geo[j]) if (!g.userData.seen) g.userData.slot = slot;
+    this.see();
+  }
+  see() {
+    for (const j of JOINTS) for (const g of this.geo[j]) g.userData.seen = true;
   }
   add(j: Joint, ...g: THREE.BufferGeometry[]) {
     this.geo[j].push(...g);
@@ -82,6 +90,8 @@ export function buildFrame(r: Rig, c: FrameChoice): Shape {
   );
   r.add('chest', loft('frame', [{ y: 1.06, w: 0.5, f: 0.24 }, { y: 1.26, w: 0.36, f: 0.18 }]), ...pair(rod('metal', [0.12, 1.08, 0.12], [0.08, 1.34, 0.06], 0.025, 0.025, 0.045)));
   r.add('chest', ...pair(move(disc('metal', 0.2 * L, 0.5), S.shoulder - 0.42, 0.82, 0)), ...pair(loft('frame', [{ y: 0.62, w: 0.4, f: 0.24, x: S.shoulder - 0.5 }, { y: 1.0, w: 0.34, f: 0.2, x: S.shoulder - 0.52 }])));
+  // 胸の中身。装甲に穴が開くと見える
+  r.add('chest', loft('frame', [{ y: 0.06, w: 0.5 * W, f: 0.26 }, { y: 0.5, w: 0.72 * W, f: 0.36, b: 0.28 }, { y: 0.98, w: 0.8 * W, f: 0.3 }]), ...[0.24, 0.42, 0.6, 0.78].map((y) => loft('metal', [{ y, w: (0.72 + y * 0.28) * W, f: 0.38, b: 0.3 }, { y: y + 0.06, w: (0.72 + y * 0.28) * W, f: 0.38, b: 0.3 }])), ...pair(cable('accent', [0.2 * W, 0.2, 0.36], [0.34 * W, 0.9, 0.34], [0.05, 0, 0.1], 0.03)));
   // 首を囲む襟
   r.add('chest', ...pair(move(slab('main', [[-0.16, -0.14], [0.16, -0.14], [0.13, 0.13], [-0.1, 0.19]], 0.07, [0.6, 0]), 0.3 * W, 1.13, 0.08, 0, Math.PI / 2 - 0.35, 0.12)), move(slab('sub', [[-0.24, -0.12], [0.24, -0.12], [0.2, 0.17], [-0.2, 0.17]], 0.08, [0.9, 0]), 0, 1.13, -0.24, 0.1, Math.PI));
   // 背中。噴射器を受ける台座
@@ -197,14 +207,23 @@ export type Joints = Record<Joint, THREE.Group>;
 export const BENT = { thigh: -0.75, shin: 1.15, foot: -0.32, meta: 0.62 };
 
 /** 関節をつないで1体にする。姿勢は付けない */
-export function link(r: Rig, S: Shape, legs: FrameChoice['legs'], scheme: Scheme): { root: THREE.Group; at: Joints; material: THREE.MeshToonMaterial } {
+export function link(r: Rig, S: Shape, legs: FrameChoice['legs'], scheme: Scheme): { root: THREE.Group; at: Joints; material: THREE.MeshToonMaterial; gear: Partial<Record<Slot, THREE.Mesh[]>> } {
   const material = skin();
   const glow = new THREE.MeshBasicMaterial({ color: scheme.glow });
   const at = {} as Joints;
+  const gear: Partial<Record<Slot, THREE.Mesh[]>> = {};
   for (const j of JOINTS) {
     at[j] = new THREE.Group();
     at[j].rotation.order = 'YXZ';
-    if (r.geo[j].length) at[j].add(paint(r.geo[j], scheme, material));
+    const body = r.geo[j].filter((g) => !g.userData.slot);
+    if (body.length) at[j].add(paint(body, scheme, material));
+    // 外れる装備は、素体と分けておく
+    for (const s of new Set(r.geo[j].map((g) => g.userData.slot as Slot | undefined))) {
+      if (!s) continue;
+      const m = paint(r.geo[j].filter((g) => g.userData.slot === s), scheme, material);
+      at[j].add(m);
+      (gear[s] ??= []).push(m);
+    }
   }
   for (const l of r.lights) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(...l.s), glow);
@@ -234,7 +253,7 @@ export function link(r: Rig, S: Shape, legs: FrameChoice['legs'], scheme: Scheme
     at[`foot${q}`].add(at[`toe${q}`]);
     at[`toe${q}`].position.set(0, -metaOf(S, legs), 0);
   }
-  return { root, at, material };
+  return { root, at, material, gear };
 }
 /** 腰から胸までの高さ */
 export const RISE = 0.86;
