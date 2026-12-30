@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import chips from '../src/data/chips.json';
-import items from '../src/data/items.json';
+import chips from '../src/data/chips';
+import items from '../src/data/items';
 import maps from '../src/data/maps.json';
-import { STEERS } from '../src/core/attacks';
+import { steerOf } from '../src/core/attacks';
+import { SPECIALS } from '../src/core/foes';
+import { FOE_BODIES } from '../src/view/foes';
 import { ENEMIES, ENEMY_TYPES } from '../src/core/enemy';
 import { chipDef, itemDef } from '../src/core/inventory';
 import { ATTRS, attrName } from '../src/core/damage';
@@ -31,7 +33,10 @@ describe.each(ENEMY_TYPES)('%s のデータ', (t) => {
     for (const i of [...Object.values(e.drops.parts), ...e.drops.rare]) expect(Object.keys(items)).toContain(i);
     for (const a of Object.keys(e.weak ?? {})) expect([...ATTRS] as string[]).toContain(a);
     for (const p of [...e.aimOrder, ...Object.keys(e.drops.parts)]) expect(Object.keys(e.parts)).toContain(p);
-    for (const s of [e.move.armed, e.move.unarmed]) expect(Object.keys(STEERS)).toContain(s);
+    for (const s of [e.move.armed, e.move.unarmed]) expect(steerOf(s), s).toBeTypeOf('function');
+    if (e.special) expect(Object.keys(SPECIALS)).toContain(e.special.id);
+    if (e.look.shape) expect(Object.keys(FOE_BODIES)).toContain(e.look.shape);
+    if (e.shield) expect(e.parts[e.shield.part]).toBeDefined();
   });
   it('武器には、それを止められる腕がある', () => {
     if (e.attacks.shell) expect(e.parts.armR).toBeDefined();
@@ -52,7 +57,7 @@ it('敵と落とし物の一覧が、データと合っている', async () => {
       `- 出る土地：${placed(t).map((m) => `${mapDef(m).name}（${mapDef(m).groups.filter((g) => g.type === t).reduce((n, g) => n + g.count, 0)}体）`).join('、')}`,
       `- 部位の耐久：${Object.values(e.parts).map((p) => `${p.label} ${p.hp}`).join('、')}`,
       `- 弱点：${Object.entries(e.weak ?? {}).map(([a, v]) => `${attrName(a as (typeof ATTRS)[number])} +${pct(v)}`).join('、') || 'なし'}`,
-      `- 攻撃：${[shell && `砲 ${shell.damage}`, missile && `ミサイル ${missile.damage}×${missile.count}`, `体当たり ${ram.damage}`].filter(Boolean).join('、')}`,
+      `- 攻撃：${[shell && `砲 ${shell.damage}`, missile && `ミサイル ${missile.damage}×${missile.count}`, e.special && String(e.special.label ?? '特別な攻撃'), `体当たり ${ram.damage}`].filter(Boolean).join('、')}`,
       `- 経験：${e.exp}`,
       `- 素材：${e.material.names.join(' / ')}（${e.material.price}〜、倒すと${e.material.count}個）`,
       `- 部位を壊すと${pct(e.drops.partRate)}：${parts(t) || 'なし'}`,

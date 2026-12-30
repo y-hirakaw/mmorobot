@@ -3,6 +3,8 @@ import type { MechSpec } from '../core/look';
 import type { Slot } from '../core/inventory';
 import type { Arm } from './hold';
 import { hurtable, markPlate } from './wounds';
+import { FOE_BODIES } from './foes';
+import type { Motion } from './mechMotion';
 import { armor, axle, box, solid, toon, tube } from './shapes';
 
 export type PartId = 'core' | 'head' | 'armR' | 'armL' | 'legs';
@@ -47,6 +49,8 @@ export interface Mech {
   gear?: Partial<Record<Slot, THREE.Mesh[]>>;
   /** 走るとなびく裾 */
   skirt?: THREE.Group;
+  /** 2本脚でない体の動かし方。足が地面についた瞬間に true を返す */
+  walk?: (m: Mech, s: Motion, dt: number) => boolean;
   /** 休めと構えを行き来する腕。無ければ肩を上下に振るだけ */
   arms?: Record<'L' | 'R', Arm>;
   aim: number;
@@ -62,6 +66,7 @@ export interface Mech {
 
 /** 数値だけから機体を組む。右手側は -X、正面は +Z */
 export function buildMech(spec: MechSpec): Mech {
+  if (spec.shape) return FOE_BODIES[spec.shape](spec);
   const { main, sub, frame, dark } = spec.colors;
   const ids: PartId[] = ['core', 'head', 'armR', 'armL', 'legs'];
   const materials = Object.fromEntries(ids.map((id) => [id, hurtable(toon(), 'toon')])) as Mech['materials'];

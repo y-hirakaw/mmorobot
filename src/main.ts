@@ -30,6 +30,7 @@ import { onMove } from './play/onMove';
 import { rnd, type Handlers, type Scene } from './play/scene';
 import { Sound } from './view/audio';
 import { CameraRig } from './view/cameraRig';
+import { ZoneView } from './view/zoneView';
 import { BerthView } from './view/berthView';
 import { Debris, dispose } from './view/debris';
 import { DroneView } from './view/droneView';
@@ -111,6 +112,7 @@ const halves = new Halves(stage.scene, fx);
 const fencer = new Fencer(stage.scene);
 const shotsView = new ShotsView(stage.scene, fx);
 const lootView = new LootView(stage.scene);
+const zoneView = new ZoneView(stage.scene);
 const berthView = new BerthView(stage.scene);
 
 /** いまいる場所の地形、敵、目印を並べる */
@@ -643,6 +645,7 @@ function frame(now: number) {
 
   rig.update(player, dt, real, time, game.lock.enemy !== null);
   findMuzzles();
+  zoneView.update(game.zones, time);
   shotsView.update(game.shots, muzzle, game.casting.enchant?.attr ?? null);
   // 武器にまとわせた炎や氷を、両腕の先に見せる
   if (game.casting.enchant && rig.mode === 'chase' && player.down <= 0) for (const a of ['armR', 'armL'] as const) if (Math.random() < dt * 40) fx.sparks.emit({ x: muzzle[a].x + rnd(0.5), y: muzzle[a].y + rnd(0.5), z: muzzle[a].z + rnd(0.5), vx: rnd(1.5), vy: 3 + Math.random() * 3, vz: rnd(1.5), size: 0.8, grow: 0.1, life: 0.3, color: game.casting.enchant.attr === 'fire' ? '#ff8a3c' : '#c8f4ff' });

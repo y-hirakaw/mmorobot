@@ -3,7 +3,7 @@ import arts from '../data/arts.json';
 import data from '../data/enemies';
 import ruins from '../data/ruins.json';
 import type { MechSpec } from './look';
-import { attack, steer, type Fight, type SteerId } from './attacks';
+import { attack, steer, type Fight, type Reach, type SteerId } from './attacks';
 import { holdEnemy } from './cast';
 import type { Attr } from './damage';
 import type { GameEvent } from './events';
@@ -45,7 +45,7 @@ export interface EnemyDef {
   /** 気づく距離、あきらめる距離、持ち場から離れてよい距離 */
   sense: { aggroRange: number; giveUpRange: number; leash: number };
   /** 動き方（attacks.ts の STEERS）と、保つ距離、速さ */
-  move: { armed: SteerId; unarmed: SteerId; range: number; speed: number; speedNoLegs: number; turnRate: number; turnRateNoLegs: number; wander: number };
+  move: { armed: SteerId; unarmed: SteerId; range: number; speed: number; speedNoLegs: number; turnRate: number; turnRateNoLegs: number; wander: number; /** 飛ぶ高さ（m）。書くと宙に浮いて動く */ hover?: number };
   attacks: {
     range: number;
     spread: number;
@@ -54,6 +54,10 @@ export interface EnemyDef {
     missile?: { interval: number; count: number; gap: number; speed: number; homing: number; damage: number; life: number; muzzle: number[] };
     ram: { range: number; cooldown: number; damage: number };
   };
+  /** その敵だけの攻撃。core/foes の SPECIALS から id で選び、ほかの数値はそのまま渡る */
+  special?: { id: string } & Record<string, number | string>;
+  /** 正面を守る盾。part が残っている間、正面 arc 度から来た攻撃は part が代わりに受け、rate 倍に減る */
+  shield?: { part: PartId; arc: number; rate: number };
   /** ドローンの映像を妨害する範囲。edge は外縁で弱まる幅 */
   jam?: { radius: number; edge: number };
   /** 必ず落とす素材。names は土地の等級ごと */
@@ -126,6 +130,10 @@ export interface Enemy {
   arrive: number;
   /** 相手が見えなくなってからの秒数と、撃たれて持ち場を忘れている残り秒数 */
   hidden: number;
+  /** いま飛んでいる高さ */
+  alt: number;
+  /** 特別な攻撃が覚えておく数 */
+  mem: Record<string, number>;
   provoked: number;
   /** 現れたばかりで、気づいても音で知らせない残り秒数 */
   fresh: number;
@@ -175,6 +183,8 @@ export function createEnemy(id: number, type: EnemyType, x: number, z: number, g
     arrive: 0,
     fresh: 0,
     hidden: 0,
+    alt: def.move.hover ?? 0,
+    mem: {},
     provoked: 0,
   };
 }
@@ -236,7 +246,7 @@ export interface EnemyTarget {
 
 export function stepEnemy(
   e: Enemy, t: EnemyTarget, dt: number, world: World, rng: () => number,
-  shoot: (s: Omit<Shot, 'id'>) => void, events: GameEvent[],
+  shoot: (s: Omit<Shot, 'id'>) => void, events: GameEvent[], reach: Partial<Reach> = {},
 ): { ram: boolean } {
   const def = enemyDef(e);
   if (e.mode === 'dead') {
@@ -257,6 +267,11 @@ export function stepEnemy(
     return { ram: false };
   }
 
+  // 飛んでいる敵は、止められると落ちる
+  if (e.alt > 0.1 && (e.float > 0 || e.stun > 0)) {
+    e.air = Math.max(e.air, e.alt);
+    e.alt = 0;
+  }
   if (holdEnemy(e, floorAt(world, vec(e.pos.x, 0, e.pos.z)), dt, events)) {
     collide(world, e.pos, e.vel, def.radius * def.scale);
     return { ram: false };
@@ -303,7 +318,11 @@ export function stepEnemy(
     const { spread, spreadNoHead } = def.attacks;
     const f: Fight = {
       e, def, t, dt: cold ? dt * arts.temper.slow : dt, d, nx, nz, aim, rng, shoot, events,
-      sees, armed, way,
+      sees, armed, way, world,
+      hurt: reach.hurt ?? (() => {}),
+      zone: reach.zone ?? (() => {}),
+      revive: reach.revive ?? (() => false),
+      cue: (cue, pos, to, size) => events.push({ type: 'foe', enemy: e.id, cue, pos, to, size }),
       spread: !e.glitch.head && (!def.parts.head || alive(e, 'head')) ? spread : spreadNoHead,
     };
     ({ vx, vz } = steer(f, speed));
@@ -336,8 +355,16 @@ export function stepEnemy(
     const r = def.radius * def.scale + 0.6;
     for (const b of world.blocks) if (Math.hypot(Math.max(0, Math.abs(e.pos.x - b.x) - b.hx), Math.max(0, Math.abs(e.pos.z - b.z) - b.hz)) < r) hitBlock(world, b, ruins.trample * dt, vec(b.x, 3, b.z), events);
   }
-  collide(world, e.pos, e.vel, def.radius * def.scale);
-  e.pos.y = floorAt(world, e.pos);
+  const { hover } = def.move;
+  if (hover) {
+    // 低い建物は飛び越える
+    e.alt += (hover - e.alt) * damp(1.6, dt);
+    collide({ ...world, blocks: world.blocks.filter((b) => b.h > e.alt - 1) }, e.pos, e.vel, def.radius * def.scale);
+    e.pos.y = e.alt;
+  } else {
+    collide(world, e.pos, e.vel, def.radius * def.scale);
+    e.pos.y = floorAt(world, e.pos);
+  }
   return { ram };
 }
 

@@ -22,7 +22,11 @@ import { createLock, defaultPart, enemyInDirection, partInDirection, updateLock,
 import { SUPPLY_IDS, useSupply, type SupplyId } from './supplies';
 import { blocked, createWorld, floorAt, mapDef, PORTAL_RADIUS, SITE_RADIUS, type MapId, type World, hitBlock, wallBetween } from './world';
 
+/** 少しあとに爆発する場所 */
+export interface Zone { id: number; pos: Vec3; radius: number; left: number; time: number; damage: number }
+
 export interface Game {
+  zones: Zone[];
   world: World;
   player: Player;
   enemies: Enemy[];
@@ -62,6 +66,7 @@ export function createGame(seed = 1, inv = createInventory()): Game {
     player: createPlayer(stats.maxHp, stats.speed, stats.energy),
     enemies: [],
     shots: [],
+    zones: [],
     lock: createLock(stats.lock),
     wait: { armR: 0, armL: 0 },
     nextShot: 1,
@@ -82,6 +87,7 @@ function enter(g: Game, place: Inventory['place']) {
   g.world = createWorld(place.map);
   g.enemies = guideFoes(g.inv, place.map, placeEnemies(place.map));
   g.shots = [];
+  g.zones = [];
   g.swing = createSwings();
   g.casting = { ...createCasting(), wait: g.casting.wait };
   g.loot = [];
@@ -330,11 +336,31 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   // 敵
   const seen = { pos: p.pos, vel: p.vel, height: playerCfg.bodyHeight, active: p.down <= 0 };
   for (const e of g.enemies) {
-    const { ram } = stepEnemy(e, seen, dt, g.world, g.rng, (s) => g.shots.push({ ...s, id: g.nextShot++ }), events);
+    const { ram } = stepEnemy(e, seen, dt, g.world, g.rng, (s) => g.shots.push({ ...s, id: g.nextShot++ }), events, {
+      hurt: (damage, dir, blast) => hurt(g, damage * e.power.damage, dir, events, blast),
+      zone: (pos, radius, time, damage) => g.zones.push({ id: g.nextShot++, pos: { ...pos }, radius, left: time, time, damage: damage * e.power.damage }),
+      revive: (type, pos) => {
+        const k = g.enemies.find((m) => m.group === e.group && m.type === type && m.mode === 'dead' && m.mem.gone !== 1);
+        if (!k) return false;
+        const { home } = k;
+        Object.assign(k, createEnemy(k.id, k.type, pos.x, pos.z, k.group, k.power), { home, mode: 'fight', provoked: ruins.grudge, fresh: 1 });
+        events.push({ type: 'enemySpawn', enemy: k.id });
+        return true;
+      },
+    });
     if (ram) hurt(g, enemyDef(e).attacks.ram.damage * e.power.damage, vec(Math.sin(e.yaw), 0, Math.cos(e.yaw)), events);
   }
 
   separate(g.enemies);
+
+  g.zones = g.zones.filter((z) => {
+    if ((z.left -= dt) > 0) return true;
+    events.push({ type: 'blast', pos: { ...z.pos }, radius: z.radius });
+    for (const b of g.world.blocks) if (Math.hypot(Math.max(0, Math.abs(z.pos.x - b.x) - b.hx), Math.max(0, Math.abs(z.pos.z - b.z) - b.hz)) < z.radius) hitBlock(g.world, b, z.damage * ruins.shell, z.pos, events);
+    const d = distXZ(z.pos, p.pos);
+    if (d < z.radius && Math.abs(p.pos.y - z.pos.y) < z.radius * 0.7) hurt(g, z.damage * (1 - 0.4 * (d / z.radius)), vec((p.pos.x - z.pos.x) / (d || 1), 0, (p.pos.z - z.pos.z) / (d || 1)), events, true);
+    return false;
+  });
 
   // 弾
   g.shots = g.shots.filter((s) => stepShot(g, s, dt, events));

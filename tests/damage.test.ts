@@ -8,7 +8,7 @@ import { emptyInput } from '../src/core/input';
 import { createInventory, deriveStats, equipped, giveTrial, insertChip, type ChipId } from '../src/core/inventory';
 import { ART_IDS } from '../src/core/arts';
 import { vec } from '../src/core/math';
-import chips from '../src/data/chips.json';
+import chips from '../src/data/chips';
 import drops from '../src/data/drops.json';
 import cfg from '../src/data/arts.json';
 

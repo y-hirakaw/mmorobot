@@ -1,3 +1,4 @@
+import { FOE_CUES } from './foes';
 import { pilotType } from '../core/arts';
 import * as THREE from 'three';
 import { enemyDef, isBig, isDeadly, partLabel, type Enemy } from '../core/enemy';
@@ -308,6 +309,11 @@ export function onFight(s: Scene) {
       }
     },
     enemyRam() {},
+    foe(e) {
+      const { type } = s.enemies[e.enemy].enemy;
+      if (FOE_CUES[type]) return FOE_CUES[type](s, e);
+      if (e.cue === 'block') sound.guard(false, 60);
+    },
     guard(e) {
       const at = { x: player.pos.x - e.dir.x * 3, y: player.pos.y + 5, z: player.pos.z - e.dir.z * 3 };
       const c = e.beam ? pilotType(game.inv.type).glow : '#ffd79a';

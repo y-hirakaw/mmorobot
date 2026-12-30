@@ -1,3 +1,4 @@
+import { FOE_SOUNDS } from './foes';
 import { add, arcing, blast, boom, brown, comb, crack, crackle, creak, decay, drive, filter, fracture, gale, growl, howl, iron, level, loop, lower, noise, plate, RATE, ring, rubble, scatter, shape, sizzle, swell, thunderclap, turbine, wave, weigh, type Rng, type Wave } from './dsp';
 
 /** 音の作り方。r を変えると、同じ音でも毎回わずかに違う1つができる */
@@ -10,13 +11,13 @@ export interface Recipe {
   echo: number;
   make: (r: Rng) => Wave;
 }
-const vary = (r: Rng, k: number) => 1 + (r() * 2 - 1) * k;
+export const vary = (r: Rng, k: number) => 1 + (r() * 2 - 1) * k;
 
 /** 当たりの角。耳が拾いやすい中ほどの高さを短く足し、低音だけでこもるのを防ぐ */
-const bite = (r: Rng, hz: number, tau: number) => filter(decay(noise(tau * 8, r), tau, 0.0006), 'bp', (t) => hz * (0.45 + 0.55 * Math.exp(-t / tau)), 0.5);
+export const bite = (r: Rng, hz: number, tau: number) => filter(decay(noise(tau * 8, r), tau, 0.0006), 'bp', (t) => hz * (0.45 + 0.55 * Math.exp(-t / tau)), 0.5);
 
 /** 火砲。size 1 が30mm級の機関砲、4 で大型の榴弾砲 */
-function gun(r: Rng, size: number, o: { sec: number; snap: number; action: number; body?: number; tail?: number }): Wave {
+export function gun(r: Rng, size: number, o: { sec: number; snap: number; action: number; body?: number; tail?: number }): Wave {
   const out = wave(o.sec);
   const s = size ** 0.7;
   // 弾の衝撃波。銃口の音より先に届く
@@ -68,7 +69,7 @@ function gun(r: Rng, size: number, o: { sec: number; snap: number; action: numbe
 
 /** 屋外の大きな爆発。衝撃、火球、地鳴り、降ってくる破片 */
 /** debris を 0 にすると、遅れて落ちる破片を鳴らさない */
-function explosion(r: Rng, size: number, sec: number, debris = 1): Wave {
+export function explosion(r: Rng, size: number, sec: number, debris = 1): Wave {
   const out = wave(sec);
   const s = size ** 0.6;
   add(out, blast(0.012 * s), 0, 2.4);
@@ -93,7 +94,7 @@ function explosion(r: Rng, size: number, sec: number, debris = 1): Wave {
 }
 
 /** 厚い鉄がひしゃげて裂ける音。引っかかっては滑る、低くきしむ連なり */
-function crush(r: Rng, sec: number, base: number): Wave {
+export function crush(r: Rng, sec: number, base: number): Wave {
   const out = wave(sec + 0.15);
   // 折れる一撃を不規則に重ねる
   let t = 0;
@@ -117,7 +118,7 @@ function crush(r: Rng, sec: number, base: number): Wave {
  * ロケットの噴流。1つの雑音を絞るだけだと、空気の漏れる軽い音になる。
  * 地を這う轟き、胴鳴り、噴き出し、はぜる衝撃の4つを、別々の速さで揺らして重ねる
  */
-function rocket(r: Rng, sec: number, bright: number): Wave {
+export function rocket(r: Rng, sec: number, bright: number): Wave {
   const out = wave(sec);
   const layer = (src: Wave, sway: number, depth: number, gain: number) => {
     const am = filter(noise(sec, r), 'lp', sway);
@@ -147,7 +148,7 @@ const TONE = new Float32Array(8192).map((_, i, w) => {
 const STEP = TONE.length / (Math.PI * 2);
 
 /** 小型機の回転翼。4つの回転がわずかにずれて、うなりになる。speed は秒から毎秒の回転数を返す */
-function rotors(r: Rng, sec: number, speed: (t: number) => number): Wave {
+export function rotors(r: Rng, sec: number, speed: (t: number) => number): Wave {
   const out = wave(sec);
   const wash = filter(noise(sec, r), 'bp', (t) => 500 + speed(t) * 21, 0.7);
   for (let m = 0; m < 4; m++) {
@@ -168,7 +169,7 @@ function rotors(r: Rng, sec: number, speed: (t: number) => number): Wave {
   return out;
 }
 
-export const RECIPES = {
+const BASE = {
   rifle: { label: '機関砲（標準ライフル）', group: '撃つ', takes: 6, echo: 0.75, make: (r) => level(lower(gun(r, 1.7, { sec: 0.8, snap: 0.8, action: 0.8, body: 1, tail: 0.15 }), 0.92), 0.95) },
   smg: { label: '軽機関銃', group: '撃つ', takes: 6, echo: 0.5, make: (r) => level(lower(gun(r, 1.05, { sec: 0.55, snap: 0.9, action: 1.1, body: 0.8, tail: 0.095 }), 0.94), 0.9) },
   cannon: { label: '標準キャノン', group: '撃つ', takes: 3, echo: 0.7, make: (r) => {
@@ -704,6 +705,7 @@ export const RECIPES = {
     return level(w, 0.7);
   } },
 } satisfies Record<string, Recipe>;
+export const RECIPES = { ...BASE, ...FOE_SOUNDS };
 export type SoundId = keyof typeof RECIPES;
 export const SOUND_IDS = Object.keys(RECIPES) as SoundId[];
 

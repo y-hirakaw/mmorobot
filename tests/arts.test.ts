@@ -8,7 +8,7 @@ import { emptyInput, type Input } from '../src/core/input';
 import { createInventory, deriveStats, deserialize, dressUp, equip, picksOf, startBody, type ItemId } from '../src/core/inventory';
 import { artFacts, focusLines } from '../src/core/describe';
 import { figures } from '../src/core/tune';
-import items from '../src/data/items.json';
+import items from '../src/data/items';
 import cfg from '../src/data/arts.json';
 
 let g: Game;

@@ -239,7 +239,7 @@ export class EnemyView {
       forward: e.vel.x * s + e.vel.z * c,
       right: -e.vel.x * c + e.vel.z * s,
       walkSpeed: enemyDef(e).move.speed,
-      grounded: e.air < 0.3 && e.arrive <= 0,
+      grounded: e.alt < 0.3 && e.air < 0.3 && e.arrive <= 0,
       boosting: false,
       scale: this.scale,
       pitch: e.mode === 'fight' ? Math.atan2(playerPos.y, d) : 0,

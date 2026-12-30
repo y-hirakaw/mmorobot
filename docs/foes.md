@@ -1,0 +1,35 @@
+# 敵の足し方
+
+1種類の敵は、自分の名前のファイルだけで完結させる。ほかの敵のファイルや共通の処理は、必要がなければ触らない。`<敵>` は英小文字の名前。
+
+| ファイル | 中身 | つなぐ所 |
+| --- | --- | --- |
+| `src/data/enemies/<敵>.json` | 強さ、見た目、動き、攻撃、落とし物、素材、経験 | `enemies/index.ts` |
+| `src/data/loot/<敵>.json` | その敵が落とす新しい装備とチップ `{ "items": {}, "chips": {} }`。書き方は `items.json` と `chips.json` と同じ | `loot/index.ts` |
+| `src/core/foes/<敵>.ts` | その敵だけの攻撃（Special）と動き方（Steer） | `core/foes/index.ts` |
+| `src/view/foes/<敵>.ts` | 体の形（2本脚でないとき）、新しい装備の形、素材の絵 | `view/foes/index.ts` |
+| `src/play/foes/<敵>.ts` | 特別な攻撃の演出（光、煙、音、揺れ） | `play/foes/index.ts` |
+| `src/sound/foes/<敵>.ts` | 新しい音（要るときだけ） | `sound/foes/index.ts` |
+| `src/data/maps.json` | どの土地に何体置くか | `groups` のいちばん下 |
+
+## 使える部品
+
+- 攻撃：`shell`（溜めて撃つ。右腕）、`missile`（誘導弾。左腕）、`ram`（体当たり。必須）。それ以外は `special` に `{ "id": "…", "label": "一覧に出す名前", 数値… }`
+- `special` の中では `Fight` を使う。`f.hurt`（じかに当てる）、`f.zone`（地面に予告を出してから爆発。0.7秒より長く）、`f.shoot`（弾）、`f.revive`（同じ群れの倒れた仲間を出す）、`f.cue`（演出を起こす）、`f.e.mem`（覚えておく数）
+- `move.hover`（m）を書くと飛ぶ。`shield` を書くと、その部位が正面を守る
+- 体の形は `view/shapes.ts` の box、armor、tube、axle で作り、`Mech` を返す。`plates` に入れた外装は傷むと剥がれる。`markPlate` と `hurtable` の使い方は `mechModel.ts` にならう。歩き方が違うときは `walk` を付ける
+- 装備の形は `view/sculpt.ts` の shell、slab、loft で作る。箱を並べて済ませない
+
+## 守ること
+
+- 大きな攻撃には、見て避けられる前触れ（溜め、線、輪）を必ず付ける。避けられない攻撃を作らない
+- 部位を壊すと、攻撃や動きが目に見えて変わるようにする（撃てなくなる、飛べなくなる、など）
+- 近づけない相手への手立てを持たせる。一方的に攻撃できる場所を作らない。共通の処理が、迂回、見えない相手への砲撃、建物への体当たりをしてくれる
+- 既存ロボの名前や見た目を使わない。画像や録音の素材を使わない
+- 数値は JSON に書く。`src/core/` で Three.js と DOM を使わない
+- 新しい装備は `items` に `weight` と `sell` を書き、落とす敵の `drops.parts` か `drops.rare` につなぐ。どれか1つに寄せすぎず、長所と引き換えの短所を付ける
+- 名前と説明は日本語。漢字の造語で、ほかの敵とかぶらない名前にする
+
+## 確かめ方
+
+`npm run docs`（一覧を作り直す）→ `npm test` → `npm run build`。強さは `npm run balance` の表に自動で並ぶ。

@@ -6,7 +6,7 @@ import {
 } from '../src/core/inventory';
 import { makeRng } from '../src/core/math';
 import { ENEMIES } from '../src/core/enemy';
-import items from '../src/data/items.json';
+import items from '../src/data/items';
 import { GEAR } from '../src/view/gear';
 import { buildPlayer, buildStatue } from '../src/view/machine';
 import { animateMech } from '../src/view/mechMotion';

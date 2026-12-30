@@ -1,5 +1,5 @@
 import cfg from '../data/damage.json';
-import { alive, damagePart, enemyDef, partRatio, type Enemy, type PartId } from './enemy';
+import { alive, damagePart, enemyDef, partPos, partRatio, type Enemy, type PartId } from './enemy';
 import { CRIT_MAX } from './abilities';
 import type { GameEvent, ShotKind } from './events';
 import type { Vec3 } from './math';
@@ -58,6 +58,16 @@ export function rateOf(bonus: Bonus, e: Enemy, part: PartId, attr: Attr): Rate {
 /** 倍率を掛けて敵を傷つける。浮いている間に与えた分は溜まる。与えた量を返す */
 export function deal(g: { stats: { bonus: Bonus; critRate?: number }; rng?: () => number }, e: Enemy, part: PartId, base: number, attr: Attr, dir: Vec3, events: GameEvent[], pos?: Vec3): number {
   if (e.mode === 'dead' || !alive(e, part)) return 0;
+  // 盾を構えた敵は、正面からの攻撃を盾で受ける
+  const { shield } = enemyDef(e);
+  const flat = Math.hypot(dir.x, dir.z);
+  if (shield && part !== shield.part && attr !== 'wreck' && alive(e, shield.part) && flat > 0.3 && e.stun <= 0) {
+    const front = -(dir.x * Math.sin(e.yaw) + dir.z * Math.cos(e.yaw)) / flat;
+    if (front > Math.cos((shield.arc * Math.PI) / 360)) {
+      events.push({ type: 'foe', enemy: e.id, cue: 'block', pos: pos ?? partPos(e, shield.part) });
+      return deal(g, e, shield.part, base * shield.rate, attr, dir, events, pos);
+    }
+  }
   const { rate, why } = rateOf(g.stats.bonus, e, part, attr);
   const { crit } = cfg;
   const chance = attr === 'wreck' ? 0 : Math.min(CRIT_MAX, crit.chance + (g.stats.bonus.crit ?? 0) + (partRatio(e, part) <= cfg.brokenAt ? crit.broken : 0));

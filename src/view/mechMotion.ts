@@ -24,6 +24,7 @@ export interface Motion {
 
 /** 歩行、滑走、空中の姿勢を速度から決める。戻り値は足が地面についた瞬間 true */
 export function animateMech(m: Mech, s: Motion, dt: number): boolean {
+  if (m.walk) return m.walk(m, s, dt);
   const speed = Math.hypot(s.right, s.forward);
   const amount = clamp(speed / s.walkSpeed, 0, 1);
   const burden = s.burden ?? 0;

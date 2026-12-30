@@ -1,7 +1,7 @@
 import './style.css';
 import * as THREE from 'three';
 import { itemDef, startBody, startPicks, type ItemId } from './core/inventory';
-import itemData from './data/items.json';
+import itemData from './data/items';
 import { Outfitter } from './ui/outfitter';
 import { Booth, spin } from './view/booth';
 import { buildStatue, outfitOfPicks } from './view/machine';

@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import { cable, disc, flip, join, loft, move, nozzle, pair, rod, shell, slab, along, type V } from './sculpt';
 import type { Slot } from '../core/inventory';
+import { FOE_GEAR } from './foes';
 import { ring, side, vane } from './organs';
 import type { Rig, Shape, Side } from './frame';
 
@@ -395,3 +396,5 @@ function stolenArm(r: Rig, S: Shape, q: Side, k = 1) {
   // 継ぎ目を締める帯
   r.add(`shoulder${q}`, move(disc('lootMark', 0.27 * S.limb, 0.16, 'y', 'metal'), 0, -S.upper * 0.8, 0));
 }
+
+for (const list of FOE_GEAR) for (const [slot, shapes] of Object.entries(list) as [Slot, Record<string, (r: Rig, S: Shape) => void>][]) Object.assign(GEAR[slot], shapes);

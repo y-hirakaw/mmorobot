@@ -6,6 +6,7 @@ import type { MatId } from '../core/materials';
 import type { SupplyId } from '../core/supplies';
 import { dispose } from './debris';
 import { buildFrame, link, Rig } from './frame';
+import { FOE_MATS } from './foes';
 import { GEAR } from './gear';
 import { LOOT } from './machine';
 import { armor, axle, box, solid, toon, tube } from './shapes';
@@ -47,7 +48,7 @@ const MATS: Record<string, (c: string[]) => THREE.BufferGeometry[]> = {
 };
 const matModel = (id: MatId) => {
   const [type, grade] = id.split('.');
-  return solid((MATS[type] ?? MATS.crawler)(GRADE[Number(grade)] ?? GRADE[0]), toon());
+  return solid((FOE_MATS[type] ?? MATS[type] ?? MATS.crawler)(GRADE[Number(grade)] ?? GRADE[0]), toon());
 };
 const SUPPLY: Record<SupplyId, () => THREE.BufferGeometry[]> = {
   patch: () => [pole('#d8d2bd', 0.6, 1.3, 0, 0, 0, 0.6, 14), pole('#d9622b', 0.62, 0.5, 0, 0, 0, 0.62, 14), pole('#3a4140', 0.3, 0.4, 0, 0.8, 0, 0.2, 10)],

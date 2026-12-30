@@ -85,6 +85,8 @@ export type GameEvent =
   /** 建物が傷ついた、崩れた */
   | { type: 'blockHit'; block: Block; pos: Vec3; amount: number }
   | { type: 'blockDown'; block: Block }
+  /** 敵ごとの特別な出来事。演出は play/foes に書く */
+  | { type: 'foe'; enemy: number; cue: string; pos: Vec3; to?: Vec3; size?: number }
   | { type: 'castFail' }
   | { type: 'levelUp'; level: number };
 
