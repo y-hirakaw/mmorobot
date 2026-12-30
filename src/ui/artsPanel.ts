@@ -2,6 +2,7 @@ import cfg from '../data/arts.json';
 import { passiveOf, ART_IDS, LEVEL_CAP, needsBlade, artDef, artShort, artsOf, type PilotType, artLevel, branchesOf, freePoints, learn, nextExp, resetArts, rootOf, toggleArt, unlocked, type ArtBook, type ArtId } from '../core/arts';
 import { artFacts } from '../core/describe';
 import { figures, PLAIN, type Skilled } from '../core/tune';
+import { MARKS } from './marks';
 import { board } from './board';
 import { SCHOOL } from '../view/artView';
 
@@ -9,6 +10,8 @@ import { SCHOOL } from '../view/artView';
 let picked: ArtId = 'pull';
 /** いま覚えたスキル。次に描くとき、1回だけ電気を走らせる */
 let fresh: ArtId | null = null;
+/** 振り直しを1回押した。もう1回で実行する */
+let sure = false;
 const colorOf = (id: ArtId) => `--c:${SCHOOL[artDef(id).school][0]}`;
 
 /** スキルツリーと、持ち込む4つを選ぶ欄。メニューと、機体を作る画面で使う */
@@ -20,14 +23,14 @@ export function artsPanel(b: ArtBook, type: PilotType, lock = '', s: Skilled = P
   fresh = null;
   const slots = b.set.map((a, i) => `<button data-do="artPick" data-arg="${a ?? ''}" class="${a ? '' : 'empty'}" ${a ? `style="${colorOf(a)}"` : 'disabled'}><small>${i + 1}</small>${a ? artShort(a) : '空き'}</button>`).join('');
   return `
-    <p>元のスキルのレベルを上げると、配線がつながった先のスキルを覚えられます。銀の端子の小さな部品は、覚えるだけで効きます。</p>
+    <p class="how">元のスキルのレベルを上げると、配線がつながった先のスキルを覚えられます。銀の端子の小さな部品は、覚えるだけで効きます。</p>
     <div class="art-slots" aria-label="持ち込むスキル">${slots}</div>
-    <p class="art-pts"><span>乗り手 <b>Lv ${b.level}</b>（${b.level < LEVEL_CAP ? `次まで ${nextExp(b.level) - Math.round(b.exp)}` : '上限'}）</span><span>魔導力 <b>${s.magic}</b></span></p>
+    <p class="art-pts"><span>${b.level < LEVEL_CAP ? `次のレベルまで <b>${(nextExp(b.level) - Math.round(b.exp)).toLocaleString('ja-JP')}</b>` : 'レベルは上限です'}</span><span>魔導力 <b>${s.magic}</b></span></p>
     <div class="skills">
-      ${board(b, mine, picked, free, spark)}
+      ${board(b, mine, picked, free, spark, !lock)}
       ${detail(b, picked, free, lock, s)}
     </div>
-    <button data-do="artReset" ${lock}>ポイントを振り直す</button>`;
+    <button data-do="artReset" ${lock}>${sure ? 'もう一度押すと、覚えたスキルがすべて消えて点に戻ります' : 'ポイントを振り直す'}</button>`;
 }
 
 function detail(b: ArtBook, id: ArtId, free: number, lock: string, s: Skilled): string {
@@ -39,23 +42,32 @@ function detail(b: ArtBook, id: ArtId, free: number, lock: string, s: Skilled): 
   const passive = passiveOf(id);
   const full = !on && !b.set.includes(null);
   const { rows, notes } = artFacts(id, s);
+  const power = rows.some((k) => k.name === '＋火力');
+  const figs = passive ? [] : [
+    ...(power || rows.some((k) => k.name.endsWith('ダメージ') && /^\d+%/.test(k.at(1))) ? [`ダメージの%は、魔導力（いま ${s.magic}）に対する割合です。`] : []),
+    ...(power ? [`＋火力の%は、${needsBlade(id) ? '剣や斧' : '付けている武器'}の1秒あたりの威力（いま ${Math.round(needsBlade(id) ? s.fire.melee : s.fire.any)}）に対する割合です。`] : []),
+  ];
   const levels = Array.from({ length: cfg.maxLevel }, (_, i) => i + 1);
   const at = Math.max(1, lv);
+  // いまのレベルは塗り、次のレベルは枠で示す
+  const mark = (n: number) => (n === lv ? 'now' : n === lv + 1 ? 'soon' : '');
+  const able = open && free > 0;
+  const why = lv >= cfg.maxLevel ? '最大レベルです' : lock ? 'ポイントを振れるのは街だけです' : !open ? `「${artDef(root!.from).name}」を Lv ${root!.need} にすると覚えられます（いま Lv ${artLevel(b, root!.from)}）` : free <= 0 ? 'スキルポイントが足りません' : '';
   const wait = Math.round(figures(s, id, at).cooldown * 10) / 10;
   const kids = branchesOf(id);
   return `<article class="skill" style="${colorOf(id)}">
-    <h3><i>${d.school}</i>${d.name}<em><span class="leds" aria-label="レベル${lv}">${Array.from({ length: cfg.maxLevel }, (_, i) => `<s class="${i < lv ? 'lit' : ''}"></s>`).join('')}</span></em></h3>
+    <h3><i><svg viewBox="0 0 24 24"><path d="${MARKS[id]}"/></svg></i>${d.name}<em><span class="leds" aria-label="レベル${lv}">${Array.from({ length: cfg.maxLevel }, (_, i) => `<s class="${i < lv ? 'lit' : ''}"></s>`).join('')}</span></em></h3>
     <p>${d.desc}</p>
-    <table class="grow"><tr><th>レベル</th>${levels.map((n) => `<th class="${n === at ? 'now' : ''}">${n}</th>`).join('')}</tr>
-      ${rows.map((k) => `<tr><th>${k.name}</th>${levels.map((n) => `<td class="${n === at ? 'now' : ''}">${k.at(n)}</td>`).join('')}</tr>`).join('')}</table>
-    ${!passive && rows.some((k) => k.at(1).includes('%')) ? `<p class="fig">ダメージの%は、魔導力（いま ${s.magic}）に対する割合です。${needsBlade(id) ? `火力の%は、剣や斧の1秒あたりの威力（いま ${Math.round(s.fire.melee)}）に対する割合です。` : ''}</p>` : ''}
+    <table class="grow"><tr><th>レベル</th>${levels.map((n) => `<th class="${mark(n)}">${n}</th>`).join('')}</tr>
+      ${rows.map((k) => `<tr><th>${k.name}</th>${levels.map((n) => `<td class="${mark(n)}">${k.at(n)}</td>`).join('')}</tr>`).join('')}</table>
+${figs.length ? `<p class="fig">${figs.join('')}</p>` : ''}
     ${notes.length ? `<ul class="lines">${notes.map((t) => `<li>${t}</li>`).join('')}</ul>` : ''}
     ${d.type === 'any' ? '<p class="next">どのタイプでも覚えられます</p>' : ''}
     ${passive ? '' : `<p class="fig">待ち ${wait}秒・消費 ${d.energy}</p>`}
-    ${open || !root ? '' : `<p class="next">「${artDef(root.from).name}」を Lv ${root.need} にすると覚えられます（いま Lv ${artLevel(b, root.from)}）</p>`}
     ${kids.length ? `<p class="next">派生　${kids.map((k) => `${artDef(k).name}（Lv ${rootOf(k)!.need}）`).join('、')}</p>` : ''}
+    ${why ? `<p class="why">${why}</p>` : ''}
     <div class="acts">
-      ${lv < cfg.maxLevel ? `<button class="${lv ? '' : 'go'}" data-do="artLearn" data-arg="${id}" ${lock || (open && free > 0 ? '' : 'disabled')}>${lv ? 'レベルを上げる' : '覚える'}</button>` : ''}
+      ${lv < cfg.maxLevel ? `<button class="${able ? 'go' : ''}" data-do="artLearn" data-arg="${id}" ${lock || (able ? '' : 'disabled')}>${lv ? `レベル${lv + 1}にする` : '覚える'}<small>1点</small></button>` : ''}
       ${lv && !passive ? `<button class="${on || full ? '' : 'go'}" data-do="artSet" data-arg="${id}" ${lock || (full ? 'disabled' : '')}>${on ? '持ち込みから外す' : full ? '枠がいっぱい' : '持ち込む'}</button>` : ''}
     </div>
   </article>`;
@@ -63,11 +75,14 @@ function detail(b: ArtBook, id: ArtId, free: number, lock: string, s: Skilled): 
 
 /** 説明を開くスキルを選ぶ */
 export const pickArt = (id: string) => {
+  sure = false;
   if (ART_IDS.includes(id as ArtId)) picked = id as ArtId;
 };
 
 /** 欄のボタンを処理する。変わったら true */
 export function artsAct(b: ArtBook, what: string, arg: string): boolean {
+  const again = sure;
+  sure = false;
   if (what === 'artLearn') {
     if (!learn(b, arg as ArtId)) return false;
     fresh = arg as ArtId;
@@ -75,6 +90,10 @@ export function artsAct(b: ArtBook, what: string, arg: string): boolean {
   }
   if (what === 'artSet') return toggleArt(b, arg as ArtId);
   if (what !== 'artReset') return false;
+  if (!again) {
+    sure = true;
+    return false;
+  }
   resetArts(b);
   return true;
 }

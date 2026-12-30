@@ -249,7 +249,8 @@ export class Menu {
     }
     if (what === 'artPick') {
       pickArt(arg);
-      return this.draw();
+      this.draw();
+      return this.panel.querySelector('.chip[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
     if (what === 'pickChip') {
       this.picking = this.picking === uid ? 0 : uid;
@@ -309,7 +310,8 @@ export class Menu {
       : what === 'chip' ? insertChip(inv, p, arg as ChipId)
       : what === 'unchip' ? removeChip(inv, p, Number(arg))
       : false;
-    if (!done) return;
+    // 振り直しの1回目は、確かめの文に替えるだけ
+    if (!done) return what === 'artReset' ? this.draw() : undefined;
     // 見た目や性能が変わるときだけ、機体を組み直す
     if (['sellAll', 'sellCell', 'buy'].includes(what)) this.onSell();
     else this.onChange();
@@ -391,6 +393,8 @@ export class Menu {
     this.rail.innerHTML = PAGES.map((k) => `<button data-do="page" data-arg="${k.id}" aria-pressed="${k.id === page}"><b>${k.name}</b><kbd>${k.key}</kbd></button>`).join('') + '<button data-do="settings"><b>設定</b><kbd>O</kbd></button>';
     const s = deriveStats(inv);
     const lock = this.inTown ? '' : 'disabled';
+    // キーボードで続けて押せるよう、描き直しても同じボタンに戻す
+    const on = document.activeElement instanceof HTMLElement && this.panel.contains(document.activeElement) ? { ...document.activeElement.dataset } : null;
     // 基板を横に送っているときは、描き直してもその位置を保つ
     const slid = this.panel.querySelector('.pcb')?.scrollLeft ?? 0;
     this.panel.innerHTML = `
@@ -403,6 +407,10 @@ export class Menu {
       ${this.showsMech ? `<footer>${loadMeter(s.mass, s.lift)}<span>火力 <b>${Math.round(s.fire.any)}</b></span><span>魔導力 <b>${s.magic}</b></span><span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * loadEffect('speed', s.mass / s.lift) * 100)}%</b></span><span>積載 部品 <b>${roomText(s.capacity)}</b></span></footer>` : ''}`;
     if (top) this.panel.scrollTop = 0;
     else if (slid) this.panel.querySelector('.pcb')?.scrollTo({ left: slid });
+    if (on?.do) {
+      const same = [...this.panel.querySelectorAll<HTMLButtonElement>(`[data-do="${on.do}"]`)].find((k) => k.dataset.arg === on.arg && k.dataset.uid === on.uid && k.dataset.key === on.key && !k.disabled);
+      (same ?? (page === 'arts' ? this.panel.querySelector<HTMLElement>('.chip[aria-pressed="true"]') : null))?.focus({ preventScroll: true });
+    }
   }
 
   /** 所持品と、街でだけ見える倉庫 */

@@ -1,5 +1,5 @@
 import drops from '../data/drops.json';
-import { enemyDef, type Enemy, type PartId } from './enemy';
+import { alive, enemyDef, type Enemy, type PartId } from './enemy';
 import type { GameEvent } from './events';
 import { cargoWeight, fits, rollPart, type ChipId, type Inventory, type Part } from './inventory';
 import { addMat, matCount, matOf, type MatId } from './materials';
@@ -19,11 +19,18 @@ export function dropFromPart(e: Enemy, part: PartId, inv: Inventory, rng: () => 
   return out;
 }
 
+/** もいだ部位の数。胴は数えない */
+export const tornCount = (e: Enemy) => (Object.keys(enemyDef(e).parts) as PartId[]).filter((k) => k !== 'core' && !alive(e, k)).length;
+/** もいでから倒すほど、部品とチップが出やすくなる */
+export const tornBonus = (n: number) => 1 + drops.torn * n;
+
 export function dropFromKill(e: Enemy, inv: Inventory, rng: () => number): LootContent[] {
   const t = enemyDef(e).drops;
   const out: LootContent[] = [{ kind: 'mat', mat: matOf(e.type, e.power.grade ?? 0), amount: matCount(e.type) }];
-  if (rng() < drops.chipRate) out.push({ kind: 'chip', chip: t.chips[Math.floor(rng() * t.chips.length)] });
-  if (rng() < t.rareRate) out.push({ kind: 'part', part: rollPart(inv, t.rare[Math.floor(rng() * t.rare.length)], rng) });
+  const luck = tornBonus(tornCount(e));
+  if (rng() < drops.chipRate * luck) out.push({ kind: 'chip', chip: t.chips[Math.floor(rng() * t.chips.length)] });
+  // 100%を超えた分は、もう1つ出る確率になる
+  for (let left = t.rareRate * luck; left > 0; left--) if (rng() < left) out.push({ kind: 'part', part: rollPart(inv, t.rare[Math.floor(rng() * t.rare.length)], rng) });
   if (rng() < drops.supplyRate) out.push({ kind: 'supply', supply: SUPPLY_IDS[Math.floor(rng() * SUPPLY_IDS.length)] });
   return out;
 }

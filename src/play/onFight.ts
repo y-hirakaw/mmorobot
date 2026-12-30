@@ -4,9 +4,11 @@ import * as THREE from 'three';
 import { enemyDef, isBig, isDeadly, partLabel, type Enemy } from '../core/enemy';
 import type { Cut } from '../core/events';
 import { equipped, itemDef, type Slot } from '../core/inventory';
+import { tornBonus, tornCount } from '../core/loot';
 import type { Vec3 } from '../core/math';
 import { floorAt } from '../core/world';
 import { track, trackOnce } from '../track';
+import { ATTR_COLOR } from '../ui/damageText';
 import { woundSize } from '../view/wounds';
 import { rnd, type Handlers, type Scene } from './scene';
 import schemes from '../data/schemes.json';
@@ -15,6 +17,15 @@ const tmp = new THREE.Vector3();
 
 /** これより小さいスキルのダメージでは、当たる音を鳴らさない */
 const ART_HIT = 70;
+
+/** 最後に、クリティカルで画面を止めた時刻 */
+let lastCrit = 0;
+
+/** もいでから倒した得を伝える */
+const spoils = (e: Enemy) => {
+  const n = tornCount(e);
+  return n ? `${n}か所もいだ　レア ×${tornBonus(n)}` : '機体を修復した';
+};
 
 /** 撃ち合いの手応え。当たり、部位の破壊、撃破、被弾 */
 export function onFight(s: Scene) {
@@ -31,8 +42,8 @@ export function onFight(s: Scene) {
     // 小さい敵を続けて斬るときは、流れを止めない
     clock.stop(big ? 0.11 : 0.07);
     clock.slow(big ? 0.32 : tiny ? 0 : 0.15);
-    if (cut.clean && !tiny) hud.call('一刀両断', big ? '機体を修復した' : '');
-    else if (big) hud.call('撃破', '機体を修復した');
+    if (cut.clean && !tiny) hud.call('一刀両断', tornCount(v.enemy) || big ? spoils(v.enemy) : '');
+    else if (big) hud.call('撃破', spoils(v.enemy));
     clock.after(0.95, () => {
       sound.explode(pos, big);
       fx.burst({ ...pos, y: pos.y - 2 * scale }, { x: 0, y: 1, z: 0 }, big ? 0.9 : 0.4);
@@ -246,12 +257,29 @@ export function onFight(s: Scene) {
       // 武器に乗せた付与や火柱の細かな分は、鳴らすとうるさい
       if (e.amount >= ART_HIT) sound.artHit(e.attr, e.amount, e.pos);
       if (e.crit) {
-        // 当たった所で鋭く光る。文字の飾りではなく、当たりの手応えで伝える
-        for (let i = 0; i < 9; i++) {
-          const a = Math.random() * Math.PI * 2;
-          fx.sparks.emit({ ...e.pos, vx: Math.cos(a) * (14 + Math.random() * 16), vy: rnd(18) + 4, vz: Math.sin(a) * (14 + Math.random() * 16), size: 0.5, grow: 0.1, life: 0.16 + Math.random() * 0.14, color: i % 3 ? '#ffe9a0' : '#ffffff' });
+        // 当たった所を、細い刃の光が横切って裂ける。威力が大きいほど長い
+        const big = Math.min(1, Math.log10(Math.max(1, e.amount / 40)) / 2);
+        const tilt = rnd(1.1) + (Math.random() < 0.5 ? 0.5 : -0.5);
+        const [rx, rz] = [-Math.cos(player.yaw), Math.sin(player.yaw)];
+        const n = 12 + Math.round(big * 16);
+        for (let i = -n; i <= n; i++) {
+          const f = i / n;
+          const l = f * (2.4 + big * 6.5);
+          const at = { x: e.pos.x + rx * l * Math.cos(tilt), y: e.pos.y + l * Math.sin(tilt), z: e.pos.z + rz * l * Math.cos(tilt) };
+          fx.sparks.emit({ ...at, size: (1 - Math.abs(f)) * (0.9 + big * 1.1) + 0.12, grow: 0.05, life: 0.1 + 0.1 * (1 - Math.abs(f)), color: Math.abs(f) < 0.6 ? '#ffffff' : ATTR_COLOR[e.attr] });
         }
-        sound.crit(e.pos);
+        for (let i = 0; i < 8 + big * 16; i++) {
+          const v = (rnd(1) > 0 ? 1 : -1) * (14 + Math.random() * 30);
+          fx.sparks.emit({ ...e.pos, vx: rx * v * Math.cos(tilt) + rnd(5), vy: v * Math.sin(tilt) + rnd(5), vz: rz * v * Math.cos(tilt) + rnd(5), size: 0.5, grow: 0.1, life: 0.14 + Math.random() * 0.2, color: i % 3 ? '#ffe9a0' : '#ffffff', gravity: 20 });
+        }
+        // 続けて出ても画面が止まり続けないよう、間を空けた重い一発だけ止める
+        if (e.amount >= 240 && performance.now() - lastCrit > 280) {
+          lastCrit = performance.now();
+          clock.stop(0.035 + 0.045 * big);
+          rig.punch(2 + 5 * big);
+          fx.light(e.pos, 2 + 4 * big);
+        }
+        sound.crit(e.pos, big);
       }
     },
     spark(e) {
@@ -301,7 +329,7 @@ export function onFight(s: Scene) {
         clock.stop(0.025);
       } else {
         rig.shake(1);
-        hud.call('撃破', '機体を修復した');
+        hud.call('撃破', spoils(v.enemy));
         clock.stop(0.12);
         clock.slow(0.6);
       }

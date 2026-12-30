@@ -213,6 +213,17 @@ const BASE = {
     add(w, rubble(r, 0.95, 0.2, 1.4), 0.05, 0.5);
     return level(weigh(drive(w, 1.4)), 0.92);
   } },
+  crit: { label: 'クリティカル', group: '当たる', takes: 4, echo: 0.4, make: (r) => {
+    const w = wave(1.3);
+    // 急所を貫く。鋭い破裂のすぐあとに、奥の骨組みが裂ける
+    add(w, blast(0.003), 0, 2.2);
+    add(w, bite(r, 2600, 0.03), 0, 2.4);
+    add(w, boom(150, 48, 0.09), 0.004, 2);
+    add(w, iron(r, { base: 74 * vary(r, 0.12), top: 5200, tau: 0.13, sec: 0.8, n: 100, rough: 0.009 }), 0.012, 1.9);
+    add(w, shape(growl(r, 0.3, (t) => 190 - 380 * t, (t) => 2600 * Math.exp(-t / 0.12) + 300), (t) => Math.exp(-t / 0.08)), 0.03, 0.9);
+    add(w, rubble(r, 0.8, 0.14, 1.6), 0.07, 0.4);
+    return level(drive(weigh(w, 0.7, 0.8), 1.6), 0.92);
+  } },
   hurt: { label: '自機が撃たれる（中で聞く）', group: '当たる', takes: 4, echo: 0.1, make: (r) => {
     const w = wave(1);
     add(w, blast(0.007), 0, 1.5);

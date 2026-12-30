@@ -72,6 +72,18 @@ describe('ドロップ', () => {
     for (let i = 0; i < 20000; i++) n += dropFromKill(e, inv, rng).filter((l) => l.kind === 'chip').length;
     expect(Math.abs(n / 20000 - drops.chipRate)).toBeLessThan(0.004);
   });
+  it('部位をもいでから倒すほど、レアが出やすい', () => {
+    const rare = (torn: boolean) => {
+      const rng = makeRng(5);
+      const e = createEnemy(0, 'howitzer', 0, 0);
+      if (torn) for (const k of ['armR', 'head'] as const) e.parts[k] = 0;
+      let n = 0;
+      for (let i = 0; i < 6000; i++) n += dropFromKill(e, createInventory(), rng).filter((l) => l.kind === 'part').length;
+      return n / 6000;
+    };
+    expect(rare(false)).toBeCloseTo(ENEMIES.howitzer.drops.rareRate, 1);
+    expect(rare(true) / rare(false)).toBeCloseTo(2, 0);
+  });
   it('倒すと落ち、近づくと所持品に入り、街に戻っても所持品のまま売れる', () => {
     const g = arena(['watcher', 0, 30]);
     const events = run(g, 4, { fire: true });

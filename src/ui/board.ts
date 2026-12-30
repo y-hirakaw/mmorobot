@@ -1,5 +1,6 @@
 import cfg from '../data/arts.json';
 import { artDef, artLevel, artShort, branchesOf, passiveOf, roadOf, rootOf, unlocked, type ArtBook, type ArtId } from '../core/arts';
+import { MARKS } from './marks';
 import { SCHOOL } from '../view/artView';
 
 /**
@@ -12,7 +13,7 @@ const CORE = { w: 132, h: 58, y: 16 };
 const TOP = 196;
 const ROW = 142;
 const CHIP = 29;
-const PART = 22;
+const PART = 19;
 
 interface Spot { id: ArtId; x: number; y: number }
 type P = [number, number];
@@ -42,14 +43,14 @@ function wire([x0, y0]: P, [x1, y1]: P, turn: number): string {
 }
 
 /** 基板に走る飾りの配線。石の脇から出て、小さな穴で終わる。毎回同じ形になる */
-function stubs(s: Spot, n: number): string {
+function stubs(s: Spot, n: number, thin: number): string {
   let seed = n * 7919 + 13;
   const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const half = passiveOf(s.id) ? PART + 4 : CHIP + 5;
   let d = '';
   let via = '';
   for (const side of [-1, 1]) for (const dy of [-15, -5, 5, 15]) {
-    if (r() < 0.35 || (passiveOf(s.id) && Math.abs(dy) > 5)) continue;
+    if (r() < thin || (passiveOf(s.id) && Math.abs(dy) > 5)) continue;
     const x = s.x + side * half;
     const y = s.y + dy;
     const k = 3 + r() * 4;
@@ -61,12 +62,14 @@ function stubs(s: Spot, n: number): string {
   return `<path d="${d}"/>${via}`;
 }
 
-export function board(b: ArtBook, mine: ArtId[], picked: ArtId, free: number, spark: ArtId | null = null): string {
-  // 狭い画面では詰めて、4列までは横に送らずに見えるようにする
-  const COL = innerWidth <= 760 ? 87 : 104;
+/** act は、いまポイントを振れるか（街の外では振れない） */
+export function board(b: ArtBook, mine: ArtId[], picked: ArtId, free: number, spark: ArtId | null, act: boolean): string {
+  const roots = mine.filter((id) => !rootOf(id));
+  // 狭い画面では詰めて、横に送らずに見えるようにする。広い画面では余白を使って広げる
+  const leaves = mine.filter((id) => !branchesOf(id).length).length;
+  const COL = Math.max(70, Math.min(innerWidth <= 760 ? 104 : 132, Math.floor(((innerWidth <= 760 ? innerWidth - 36 : innerHeight <= 460 ? innerWidth - 434 : innerWidth <= 1240 ? innerWidth - 170 : innerWidth - 590) - 2) / leaves)));
   const spots: Spot[] = [];
   let cols = 0;
-  const roots = mine.filter((id) => !rootOf(id));
   const zones: { road: string; from: number; to: number }[] = [];
   const shared = mine.some(roadOf) ? '共通' : '';
   for (const id of roots) {
@@ -77,7 +80,7 @@ export function board(b: ArtBook, mine: ArtId[], picked: ArtId, free: number, sp
     if (last && last.road === road) last.to = cols;
     else zones.push({ road, from, to: cols });
   }
-  const w = Math.max(cols * COL, 300);
+  const w = Math.max(cols * COL, 280);
   const pad = (w - cols * COL) / 2;
   for (const s of spots) s.x += pad;
   const h = Math.max(...spots.map((s) => s.y)) + 84;
@@ -88,9 +91,12 @@ export function board(b: ArtBook, mine: ArtId[], picked: ArtId, free: number, sp
   const cold: string[] = [];
   const live: string[] = [];
   const gates: string[] = [];
+  // 流れる光は、選んだ石から中央までの道だけに付ける
+  const path = new Set<ArtId>();
+  for (let k: ArtId | undefined = picked; k; k = rootOf(k)?.from) path.add(k);
   const run = (d: string, id: ArtId) => {
     cold.push(d);
-    if (artLevel(b, id) > 0) live.push(`<g class="${id === spark ? 'surge' : ''}" style="--c:${color(id)}"><path class="halo" d="${d}"/><path class="hot" d="${d}"/><path class="flow" d="${d}"/></g>`);
+    if (artLevel(b, id) > 0) live.push(`<g class="${id === spark ? 'surge' : ''}" style="--c:${color(id)}"><path class="halo" d="${d}"/><path class="hot" d="${d}"/>${path.has(id) ? `<path class="flow" d="${d}"/>` : ''}</g>`);
   };
   // 中央の石から1段目へ。外側ほど上で曲げると、配線どうしが交わらない
   const out = (id: ArtId) => Math.abs(at(id).x - mid);
@@ -106,37 +112,39 @@ export function board(b: ArtBook, mine: ArtId[], picked: ArtId, free: number, sp
     const p = at(r.from);
     const kids = branchesOf(r.from);
     const pin = p.x + (kids.indexOf(s.id) - (kids.length - 1) / 2) * 14;
-    const top = s.y - (passiveOf(s.id) ? PART : CHIP) - 6;
+    const top = s.y - (passiveOf(s.id) ? PART - 1 : CHIP + 5);
     // 名前と段の印の下から出す
-    run(wire([pin, p.y + 57], [s.x, top], p.y + 71), s.id);
-    gates.push(`<span class="gate ${unlocked(b, s.id) ? 'met' : ''}" style="left:${s.x}px;top:${s.y - 48}px;--c:${color(s.id)}">Lv ${r.need}</span>`);
+    run(wire([pin, p.y + (passiveOf(p.id) ? 51 : 62)], [s.x, top], p.y + 76), s.id);
+    gates.push(`<span class="gate ${unlocked(b, s.id) ? 'met' : ''}" style="left:${s.x}px;top:${s.y - 48}px;--c:${color(s.id)}">要 Lv${r.need}</span>`);
   }
 
   const chips = [...spots].sort((p, q) => mine.indexOf(p.id) - mine.indexOf(q.id)).map(({ id, x, y }) => {
     const lv = artLevel(b, id);
     const open = unlocked(b, id);
     const slot = b.set.indexOf(id);
-    const can = open && free > 0 && lv < cfg.maxLevel;
+    // 「+」は、まだ覚えていない石だけ。覚えた石は、次の段の印を明滅させる
+    const can = act && !lv && open && free > 0;
+    const next = act && lv > 0 && free > 0 && lv < cfg.maxLevel;
     const state = lv ? `レベル${lv}` : open ? '覚えられる' : '未解放';
     return `<button class="chip ${passiveOf(id) ? 'part' : ''} ${lv ? 'on' : ''} ${open ? '' : 'shut'} ${slot >= 0 ? 'set' : ''} ${can ? 'can' : ''} ${id === spark ? 'surge' : ''}" style="left:${x}px;top:${y}px;--c:${color(id)}" data-do="artPick" data-arg="${id}" aria-pressed="${picked === id}" aria-label="${artDef(id).name}、${state}${slot >= 0 ? `、${slot + 1}番に持ち込み中` : ''}">
-      <span class="body"><i>${artDef(id).school}</i>${slot >= 0 ? `<u>${slot + 1}</u>` : ''}</span>
+      <span class="body"><q aria-hidden="true">${passiveOf(id) ? 'R' : 'U'}${mine.indexOf(id) + 1}</q><i><svg viewBox="0 0 24 24"><path pathLength="1" d="${MARKS[id]}"/></svg></i>${slot >= 0 ? `<u>${slot + 1}</u>` : ''}</span>
       <b>${artShort(id)}</b>
-      <span class="leds">${Array.from({ length: cfg.maxLevel }, (_, i) => `<s class="${i < lv ? 'lit' : ''}"></s>`).join('')}</span>
+      <span class="leds">${Array.from({ length: cfg.maxLevel }, (_, i) => `<s class="${i < lv ? 'lit' : next && i === lv ? 'next' : ''}"></s>`).join('')}</span>
     </button>`;
   }).join('');
 
-  return `<div class="pcb"><div class="sheet" style="width:${w}px;height:${h}px">
+  return `<div class="pcb"><span class="print" aria-hidden="true">MAIN BOARD REV.02</span><div class="sheet" style="width:${w}px;height:${h}px">
     <svg width="${w}" height="${h}" aria-hidden="true">
       <g class="zones">${zones.filter((z) => z.road).map((z) => {
     const [l, r, t] = [pad + z.from * COL + 5, pad + z.to * COL - 5, TOP - 66];
     return `<path d="M${l} ${t + 12}V${t + 6}L${l + 6} ${t}H${l + 14}M${r} ${t + 12}V${t + 6}L${r - 6} ${t}H${r - 14}M${l} ${h - 22}V${h - 16}L${l + 6} ${h - 10}H${l + 14}M${r} ${h - 22}V${h - 16}L${r - 6} ${h - 10}H${r - 14}"/>`;
   }).join('')}</g>
-      <g class="stubs">${spots.map(stubs).join('')}</g>
+      <g class="stubs">${spots.map((s, i) => stubs(s, i, COL < 92 ? 0.65 : 0.35)).join('')}</g>
       <path class="cold" d="${cold.join('')}"/>
       ${live.join('')}
     </svg>
     ${zones.filter((z) => z.road).map((z) => `<span class="zone" style="left:${pad + z.from * COL + 10}px;top:${TOP - 63}px">${z.road}</span>`).join('')}
-    <div class="core" style="left:${mid}px;top:${CORE.y}px;width:${CORE.w}px;height:${CORE.h}px"><small>乗り手</small><b>Lv ${b.level}</b><em class="${free ? 'some' : ''}">残り <b>${free}</b> 点</em></div>
+    <div class="core" style="left:${mid}px;top:${CORE.y}px;width:${CORE.w}px;height:${CORE.h}px"><b>Lv ${b.level}</b><em class="${free ? 'some' : ''}">残り <b>${free}</b> 点</em></div>
     ${gates.join('')}${chips}
   </div></div>`;
 }
