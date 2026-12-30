@@ -5,6 +5,8 @@ import { dispose } from './debris';
 import { ACTOR, GLOW } from './layers';
 import { box, solid, toon } from './shapes';
 
+/** 縁の色。光の柱と同じ系統で、素材だけは柱がないので淡い黄色 */
+const RIM_COLOR = { mat: '#ffe08a', part: '#ff9ef0', chip: '#8ff0ff' };
 export const LOOT_COLOR = { mat: '#c9b88a', part: '#ff9ef0', chip: '#4fe3ff' };
 
 export const PLACE_COLOR = { portal: '#ffd34d', site: '#5ff0c8', empty: '#c9c4b0' };
@@ -27,14 +29,53 @@ function beam(color: string, radius: number, height: number, strength: number) {
   return mesh;
 }
 
+/** 縁の太さ。画面の高さと幅に対する割合で、絵柄のドットの大きさに合わせる */
+const rimSize = { value: new THREE.Vector2(0.01, 0.01) };
+export function setRim(dot: number, aspect: number) {
+  rimSize.value.set((dot * 2) / aspect, dot * 2);
+}
+
+/** 拾える物に付ける色の縁。少し膨らませた裏面を描く。残骸には付けない */
+function rim(body: THREE.Mesh, color: string) {
+  const g = body.geometry;
+  const p = g.getAttribute('position');
+  const n = g.getAttribute('normal');
+  // 角で縁が割れないよう、同じ位置の法線を平均する
+  const sum = new Map<string, THREE.Vector3>();
+  const key = (i: number) => [p.getX(i), p.getY(i), p.getZ(i)].map((v) => v.toFixed(3)).join();
+  const v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    const k = key(i);
+    if (!sum.has(k)) sum.set(k, new THREE.Vector3());
+    sum.get(k)!.add(v.fromBufferAttribute(n, i));
+  }
+  const out = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) v.copy(sum.get(key(i))!).normalize().toArray(out, i * 3);
+  const shell = new THREE.BufferGeometry();
+  shell.setAttribute('position', p);
+  shell.setAttribute('normal', new THREE.BufferAttribute(out, 3));
+  const m = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    uniforms: { color: { value: new THREE.Color(color) }, size: rimSize },
+    vertexShader: `uniform vec2 size;
+      void main(){
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vec2 way = (projectionMatrix * vec4(normalMatrix * normal, 0.0)).xy;
+        gl_Position.xy += way / max(length(way), 1e-4) * size * gl_Position.w;
+      }`,
+    fragmentShader: 'uniform vec3 color; void main(){ gl_FragColor = vec4(color, 1.0); }',
+  });
+  return new THREE.Mesh(shell, m);
+}
+
 /** 落ちている物と、移動ポイントなどの目印 */
 export class LootView {
   private readonly live = new Map<number, { obj: THREE.Object3D; age: number }>();
-  private readonly mat = solid([
+  private readonly mat = new THREE.Group().add(solid([
     box('#6d6a60', 0.9, 0.5, 0.7, 0, 0.1, 0, 0.7),
     box('#8c5a38', 0.4, 0.4, 0.9, 0.35, 0.3, 0.2),
     box('#a9a188', 0.5, 0.25, 0.5, -0.3, 0.4, -0.15),
-  ], toon({ emissive: '#ffcf7a', emissiveIntensity: 0.22 }));
+  ], toon({ emissive: '#ffcf7a', emissiveIntensity: 0.22 })));
   private marks: THREE.Group | null = null;
   private readonly part = new THREE.Group();
   private readonly chip = new THREE.Group();
@@ -42,6 +83,7 @@ export class LootView {
   constructor(private readonly scene: THREE.Scene) {
     this.part.add(solid([box('#e6dfca', 1.5, 0.9, 1.1, 0, 0.4, 0, 0.8), box('#34393a', 0.6, 0.6, 2, 0, 0.4, 0.5)], toon({ emissive: LOOT_COLOR.part, emissiveIntensity: 0.35 })), beam(LOOT_COLOR.part, 0.7, 26, 0.75));
     this.chip.add(solid([box('#12343c', 1.1, 0.2, 1.1, 0, 0.9, 0), box('#4fe3ff', 0.6, 0.3, 0.6, 0, 0.95, 0)], toon({ emissive: LOOT_COLOR.chip, emissiveIntensity: 0.8 })), beam(LOOT_COLOR.chip, 1.1, 60, 1));
+    for (const k of ['mat', 'part', 'chip'] as const) this[k].add(rim(this[k].children[0] as THREE.Mesh, RIM_COLOR[k]));
   }
 
   /** 移動ポイントと帰還ポイントの目印を、いまの場所のものに置き換える */

@@ -1,0 +1,11 @@
+{
+  "chainWait": 0.9,
+  "stop": 0.55,
+  "plant": 14,
+  "beside": 4.5,
+  "brake": 0.15,
+  "sweep": 0.6,
+  "low": 7,
+  "slayBrake": 0.12,
+  "arrive": { "time": 1.5, "height": 80, "quiet": 8 }
+}

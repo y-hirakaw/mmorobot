@@ -4,6 +4,7 @@ import { alive, enemyDef, PART_IDS, partRatio, type Enemy, type PartId } from '.
 import { damp, makeRng, type Vec3 } from '../core/math';
 import { dispose, type Debris } from './debris';
 import type { Effects } from './effects';
+import type { Halves } from './halves';
 import { buildMech, type Mech, type MechSpec } from './mechModel';
 import { asActor } from './layers';
 import { animateMech } from './mechMotion';
@@ -197,6 +198,18 @@ export class EnemyView {
     m.root.visible = false;
   }
 
+  /** 縮地で斬られて倒れた。上下に分かれる */
+  bisect(dir: Vec3, tilt: number, halves: Halves, floor: number) {
+    const m = this.mech;
+    m.root.visible = true;
+    m.parts.core.getWorldPosition(tmp);
+    const at = { x: tmp.x, y: tmp.y + 1.1 * this.scale, z: tmp.z };
+    halves.cut(m.root, at, dir, tilt, floor, this.scale);
+    this.fx.spill(at, dir, 26);
+    this.stumps = [];
+    m.root.visible = false;
+  }
+
   private attached(o: THREE.Object3D) {
     let p: THREE.Object3D | null = o;
     while (p && p !== this.mech.root) p = p.parent;
@@ -207,6 +220,11 @@ export class EnemyView {
     const e = this.enemy;
     const m = this.mech;
     if (e.mode === 'dead') return false;
+    if (e.arrive > 0 && Math.hypot(playerPos.x - e.pos.x, playerPos.z - e.pos.z) < FAR) {
+      // 足元から噴射して降りてくる
+      const k = Math.min(1, e.arrive * 1.6);
+      for (let i = 0; i < 2; i++) this.fx.sparks.emit({ x: e.pos.x + this.r(this.scale), y: e.pos.y + 0.5, z: e.pos.z + this.r(this.scale), vx: this.r(2), vy: -18 - 22 * k, vz: this.r(2), size: (0.9 + Math.random() * 0.6) * this.scale, grow: 0.2, life: 0.12 + 0.16 * k, color: i ? '#ffb45a' : '#fff0c0' });
+    }
     this.batter();
     this.wounds.update(dt);
     const s = Math.sin(e.yaw);
@@ -221,7 +239,7 @@ export class EnemyView {
       forward: e.vel.x * s + e.vel.z * c,
       right: -e.vel.x * c + e.vel.z * s,
       walkSpeed: enemyDef(e).speed,
-      grounded: e.air < 0.3,
+      grounded: e.air < 0.3 && e.arrive <= 0,
       boosting: false,
       scale: this.scale,
       pitch: e.mode === 'fight' ? Math.atan2(playerPos.y, d) : 0,

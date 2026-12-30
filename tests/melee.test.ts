@@ -1,0 +1,102 @@
+import * as THREE from 'three';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { createEnemy, type EnemyType } from '../src/core/enemy';
+import type { GameEvent } from '../src/core/events';
+import { applyLoadout, createGame, stepGame, type Game } from '../src/core/game';
+import { emptyInput, type Input } from '../src/core/input';
+import { createInventory, deserialize, equip, giveTrial, serialize, type ItemId } from '../src/core/inventory';
+import cfg from '../src/data/melee.json';
+import { split } from '../src/view/split';
+
+let g: Game;
+function field(list: [EnemyType, number, number][], item?: ItemId) {
+  const inv = createInventory();
+  giveTrial(inv);
+  if (item) equip(inv, inv.parts.find((p) => p.item === item)!);
+  g = createGame(3, inv);
+  applyLoadout(g);
+  g.world = { radius: 999, blocks: [] };
+  g.enemies = list.map(([t, x, z], i) => ({ ...createEnemy(i, t, x, z), stun: 99 }));
+  g.player.pos = { x: 0, y: 0, z: 0 };
+  g.player.yaw = 0;
+}
+const run = (seconds: number, input: Partial<Input> = {}): GameEvent[] => Array.from({ length: Math.round(seconds * 60) }, () => stepGame(g, { ...emptyInput(), ...input }, 1 / 60)).flat();
+const of = <T extends GameEvent['type']>(list: GameEvent[], type: T) => list.filter((e): e is Extract<GameEvent, { type: T }> => e.type === type);
+
+describe('近接武器', () => {
+  beforeEach(() => field([['howitzer', 0, 24]], 'sword'));
+  it('踏み込んで斬り、3回で一巡する', () => {
+    const events = run(2.1, { fire: true });
+    expect(of(events, 'swing').slice(0, 4).map((e) => e.step)).toEqual([0, 1, 2, 0]);
+    expect(of(events, 'swingHit')[0].hits).toBe(1);
+    expect(g.player.pos.z).toBeGreaterThan(10);
+    expect(of(events, 'fire').every((e) => e.arm === 'armL')).toBe(true);
+  });
+  it('遠すぎる敵には振らず、近づいたら振る', () => {
+    g.enemies[0].pos.z = 60;
+    expect(of(run(1, { fire: true }), 'swing')).toHaveLength(0);
+    g.enemies[0].pos.z = 20;
+    expect(of(run(0.5, { fire: true }), 'swing').length).toBeGreaterThan(0);
+  });
+  it('前の敵はまとめて斬るが、後ろの敵には当たらない', () => {
+    field([['howitzer', 0, 9], ['howitzer', 7, 8], ['howitzer', 0, -11]], 'sword');
+    const hit = new Set(of(run(0.3, { fire: true }), 'slash').map((e) => e.enemy));
+    expect([...hit].sort()).toEqual([0, 1]);
+  });
+  it('斬って倒すと切り口の向きが付き、撃って倒したときは付かない', () => {
+    field([['howitzer', 0, 14]], 'axe');
+    g.enemies[0].parts.core = 10;
+    g.lock.enemy = 0;
+    g.lock.part = 'core';
+    g.wait.armR = 99;
+    const [down] = of(run(1.2, { fire: true }), 'enemyDown');
+    expect(Math.abs(down.cut!.tilt)).toBeGreaterThan(1);
+    expect(down.cut!.clean).toBe(false);
+    field([['crawler', 0, 20]]);
+    expect(of(run(4, { fire: true }), 'enemyDown')[0].cut).toBeUndefined();
+  });
+  it('試作用の剣と斧は、続きから遊ぶ人にも一度だけ渡す', () => {
+    const inv = createInventory();
+    giveTrial(inv);
+    const back = deserialize(serialize(inv))!;
+    giveTrial(back);
+    for (const i of ['sword', 'axe']) expect(back.parts.filter((p) => p.item === i)).toHaveLength(1);
+  });
+});
+
+describe('敵の再出現', () => {
+  it('上空から降り、着くまでは狙われず、傷つかない。気づいても静か', () => {
+    field([['howitzer', 0, 30]]);
+    Object.assign(g.enemies[0], { mode: 'dead', respawn: 0.01, stun: 0 });
+    run(0.1);
+    const e = g.enemies[0];
+    expect(e.pos.y).toBeGreaterThan(40);
+    expect(g.lock.enemy).toBeNull();
+    const events = run(cfg.arrive.time + 1.5, { fire: true });
+    expect(of(events, 'enemyArrive')).toHaveLength(1);
+    expect(e.pos.y).toBe(0);
+    expect(of(events, 'enemyAlert').every((k) => k.quiet)).toBe(true);
+  });
+});
+
+describe('真っ二つ', () => {
+  it('面の両側に正しく分かれ、表面積は変わらない', () => {
+    const root = new THREE.Group();
+    const box = new THREE.Mesh(new THREE.BoxGeometry(2, 4, 2), new THREE.MeshToonMaterial());
+    box.position.set(3, 2, 1);
+    root.add(box);
+    const n = new THREE.Vector3(0.4, 0.9, 0).normalize();
+    const parts = split(root, new THREE.Vector3(3, 2.2, 1), n);
+    let area = 0;
+    parts.forEach((g, side) => {
+      const p = g.getAttribute('position');
+      const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+      for (let i = 0; i < p.count; i += 3) {
+        v.forEach((k, j) => k.fromBufferAttribute(p, i + j));
+        for (const k of v) expect(k.dot(n) * (side ? -1 : 1)).toBeGreaterThan(-1e-5);
+        area += new THREE.Triangle(v[0], v[1], v[2]).getArea();
+      }
+    });
+    expect(area).toBeCloseTo(2 * 2 * 2 + 4 * 2 * 4, 3);
+  });
+});

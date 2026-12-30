@@ -16,7 +16,7 @@ export const attrName = (a: Attr) => cfg.attrs[a];
 export const stateDef = (s: State) => cfg.states[s];
 
 /** 弾の属性。爆発する弾は、直撃も爆として数える */
-export const shotAttr = (s: { kind: ShotKind; blast: number }): Attr => (s.blast > 0 || s.kind === 'missile' ? 'blast' : 'bullet');
+export const shotAttr = (s: { kind: ShotKind; blast: number }): Attr => (s.kind === 'blade' ? 'slash' : s.blast > 0 || s.kind === 'missile' ? 'blast' : 'bullet');
 
 /** いまの敵の状態。broken だけは部位ごとに見る */
 export function statesOf(e: Enemy, part: PartId): State[] {

@@ -11,6 +11,12 @@ const lames = (n: number, w: (i: number) => number, h: number, thick: number, dr
     return move(slab(i % 3 === 1 ? 'sub' : 'main', [[-a / 2, h / 2], [a / 2, h / 2], [b / 2, -h / 2], [b * 0.18, -h * 0.62], [-b * 0.18, -h * 0.62], [-b / 2, -h / 2]], thick, [0.55 / Math.max(0.3, a), 0]), 0, -i * drop, i * out);
   }));
 
+/** 表裏のある刃。slab を背中合わせに貼る */
+const leaf = (tone: Parameters<typeof slab>[0], pts: [number, number][], thick: number) => {
+  const g = slab(tone, pts, thick);
+  return join([g, flip(g.clone().rotateY(Math.PI))]);
+};
+
 /** 装備の形。付けると素体に部品を足し、必要なら元の部品を外す */
 export const GEAR: Record<Slot, Record<string, (r: Rig, S: Shape) => void>> = {
   head: {
@@ -172,6 +178,18 @@ export const GEAR: Record<Slot, Record<string, (r: Rig, S: Shape) => void>> = {
       move(slab('accent', [[-0.03, 0.2], [0.03, 0.2], [0.03, -0.2], [-0.03, -0.2]], 0.02), -0.13, 0.52, -0.08, 0, -Math.PI / 2),
     ]).rotateX(Math.PI / 2).scale(1.12, 1.12, 1.12), 0.24, 0.12, 2.6);
     },
+    sword: (r, S) => {
+    held(r, S, 'R', join([
+      // 刀身。背は厚く、刃の側だけ明るい地金にする
+      leaf('metal', [[-0.24, 0.15], [0.12, 0.15], [0.12, 5.0], [-0.02, 5.75], [-0.2, 5.1]], 0.09),
+      leaf('main', [[0.1, 0.2], [0.3, 0.42], [0.31, 4.8], [-0.01, 5.85], [0.1, 5.0]], 0.05),
+      move(leaf('accent', [[-0.1, 0.4], [0.0, 0.4], [0.0, 2.1], [-0.1, 2.3]], 0.11), 0, 0, 0),
+      // つばと柄
+      loft('frame', [{ y: -0.02, w: 0.86, f: 0.13, e: 4 }, { y: 0.2, w: 0.6, f: 0.13, e: 4 }], 12),
+      loft('dark', [{ y: -1.05, w: 0.14, f: 0.07 }, { y: 0, w: 0.16, f: 0.08 }], 10), loft('metal', [{ y: -1.25, w: 0.2, f: 0.1, e: 3 }, { y: -1.02, w: 0.24, f: 0.12, e: 3 }], 10),
+    ]).rotateY(-Math.PI / 2).rotateX(Math.PI / 2), 0, 0.42, 5.6);
+    r.hold.R = 'sword';
+    },
     smg: (r, S) => {
     held(r, S, 'R', join([
       loft('loot', [{ y: -0.5, w: 0.3, f: 0.2, b: 0.24, e: 5 }, { y: 0.3, w: 0.36, f: 0.24, b: 0.28, e: 5 }, { y: 0.33, w: 0.32, f: 0.22, b: 0.25, e: 5, c: 'dark' }, { y: 0.36, w: 0.36, f: 0.24, b: 0.28, e: 5 }, { y: 0.72, w: 0.26, f: 0.16, e: 5 }], 16),
@@ -194,6 +212,22 @@ export const GEAR: Record<Slot, Record<string, (r: Rig, S: Shape) => void>> = {
     },
   },
   armL: {
+    axe: (r, S) => {
+    const blade = (k: number) => join([
+      leaf('loot', [[0.1, 0.42], [0.62, 0.62], [1.12, 1.12], [1.32, 0.2], [1.12, -0.95], [0.62, -0.5], [0.1, -0.36]].map(([x, y]): [number, number] => [x * k, y * k]), 0.15),
+      leaf('metal', [[1.1, 1.16], [1.24, 1.2], [1.52, 0.2], [1.24, -1.05], [1.1, -1.0], [1.3, 0.2]].map(([x, y]): [number, number] => [x * k, y * k]), 0.06),
+    ]);
+    held(r, S, 'L', join([
+      loft('frame', [{ y: -2.0, w: 0.17, f: 0.085 }, { y: 4.4, w: 0.19, f: 0.095 }], 10),
+      ...[-1.0, 0.7, 1.9].map((y) => move(loft('dark', [{ y: -0.16, w: 0.26, f: 0.13, e: 3 }, { y: 0.16, w: 0.26, f: 0.13, e: 3 }], 10), 0, y, 0)),
+      loft('metal', [{ y: 3.25, w: 0.42, f: 0.24, e: 4 }, { y: 4.55, w: 0.42, f: 0.24, e: 4 }], 12),
+      move(blade(1.25), 0.05, 3.9, 0),
+      // 反対側は、釣り合いを取る噴射器
+      move(nozzle([-0.75, 3.9, 0], [-1, 0, 0], 0.27), 0, 0, 0), move(loft('sub', [{ y: 0.1, w: 0.5, f: 0.24, e: 4 }, { y: 0.72, w: 0.4, f: 0.2, e: 4 }], 12), 0, 3.9, 0, 0, 0, Math.PI / 2),
+      move(slab('lootMark', [[-0.2, 0.1], [0.2, 0.1], [0.12, -0.1], [-0.12, -0.1]], 0.5), 0, 4.2, 0),
+    ]).rotateY(-Math.PI / 2).rotateX(Math.PI / 2), 0, 0.1, 4.2);
+    r.hold.L = 'axe';
+    },
     cannon: (r, S) => {
     held(r, S, 'L', join([
       shell('sub', [{ y: -0.6, w: 0.34, f: 0.22, b: 0.26, e: 4 }, { y: -0.1, w: 0.44, f: 0.26, b: 0.32, e: 4 }, { y: 0.5, w: 0.42, f: 0.24, b: 0.3, e: 4 }], 16),

@@ -31,7 +31,7 @@ export function pickEnemy(p: Player, enemies: Enemy[], world: World, range: numb
   let score = Infinity;
   for (const e of enemies) {
     const d = distXZ(p.pos, e.pos);
-    if (e.mode === 'dead' || d > range) continue;
+    if (e.mode === 'dead' || e.arrive > 0 || d > range) continue;
     const cos = ((e.pos.x - p.pos.x) * Math.sin(p.yaw) + (e.pos.z - p.pos.z) * Math.cos(p.yaw)) / (d || 1);
     if (cos < coneCos && d > 25) continue;
     // 向かってきている敵を優先する
@@ -83,7 +83,7 @@ export function enemyInDirection(p: Player, from: Enemy, enemies: Enemy[], dx: n
   let best: Enemy | null = null;
   let score = 1.3;
   for (const e of enemies) {
-    if (e === from || e.mode === 'dead' || distXZ(p.pos, e.pos) > range) continue;
+    if (e === from || e.mode === 'dead' || e.arrive > 0 || distXZ(p.pos, e.pos) > range) continue;
     const right = -wrapAngle(angle(e) - base) * Math.sign(dx);
     if (right > 0 && right < score) {
       score = right;

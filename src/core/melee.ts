@@ -1,0 +1,96 @@
+import cfg from '../data/melee.json';
+import playerCfg from '../data/player.json';
+import { deal } from './damage';
+import { alert, alive, enemyDef, PART_IDS, partPos, partRatio, type Enemy, type PartId } from './enemy';
+import type { GameEvent } from './events';
+import type { Game } from './game';
+import { clamp, damp, distXZ, vec, wrapAngle, type Vec3 } from './math';
+
+/** 振っている途中の近接武器。left は刃が届くまで、step は連続で振った番号、rest は連続が切れるまでの残り */
+export interface Swing { left: number; step: number; rest: number }
+export const createSwings = (): Record<'armR' | 'armL', Swing> => ({ armR: { left: 0, step: 0, rest: 0 }, armL: { left: 0, step: 0, rest: 0 } });
+
+const size = (e: Enemy) => enemyDef(e).radius * enemyDef(e).scale;
+
+/** 踏み込む向き。敵の左脇へ抜けるようにずらし、後ろからの視点で敵が自機に隠れないようにする */
+export function beside(from: Vec3, to: Vec3) {
+  const d = distXZ(from, to) || 1;
+  const x = (to.x - from.x) / d;
+  const z = (to.z - from.z) / d;
+  const aim = vec(to.x + z * cfg.beside, 0, to.z - x * cfg.beside);
+  const l = distXZ(from, aim) || 1;
+  return { x: (aim.x - from.x) / l, z: (aim.z - from.z) / l };
+}
+
+/** 斬る。倒したときは、切り口の向きを倒れた知らせに添える */
+export function slash(g: Game, e: Enemy, part: PartId, damage: number, dir: Vec3, tilt: number, events: GameEvent[]) {
+  const clean = PART_IDS.every((id) => !enemyDef(e).parts[id] || partRatio(e, id) >= 1);
+  alert(e, events);
+  deal(g, e, part, damage, 'slash', dir, events);
+  const down = events.find((k) => k.type === 'enemyDown' && k.enemy === e.id);
+  if (down?.type === 'enemyDown') down.cut ??= { dir, tilt, clean };
+}
+
+/** 振り始める。狙った敵が踏み込みの届く距離にいれば、間合いまで詰める。遠すぎるときは振らずに false */
+export function startSwing(g: Game, arm: 'armR' | 'armL', target: Enemy | null, events: GameEvent[]): boolean {
+  const m = g.stats[arm].melee!;
+  const p = g.player;
+  const s = g.swing[arm];
+  let time = m.windup;
+  if (target) {
+    const d = distXZ(p.pos, target.pos) - size(target);
+    if (d > m.reach + m.lunge) return false;
+    const go = d - m.reach * cfg.stop;
+    if (go > 1 && p.dashTime <= 0 && !p.overheated) {
+      p.dashDir = beside(p.pos, target.pos);
+      p.dashTime = go / playerCfg.dash.speed;
+      p.vel.y = clamp((target.pos.y - p.pos.y) / p.dashTime, 0, 60);
+      time = Math.max(time, p.dashTime + 0.02);
+    }
+  }
+  s.step = s.rest > 0 ? (s.step + 1) % m.combo.length : 0;
+  s.left = time;
+  s.rest = time + g.stats[arm].interval + cfg.chainWait;
+  events.push({ type: 'swing', arm, step: s.step, time });
+  return true;
+}
+
+/** 振りを進める。刃が届く瞬間に、前にいる敵をまとめて斬る */
+export function stepSwings(g: Game, target: Enemy | null, dt: number, events: GameEvent[]) {
+  const p = g.player;
+  for (const arm of ['armR', 'armL'] as const) {
+    const s = g.swing[arm];
+    s.rest = Math.max(0, s.rest - dt);
+    if (s.left <= 0) continue;
+    s.left -= dt;
+    if (p.dashTime <= 0) {
+      // 溜めている間に、踏み込みの勢いで流れない
+      const f = 1 - damp(cfg.plant, dt);
+      p.vel.x *= f;
+      p.vel.z *= f;
+    }
+    const m = g.stats[arm].melee;
+    if (p.down > 0 || !m) s.left = 0;
+    if (s.left > 0 || p.down > 0 || !m) continue;
+    const { rate, tilt } = m.combo[s.step];
+    const dir = vec(Math.sin(p.yaw), 0, Math.cos(p.yaw));
+    const inReach = (e: Enemy) => {
+      if (e.mode === 'dead' || e.arrive > 0 || distXZ(e.pos, p.pos) > m.reach + size(e)) return false;
+      const high = e.pos.y - p.pos.y;
+      if (high > m.reach || high < -cfg.low) return false;
+      return e === target || distXZ(e.pos, p.pos) < size(e) || Math.abs(wrapAngle(Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z) - p.yaw)) < (m.arc * Math.PI) / 360;
+    };
+    const hits = g.enemies.filter(inReach);
+    events.push({ type: 'swingHit', arm, step: s.step, hits: hits.length });
+    for (const e of hits) {
+      const main = e === target;
+      const part = main && alive(e, g.lock.part) ? g.lock.part : 'core';
+      events.push({ type: 'slash', by: arm, enemy: e.id, pos: partPos(e, part), dir });
+      // 狙った敵には全部、巻き込んだ敵には一部が入る
+      slash(g, e, part, g.stats[arm].damage * rate * (main || !target ? 1 : cfg.sweep), dir, arm === 'armL' ? -tilt : tilt, events);
+    }
+    // 振り抜いたところで踏みとどまる
+    p.vel.x *= cfg.brake;
+    p.vel.z *= cfg.brake;
+  }
+}

@@ -9,12 +9,12 @@ const LOOK: Record<ShotKind, { size: [number, number]; color: string }> = {
   cannon: { size: [0.5, 5], color: '#8ff7df' },
   shell: { size: [0.95, 4.5], color: '#ff4a4a' },
   missile: { size: [0.45, 1.8], color: '#ff9a5a' },
-  shard: { size: [1.1, 1.3], color: '#7d6f5a' },
+  blade: { size: [0, 0], color: '#ffffff' }, shard: { size: [1.1, 1.3], color: '#7d6f5a' },
 };
 
 export class ShotsView {
   private readonly live = new Map<number, THREE.Mesh>();
-  private readonly pool: Record<ShotKind, THREE.Mesh[]> = { rifle: [], cannon: [], shell: [], missile: [], shard: [] };
+  private readonly pool: Record<ShotKind, THREE.Mesh[]> = { rifle: [], cannon: [], shell: [], missile: [], shard: [], blade: [] };
   private readonly geo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5);
   private readonly mats = Object.fromEntries(
     Object.entries(LOOK).map(([k, v]) => [k, new THREE.MeshBasicMaterial({ color: v.color, fog: false })]),

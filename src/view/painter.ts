@@ -180,6 +180,11 @@ export class Painter {
     return cells ? Math.max(2, Math.round(Math.min(width, height) / (cells * this.cellScale))) : 1;
   }
 
+  /** 1マス（割らない絵柄では細い線1本）の、画面の高さに対する大きさ */
+  get dot() {
+    return Math.max(this.cell, this.renderer.getPixelRatio() * 1.5) / this.renderer.domElement.height;
+  }
+
   get layered() {
     return styleDef(this.style).layered;
   }

@@ -372,6 +372,14 @@ export const RECIPES = {
     add(w, rubble(r, 1.6, 0.4, 2.2), 0.05, 0.7);
     return level(weigh(drive(w, 1.4)), 0.95);
   } },
+  swing: { label: '剣・斧を振る', group: '撃つ', takes: 4, echo: 0.2, make: (r) => {
+    const w = wave(0.7);
+    // 刃が空気を押しのける音。中ほどで最も高くなる
+    const peak = 0.13;
+    add(w, shape(filter(noise(0.6, r), 'bp', (t) => 260 + 1500 * Math.exp(-(((t - peak) / 0.07) ** 2)), 0.9), (t) => Math.exp(-(((t - peak) / 0.075) ** 2))), 0, 2);
+    add(w, shape(filter(brown(0.6, r), 'lp', 320), (t) => Math.exp(-(((t - peak) / 0.09) ** 2))), 0, 1);
+    return level(weigh(w), 0.6);
+  } },
   slash: { label: '縮地・斬撃', group: '術', takes: 3, echo: 0.3, make: (r) => {
     const w = wave(1);
     // 空気を裂き、鉄を削り取る

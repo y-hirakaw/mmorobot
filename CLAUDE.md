@@ -25,6 +25,8 @@
 敵へのダメージは必ず `core/damage.ts` の `deal` を通す。属性（弾・爆・重・斬）と状態（浮遊・重圧・損傷）は `damage.json`、敵の弱点は `enemies.json` の `weak`。同じ種類の効果は足し算、状態・属性・弱点・部位は互いに掛け算。
 チップは `chips.json` に書き、`drops.json` の `chips` で落とす敵につなぐ。説明文は書かず、`core/describe.ts` が数値から組み立てる。`trialChips` は試作の間だけ最初に渡す分。
 傷は `view/wounds.ts`。当たった点を機体の表面で探し、装甲（`plate` 属性が 1 の面）に穴を開けて中の骨組みを見せる。自機の装備が外れる残り耐久の割合は `player.json` の `shed`。
+近接武器は `items.json` の `weapon.melee`（間合い、踏み込み、連続で振る動き）、全体の数値は `melee.json`、判定は `core/melee.ts`。振る腕の形は `view/hold.ts` の `MOVES`、動きと残像は `view/blade.ts`。斬って倒すと `enemyDown` に `cut` が付き、`view/split.ts` が機体の形を本当に2つに切り、`view/halves.ts` が崩す。
+倒した敵の代わりは上空から降りる（`melee.json` の `arrive`）。拾える物だけ、`view/lootView.ts` が色の縁を付ける。残骸には付けない。
 音は録音素材を使わず計算で作る。`src/sound/recipes.ts` に音ごとの作り方、`dsp.ts` に波形の道具、`worker.ts` で起動時に別処理で波形を用意し、`view/audio.ts` が距離と方向を付けて鳴らす。`npm run build:sounds` で聴き比べのページを作る。
 素材（敵ごとの通常ドロップ）は `materials.json` と `core/materials.ts`。土地の等級は `maps.json` の `power.grade`。収納の許容量は脚などの `capacity`、入らない部品は `cargo.hand` に1つだけ抱える（`actions` の carry）。`drops.json` の `bulky` トン以上は、収納が空でも入らない。
 重さは `core/weight.ts` と `weight.json`。重さ ÷ 浮揚力を負荷と呼び、負荷ごとの倍率を表で決める。装備を足すときは `weight`（トン）も書く。

@@ -11,6 +11,7 @@ import { deal, shotAttr } from './damage';
 import type { GameEvent } from './events';
 import { bank, bulky, cargoCount, createInventory, deriveStats, equipped, fits, itemDef, loseCargo, totalMass, townPlace, type Inventory, type ItemId, type Slot, type Stats } from './inventory';
 import { guideFoes, stepGuide } from './guide';
+import { createSwings, startSwing, stepSwings, type Swing } from './melee';
 import { emptyInput, type Input } from './input';
 import { dropFromKill, dropFromPart, stepLoot, type Loot, type LootContent } from './loot';
 import { clamp, dist, distXZ, lerp, makeRng, toWorld, vec, type Vec3 } from './math';
@@ -38,6 +39,7 @@ export interface Game {
   portalReady: boolean;
   drone: { left: number; stock: number };
   casting: Casting;
+  swing: Record<'armR' | 'armL', Swing>;
   rng: () => number;
 }
 
@@ -60,6 +62,7 @@ export function createGame(seed = 1, inv = createInventory()): Game {
     wait: { armR: 0, armL: 0 },
     nextShot: 1,
     casting: createCasting(),
+    swing: createSwings(),
     rng: makeRng(seed),
   };
   enter(g, inv.place);
@@ -74,6 +77,7 @@ function enter(g: Game, place: Inventory['place']) {
   g.world = createWorld(place.map);
   g.enemies = guideFoes(g.inv, place.map, placeEnemies(place.map));
   g.shots = [];
+  g.swing = createSwings();
   g.casting = { ...createCasting(), wait: g.casting.wait };
   g.loot = [];
   g.lock = { ...createLock(g.stats.lock), enabled: g.lock.enabled };
@@ -183,7 +187,7 @@ function scatter(g: Game, at: Vec3, list: LootContent[], events: GameEvent[]) {
 function explode(g: Game, pos: Vec3, radius: number, damage: number, except: number | null, events: GameEvent[]) {
   events.push({ type: 'blast', pos, radius });
   for (const e of g.enemies) {
-    if (e.mode === 'dead' || e.id === except) continue;
+    if (e.mode === 'dead' || e.arrive > 0 || e.id === except) continue;
     const c = partPos(e, 'core');
     const d = dist(pos, c) - partRadius(e, 'core');
     if (d >= radius) continue;
@@ -263,12 +267,19 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   }
   g.drone.left = Math.max(0, g.drone.left - dt);
 
+  stepSwings(g, target, dt, events);
+
   // 自機の射撃
   for (const arm of ['armR', 'armL'] as const) {
     const w = g.stats[arm];
     g.wait[arm] = Math.max(input.fire ? -dt : 0, g.wait[arm] - dt);
     // 左手がふさがっていると、左腕の武器は撃てない
     if (!input.fire || g.wait[arm] > 0 || (arm === 'armL' && g.inv.cargo.hand)) continue;
+    if (w.melee) {
+      // 間合いの外では振らない。もう片方の腕はそのまま撃てる
+      if (startSwing(g, arm, target, events)) g.wait[arm] += w.interval;
+      continue;
+    }
     g.wait[arm] += w.interval;
     const [mx, my, mz] = weapons.muzzle[arm];
     const from = toWorld(p.pos, p.yaw, vec(mx, my + Math.sin(p.pitch) * mz, mz * Math.cos(p.pitch)));
@@ -356,7 +367,7 @@ function stepShot(g: Game, s: Shot, dt: number, events: GameEvent[]): boolean {
     for (const e of g.enemies) {
       if (e.mode === 'dead') continue;
       for (const part of PART_IDS) {
-        if (!alive(e, part)) continue;
+        if (!alive(e, part) || e.arrive > 0) continue;
         // 狙った部位は当たりを広く、ほかは少し狭くして、狙いどおりに削れるようにする
         const aimed = s.aim?.enemy === e.id && s.aim.part === part;
         const r = partRadius(e, part) * (aimed ? weapons.aimedHitScale : 0.8);

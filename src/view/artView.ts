@@ -42,7 +42,6 @@ export class ArtView {
   private marks: Mark[] = [];
   private readonly geo = Object.fromEntries(Object.entries(SIDES).map(([k, n]) => [k, sigil(n)]));
   private readonly hoops: THREE.Group;
-  private readonly cut = new THREE.RingGeometry(0.82, 1, 28, 1, 0.25, 2.5);
 
   constructor(private readonly scene: THREE.Scene, private readonly fx: Effects) {
     this.hoops = new THREE.Group();
@@ -124,14 +123,6 @@ export class ArtView {
       const v = radius * (1 + Math.random() * 2);
       this.fx.sparks.emit({ ...p, vx: Math.sin(a) * v, vy: 6 + Math.random() * 26 * (0.5 + k), vz: Math.cos(a) * v, size: 0.6 + k * 0.5, grow: 0.3, life: 0.4 + Math.random() * 0.5, color: i % 3 ? c : hi, gravity: 45 });
     }
-  }
-
-  slash(pos: Vec3, dir: Vec3) {
-    for (const [tilt, size, c] of [[0.5, 6.5, 0], [-0.35, 5.2, 1]] as const) {
-      const m = this.add(this.cut, SCHOOL['刃'][c], pos, size, 0.26, 0);
-      m.rotation.set(Math.PI / 2 + tilt, 0, Math.atan2(dir.x, dir.z), 'YXZ');
-    }
-    this.fx.hit(pos, dir, true);
   }
 
   update(dt: number, casting: Casting, player: Vec3, time: number) {

@@ -1,3 +1,4 @@
+import melee from '../data/melee.json';
 import data from '../data/enemies.json';
 import { holdEnemy } from './cast';
 import type { Attr } from './damage';
@@ -94,6 +95,10 @@ export interface Enemy {
   pin: number;
   /** 動けない残り秒数 */
   stun: number;
+  /** 上空から降りてくる残り秒数。着くまでは狙えず、動かない */
+  arrive: number;
+  /** 現れたばかりで、気づいても音で知らせない残り秒数 */
+  fresh: number;
 }
 
 const defs: Record<EnemyType, EnemyDef> = data;
@@ -129,6 +134,8 @@ export function createEnemy(id: number, type: EnemyType, x: number, z: number, g
     extend: 0,
     pin: 0,
     stun: 0,
+    arrive: 0,
+    fresh: 0,
   };
 }
 
@@ -149,13 +156,13 @@ export const isDeadly = (e: Enemy, maxHp: number) => (enemyDef(e).shell?.damage 
 export function alert(e: Enemy, events: GameEvent[]) {
   if (e.mode === 'idle' || e.mode === 'return') {
     e.mode = 'fight';
-    events.push({ type: 'enemyAlert', enemy: e.id });
+    events.push({ type: 'enemyAlert', enemy: e.id, quiet: e.fresh > 0 });
   }
 }
 
 /** 部位へダメージを与える。胴体が尽きたら倒れる */
 export function damagePart(e: Enemy, part: PartId, amount: number, dir: Vec3, events: GameEvent[], show?: { attr: Attr; rate: number; why: string[]; pos?: Vec3; crit?: boolean }) {
-  if (e.mode === 'dead' || !alive(e, part)) return;
+  if (e.mode === 'dead' || e.arrive > 0 || !alive(e, part)) return;
   if (show) events.push({ type: 'damage', enemy: e.id, part, amount, attr: show.attr, rate: show.rate, why: show.why, crit: !!show.crit, pos: show.pos ?? partPos(e, part) });
   const max = partMax(e, part);
   const stage = (hp: number) => (hp <= max * 0.33 ? 2 : hp <= max * 0.66 ? 1 : 0);
@@ -194,9 +201,17 @@ export function stepEnemy(
   if (e.mode === 'dead') {
     e.respawn -= dt;
     if (e.respawn <= 0) {
-      Object.assign(e, createEnemy(e.id, e.type, e.home.x, e.home.z, e.group, e.power));
+      Object.assign(e, createEnemy(e.id, e.type, e.home.x, e.home.z, e.group, e.power), { arrive: melee.arrive.time, fresh: melee.arrive.quiet });
       events.push({ type: 'enemySpawn', enemy: e.id });
     }
+    return { ram: false };
+  }
+  e.fresh = Math.max(0, e.fresh - dt);
+  if (e.arrive > 0) {
+    e.arrive = Math.max(0, e.arrive - dt);
+    // 地面に近づくほど噴射で速さを殺す
+    e.pos.y = floorAt(world, vec(e.pos.x, 0, e.pos.z)) + melee.arrive.height * (e.arrive / melee.arrive.time) ** 2;
+    if (e.arrive === 0) events.push({ type: 'enemyArrive', enemy: e.id });
     return { ram: false };
   }
 

@@ -1,4 +1,5 @@
 import cfg from '../data/arts.json';
+import meleeCfg from '../data/melee.json';
 import playerCfg from '../data/player.json';
 import weightCfg from '../data/weight.json';
 import { artDef, artLevel, artPower, artRadius, type ArtId } from './arts';
@@ -6,6 +7,7 @@ import { deal, type Attr } from './damage';
 import { alert, alive, enemyDef, partPos, type Enemy, type PartId } from './enemy';
 import type { GameEvent } from './events';
 import type { Game } from './game';
+import { beside, slash } from './melee';
 import { clamp, damp, dist, distXZ, vec, type Vec3 } from './math';
 import { spend } from './player';
 
@@ -24,7 +26,7 @@ export const createCasting = (): Casting => ({ wait: {}, ward: 0, feather: 0, dr
 export const grip = (e: Enemy) => Math.min(1, 1 / enemyDef(e).scale);
 const UP = vec(0, 1, 0);
 const locked = (g: Game) => g.enemies.find((e) => e.id === g.lock.enemy && e.mode !== 'dead') ?? null;
-const within = (g: Game, c: Vec3, r: number) => g.enemies.filter((e) => e.mode !== 'dead' && distXZ(e.pos, c) < r + enemyDef(e).radius * enemyDef(e).scale);
+const within = (g: Game, c: Vec3, r: number) => g.enemies.filter((e) => e.mode !== 'dead' && e.arrive <= 0 && distXZ(e.pos, c) < r + enemyDef(e).radius * enemyDef(e).scale);
 
 function strike(g: Game, e: Enemy, part: PartId, damage: number, events: GameEvent[], dir = UP, attr: Attr = 'gravity') {
   alert(e, events);
@@ -90,7 +92,7 @@ export function cast(g: Game, id: ArtId, events: GameEvent[]): boolean {
     }
   } else if (id === 'rush') {
     const d = target ? distXZ(target.pos, p.pos) : cfg.reach;
-    if (target && d > 1) p.dashDir = { x: (target.pos.x - p.pos.x) / d, z: (target.pos.z - p.pos.z) / d };
+    if (target && d > 1) p.dashDir = beside(p.pos, target.pos);
     else p.dashDir = { x: s, z };
     p.dashTime = Math.min(cfg.list.rush.reach, d + 5) / playerCfg.dash.speed;
     p.vel.y = target ? clamp((target.pos.y - p.pos.y) / p.dashTime, 0, 60) : 0;
@@ -168,8 +170,15 @@ export function afterMove(g: Game, dt: number, events: GameEvent[]) {
     if (e) {
       const part = alive(e, c.rush.part) ? c.rush.part : 'core';
       const pos = partPos(e, part);
-      events.push({ type: 'slash', enemy: e.id, pos, dir: { x: p.dashDir.x, y: 0, z: p.dashDir.z } });
-      strike(g, e, part, cfg.list.rush.damage * artPower(c.rush.level), events, vec(p.dashDir.x, 0, p.dashDir.z), 'slash');
+      const dir = vec(p.dashDir.x, 0, p.dashDir.z);
+      events.push({ type: 'slash', by: 'rush', enemy: e.id, pos, dir });
+      slash(g, e, part, cfg.list.rush.damage * artPower(c.rush.level), dir, cfg.list.rush.tilt, events);
+      if (!alive(e, 'core')) {
+        // 倒したら追い越さず、手前で踏みとどまる。崩れるところが見える
+        p.dashTime = 0;
+        p.vel.x *= meleeCfg.slayBrake;
+        p.vel.z *= meleeCfg.slayBrake;
+      }
       c.rush = null;
     } else if (p.dashTime <= 0) {
       c.rush = null;

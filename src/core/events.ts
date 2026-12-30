@@ -7,6 +7,9 @@ import type { Vec3 } from './math';
 import type { PartId } from './enemy';
 import type { MapId } from './world';
 
+/** 斬って倒した。tilt は切り口の傾き（ラジアン。右上がりが +、縦に割ると π/2 に近い）、clean は無傷の相手を一撃で倒したとき */
+export interface Cut { dir: Vec3; tilt: number; clean: boolean }
+
 /** ルール側で起きたこと。描画、音、HUDはこれを受けて演出する */
 export type GameEvent =
   | { type: 'dash'; dirX: number; dirZ: number }
@@ -34,9 +37,11 @@ export type GameEvent =
   /** 部位の傷みが進んだ。stage は 1 か 2 */
   | { type: 'damageStage'; enemy: number; part: PartId; stage: number; dir: Vec3 }
   | { type: 'partBreak'; enemy: number; part: PartId; pos: Vec3; dir: Vec3 }
-  | { type: 'enemyDown'; enemy: number; pos: Vec3 }
+  | { type: 'enemyDown'; enemy: number; pos: Vec3; cut?: Cut }
+  /** 倒した敵の代わりが上空から降り始めた。着くと enemyArrive */
   | { type: 'enemySpawn'; enemy: number }
-  | { type: 'enemyAlert'; enemy: number }
+  | { type: 'enemyArrive'; enemy: number }
+  | { type: 'enemyAlert'; enemy: number; quiet: boolean }
   | { type: 'enemyGiveUp'; enemy: number }
   | { type: 'enemyCharge'; enemy: number }
   | { type: 'enemyFire'; enemy: number; kind: 'shell' | 'missile'; pos: Vec3 }
@@ -50,7 +55,10 @@ export type GameEvent =
   | { type: 'cast'; art: ArtId; pos: Vec3; radius: number }
   /** 落星の着地 */
   | { type: 'quake'; pos: Vec3; radius: number; power: number }
-  | { type: 'slash'; enemy: number; pos: Vec3; dir: Vec3 }
+  | { type: 'slash'; by: 'rush' | 'armR' | 'armL'; enemy: number; pos: Vec3; dir: Vec3 }
+  /** 近接武器を振り始めた。time 秒後に刃が届き、swingHit になる */
+  | { type: 'swing'; arm: 'armR' | 'armL'; step: number; time: number }
+  | { type: 'swingHit'; arm: 'armR' | 'armL'; step: number; hits: number }
   | { type: 'reflect'; pos: Vec3 }
   /** 浮いていた敵が落ちた。hard は重圧で叩きつけたとき、burst は溜めた分 */
   /** 浮いている間に溜めた分が弾けた。落ちたときと、浮いたまま倒れたときに起きる */
@@ -61,4 +69,5 @@ export type GameEvent =
   | { type: 'castFail' }
   | { type: 'levelUp'; level: number };
 
-export type ShotKind = 'rifle' | 'cannon' | 'shell' | 'missile' | 'shard';
+/** blade は近接武器で、弾にはならない */
+export type ShotKind = 'rifle' | 'cannon' | 'shell' | 'missile' | 'shard' | 'blade';

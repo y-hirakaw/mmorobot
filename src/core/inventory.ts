@@ -51,6 +51,8 @@ export interface Weapon {
   /** 爆発の半径。0 なら爆発しない */
   blast: number;
   size: number;
+  /** 近接武器。reach は刃の届く距離、lunge は踏み込める距離、arc は巻き込む角度（度）、windup は振り始めから届くまで（秒） */
+  melee?: { reach: number; lunge: number; arc: number; windup: number; combo: { move: string; rate: number; tilt: number }[] };
 }
 
 export interface ItemDef {
@@ -125,6 +127,8 @@ export interface Inventory {
   guide?: number;
   /** 試作用のチップを渡した枚数。初めの版では true だけを残していた */
   trial?: number | boolean;
+  /** 試作用の装備を渡した数 */
+  trialParts?: number;
 }
 
 export const townPlace = (): Inventory['place'] => ({ map: 'town', at: mapDef('town').arrive! });
@@ -156,6 +160,10 @@ export function giveTrial(inv: Inventory) {
   const got = inv.trial === true ? 7 : Number(inv.trial ?? 0);
   inv.chips.push(...(drops.trialChips as ChipId[]).slice(got));
   inv.trial = drops.trialChips.length;
+  for (const item of (drops.trialParts as ItemId[]).slice(inv.trialParts ?? 0)) {
+    if (!inv.parts.some((p) => p.item === item)) inv.parts.push({ uid: inv.nextUid++, item, roll: 0, level: 0, sockets: 1, chips: [] });
+  }
+  inv.trialParts = drops.trialParts.length;
 }
 
 /** 作った機体を持ち物に反映する。すでにある物は減らさず、持っていない装備だけ渡す */
@@ -219,7 +227,7 @@ export function deriveStats(inv: Inventory): Stats {
   const weapon = (slot: 'armR' | 'armL'): Weapon => {
     const p = equipped(inv, slot)!;
     const w = itemDef(p.item).weapon!;
-    const boost = slot === 'armL' ? armor.reduce((v, c) => v * (c.cannon ?? 1), 1) : 1;
+    const boost = slot === 'armL' && !w.melee ? armor.reduce((v, c) => v * (c.cannon ?? 1), 1) : 1;
     return { ...w, damage: w.damage * power(p) * boost, interval: w.interval * interval, blast: w.blast > 0 ? w.blast + blast : 0 };
   };
   const legs = equipped(inv, 'legs')!;

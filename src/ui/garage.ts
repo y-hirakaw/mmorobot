@@ -27,6 +27,12 @@ function ability(p: Part): [string, string][] {
   if (d.weapon) {
     const w = d.weapon;
     const list: [string, string][] = [['属性', attrName(shotAttr(w))], ['威力', String(Math.round(w.damage * k))], ['毎秒', String(Math.round((w.damage * k) / w.interval))]];
+    if (w.melee) {
+      const { combo, reach, lunge } = w.melee;
+      const mean = combo.reduce((v, c) => v + c.rate, 0) / combo.length;
+      list[2][1] = String(Math.round((w.damage * k * mean) / w.interval));
+      list.push(['間合い', `${reach} m`], ['踏み込み', `${lunge} m`]);
+    }
     if (w.blast) list.push(['爆発', `${w.blast} m`]);
     return list;
   }
