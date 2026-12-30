@@ -79,7 +79,12 @@ export class Garage {
     this.window.className = 'bay';
     this.window.setAttribute('aria-label', '機体。横になぞると回る');
     this.panel.className = 'panel';
-    this.root.append(this.window, this.panel);
+    // 中身をどこまで送っても押せるよう、送る部分の外に置く
+    const close = document.createElement('button');
+    close.className = 'close';
+    close.dataset.do = 'close';
+    close.textContent = '閉じる';
+    this.root.append(this.window, this.panel, close);
     app.append(this.root);
     // 移動や攻撃の操作に渡さない
     for (const t of ['pointerdown', 'pointermove', 'pointerup'] as const) this.root.addEventListener(t, (e) => e.stopPropagation());
@@ -232,7 +237,7 @@ export class Garage {
       <header>
         <h2>格納庫</h2>
         <span><b>${inv.money.toLocaleString('ja-JP')}</b> ${currency}</span>
-        <button data-do="close">閉じる</button>
+        
       </header>
       ${this.inTown ? '' : '<p class="note">付け替えは街でできます。拾った物も、街へ戻ると倉庫に入ります。</p>'}
       ${tabs(tab, ['body', 'gear', 'arts', 'mats'])}
