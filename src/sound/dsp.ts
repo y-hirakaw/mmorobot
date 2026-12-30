@@ -221,6 +221,120 @@ export function growl(r: Rng, sec: number, hz: (t: number) => number, bright: (t
   return level(filter(filter(out, 'lp', bright, 1.1), 'lp', bright, 0.7), 1);
 }
 
+/** 結晶やガラスの鳴り。鉄より倍音の間が広く、高い所ほど早く消える。size が大きいほど低い */
+export function crystal(r: Rng, hz: number, tau: number, sec = tau * 6): Wave {
+  return ring(([[1, 1], [2.32, 0.7], [4.25, 0.45], [6.63, 0.25]] as const).filter(([k]) => hz * k < 15000).map(([k, a]): [number, number, number] => [hz * k, tau / k ** 0.8, a]), sec, r, 0.03);
+}
+
+/**
+ * 氷がひとりでに割れる「パキ」。張りつめた氷が一瞬で裂けるので、立ち上がりが鋭く、ほとんど響かない。
+ * size 0 が薄い氷の「ピシ」、1 が厚い氷の「バキ」
+ */
+export function snap(r: Rng, size: number): Wave {
+  const hz = (3600 - 2500 * size) * (0.75 + r() * 0.5);
+  const out = wave(0.05 + 0.09 * size);
+  add(out, filter(crack(0.00018 + 0.0005 * size), 'hp', 500), 0, 1);
+  add(out, filter(decay(noise(0.03, r), 0.0012 + 0.003 * size, 0.0001), 'bp', hz, 1.4), 0, 2.2);
+  add(out, crystal(r, hz * 0.8, 0.004 + 0.008 * size, out.length / RATE), 0, 0.5);
+  if (size > 0.4) add(out, boom(420 - 220 * size, 150, 0.012 * size), 0, 0.9 * size);
+  return out;
+}
+
+/** 割れは1つずつではなく、裂け目が走るたびに固まって起きる。「パキ、パキパキッ、ピシ」 */
+export function crackle(r: Rng, sec: number, runs: number, size: (t: number) => number): Wave {
+  const out = wave(sec + 0.2);
+  for (let i = 0; i < runs; i++) {
+    let t = i ? sec * r() ** 1.5 : 0;
+    const n = 1 + Math.floor(r() * 6);
+    let g = 0.45 + 0.55 * r();
+    for (let k = 0; k < n; k++) {
+      add(out, snap(r, Math.min(1, size(t) * (0.5 + r() * 0.8))), t, g * Math.exp(-t / sec));
+      t += 0.007 + r() * 0.035;
+      g *= 0.6 + r() * 0.45;
+    }
+  }
+  return out;
+}
+
+/** 吹きすさぶ風。細い隙間で鳴る高さが、ゆっくりさまよう */
+export function gale(r: Rng, sec: number, hz: number): Wave {
+  const out = wave(sec);
+  for (const [k, q, a] of [[0.45, 0.8, 1.2], [1, 5, 1], [1.62, 7, 0.55], [2.7, 4, 0.35]]) {
+    const wander = filter(noise(sec, r), 'lp', 2.2);
+    const gust = filter(noise(sec, r), 'lp', 5);
+    const w = filter(noise(sec, r), 'bp', (t) => hz * k * Math.exp(Math.max(-0.7, Math.min(0.7, 22 * wander[Math.min(wander.length - 1, Math.floor(t * RATE))]))), q);
+    add(out, shape(w, (t) => 0.35 + 14 * Math.abs(gust[Math.min(gust.length - 1, Math.floor(t * RATE))])), 0, a);
+  }
+  return level(out, 1);
+}
+
+/**
+ * 雷鳴。稲妻は折れ曲がりながら空へ伸び、どの節も同時に破裂する。近い節の衝撃波から順に届くので、
+ * 「バリバリッ、ドォン、ゴロゴロ」と続く。near は落ちた所までの距離（m）
+ */
+export function thunderclap(r: Rng, sec: number, near: number): Wave {
+  const bands = [wave(sec), wave(sec), wave(sec), wave(sec)];
+  const first = near / 340;
+  const channel = (x: number, y: number, z: number, steps: number, gain: number, lean: number) => {
+    let [dx, dz] = [(r() - 0.5) * lean, (r() - 0.5) * lean];
+    for (let i = 0; i < steps && z < 2600; i++) {
+      // 数メートルごとに向きを変える
+      if (r() < 0.22) [dx, dz] = [dx * 0.4 + (r() - 0.5) * 2.4, dz * 0.4 + (r() - 0.5) * 2.4];
+      const l = 1.5 + z * 0.004;
+      x += dx * l; y += dz * l; z += l;
+      const d = Math.hypot(x, y, z);
+      const at = Math.round((d / 340 - first) * RATE);
+      if (at < 0 || at >= sec * RATE) continue;
+      // 境目をぼかし、音色が急に変わらないようにする
+      const far = d * (0.6 + r() * 0.8);
+      const b = far < near * 1.8 ? 0 : far < near * 5 ? 1 : far < 480 ? 2 : 3;
+      bands[b][at] += gain * (0.4 + r()) * (near / d) ** 1.12;
+      if (gain > 0.5 && r() < 0.012) channel(x, y, z, 160, gain * 0.4, 2.5);
+    }
+  };
+  channel(near, 0, 0, 3000, 1, 0.8);
+  const out = wave(sec);
+  // 遠い節ほど衝撃波が伸びて、低く丸くなる
+  bands.forEach((b, i) => {
+    const n = crack([0.0009, 0.0022, 0.0055, 0.013][i]);
+    const w = wave(sec);
+    for (let k = 0; k < b.length; k++) if (b[k]) for (let j = 0; j < n.length && k + j < w.length; j++) w[k + j] += n[j] * b[k];
+    add(out, filter(w, 'lp', [12000, 5000, 1300, 330][i]), 0, [1, 0.8, 0.7, 0.75][i]);
+  });
+  // 折れ曲がりの具合で、遠くの轟きは寄せては返す
+  const peal = filter(noise(sec, r), 'lp', 2.6);
+  return level(shape(out, (t) => (t < 0.12 ? 1 : 1 - Math.min(1, (t - 0.12) / 0.3) * 0.5 + Math.min(1.5, 34 * Math.abs(peal[Math.min(peal.length - 1, Math.floor(t * RATE))])))), 1);
+}
+
+/**
+ * 電気の火花が続けて飛ぶ「バチバチ、ジジジ」。交流の山ごとに空気が破れるので、毎秒100回の粒が並ぶ。
+ * 粒は強さも間も不ぞろいで、ときどき途切れる。on は秒から放電の強さを返す
+ */
+export function arcing(r: Rng, sec: number, on: (t: number) => number): Wave {
+  const out = wave(sec);
+  const hold = filter(noise(sec, r), 'lp', 18);
+  for (let t = 0; t < sec; t += (1 / 100) * (0.82 + r() * 0.36)) {
+    const g = on(t);
+    // 弧が切れている間は、鳴らない
+    if (g < 0.01 || hold[Math.floor(t * RATE)] < -0.012) continue;
+    const n = 1 + Math.floor(r() * 3);
+    for (let k = 0; k < n; k++) {
+      const w = wave(0.009);
+      add(w, crack(0.00012 + r() * 0.0002), 0, 1.2);
+      add(w, filter(decay(noise(0.009, r), 0.0007 + r() * 0.0016, 0.00005), 'bp', 1800 + r() * 4200, 0.6), 0, 1.5);
+      add(out, w, t + r() * 0.004, g * (0.25 + r() ** 2));
+    }
+  }
+  return out;
+}
+
+/** 熱で鉄が溶けて泡立つ「ジュッ」。細かく弾けながら静まる */
+export function sizzle(r: Rng, sec: number, tau: number): Wave {
+  const boil = filter(noise(sec, r), 'lp', 70);
+  const w = shape(filter(noise(sec, r), 'bp', (t) => 5200 * Math.exp(-t / (tau * 2.5)) + 1500, 0.6), (t) => Math.min(1, t / 0.05) * Math.exp(-t / tau) * (0.3 + 11 * Math.abs(boil[Math.min(boil.length - 1, Math.floor(t * RATE))])));
+  return add(w, scatter(sec, r, (t) => 120 * Math.exp(-t / tau), () => boom(700 + r() * 900, 1500 + r() * 1500, 0.004, 0.02), (t) => Math.exp(-t / tau)), 0, 0.3);
+}
+
 /** 1 の間隔で、音のない所から滑らかに立ち上げて下ろす */
 export const swell = (up: number, hold: number, down: number) => (t: number) =>
   t < up ? (t / up) ** 2 : t < up + hold ? 1 : Math.exp(-(t - up - hold) / down);

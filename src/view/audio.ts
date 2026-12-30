@@ -282,7 +282,7 @@ export class Sound {
     else if (id === 'bind') this.play('zap', { gain: 1.1, rate: 0.72, at });
     else if (id === 'chain' || id === 'surge') this.play('zap', { gain: 0.6 });
     else if (id === 'fireEnchant') this.play('flame', { gain: 0.6, rate: 1.2 });
-    else if (id === 'iceEnchant') this.play('frost', { gain: 0.65, rate: 1.1 });
+    else if (id === 'iceEnchant') { this.play('frost', { gain: 0.45, rate: 1.1 }); this.play('iceCrack', { gain: 0.6 }); }
     else if (id === 'ward') this.play('pull', { gain: 0.55, rate: 1.25 });
     else if (id === 'feather') this.play('liftOn', { gain: 0.8, rate: 1.15 });
   }
@@ -300,7 +300,8 @@ export class Sound {
   }
   temper(attr: 'fire' | 'ice', how: 'burst' | 'tick' | 'sweep', at: Vec3) {
     if (attr === 'fire') this.play('flame', { gain: how === 'tick' ? 0.3 : 1, rate: how === 'burst' ? 0.9 : 1.15, at });
-    else this.play('frost', { gain: how === 'tick' ? 0.35 : 0.9, rate: how === 'tick' ? 1.3 : 1, at });
+    else if (how === 'tick') this.play('iceCrack', { gain: 0.6, at });
+    else this.play('frost', { gain: 1.15, at });
   }
   shock(at: Vec3) { this.play('shatter', { gain: 0.95, at }); }
   misfire(at: Vec3) { this.play('pop', { gain: 1.1, rate: 1.15, at }); }
