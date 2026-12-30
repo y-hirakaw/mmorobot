@@ -255,6 +255,19 @@ export function crackle(r: Rng, sec: number, runs: number, size: (t: number) => 
   return out;
 }
 
+/**
+ * 隙間を抜ける突風の「ヒュオー」。高さは hz が決め、雑音を細く絞って鳴らす。
+ * 笛のように澄ませず、息の成分と揺れを残す
+ */
+export function howl(r: Rng, sec: number, hz: (t: number) => number): Wave {
+  const shake = filter(noise(sec, r), 'lp', 7);
+  const at = (t: number) => shake[Math.min(shake.length - 1, Math.floor(t * RATE))];
+  const lean = (k: number) => (t: number) => hz(t) * k * (1 + Math.max(-0.12, Math.min(0.12, 3.2 * at(t))));
+  const out = wave(sec);
+  for (const [k, q, a] of [[1, 13, 1], [1.04, 7, 0.6], [2.03, 11, 0.3], [0.5, 2.5, 0.55]]) add(out, level(filter(noise(sec, r), 'bp', lean(k), q), 1), 0, a);
+  return level(shape(out, (t) => 0.75 + 7 * Math.abs(at(t))), 1);
+}
+
 /** 重い物が、引っかかっては滑る「ギ、ギギギ、ミシッ」。圧されて動く氷や鉄のきしみ */
 export function creak(r: Rng, sec: number, from: number, to: number): Wave {
   const out = wave(sec + 0.06);

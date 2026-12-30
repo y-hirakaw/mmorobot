@@ -14,6 +14,8 @@ interface Play {
   rate?: number;
   /** 音の速さの分だけ遅らせる。遠くの爆発に使う */
   late?: boolean;
+  /** 鳴らすのを遅らせる秒数 */
+  wait?: number;
 }
 /** 同じ音を重ねすぎないための、最短の間隔（秒） */
 const GAP = 0.028;
@@ -60,7 +62,7 @@ export class Sound {
     Object.assign(this.ear, p, { yaw });
   }
 
-  play(id: SoundId, { gain = 1, at, rate = 1, late = false }: Play = {}) {
+  play(id: SoundId, { gain = 1, at, rate = 1, late = false, wait: hold = 0 }: Play = {}) {
     const c = this.ctx;
     const waves = this.bank_.waves[id];
     if (!c || this.muted || !waves?.length || this.voices >= VOICES) return;
@@ -73,14 +75,14 @@ export class Sound {
     const vol = c.createGain();
     let node: AudioNode = src;
     let near = 1;
-    let wait = 0;
+    let wait = hold;
     if (at) {
       const x = at.x - this.ear.x;
       const z = at.z - this.ear.z;
       const d = Math.hypot(x, at.y - this.ear.y, z);
       near = 1 / (1 + (d / 34) ** 1.35);
       if (near * gain < 0.015) return;
-      if (late && d > 25) wait = Math.min(0.4, d / 340);
+      if (late && d > 25) wait += Math.min(0.4, d / 340);
       if (d > 14) {
         // 遠いほど、空気に高い音を削られる
         const air = c.createBiquadFilter();
@@ -291,7 +293,9 @@ export class Sound {
     const id = ({ gravity: 'crushHit', thunder: 'jolt', fire: 'scorch', ice: 'iceHit' } as Record<string, SoundId>)[attr];
     if (!id) return;
     const k = Math.min(1, amount / 500);
-    this.play(id, { gain: 0.3 + 0.75 * k, rate: 1.16 - 0.24 * k, at });
+    // 吹雪のスキルでは、風が吹きつけてから氷が砕ける
+    const gust = id === 'iceHit' && !!this.ctx && this.ctx.currentTime - (this.last.frost ?? -9) < 0.05;
+    this.play(id, { gain: 0.3 + 0.75 * k, rate: 1.16 - 0.24 * k, at, wait: gust ? 0.3 : 0 });
   }
   /** 稲妻 */
   arc(how: 'sky' | 'hop' | 'surge', at: Vec3) {

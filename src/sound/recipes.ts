@@ -1,4 +1,4 @@
-import { add, arcing, blast, boom, brown, comb, crack, crackle, creak, decay, drive, filter, fracture, gale, growl, iron, level, loop, lower, noise, plate, RATE, ring, rubble, scatter, shape, sizzle, swell, thunderclap, turbine, wave, weigh, type Rng, type Wave } from './dsp';
+import { add, arcing, blast, boom, brown, comb, crack, crackle, creak, decay, drive, filter, fracture, gale, growl, howl, iron, level, loop, lower, noise, plate, RATE, ring, rubble, scatter, shape, sizzle, swell, thunderclap, turbine, wave, weigh, type Rng, type Wave } from './dsp';
 
 /** 音の作り方。r を変えると、同じ音でも毎回わずかに違う1つができる */
 export interface Recipe {
@@ -497,15 +497,18 @@ export const RECIPES = {
     add(w, bite(r, 1100, 0.07), at, 2.6);
     return level(drive(weigh(w, 0.5, 0.95), 1.5), 0.75);
   } },
-  frost: { label: '氷（吹雪が吹きつけ、凍りつく）', group: '術', takes: 4, echo: 0.9, make: (r) => {
-    const w = wave(2.8);
-    // 立っていられないほどの吹雪。笛のように鳴らさず、太い風の塊にする
-    add(w, shape(gale(r, 2.6, 430 * vary(r, 0.15)), (t) => Math.min(1, t / 0.07) ** 1.4 * (Math.exp(-t / 0.5) + 0.16 * Math.exp(-t / 1.1))), 0, 1.7);
-    add(w, shape(filter(brown(2.4, r), 'lp', 130), (t) => Math.min(1, t / 0.06) * Math.exp(-t / 0.55)), 0, 1.3);
+  frost: { label: '氷（ヒュオーと吹雪が来て、凍りつく）', group: '術', takes: 4, echo: 0.9, make: (r) => {
+    const w = wave(3);
+    // 「ヒュオー」。突風が駆け上がってきて、凍らせたあとも遠くで鳴り続ける
+    const top = 980 * vary(r, 0.1);
+    add(w, shape(howl(r, 2, (t) => 430 + (top - 430) * Math.sin(Math.min(1, t / 0.62) * Math.PI * 0.5) ** 1.6 - 330 * Math.min(1, Math.max(0, t - 0.62) / 1.1)), (t) => (t < 0.3 ? (t / 0.3) ** 0.8 : 0.32 + 0.68 * Math.exp(-(t - 0.3) / 0.16)) * (t < 0.7 ? 1 : Math.exp(-(t - 0.7) / 0.4))), 0, 1.5);
+    // 立っていられないほどの、太い風の塊が続く
+    add(w, shape(gale(r, 2.8, 430 * vary(r, 0.15)), (t) => Math.min(1, t / 0.28) ** 1.8 * (Math.exp(-t / 0.5) + 0.16 * Math.exp(-t / 1.1))), 0, 1.7);
+    add(w, shape(filter(brown(2.4, r), 'lp', 130), (t) => Math.min(1, t / 0.3) ** 2 * Math.exp(-t / 0.6)), 0, 1.3);
     // 雪と氷の粒が、装甲に当たって砕ける
-    add(w, filter(scatter(1.6, r, (t) => 1500 * Math.min(1, t / 0.08) * Math.exp(-t / 0.45), () => decay(noise(0.004, r), 0.0004 + r() * 0.0006, 0.00005), (t) => Math.exp(-t / 0.6)), 'bp', 2600, 0.5), 0, 1.1);
+    add(w, filter(scatter(1.6, r, (t) => 1500 * Math.min(1, t / 0.28) * Math.exp(-t / 0.5), () => decay(noise(0.004, r), 0.0004 + r() * 0.0006, 0.00005), (t) => Math.exp(-t / 0.6)), 'bp', 2600, 0.5), 0, 1.1);
     // 機体ごと氷に閉じ込められる。厚い氷が一気に張り、きしんで締まる
-    const lock = 0.16;
+    const lock = 0.32;
     add(w, blast(0.012), lock, 1.6);
     add(w, boom(88, 29, 0.16), lock, 1.5);
     add(w, fracture(r, 1, 0.34), lock, 2.6);
