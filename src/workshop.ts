@@ -1,7 +1,7 @@
 import './style.css';
 import './workshop.css';
 import * as THREE from 'three';
-import { BODY_KEYS, BODY_OPTIONS, itemDef, SLOTS, startBody, type Body, type ItemId, type Slot } from './core/inventory';
+import { BODY_KEYS, BODY_OPTIONS, createInventory, equipped, itemDef, SLOTS, startBody, type Body, type ItemId, type Slot } from './core/inventory';
 import itemData from './data/items.json';
 import { bodyPicker } from './ui/bodyPicker';
 import { SLOT_NAME } from './ui/garage';
@@ -26,9 +26,11 @@ const ids = Object.keys(itemData) as ItemId[];
 const of = (s: Slot) => ids.filter((i) => itemDef(i).slot === s);
 const EMPTY = 'none';
 let body: Body = startBody();
-let worn: Record<Slot, ItemId | typeof EMPTY> = { armR: 'rifle', armL: 'cannon', head: 'head', shoulder: EMPTY, chest: EMPTY, waist: 'tails', back: 'boosters', legs: 'legs' };
+const first = createInventory();
+let worn: Record<Slot, ItemId | typeof EMPTY> = Object.fromEntries(SLOTS.map((s) => [s, equipped(first, s)?.item ?? EMPTY])) as Record<Slot, ItemId | typeof EMPTY>;
 let slot: Slot | 'body' = 'body';
 let note = '';
+let aim = false;
 
 const nameOf = (s: Slot) => (worn[s] === EMPTY ? 'なし' : itemDef(worn[s] as ItemId).name);
 const paint = () => booth.render(renderer, painter, bay.getBoundingClientRect());
@@ -43,7 +45,7 @@ function redraw() {
   });
 }
 function dress() {
-  booth.show(buildStatue(body, Object.fromEntries(SLOTS.map((s) => [s, worn[s] === EMPTY ? undefined : itemDef(worn[s] as ItemId).gear]))));
+  booth.show(buildStatue(body, Object.fromEntries(SLOTS.map((s) => [s, worn[s] === EMPTY ? undefined : itemDef(worn[s] as ItemId).gear])), aim));
   // 大きさの変化に寄せるため、少しの間描き続ける
   let n = 20;
   const step = () => {
@@ -55,7 +57,7 @@ function dress() {
 function draw() {
   const items = slot === 'body' ? [] : [...(of(slot).some((i) => !itemDef(i).gear) ? [] : [EMPTY]), ...of(slot)];
   panel.innerHTML = `
-    <header><h2>機体づくり</h2><button data-do="random">おまかせ</button></header>
+    <header><h2>機体づくり</h2><button data-do="aim" aria-pressed="${aim}">${aim ? '下ろす' : '構える'}</button><button data-do="random">おまかせ</button></header>
     <nav><button data-do="slot" data-arg="body" aria-pressed="${slot === 'body'}">素体<small>顔・体・足</small></button>${SLOTS.map((s) => `<button data-do="slot" data-arg="${s}" aria-pressed="${s === slot}">${SLOT_NAME[s]}<small>${nameOf(s)}</small></button>`).join('')}</nav>
     ${slot === 'body' ? bodyPicker(body) : `<div class="wear">${items.map((i) => `<button data-do="wear" data-arg="${i}" aria-pressed="${worn[slot as Slot] === i}"><b>${i === EMPTY ? 'なし' : itemDef(i as ItemId).name}</b><small>${i === EMPTY ? '素体のまま' : itemDef(i as ItemId).desc}</small></button>`).join('')}</div>`}
     <button class="copy" data-do="copy">${note || 'この組み合わせをコピー'}</button>`;
@@ -73,6 +75,9 @@ root.addEventListener('click', (e) => {
     dress();
   } else if (what === 'wear') {
     worn = { ...worn, [slot]: arg };
+    dress();
+  } else if (what === 'aim') {
+    aim = !aim;
     dress();
   } else if (what === 'random') {
     body = Object.fromEntries(BODY_KEYS.map((k) => [k, pick(Object.keys(BODY_OPTIONS[k]))])) as unknown as Body;

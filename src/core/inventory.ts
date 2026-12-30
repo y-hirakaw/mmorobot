@@ -105,6 +105,7 @@ export interface Inventory {
   /** いまいる場所と、そこへ入ったときの立ち位置 [x, z, 向き] */
   place: { map: MapId; at: number[] };
   nextUid: number;
+  kit: number;
 }
 
 export const townPlace = (): Inventory['place'] => ({ map: 'town', at: mapDef('town').arrive! });
@@ -114,9 +115,13 @@ const emptyCargo = (): Cargo => ({ junk: 0, parts: [], chips: [] });
 export function createInventory(): Inventory {
   const parts = START.map((item, i): Part => ({ uid: i + 1, item, roll: 0, level: 0, sockets: i < 2 ? 1 : 0, chips: [] }));
   const equip = Object.fromEntries(SLOTS.map((s) => [s, parts.find((p) => itemDef(p.item).slot === s)?.uid ?? 0])) as Inventory['equip'];
-  return { junk: 0, parts, chips: [], body: startBody(), equip, cargo: emptyCargo(), sites: [], place: townPlace(), nextUid: parts.length + 1 };
+  return { junk: 0, parts, chips: [], body: startBody(), equip, cargo: emptyCargo(), sites: [], place: townPlace(), nextUid: parts.length + 1, kit: KIT };
 }
-const START: ItemId[] = ['rifle', 'cannon', 'legs', 'head', 'tails', 'boosters'];
+/** 最初に付けている装備。後ろの3つは、付け替え用の標準品 */
+const START: ItemId[] = ['smg', 'cannon', 'wiredHead', 'wings', 'mantle', 'tails', 'boosters', 'heelJets', 'rifle', 'head', 'legs'];
+/** 初期の機体を変えたら上げる。前の保存には、足りない装備を渡して着せ替える */
+const KIT = 2;
+const OLD_BODY: Body = { head: 'mask', build: 'slim', legs: 'human', scheme: 'ash' };
 
 export function rollPart(inv: Inventory, item: ItemId, rng: () => number, bonus = 0): Part {
   let r = rng();
@@ -277,16 +282,29 @@ export function deserialize(text: string | null): Inventory | null {
       c.chips = c.chips.filter(okChip);
       for (const p of c.parts) p.chips = p.chips.filter(okChip);
     }
-    // 素体を選べるようになる前の保存には、増えた場所の初期装備も渡す
     const old = !inv.body;
     inv.body = { ...startBody(), ...inv.body };
     for (const k of BODY_KEYS) if (!(inv.body[k] in BODY_OPTIONS[k])) Object.assign(inv.body, { [k]: startBody()[k] });
+    if ((inv.kit ?? 0) < KIT) {
+      // 選び直した素体はそのまま残す。前の初期素体なら新しい初期素体にする
+      if (old || BODY_KEYS.every((k) => inv.body[k] === OLD_BODY[k])) inv.body = startBody();
+      for (const s of SLOTS) {
+        const first = equipped(base, s);
+        if (!first) continue;
+        let own = inv.parts.find((p) => p.item === first.item);
+        if (!own) inv.parts.push((own = { ...first, chips: [], uid: inv.nextUid++ }));
+        const now = equipped(inv, s);
+        // 自分で手に入れた装備を付けている場所は変えない
+        if (!now || itemDef(now.item).sell === 0) inv.equip[s] = own.uid;
+      }
+      inv.kit = KIT;
+    }
     for (const s of SLOTS) {
       const p = equipped(inv, s);
       if (p && itemDef(p.item).slot === s) continue;
       inv.equip[s] = 0;
       const spare = equipped(base, s);
-      if (!spare || (isOptional(s) && !old)) continue;
+      if (!spare || isOptional(s)) continue;
       const first = { ...spare, uid: inv.nextUid++ };
       inv.parts.push(first);
       inv.equip[s] = first.uid;

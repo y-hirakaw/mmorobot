@@ -160,24 +160,22 @@ export const GEAR: Record<Slot, Record<string, (r: Rig, S: Shape) => void>> = {
     },
   },
   armR: {
-    rifle: (r) => {
-    r.add('gripR', join([
+    rifle: (r, S) => {
+    held(r, S, 'R', join([
       loft('frame', [{ y: -0.7, w: 0.14, f: 0.2, b: 0.12, e: 5 }, { y: -0.3, w: 0.18, f: 0.16, b: 0.2, e: 5 }, { y: 0.62, w: 0.2, f: 0.16, b: 0.2, e: 5 }, { y: 0.72, w: 0.13, f: 0.09, e: 4 }], 16),
       shell('main', [{ y: 0.1, w: 0.26, f: 0.1, b: 0.25, e: 5 }, { y: 0.78, w: 0.24, f: 0.08, b: 0.22, e: 5 }, { y: 1.2, w: 0.18, f: 0.07, b: 0.14, e: 5 }], 16),
       loft('metal', [{ y: 1.1, w: 0.11, f: 0.055, e: 2 }, { y: 2.0, w: 0.1, f: 0.05, e: 2, c: 'dark' }, { y: 2.03, w: 0.17, f: 0.085, e: 3 }, { y: 2.32, w: 0.15, f: 0.075, e: 3 }], 12),
       move(slab('sub', [[-0.12, 0], [0.12, 0], [0.2, 0.52], [-0.04, 0.52]], 0.1), 0.05, 0.36, 0.13, Math.PI / 2, 0, 0),
       move(disc('metal', 0.055, 0.5, 'y'), 0, 0.3, -0.29), move(disc('dark', 0.075, 0.08, 'y'), 0, 0.56, -0.29),
       move(slab('accent', [[-0.03, 0.2], [0.03, 0.2], [0.03, -0.2], [-0.03, -0.2]], 0.02), -0.13, 0.52, -0.08, 0, -Math.PI / 2),
-    ]).rotateX(Math.PI / 2).scale(1.12, 1.12, 1.12));
-    r.muzzles.R = [0, 0, 2.6];
+    ]).rotateX(Math.PI / 2).scale(1.12, 1.12, 1.12), 0.24, 0.12, 2.6);
     },
-    smg: (r) => {
-    r.add('gripR', join([
+    smg: (r, S) => {
+    held(r, S, 'R', join([
       loft('loot', [{ y: -0.5, w: 0.3, f: 0.2, b: 0.24, e: 5 }, { y: 0.3, w: 0.36, f: 0.24, b: 0.28, e: 5 }, { y: 0.33, w: 0.32, f: 0.22, b: 0.25, e: 5, c: 'dark' }, { y: 0.36, w: 0.36, f: 0.24, b: 0.28, e: 5 }, { y: 0.72, w: 0.26, f: 0.16, e: 5 }], 16),
       ...pair(loft('metal', [{ y: 0.6, w: 0.11, f: 0.055, e: 2, x: 0.09 }, { y: 1.3, w: 0.1, f: 0.05, e: 2, x: 0.09, c: 'dark' }, { y: 1.33, w: 0.14, f: 0.07, e: 2, x: 0.09 }, { y: 1.5, w: 0.13, f: 0.065, e: 2, x: 0.09 }], 10)),
       move(disc('lootMark', 0.3, 0.3, 'x', 'metal'), 0, 0.12, 0.44), move(slab('frame', [[-0.05, -0.3], [0.05, -0.3], [0.05, 0.3], [-0.05, 0.3]], 0.05), 0, 0.2, -0.36),
-    ]).rotateX(Math.PI / 2));
-    r.muzzles.R = [0, 0, 1.55];
+    ]).rotateX(Math.PI / 2), 0.3, 0.3, 1.55);
     },
     missile: (r, S) => {
     stolenArm(r, S, 'R');
@@ -194,13 +192,12 @@ export const GEAR: Record<Slot, Record<string, (r: Rig, S: Shape) => void>> = {
     },
   },
   armL: {
-    cannon: (r) => {
-    r.add('gripL', join([
+    cannon: (r, S) => {
+    held(r, S, 'L', join([
       shell('sub', [{ y: -0.6, w: 0.34, f: 0.22, b: 0.26, e: 4 }, { y: -0.1, w: 0.44, f: 0.26, b: 0.32, e: 4 }, { y: 0.5, w: 0.42, f: 0.24, b: 0.3, e: 4 }], 16),
       loft('frame', [{ y: 0.4, w: 0.34, f: 0.17, e: 2 }, { y: 0.9, w: 0.32, f: 0.16, e: 2 }, { y: 0.93, w: 0.26, f: 0.13, e: 2, c: 'metal' }, { y: 1.45, w: 0.25, f: 0.125, e: 2, c: 'dark' }, { y: 1.48, w: 0.36, f: 0.18, e: 3 }, { y: 1.8, w: 0.34, f: 0.17, e: 3, c: 'dark' }, { y: 1.82, w: 0.2, f: 0.1, e: 2, c: 'dark' }], 14),
       move(disc('metal', 0.07, 0.9, 'y'), 0, 0.5, -0.32), move(slab('accent', [[-0.03, 0.18], [0.03, 0.18], [0.03, -0.18], [-0.03, -0.18]], 0.02), 0.22, 0.1, -0.04, 0, Math.PI / 2), move(disc('frame', 0.2, 0.36, 'x'), 0.02, -0.12, 0.26),
-    ]).rotateX(Math.PI / 2).scale(1.1, 1.1, 1.1));
-    r.muzzles.L = [0, 0, 2.05];
+    ]).rotateX(Math.PI / 2).scale(1.1, 1.1, 1.1), 0.36, 0.1, 2.05);
     },
     howitzer: (r, S) => {
     stolenArm(r, S, 'L');
@@ -214,6 +211,21 @@ export const GEAR: Record<Slot, Record<string, (r: Rig, S: Shape) => void>> = {
     },
   },
 };
+
+/** 握りの付いた武器を、こぶしごと持たせる。up と ahead は握りから見た銃の位置 */
+function held(r: Rig, S: Shape, q: Side, gun: THREE.BufferGeometry, up: number, ahead: number, muzzle: number) {
+  const L = S.limb;
+  r.geo[`hand${q}`] = [loft('frame', [{ y: -0.12 * L, w: 0.2 * L, f: 0.1 * L }, { y: 0.04, w: 0.22 * L, f: 0.12 * L }])];
+  const fist = [
+    loft('dark', [{ y: -0.2 * L, w: 0.12, f: 0.09 }, { y: up, w: 0.13, f: 0.1 }]),
+    loft('frame', [{ y: -0.15 * L, w: 0.24 * L, f: 0.06 * L, b: 0.15 * L }, { y: 0.14 * L, w: 0.26 * L, f: 0.06 * L, b: 0.16 * L }]),
+    ...[0, 1, 2, 3].map((i) => move(loft('metal', [{ y: -0.12 * L, w: 0.07 * L, f: 0.06 * L, e: 3 }, { y: 0.12 * L, w: 0.07 * L, f: 0.06 * L, e: 3 }], 8), 0, (0.11 - i * 0.075) * L, 0.1 * L, 0, 0, Math.PI / 2)),
+    move(slab('sub', [[-0.12, 0.13], [0.1, 0.13], [0.12, -0.12], [-0.1, -0.14]].map(([x, y]) => [x * L, y * L]), 0.05), 0.12 * L, 0, -0.03 * L, 0, Math.PI / 2),
+  ];
+  r.add(`grip${q}`, ...(q === 'R' ? fist.map(flip) : fist), move(gun, 0, up, ahead));
+  r.hold[q] = q === 'R' ? 'gun' : 'cannon';
+  r.muzzles[q] = [0, up, muzzle + ahead];
+}
 
 /** 奪った大砲。太い砲身の上に、反動を受ける筒を載せる */
 const howitzer = (k: number) =>

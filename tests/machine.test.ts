@@ -76,7 +76,7 @@ describe('増えた装備の場所', () => {
     expect(ids.filter((i) => !got.has(i))).toEqual([]);
   });
   it('素体が無かったころの保存も、持ち物を残して読める', () => {
-    const { body: _, ...old } = createInventory();
+    const { body: _, kit: __, ...old } = createInventory();
     old.parts = old.parts.filter((p) => !isOptional(itemDef(p.item).slot));
     const { armR, armL, legs, head } = old.equip;
     const back = deserialize(JSON.stringify({ v: 1, inv: { ...old, junk: 9, equip: { armR, armL, legs, head } } }))!;
@@ -85,6 +85,26 @@ describe('増えた装備の場所', () => {
     expect(equipped(back, 'waist')).toBeDefined();
     expect(new Set(back.parts.map((p) => p.uid)).size).toBe(back.parts.length);
     expect(SLOTS.every((s) => Number.isFinite(back.equip[s]))).toBe(true);
+  });
+  it('初期の機体が変わっても、自分で選んだ物は残る', () => {
+    const { kit: _, ...old } = createInventory();
+    old.body = { ...startBody(), head: 'twin' };
+    const mine = { ...rollPart(old as ReturnType<typeof createInventory>, 'missileArm', makeRng(1)) };
+    old.parts.push(mine);
+    old.equip.armR = mine.uid;
+    const back = deserialize(JSON.stringify({ v: 1, inv: old }))!;
+    expect(back.body.head).toBe('twin');
+    expect(equipped(back, 'armR')!.item).toBe('missileArm');
+  });
+  it('構えると銃口が正面を向き、休めでは外れる', () => {
+    const m = buildPlayer(startBody(), { armR: 'rifle', armL: 'cannon' });
+    const facing = (aiming: boolean) => {
+      for (let i = 0; i < 180; i++) animateMech(m, { right: 0, forward: 0, walkSpeed: 16, grounded: true, boosting: false, pitch: 0, aiming }, 1 / 60);
+      m.root.updateMatrixWorld(true);
+      return [m.muzzleR, m.muzzleL].map((o) => o.getWorldDirection(new THREE.Vector3()).z);
+    };
+    for (const z of facing(true)) expect(z).toBeGreaterThan(0.99);
+    for (const z of facing(false)) expect(z).toBeLessThan(0.85);
   });
   it('外した場所は、読み直しても空のまま', () => {
     const inv = createInventory();

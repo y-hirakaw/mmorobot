@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Body } from '../core/inventory';
+import type { Hold } from './hold';
 import { cable, disc, flip, join, loft, move, paint, pair, rod, shell, skin, slab, type Scheme, type V } from './sculpt';
 
 export type Side = 'L' | 'R';
@@ -15,6 +16,7 @@ export class Rig {
   readonly lights: { joint: Joint; p: V; s: V }[] = [];
   /** 噴射の出る所と、銃口。銃口は grip から見た位置 */
   readonly nozzles: { joint: Joint; p: V }[] = [];
+  readonly hold: Record<Side, Hold> = { L: 'mount', R: 'mount' };
   readonly muzzles: Record<Side, V> = { L: [0, 0, 1], R: [0, 0, 1] };
   /** 装備が素体の部品を置き換えるとき、元の部品を外すための名札 */
   readonly named = new Map<string, { joint: Joint; list: THREE.BufferGeometry[] }>();
@@ -221,7 +223,6 @@ export function link(r: Rig, S: Shape, legs: FrameChoice['legs'], scheme: Scheme
     at[`forearm${q}`].add(at[`hand${q}`]);
     at[`hand${q}`].position.set(0, -S.fore, 0);
     at[`hand${q}`].add(at[`grip${q}`]);
-    at[`grip${q}`].position.set(0, -0.34 * S.limb, 0.1);
     at.pelvis.add(at[`thigh${q}`]);
     at[`thigh${q}`].position.set(s * S.hip, -0.05, 0);
     at[`thigh${q}`].add(at[`shin${q}`]);
@@ -240,11 +241,3 @@ export const shinOf = (S: Shape, k: FrameChoice['legs']) => S.shin * (k === 'rev
 export const metaOf = (S: Shape, k: FrameChoice['legs']) => (k === 'reverse' ? S.shin * BENT.meta : 0);
 /** 足首から足裏まで */
 export const soleOf = (S: Shape, k: FrameChoice['legs']) => 0.33 * S.limb * (k === 'pillar' ? 1.24 : 1);
-
-/** 武器がどの姿勢でも真正面を向くように、握りの向きを決める */
-export function levelGrips(root: THREE.Object3D, at: Joints) {
-  root.updateMatrixWorld(true);
-  const q = new THREE.Quaternion();
-  const face = root.getWorldQuaternion(new THREE.Quaternion());
-  for (const s of ['L', 'R'] as const) at[`grip${s}`].quaternion.copy(at[`hand${s}`].getWorldQuaternion(q).invert().multiply(face));
-}

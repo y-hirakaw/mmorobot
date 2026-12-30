@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { equipped, itemDef, SLOTS, type Body, type Inventory, type Slot } from '../core/inventory';
 import mechs from '../data/mechs.json';
 import schemes from '../data/schemes.json';
-import { BENT, buildFrame, levelGrips, link, metaOf, Rig, RISE, shinOf, soleOf } from './frame';
+import { BENT, buildFrame, link, metaOf, Rig, RISE, shinOf, soleOf } from './frame';
 import { GEAR } from './gear';
+import { armOf, poseArm } from './hold';
 import type { Mech, PartId } from './mechModel';
 
 export type Outfit = Partial<Record<Slot, string>>;
@@ -26,11 +27,11 @@ function build(body: Body, outfit: Outfit) {
 
 type Pair = [number, number, number][];
 /** 立ち姿。左、右の順。x は前後、y はひねり、z は開き */
-const STAND = { hip: [[-0.16, 0.14, 0.13], [0.1, -0.22, -0.15]] as Pair, knee: [0.3, 0.24], arm: [[0.14, 0.1, 0.2], [-0.1, -0.1, -0.2]] as Pair, elbow: [-0.7, -0.95] };
+const STAND = { hip: [[-0.16, 0.14, 0.13], [0.1, -0.22, -0.15]] as Pair, knee: [0.3, 0.24] };
 
-/** 格納庫で見せる、立ち姿の1体 */
-export function buildStatue(body: Body, outfit: Outfit): THREE.Group {
-  const { S, root, at } = build(body, outfit);
+/** 格納庫で見せる、立ち姿の1体。aim で武器を構える */
+export function buildStatue(body: Body, outfit: Outfit, aim = false): THREE.Group {
+  const { r, S, root, at } = build(body, outfit);
   const rev = body.legs === 'reverse';
   at.chest.rotation.set(0.05, -0.16, 0);
   at.head.rotation.set(0.02, 0.22, 0);
@@ -42,17 +43,13 @@ export function buildStatue(body: Body, outfit: Outfit): THREE.Group {
     at[`shin${q}`].rotation.x = shin;
     at[`foot${q}`].rotation.x = (rev ? BENT.foot : 0) - thigh - shin;
     at[`toe${q}`].rotation.set(rev ? -BENT.foot : 0, 0, -z);
-    at[`shoulder${q}`].rotation.set(...STAND.arm[i]);
-    at[`forearm${q}`].rotation.x = STAND.elbow[i];
+    poseArm(armOf(S, at, q, r.hold[q]), aim ? 1 : 0);
   });
-  levelGrips(root, at);
+  root.updateMatrixWorld(true);
   const low = Math.min(...(['L', 'R'] as const).map((q) => at[`toe${q}`].getWorldPosition(new THREE.Vector3()).y));
   at.pelvis.position.y = soleOf(S, body.legs) - low;
   return root;
 }
-
-/** 戦闘中の腕の形。肩は mechMotion が上下に振る */
-const AIM = { spread: 0.16, elbow: -1.5 };
 
 /** ゲームで動かす自機。敵と同じ mechMotion で動く */
 export function buildPlayer(body: Body, outfit: Outfit): Mech {
@@ -68,11 +65,9 @@ export function buildPlayer(body: Body, outfit: Outfit): Mech {
   at.pelvis.remove(at.chest);
   at.chest.position.set(0, 0, 0);
   upper.add(at.chest);
-  for (const [q, s] of [['L', 1], ['R', -1]] as const) {
-    at[`shoulder${q}`].rotation.set(0, 0, s * AIM.spread);
-    at[`forearm${q}`].rotation.x = AIM.elbow;
-  }
-  levelGrips(root, at);
+  const arms = { L: armOf(S, at, 'L', r.hold.L), R: armOf(S, at, 'R', r.hold.R) };
+  poseArm(arms.L, 1);
+  poseArm(arms.R, 1);
   const point = (o: THREE.Object3D, p: readonly number[]) => {
     const n = new THREE.Object3D();
     n.position.set(p[0], p[1], p[2]);
@@ -97,6 +92,7 @@ export function buildPlayer(body: Body, outfit: Outfit): Mech {
       bend: rev ? BENT : { thigh: 0.06, shin: -0.13, foot: 0 },
     },
     skirt: at.skirt,
+    arms, aim: 1,
     phase: 0, crouch: 0, crouchVel: 0, recoilR: 0, recoilL: 0,
   };
 }

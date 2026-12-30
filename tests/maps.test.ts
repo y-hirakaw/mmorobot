@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import maps from '../src/data/maps.json';
 import { partMax } from '../src/core/enemy';
 import type { GameEvent } from '../src/core/events';
-import { act, actions, createGame, droneOn, launchDrone, stepGame, type Game } from '../src/core/game';
+import { act, actions, applyLoadout, createGame, droneOn, launchDrone, stepGame, type Game } from '../src/core/game';
 import { emptyInput, type Input } from '../src/core/input';
-import { createInventory } from '../src/core/inventory';
+import { createInventory, equip } from '../src/core/inventory';
 import { vec } from '../src/core/math';
 import { createWorld, floorAt, mapDef, PORTAL_RADIUS, type MapId } from '../src/core/world';
 
@@ -93,6 +93,8 @@ describe('帰還ポイント', () => {
 describe('ドローンの時間', () => {
   it('飛ばすと1機減り、時間が来ると切れ、街で補充される', () => {
     const g = startAt('waste', 0, 4);
+    equip(g.inv, g.inv.parts.find((p) => p.item === 'head')!);
+    applyLoadout(g);
     const { stock } = g.drone;
     expect(droneOn(g)).toBe(false);
     expect(launchDrone(g)).toBe(true);

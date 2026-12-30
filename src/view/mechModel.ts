@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Arm } from './hold';
 import { armor, axle, box, solid, toon, tube } from './shapes';
 
 export interface MechSpec {
@@ -60,6 +61,9 @@ export interface Mech {
   gait: Gait;
   /** 走るとなびく裾 */
   skirt?: THREE.Group;
+  /** 休めと構えを行き来する腕。無ければ肩を上下に振るだけ */
+  arms?: Record<'L' | 'R', Arm>;
+  aim: number;
   phase: number;
   crouch: number;
   crouchVel: number;
@@ -276,6 +280,6 @@ export function buildMech(spec: MechSpec): Mech {
     parts: { core, head, armR: R.arm, armL: Lf.arm, legs },
     plates, materials, glow, legR, legL,
     muzzleR: R.muzzle, muzzleL: Lf.muzzle, nozzles,
-    spec, gait: { thigh: L / 2, shin: L / 2, meta: 0, sole: 0.05, rise: 0.35, bend: { thigh: 0, shin: 0, foot: 0 } }, phase: 0, crouch: 0, crouchVel: 0, recoilR: 0, recoilL: 0,
+    spec, aim: 1, gait: { thigh: L / 2, shin: L / 2, meta: 0, sole: 0.05, rise: 0.35, bend: { thigh: 0, shin: 0, foot: 0 } }, phase: 0, crouch: 0, crouchVel: 0, recoilR: 0, recoilL: 0,
   };
 }

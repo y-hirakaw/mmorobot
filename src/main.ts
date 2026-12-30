@@ -424,6 +424,9 @@ function handle(e: GameEvent) {
   }
 }
 
+/** 撃ったあと、しばらく構えを保つ残り秒数 */
+const AIM_HOLD = 1.6;
+let aimLeft = 0;
 let last = performance.now();
 let time = 0;
 function frame(now: number) {
@@ -448,6 +451,7 @@ function frame(now: number) {
   mech.root.rotation.y = player.yaw;
   const s = Math.sin(player.yaw);
   const c = Math.cos(player.yaw);
+  aimLeft = input.fire || game.lock.enemy !== null ? AIM_HOLD : aimLeft - dt;
   const stepped = animateMech(mech, {
     forward: player.vel.x * s + player.vel.z * c,
     right: -player.vel.x * c + player.vel.z * s,
@@ -455,6 +459,7 @@ function frame(now: number) {
     grounded: player.grounded,
     boosting: player.boosting,
     pitch: player.pitch,
+    aiming: aimLeft > 0,
   }, dt);
   if (stepped) {
     rig.punch(0.9);

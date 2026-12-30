@@ -1,4 +1,5 @@
 import { clamp, damp, lerp, wrapAngle } from '../core/math';
+import { poseArm } from './hold';
 import type { Mech } from './mechModel';
 
 export interface Motion {
@@ -10,6 +11,8 @@ export interface Motion {
   grounded: boolean;
   boosting: boolean;
   pitch: number;
+  /** 武器を構えるか。省くと構えたまま */
+  aiming?: boolean;
   /** 歩調。大きい機体ほど小さくして、重く見せる */
   tempo?: number;
 }
@@ -83,8 +86,18 @@ export function animateMech(m: Mech, s: Motion, dt: number): boolean {
   m.recoilL *= 1 - damp(7, dt);
   const sway = Math.sin(m.phase) * 0.05 * amount * (glide ? 0 : 1);
   m.upper.rotation.y = sway - m.recoilL * 0.12 + m.recoilR * 0.03;
-  m.parts.armR.rotation.x = -s.pitch - m.recoilR * 0.1;
-  m.parts.armL.rotation.x = -s.pitch - m.recoilL * 0.35;
+  const { arms } = m;
+  if (arms) {
+    const want = s.aiming === false ? 0 : 1;
+    // 構えるのは速く、下ろすのはゆっくり
+    m.aim += (want - m.aim) * damp(want ? 22 : 5, dt);
+    const swing = Math.sin(m.phase) * 0.07 * amount * (1 - m.aim) * (glide ? 0 : 1);
+    poseArm(arms.R, m.aim, -s.pitch * m.aim - m.recoilR * 0.06 + swing);
+    poseArm(arms.L, m.aim, -s.pitch * m.aim - m.recoilL * 0.3 - swing);
+  } else {
+    m.parts.armR.rotation.x = -s.pitch - m.recoilR * 0.1;
+    m.parts.armL.rotation.x = -s.pitch - m.recoilL * 0.35;
+  }
   m.parts.head.rotation.x = -s.pitch * 0.7;
   return stepped;
 }
