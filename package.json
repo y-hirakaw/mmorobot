@@ -11,7 +11,7 @@
     "build": "tsc --noEmit && vite build",
     "build:single": "npm run build && node scripts/single.mjs",
     "build:lineup": "tsc --noEmit && PAGE=lineup vite build && node scripts/single.mjs lineup",
-    "build:pilots": "tsc --noEmit && PAGE=pilots vite build && node scripts/single.mjs pilots",
+    "build:workshop": "tsc --noEmit && PAGE=workshop vite build && node scripts/single.mjs workshop",
     "evolve": "node tools/evolve.mjs",
     "preview": "vite preview"
   },

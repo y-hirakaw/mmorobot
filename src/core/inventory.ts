@@ -1,12 +1,37 @@
+import bodyData from '../data/body.json';
 import chipData from '../data/chips.json';
 import drops from '../data/drops.json';
 import itemData from '../data/items.json';
 import playerCfg from '../data/player.json';
+import schemeData from '../data/schemes.json';
 import type { ShotKind } from './events';
 import { mapDef, type MapId } from './world';
 
-export type Slot = 'armR' | 'armL' | 'legs' | 'head';
-export const SLOTS: Slot[] = ['armR', 'armL', 'legs', 'head'];
+export type Slot = 'armR' | 'armL' | 'head' | 'shoulder' | 'chest' | 'waist' | 'back' | 'legs';
+export const SLOTS: Slot[] = ['armR', 'armL', 'head', 'shoulder', 'chest', 'waist', 'back', 'legs'];
+/** 何も付けなくてもよい場所 */
+export const isOptional = (s: Slot) => s === 'shoulder' || s === 'chest' || s === 'waist' || s === 'back';
+
+/** 素体。見た目だけを決め、性能は変えない */
+export interface Body {
+  head: keyof typeof bodyData.head;
+  build: keyof typeof bodyData.build;
+  legs: keyof typeof bodyData.legs;
+  scheme: keyof typeof schemeData;
+}
+export const BODY_OPTIONS: Record<keyof Body, Record<string, string>> = {
+  head: bodyData.head,
+  build: bodyData.build,
+  legs: bodyData.legs,
+  scheme: Object.fromEntries(Object.entries(schemeData).map(([k, v]) => [k, v.name])),
+};
+export const BODY_KEYS = Object.keys(BODY_OPTIONS) as (keyof Body)[];
+export const startBody = () => ({ ...bodyData.start }) as Body;
+export function setBody(inv: Inventory, key: keyof Body, value: string): boolean {
+  if (!(value in BODY_OPTIONS[key])) return false;
+  Object.assign(inv.body, { [key]: value });
+  return true;
+}
 export type ItemId = keyof typeof itemData;
 export type ChipId = keyof typeof chipData;
 
@@ -31,8 +56,10 @@ export interface ItemDef {
   weapon?: Weapon;
   legs?: { hp: number; speed: number; capacity: number };
   head?: { lock: number; droneHeight: number; wired: boolean };
-  /** 機体の見た目の上書き */
-  look: Record<string, unknown>;
+  /** 場所を問わず足される効果。speed は足し算、interval と cannon は掛け算 */
+  armor?: { hp?: number; speed?: number; capacity?: number; interval?: number; cannon?: number };
+  /** 付けたときの形。view/gear.ts の名前。無ければ見た目は変わらない */
+  gear?: string;
 }
 
 interface ChipDef {
@@ -68,6 +95,8 @@ export interface Inventory {
   junk: number;
   parts: Part[];
   chips: ChipId[];
+  body: Body;
+  /** 付けている部品の uid。0 は空き */
   equip: Record<Slot, number>;
   /** まだ拠点へ持ち帰っていない物 */
   cargo: Cargo;
@@ -83,18 +112,11 @@ export const townPlace = (): Inventory['place'] => ({ map: 'town', at: mapDef('t
 const emptyCargo = (): Cargo => ({ junk: 0, parts: [], chips: [] });
 
 export function createInventory(): Inventory {
-  const start: ItemId[] = ['rifle', 'cannon', 'legs', 'head'];
-  return {
-    junk: 0,
-    parts: start.map((item, i) => ({ uid: i + 1, item, roll: 0, level: 0, sockets: i < 2 ? 1 : 0, chips: [] })),
-    chips: [],
-    equip: { armR: 1, armL: 2, legs: 3, head: 4 },
-    cargo: emptyCargo(),
-    sites: [],
-    place: townPlace(),
-    nextUid: 5,
-  };
+  const parts = START.map((item, i): Part => ({ uid: i + 1, item, roll: 0, level: 0, sockets: i < 2 ? 1 : 0, chips: [] }));
+  const equip = Object.fromEntries(SLOTS.map((s) => [s, parts.find((p) => itemDef(p.item).slot === s)?.uid ?? 0])) as Inventory['equip'];
+  return { junk: 0, parts, chips: [], body: startBody(), equip, cargo: emptyCargo(), sites: [], place: townPlace(), nextUid: parts.length + 1 };
 }
+const START: ItemId[] = ['rifle', 'cannon', 'legs', 'head', 'tails', 'boosters'];
 
 export function rollPart(inv: Inventory, item: ItemId, rng: () => number, bonus = 0): Part {
   let r = rng();
@@ -103,7 +125,7 @@ export function rollPart(inv: Inventory, item: ItemId, rng: () => number, bonus 
   return { uid: inv.nextUid++, item, roll: Math.round((bonus + rng() ** 1.6 * drops.rollMax) * 100) / 100, level: 0, sockets, chips: [] };
 }
 
-export const equipped = (inv: Inventory, slot: Slot) => inv.parts.find((p) => p.uid === inv.equip[slot])!;
+export const equipped = (inv: Inventory, slot: Slot) => inv.parts.find((p) => p.uid === inv.equip[slot]);
 export const isEquipped = (inv: Inventory, p: Part) => inv.equip[itemDef(p.item).slot] === p.uid;
 export const power = (p: Part) => (1 + p.roll) * (1 + p.level * drops.level.bonus);
 
@@ -123,25 +145,29 @@ export interface Stats {
 
 /** 装備とチップから、戦闘で使う数値を出す */
 export function deriveStats(inv: Inventory): Stats {
-  const chips = SLOTS.flatMap((s) => equipped(inv, s).chips).map(chipDef);
-  const interval = chips.reduce((v, c) => v * (c.interval ?? 1), 1);
+  const worn = SLOTS.flatMap((s) => equipped(inv, s) ?? []);
+  const chips = worn.flatMap((p) => p.chips).map(chipDef);
+  const armor = worn.flatMap((p) => itemDef(p.item).armor ?? []);
+  const armorHp = worn.reduce((v, p) => v + (itemDef(p.item).armor?.hp ?? 0) * power(p), 0);
+  const interval = [...chips, ...armor].reduce((v, c) => v * (c.interval ?? 1), 1);
   const blast = chips.reduce((v, c) => v + (c.blast ?? 0), 0);
   const weapon = (slot: 'armR' | 'armL'): Weapon => {
-    const p = equipped(inv, slot);
+    const p = equipped(inv, slot)!;
     const w = itemDef(p.item).weapon!;
-    return { ...w, damage: w.damage * power(p), interval: w.interval * interval, blast: w.blast > 0 ? w.blast + blast : 0 };
+    const boost = slot === 'armL' ? armor.reduce((v, c) => v * (c.cannon ?? 1), 1) : 1;
+    return { ...w, damage: w.damage * power(p) * boost, interval: w.interval * interval, blast: w.blast > 0 ? w.blast + blast : 0 };
   };
-  const legs = equipped(inv, 'legs');
-  const head = equipped(inv, 'head');
+  const legs = equipped(inv, 'legs')!;
+  const head = equipped(inv, 'head')!;
   const l = itemDef(legs.item).legs!;
   const h = itemDef(head.item).head!;
   const chains = chips.flatMap((c) => (c.chain ? [c.chain] : []));
   return {
     armR: weapon('armR'),
     armL: weapon('armL'),
-    maxHp: Math.round((playerCfg.hp + l.hp) * power(legs)),
-    speed: l.speed,
-    capacity: l.capacity,
+    maxHp: Math.round((playerCfg.hp + l.hp) * power(legs) + armorHp),
+    speed: armor.reduce((v, c) => v + (c.speed ?? 0), l.speed),
+    capacity: armor.reduce((v, c) => v + (c.capacity ?? 0), l.capacity),
     lock: h.lock * (1 + (power(head) - 1) * 0.4),
     droneHeight: h.droneHeight,
     wired: h.wired,
@@ -156,6 +182,14 @@ export function deriveStats(inv: Inventory): Stats {
 export function equip(inv: Inventory, p: Part): boolean {
   if (!inv.parts.includes(p)) return false;
   inv.equip[itemDef(p.item).slot] = p.uid;
+  return true;
+}
+
+/** 空けてよい場所の部品を外す */
+export function unequip(inv: Inventory, p: Part): boolean {
+  const { slot } = itemDef(p.item);
+  if (!isOptional(slot) || !isEquipped(inv, p)) return false;
+  inv.equip[slot] = 0;
   return true;
 }
 
@@ -243,10 +277,17 @@ export function deserialize(text: string | null): Inventory | null {
       c.chips = c.chips.filter(okChip);
       for (const p of c.parts) p.chips = p.chips.filter(okChip);
     }
+    // 素体を選べるようになる前の保存には、増えた場所の初期装備も渡す
+    const old = !inv.body;
+    inv.body = { ...startBody(), ...inv.body };
+    for (const k of BODY_KEYS) if (!(inv.body[k] in BODY_OPTIONS[k])) Object.assign(inv.body, { [k]: startBody()[k] });
     for (const s of SLOTS) {
       const p = equipped(inv, s);
       if (p && itemDef(p.item).slot === s) continue;
-      const first = { ...equipped(base, s), uid: inv.nextUid++ };
+      inv.equip[s] = 0;
+      const spare = equipped(base, s);
+      if (!spare || (isOptional(s) && !old)) continue;
+      const first = { ...spare, uid: inv.nextUid++ };
       inv.parts.push(first);
       inv.equip[s] = first.uid;
     }

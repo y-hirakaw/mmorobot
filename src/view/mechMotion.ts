@@ -38,6 +38,7 @@ export function animateMech(m: Mech, s: Motion, dt: number): boolean {
   m.crouch = clamp(m.crouch + m.crouchVel * dt, -0.25, 1);
 
   const k = damp(14, dt);
+  const { gait } = m;
   const pose = (leg: Mech['legR'], offset: number, side: number) => {
     const swing = Math.sin(m.phase + offset);
     const lift = Math.max(0, Math.cos(m.phase + offset));
@@ -47,20 +48,23 @@ export function animateMech(m: Mech, s: Motion, dt: number): boolean {
       thigh = s.grounded ? -0.5 + side * 0.28 : -0.15 + side * 0.22;
       shin = s.grounded ? 0.95 : 0.7;
     }
-    thigh -= m.crouch * 0.95;
-    shin += m.crouch * 1.75;
+    thigh += gait.bend.thigh - m.crouch * 0.95;
+    shin += gait.bend.shin + m.crouch * 1.75;
     leg.thigh.rotation.x += (thigh - leg.thigh.rotation.x) * k;
     leg.shin.rotation.x += (shin - leg.shin.rotation.x) * k;
-    const flat = -(leg.thigh.rotation.x + leg.shin.rotation.x);
-    leg.foot.rotation.x = s.grounded ? flat : lerp(flat, 0.5, 0.7);
-    // 足裏までの長さ
-    const half = m.spec.legLength / 2;
-    return half * Math.cos(leg.thigh.rotation.x) + half * Math.cos(leg.thigh.rotation.x + leg.shin.rotation.x);
+    const a = leg.thigh.rotation.x;
+    const b = a + leg.shin.rotation.x;
+    const flat = gait.bend.foot - b;
+    const foot = s.grounded ? flat : lerp(flat, 0.5, 0.7);
+    leg.foot.rotation.x = foot;
+    if (leg.toe) leg.toe.rotation.x = -gait.bend.foot;
+    // 股から足首までの高さ
+    return gait.thigh * Math.cos(a) + gait.shin * Math.cos(b) + gait.meta * Math.cos(gait.bend.foot);
   };
   const reach = Math.max(pose(m.legR, 0, 1), pose(m.legL, Math.PI, -1));
-  const y = reach + 0.05;
+  const y = reach + gait.sole;
   m.parts.legs.position.y = y;
-  m.upper.position.y = y + 0.35;
+  m.upper.position.y = y + gait.rise;
 
   // 進む向きへ体を倒す
   const lean = glide ? 0.3 : 0.1;
@@ -68,6 +72,12 @@ export function animateMech(m: Mech, s: Motion, dt: number): boolean {
   const tz = clamp(s.right / 46, -1, 1) * lean;
   m.root.rotation.x += (tx - m.root.rotation.x) * damp(8, dt);
   m.root.rotation.z += (tz - m.root.rotation.z) * damp(8, dt);
+
+  if (m.skirt) {
+    // 前へ進むほど、裾が後ろへ流れる
+    const blow = clamp(s.forward / 60, -0.12, 1) * 0.5 + Math.sin(m.phase * 2) * 0.03 * amount;
+    m.skirt.rotation.x += (blow - m.skirt.rotation.x) * damp(5, dt);
+  }
 
   m.recoilR *= 1 - damp(16, dt);
   m.recoilL *= 1 - damp(7, dt);

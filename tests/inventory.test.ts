@@ -65,9 +65,10 @@ describe('ドロップ', () => {
   });
   it('チップは設定した確率で落ちる', () => {
     const rng = makeRng(3);
+    const inv = createInventory();
     const e = createEnemy(0, 'crawler', 0, 0);
     let n = 0;
-    for (let i = 0; i < 20000; i++) n += dropFromKill(e, rng).filter((l) => l.kind === 'chip').length;
+    for (let i = 0; i < 20000; i++) n += dropFromKill(e, inv, rng).filter((l) => l.kind === 'chip').length;
     expect(Math.abs(n / 20000 - drops.chipRate)).toBeLessThan(0.004);
   });
   it('倒すと落ち、近づくと積荷に入り、街に戻ると倉庫に移る', () => {
@@ -92,7 +93,7 @@ describe('ドロップ', () => {
     expect(lost.junk + inv.cargo.junk).toBe(21);
     expect(lost.junk).toBeGreaterThan(0);
     expect(inv.junk).toBe(50);
-    expect(inv.parts).toHaveLength(4);
+    expect(inv.parts).toHaveLength(createInventory().parts.length);
   });
 });
 

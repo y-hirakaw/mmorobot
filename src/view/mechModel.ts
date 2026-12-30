@@ -26,6 +26,19 @@ interface Leg {
   thigh: THREE.Group;
   shin: THREE.Group;
   foot: THREE.Group;
+  toe?: THREE.Group;
+}
+
+/** 脚の長さと曲げ方。bend は歩きの動きに足す角度 */
+export interface Gait {
+  thigh: number;
+  shin: number;
+  /** 逆関節の、足首から足先まで */
+  meta: number;
+  sole: number;
+  /** 股から上半身の付け根まで */
+  rise: number;
+  bend: { thigh: number; shin: number; foot: number };
 }
 
 export interface Mech {
@@ -44,6 +57,9 @@ export interface Mech {
   muzzleL: THREE.Object3D;
   nozzles: THREE.Object3D[];
   spec: MechSpec;
+  gait: Gait;
+  /** 走るとなびく裾 */
+  skirt?: THREE.Group;
   phase: number;
   crouch: number;
   crouchVel: number;
@@ -260,6 +276,6 @@ export function buildMech(spec: MechSpec): Mech {
     parts: { core, head, armR: R.arm, armL: Lf.arm, legs },
     plates, materials, glow, legR, legL,
     muzzleR: R.muzzle, muzzleL: Lf.muzzle, nozzles,
-    spec, phase: 0, crouch: 0, crouchVel: 0, recoilR: 0, recoilL: 0,
+    spec, gait: { thigh: L / 2, shin: L / 2, meta: 0, sole: 0.05, rise: 0.35, bend: { thigh: 0, shin: 0, foot: 0 } }, phase: 0, crouch: 0, crouchVel: 0, recoilR: 0, recoilL: 0,
   };
 }

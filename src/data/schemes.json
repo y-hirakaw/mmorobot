@@ -1,0 +1,8 @@
+{
+  "ash": { "name": "灰と朱", "main": "#cfd0c8", "sub": "#59646b", "accent": "#c9472b", "frame": "#3b4248", "metal": "#8d969b", "dark": "#1b1f23", "glow": "#7ff2d8" },
+  "ink": { "name": "藍鉄", "main": "#3f5263", "sub": "#b7b9ae", "accent": "#d9a441", "frame": "#343a40", "metal": "#98a0a4", "dark": "#171a1f", "glow": "#ffd27a" },
+  "moss": { "name": "苔", "main": "#6c7558", "sub": "#3f4639", "accent": "#d6c58c", "frame": "#3a3d38", "metal": "#8f9488", "dark": "#191c18", "glow": "#ff9a4a" },
+  "wine": { "name": "葡萄", "main": "#6b2f3d", "sub": "#2f3138", "accent": "#d8cdb4", "frame": "#3d3f45", "metal": "#a39d95", "dark": "#1a181c", "glow": "#9fe8ff" },
+  "bone": { "name": "骨", "main": "#d9cfb4", "sub": "#8b7d62", "accent": "#2f5d62", "frame": "#46433d", "metal": "#9b978a", "dark": "#201e1b", "glow": "#ff5a4a" },
+  "night": { "name": "夜", "main": "#2a2e36", "sub": "#4b525c", "accent": "#7a3b8f", "frame": "#4a4f57", "metal": "#8a919a", "dark": "#121418", "glow": "#c77dff" }
+}

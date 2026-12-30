@@ -1,10 +1,11 @@
 import {
-  chipDef, equip, equipped, insertChip, isEquipped, itemDef, power, removeChip, sell, sellPrice, SLOTS, upgrade, upgradeCost,
-  type ChipId, type Inventory, type Part, type Slot,
+  chipDef, equip, equipped, insertChip, isEquipped, itemDef, power, removeChip, sell, setBody, unequip, isOptional, sellPrice, SLOTS, upgrade, upgradeCost,
+  type Body, type ChipId, type Inventory, type Part, type Slot,
 } from '../core/inventory';
+import { bodyPicker } from './bodyPicker';
 import drops from '../data/drops.json';
 
-const SLOT_NAME: Record<Slot, string> = { armR: '右腕', armL: '左腕', legs: '脚', head: '頭部' };
+export const SLOT_NAME: Record<Slot, string> = { armR: '右腕', armL: '左腕', head: '頭', shoulder: '肩', chest: '胴', waist: '腰', back: '背中', legs: 'すね' };
 
 /** その部品の性能を、比べやすい短い項目にする */
 function facts(p: Part): [string, string][] {
@@ -17,8 +18,16 @@ function facts(p: Part): [string, string][] {
     return list;
   }
   if (d.legs) return [['耐久', String(Math.round((1000 + d.legs.hp) * k))], ['速さ', `${Math.round(d.legs.speed * 100)}%`], ['積載', String(d.legs.capacity)]];
-  const h = d.head!;
-  return [['ロック', `${Math.round(h.lock * (1 + (k - 1) * 0.4))} m`], ['ドローン', h.wired ? '有線' : '無線']];
+  const a = d.armor;
+  const extra: [string, string][] = [];
+  if (a?.hp) extra.push(['耐久', `+${Math.round(a.hp * k)}`]);
+  if (a?.speed) extra.push(['速さ', `${a.speed > 0 ? '+' : ''}${Math.round(a.speed * 100)}%`]);
+  if (a?.capacity) extra.push(['積載', `+${a.capacity}`]);
+  if (a?.interval) extra.push(['撃つ間隔', `${Math.round((a.interval - 1) * 100)}%`]);
+  if (a?.cannon) extra.push(['左腕の威力', `+${Math.round((a.cannon - 1) * 100)}%`]);
+  const h = d.head;
+  if (!h) return extra;
+  return [['ロック', `${Math.round(h.lock * (1 + (k - 1) * 0.4))} m`], ['ドローン', h.wired ? '有線' : '無線'], ...extra];
 }
 
 const title = (p: Part) =>
@@ -30,7 +39,11 @@ export class Garage {
   onToggle = (_open: boolean) => {};
   onReset = () => {};
   isOpen = false;
-  private slot: Slot = 'armR';
+  /** 'body' は素体 */
+  private slot: Slot | 'body' = 'armR';
+  /** 機体が見える窓。ここをなぞると回る */
+  readonly window = document.createElement('div');
+  private readonly panel = document.createElement('div');
   private inTown = false;
   private confirmReset = false;
   private readonly root = document.createElement('section');
@@ -39,12 +52,16 @@ export class Garage {
     this.root.className = 'garage';
     this.root.hidden = true;
     this.root.setAttribute('aria-label', '格納庫');
+    this.window.className = 'bay';
+    this.window.setAttribute('aria-label', '機体。横になぞると回る');
+    this.panel.className = 'panel';
+    this.root.append(this.window, this.panel);
     app.append(this.root);
     // 移動や攻撃の操作に渡さない
     for (const t of ['pointerdown', 'pointermove', 'pointerup'] as const) this.root.addEventListener(t, (e) => e.stopPropagation());
     this.root.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-do]');
-      if (b) this.act(b.dataset.do!, Number(b.dataset.uid), b.dataset.arg ?? '');
+      if (b) this.act(b.dataset.do!, Number(b.dataset.uid), b.dataset.arg ?? '', b.dataset.body ?? '');
     });
   }
 
@@ -57,12 +74,12 @@ export class Garage {
     this.onToggle(this.isOpen);
   }
 
-  private act(what: string, uid: number, arg: string) {
+  private act(what: string, uid: number, arg: string, key: string) {
     const { inv } = this;
     if (what === 'close') return this.toggle(this.inTown);
     if (what === 'slot') {
-      this.slot = arg as Slot;
-      this.root.scrollTop = 0;
+      this.slot = arg as Slot | 'body';
+      this.panel.scrollTop = 0;
       return this.draw();
     }
     if (what === 'reset') {
@@ -70,10 +87,18 @@ export class Garage {
       this.confirmReset = true;
       return this.draw();
     }
+    if (what === 'body') {
+      if (this.inTown && setBody(inv, key as keyof Body, arg)) {
+        this.onChange();
+        this.draw();
+      }
+      return;
+    }
     const p = inv.parts.find((k) => k.uid === uid);
     if (!p || !this.inTown) return;
     const done =
       what === 'equip' ? equip(inv, p)
+      : what === 'off' ? unequip(inv, p)
       : what === 'sell' ? sell(inv, p)
       : what === 'up' ? upgrade(inv, p)
       : what === 'chip' ? insertChip(inv, p, arg as ChipId)
@@ -91,10 +116,12 @@ export class Garage {
     const d = itemDef(p.item);
     const lock = this.inTown ? '' : 'disabled';
     const cost = upgradeCost(p);
-    const now = facts(equipped(inv, this.slot));
+    const worn = equipped(inv, d.slot);
+    const now = worn ? facts(worn) : [];
     const stat = facts(p).map(([k, v]) => {
       const old = now.find(([n]) => n === k)?.[1] ?? '';
-      const diff = parseFloat(v) - parseFloat(old);
+      // 撃つ間隔は短いほどよい
+      const diff = (parseFloat(v) - (parseFloat(old) || 0)) * (k === '撃つ間隔' ? -1 : 1);
       return `<div><dt>${k}</dt><dd class="${on || !diff ? '' : diff > 0 ? 'up' : 'down'}">${v}</dd></div>`;
     }).join('');
     const sockets = Array.from({ length: p.sockets }, (_, i) =>
@@ -111,6 +138,7 @@ export class Garage {
       <dl>${stat}</dl>
       ${sockets ? `<div class="sockets">${sockets}</div>` : ''}
       <div class="acts">
+        ${on && isOptional(d.slot) ? `<button data-do="off" data-uid="${p.uid}" ${lock}>外す</button>` : ''}
         ${on ? '' : `<button class="go" data-do="equip" data-uid="${p.uid}" ${lock}>装備する</button>`}
         ${p.level < drops.level.max ? `<button data-do="up" data-uid="${p.uid}" ${lock || (inv.junk < cost ? 'disabled' : '')}>強化 ${cost}</button>` : ''}
         ${on || d.sell === 0 ? '' : `<button data-do="sell" data-uid="${p.uid}" ${lock}>売る +${sellPrice(p)}</button>`}
@@ -123,20 +151,27 @@ export class Garage {
     const { inv } = this;
     const list = inv.parts.filter((p) => itemDef(p.item).slot === this.slot);
     list.sort((a, b) => Number(isEquipped(inv, b)) - Number(isEquipped(inv, a)) || b.uid - a.uid);
-    const kinds = [...new Set(inv.chips)];
-    this.root.innerHTML = `
+    const { slot } = this;
+    this.panel.innerHTML = `
       <header>
         <h2>格納庫</h2>
         <span>ジャンク <b>${inv.junk}</b></span>
         <button data-do="close">閉じる</button>
       </header>
       ${this.inTown ? '' : '<p class="note">付け替えは街でできます。拾った物も、街へ戻ると倉庫に入ります。</p>'}
-      <nav>${SLOTS.map((s) => `<button data-do="slot" data-arg="${s}" aria-pressed="${s === this.slot}">${SLOT_NAME[s]}<small>${itemDef(equipped(inv, s).item).name}</small></button>`).join('')}</nav>
+      <nav><button data-do="slot" data-arg="body" aria-pressed="${slot === 'body'}">素体<small>顔・体・足</small></button>${SLOTS.map((s) => `<button data-do="slot" data-arg="${s}" aria-pressed="${s === this.slot}">${SLOT_NAME[s]}<small>${equipped(inv, s) ? itemDef(equipped(inv, s)!.item).name : 'なし'}</small></button>`).join('')}</nav>
+      ${slot === 'body' ? `<p>素体は見た目だけを決めます。性能は変わりません。</p>${bodyPicker(inv.body, this.inTown ? '' : 'disabled')}` : this.shelf(list)}
+      <button class="reset" data-do="reset">${this.confirmReset ? 'もう一度押すと、装備とジャンクがすべて消えます' : '最初からやり直す'}</button>`;
+  }
+
+  private shelf(list: Part[]): string {
+    const { inv } = this;
+    const kinds = [...new Set(inv.chips)];
+    return `${list.length ? '' : '<p class="none">ここに付ける装備はまだありません。敵がまれに落とします。</p>'}
       <div class="cards">${list.map((p) => this.card(p)).join('')}</div>
       <h3 class="sub">手持ちのICチップ</h3>
       ${kinds.length
         ? `<ul>${kinds.map((c) => `<li><b>${chipDef(c).name}</b> ×${inv.chips.filter((k) => k === c).length}<br>${chipDef(c).desc}</li>`).join('')}</ul>`
-        : '<p class="none">まだありません。どの敵も、ごくまれに落とします。</p>'}
-      <button class="reset" data-do="reset">${this.confirmReset ? 'もう一度押すと、装備とジャンクがすべて消えます' : '最初からやり直す'}</button>`;
+        : '<p class="none">まだありません。どの敵も、ごくまれに落とします。</p>'}`;
   }
 }

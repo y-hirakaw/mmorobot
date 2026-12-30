@@ -7,6 +7,7 @@
 
 - `npm run dev` / `npm run dev:lan`（同じWi-Fiのスマホから開く）
 - `npm test` / `npm run build`
+- `npm run build:workshop` で、装備をすべて試着できるページを作る
 - `npm run build:single` で `dist/single.html`（1ファイル版）を作る
 
 ## 構成
@@ -17,8 +18,9 @@
 - `src/input/` キーボードとタッチを同じ `Input` にまとめる
 - `src/ui/` HUDと格納庫（DOM）
 
-部品を足すには `items.json` に1件書き、`drops.json` で落とす敵と部位につなぐ。見た目は `look` で機体の数値を上書きする。
-絵柄は `styles.json` と `view/painter.ts`。形は `view/shapes.ts` の box、armor（面取りした装甲）、tube を組み合わせて作る。
+自機は素体（顔・体つき・足・配色、`body.json` と `schemes.json`、形は `view/frame.ts`）に、8か所の装備（形は `view/gear.ts`）を付けて組む。素体は性能を変えない。
+部品を足すには `items.json` に1件書き、`drops.json` で落とす敵と部位、または `rare` につなぐ。`gear` に書いた名前の形を `view/gear.ts` の同じ場所に作る（`tests/machine.test.ts` が確かめる）。
+絵柄は `styles.json` と `view/painter.ts`。自機の形は `view/sculpt.ts` の loft（断面をつなぐ）、shell（縁を折った装甲）、slab（自由な輪郭の板）で作る。箱を並べて済ませない。敵の形はまだ `view/shapes.ts` の box、armor（面取りした装甲）、tube を組み合わせて作る。
 マップは `maps.json` に書く。移動ポイントは行きと帰りを対で置く（`tests/maps.test.ts` が確かめる）。
 持ち物は localStorage の `mmorobot.save` に入る。形を変えるときは `inventory.ts` の VERSION と読み込みを直す。
 

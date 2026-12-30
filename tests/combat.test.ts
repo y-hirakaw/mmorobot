@@ -197,7 +197,7 @@ describe('敵の種類', () => {
   it('開始地点で待っていても襲われない', () => {
     const g = waste();
     run(g, 40);
-    expect(g.player.hp).toBe(playerCfg.hp);
+    expect(g.player.hp).toBe(g.player.maxHp);
   });
 });
 

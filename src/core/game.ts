@@ -259,7 +259,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
     } else if (e.type === 'enemyDown') {
       const enemy = g.enemies[e.enemy];
       if (p.down <= 0) p.hp = Math.min(p.maxHp, p.hp + p.maxHp * enemyDef(enemy).repair);
-      scatter(g, e.pos, dropFromKill(enemy, g.rng), events);
+      scatter(g, e.pos, dropFromKill(enemy, g.inv, g.rng), events);
       if (g.stats.chain) explode(g, e.pos, g.stats.chain.radius, g.stats.chain.damage, enemy.id, events);
     } else if (e.type === 'playerDown' && cargoCount(g.inv.cargo) > 0) {
       events.push({ type: 'cargoLost', cargo: loseCargo(g.inv, g.rng) });

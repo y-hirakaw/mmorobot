@@ -1,11 +1,10 @@
 import './style.css';
 import * as THREE from 'three';
-import mechs from './data/mechs.json';
 import playerCfg from './data/player.json';
 import { alive, enemyDef, isDeadly, jamAt, partLabel } from './core/enemy';
 import type { GameEvent } from './core/events';
 import { act, actions, applyLoadout, createGame, droneOn, launchDrone, stepGame, type Action } from './core/game';
-import { chipDef, createInventory, deserialize, equipped, itemDef, serialize, SLOTS } from './core/inventory';
+import { chipDef, createInventory, deserialize, itemDef, serialize } from './core/inventory';
 import { floorAt, mapDef } from './core/world';
 import { Controls } from './input/controls';
 import { Garage } from './ui/garage';
@@ -19,7 +18,8 @@ import { Effects } from './view/effects';
 import { EnemyView } from './view/enemyView';
 import { asActor } from './view/layers';
 import { LootView } from './view/lootView';
-import { buildMech, type MechSpec } from './view/mechModel';
+import { Booth, spin } from './view/booth';
+import { buildPlayer, buildStatue, outfitOf } from './view/machine';
 import { animateMech } from './view/mechMotion';
 import { ShotsView } from './view/shotsView';
 import { Painter, STYLE_IDS, STYLE_INFO, type StyleId } from './view/painter';
@@ -77,9 +77,7 @@ loadPlace();
 
 /** 装備に合わせて自機を組む */
 function assemble() {
-  const looks = SLOTS.map((k) => itemDef(equipped(game.inv, k).item).look);
-  const m = buildMech(Object.assign({}, mechs.player, ...looks) as MechSpec);
-  m.root.rotation.order = 'YXZ';
+  const m = buildPlayer(game.inv.body, outfitOf(game.inv));
   stage.scene.add(asActor(m.root));
   return m;
 }
@@ -139,6 +137,9 @@ hud.onPart = (part) => {
   }
 };
 const garage = new Garage(app, game.inv);
+const booth = new Booth();
+spin(garage.window, booth);
+const dress = () => booth.show(buildStatue(game.inv.body, outfitOf(game.inv)));
 const settings = new Settings(app, () => ({ style: painter.style, sound: !sound.muted, view: rig.mode }));
 controls.onGarage = hud.onGarage = () => {
   if (!settings.isOpen) garage.toggle(!!game.world.safe);
@@ -150,9 +151,15 @@ controls.onEscape = () => {
   if (garage.isOpen) garage.toggle(!!game.world.safe);
   else if (settings.isOpen) settings.toggle();
 };
-garage.onToggle = settings.onToggle = (open) => {
+const pause = (open: boolean) => {
   controls.release();
   controls.paused = open;
+};
+settings.onToggle = pause;
+garage.onToggle = (open) => {
+  pause(open);
+  document.body.classList.toggle('in-garage', open);
+  if (open) dress();
 };
 settings.onChange = (c) => {
   if (c.style) {
@@ -167,6 +174,7 @@ garage.onChange = () => {
   stage.scene.remove(mech.root);
   dispose(mech.root);
   mech = assemble();
+  dress();
   sound.bank();
   save();
 };
@@ -421,13 +429,17 @@ let time = 0;
 function frame(now: number) {
   const real = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
   last = now;
-  const dt = garage.isOpen || settings.isOpen ? 0 : real * timeScale(real);
+  if (garage.isOpen) {
+    booth.render(renderer, painter, garage.window.getBoundingClientRect());
+    return;
+  }
+  const dt = settings.isOpen ? 0 : real * timeScale(real);
   time += dt;
 
   controls.locked = game.lock.enemy !== null;
   const part = game.lock.part;
   const input = controls.read(real);
-  const events = garage.isOpen || settings.isOpen ? [] : stepGame(game, input, dt);
+  const events = settings.isOpen ? [] : stepGame(game, input, dt);
   if (part !== game.lock.part && (input.partX || input.partY)) sound.tick();
   events.forEach(handle);
 
@@ -485,4 +497,4 @@ function frame(now: number) {
 renderer.setAnimationLoop(frame);
 
 // 開発中だけ、確認用にコンソールから触れるようにする
-if (import.meta.env.DEV) Object.assign(window, { game, renderer, garage, painter });
+if (import.meta.env.DEV) Object.assign(window, { game, renderer, garage, painter, booth, save });
