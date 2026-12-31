@@ -7,6 +7,8 @@ import { asActor, GLOW } from '../layers';
 import { buildStatue, outfitOf } from '../machine';
 import { armor, axle, box, paint, solid, toon } from '../shapes';
 import type { StorySet } from './film';
+import { humanOf } from '../../core/human';
+import { HumanView } from '../human';
 import { Person, type Look } from './people';
 
 const WHITE = '#d8d6c6';
@@ -16,9 +18,8 @@ const NIGHT = '#1d2b2e';
 const MINT = '#9ff3e2';
 const WARM = '#ffd58a';
 
-export const KEEPER: Look = { robe: '#e4dfcd', trim: '#3f6f6c', skin: '#d9a985', hair: '#b9b4a8', head: 'bun', wear: 'robe', tall: 0.97 };
-export const TESTER: Look = { robe: '#4f6a72', trim: '#d09a48', skin: '#c98f68', hair: '#3a2c26', head: 'short', wear: 'coat', tall: 1.04 };
-export const HERO: Look = { robe: '#7d8aa8', trim: '#39415a', skin: '#e2b48e', hair: '#2b2422', head: 'phones', wear: 'now' };
+export const KEEPER: Look = { robe: '#e4dfcd', trim: '#3f6f6c', skin: '#d9a985', hair: '#b9b4a8', head: 'bun', wear: 'robe', tall: 0.97, face: { shape: 'woman', hair: 'tail', eyes: 'calm', tint: 'silver', skin: 'fair', wear: 'coat', cloth: 'moss' } };
+export const TESTER: Look = { robe: '#4f6a72', trim: '#d09a48', skin: '#c98f68', hair: '#3a2c26', head: 'short', wear: 'coat', tall: 1.02, face: { shape: 'man', hair: 'short', eyes: 'round', tint: 'brown', skin: 'tan', wear: 'coat', cloth: 'mustard' } };
 const CROWD = ['#8c8a72', '#6f7f78', '#a08a68', '#7a6f66', '#93a08e', '#b0a68c'];
 
 const ringOf = (c: string, r: number, t: number, y: number, n = 40) => paint(new THREE.TorusGeometry(r, t, 5, n).rotateX(Math.PI / 2).translate(0, y, 0), c);
@@ -94,7 +95,8 @@ export function buildHall(inv: Inventory): StorySet {
   const mech = asActor(buildStatue(inv.body, outfitOf(inv), false, inv.type));
   mech.position.set(0, 0.25, -9);
 
-  const hero = new Person(HERO, 'sit').at(0, 0.45, Math.PI, -0.14);
+  const hero = new HumanView(humanOf(inv, inv.slot), true).at(0, 0.45, Math.PI, -0.14);
+  hero.pose = 'sit';
   const keeper = new Person(KEEPER, 'stand', 'front').at(0.15, -2.7, 0);
   const tester = new Person(TESTER, 'stand', 'front').at(-1.95, -1.75, 0.05);
   const crowd: Person[] = [];
@@ -142,7 +144,9 @@ export function buildHall(inv: Inventory): StorySet {
     shots: {
       up: () => (see(false), { from: [0, 0.75, 0.6], to: [0.4, 12, -1.2], drift: [0, 0.02, 0], fov: 62 }),
       crowd: () => (see(true), { from: [4.6, 3.1, 6.6], to: [-0.4, 0.9, -1.6], drift: [-0.08, 0.02, -0.04], fov: 42 }),
-      keeper: () => ({ from: [0.95, 1.5, -0.55], to: [0.12, 1.32, -2.75], drift: [-0.012, 0, -0.01], fov: 32 }),
+      keeper: () => (talk && (hero.root.visible = false), { from: [0.95, 1.5, -0.55], to: [0.12, 1.32, -2.75], drift: [-0.012, 0, -0.01], fov: 32 }),
+      // 返事を選ぶ間の、主人公の顔
+      you: () => ((hero.root.visible = true), talk ? { from: [0.55, 1.5, -2.1], to: [-0.22, 1.36, 0], drift: [-0.012, 0, 0], fov: 30 } : { from: [0.62, 1.2, -1.15], to: [-0.02, 0.98, 0.45], drift: [-0.012, 0, 0], fov: 34 }),
       tester: () => ({ from: [-2.75, 1.58, 0.05], to: [-1.97, 1.42, -1.78], drift: [0.01, 0, 0.008], fov: 32 }),
       back: () => ({ from: [1.25, 1.35, 3.1], to: [-0.25, 1.25, -2.6], drift: [-0.02, 0.01, -0.02], fov: 40 }),
       mech: () => ({ from: [2.1, 1.25, -0.9], to: [-0.1, 4.7, -9], drift: [-0.05, 0.03, 0], fov: 52 }),
@@ -173,11 +177,14 @@ export function buildHall(inv: Inventory): StorySet {
       talk: () => {
         talk = true;
         crowd.forEach((p) => (p.root.visible = false));
+        hero.pose = 'stand';
+        hero.at(-0.2, 0, Math.PI, 0);
         hero.root.visible = false;
       },
     },
     update(dt, time) {
-      for (const p of [hero, keeper, tester]) p.update(dt, time);
+      hero.update(dt, time);
+      for (const p of [keeper, tester]) p.update(dt, time);
       if (!talk) for (const p of crowd) p.update(dt, time);
       power += (want - power) * damp(2.4, dt);
       const beat = 0.5 + 0.5 * Math.sin(time * (5 + power * 8));

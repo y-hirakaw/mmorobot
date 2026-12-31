@@ -1,0 +1,54 @@
+{
+  "shape": { "man": { "name": "男" }, "woman": { "name": "女" } },
+  "hair": {
+    "short": { "name": "短め" },
+    "crop": { "name": "刈り上げ" },
+    "curl": { "name": "くせ毛" },
+    "bob": { "name": "ボブ" },
+    "long": { "name": "長い" },
+    "tail": { "name": "ひとつ結び" }
+  },
+  "eyes": { "round": { "name": "ぱっちり" }, "sharp": { "name": "きりっと" }, "calm": { "name": "おだやか" } },
+  "tint": {
+    "black": { "name": "黒", "color": "#2b2422" },
+    "brown": { "name": "茶", "color": "#6a4630" },
+    "gold": { "name": "金", "color": "#d3a653" },
+    "silver": { "name": "銀", "color": "#c3c5c8" },
+    "red": { "name": "赤", "color": "#a83a2c" },
+    "blue": { "name": "青", "color": "#3f62a0" }
+  },
+  "skin": {
+    "light": { "name": "明るい", "color": "#f0c9a6" },
+    "fair": { "name": "ふつう", "color": "#e2b48e" },
+    "tan": { "name": "日焼け", "color": "#c98f68" },
+    "deep": { "name": "濃い", "color": "#8f5f42" }
+  },
+  "wear": { "hoodie": { "name": "パーカー" }, "jacket": { "name": "ジャケット" }, "coat": { "name": "長いコート" } },
+  "cloth": {
+    "slate": { "name": "青灰", "color": "#7d8aa8" },
+    "rust": { "name": "朱", "color": "#c8573a" },
+    "moss": { "name": "緑", "color": "#6d8a58" },
+    "mustard": { "name": "黄", "color": "#d9a441" },
+    "ink": { "name": "黒", "color": "#3b4048" }
+  },
+  "start": [
+    { "shape": "man", "hair": "short", "eyes": "sharp", "tint": "black", "skin": "fair", "wear": "jacket", "cloth": "slate" },
+    { "shape": "woman", "hair": "tail", "eyes": "round", "tint": "brown", "skin": "light", "wear": "hoodie", "cloth": "rust" },
+    { "shape": "man", "hair": "crop", "eyes": "calm", "tint": "gold", "skin": "tan", "wear": "coat", "cloth": "moss" },
+    { "shape": "woman", "hair": "bob", "eyes": "sharp", "tint": "black", "skin": "fair", "wear": "coat", "cloth": "mustard" },
+    { "shape": "man", "hair": "curl", "eyes": "round", "tint": "red", "skin": "deep", "wear": "hoodie", "cloth": "ink" }
+  ],
+  "walk": {
+    "speed": 5,
+    "run": 10,
+    "response": 10,
+    "turn": 11,
+    "radius": 0.45,
+    "hatch": 5.4,
+    "sink": 5.5,
+    "swing": 3.4,
+    "aside": [1.6, 3.4],
+    "mech": 1.7,
+    "reach": 5.5
+  }
+}

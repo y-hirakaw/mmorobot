@@ -7,6 +7,8 @@ import type { SupplyId } from '../core/supplies';
 import { dispose } from './debris';
 import { buildFrame, link, Rig } from './frame';
 import { FOE_MATS } from './foes';
+import type { Human } from '../core/human';
+import { buildBust } from './human';
 import { GEAR } from './gear';
 import { LOOT } from './machine';
 import { armor, axle, box, solid, toon, tube } from './shapes';
@@ -75,8 +77,10 @@ export class Icons {
   private readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
 
   constructor(private readonly renderer: THREE.WebGLRenderer) {
+    this.camera.layers.enableAll();
     const sun = new THREE.DirectionalLight('#fff0d6', 2.9);
     sun.position.set(-3, 6, 7);
+    sun.layers.enableAll();
     this.scene.add(sun, new THREE.HemisphereLight('#e6ece8', '#6b655a', 2.1));
   }
 
@@ -88,6 +92,10 @@ export class Icons {
     // 長い武器は斜めに、背中の物は裏から見せる
     const arm = slot === 'armR' || slot === 'armL';
     return this.get(`item:${id}`, () => gearModel(id), 0.32, arm ? 1.05 : slot === 'back' || slot === 'focus' ? 2.6 : 0.6, arm);
+  }
+
+  face(h: Human): string {
+    return this.get(`face:${Object.values(h).join()}`, () => buildBust(h), 0.06, 0.42);
   }
 
   private get(key: string, make: () => THREE.Object3D, high: number, turn = 0.6, tilt = false): string {

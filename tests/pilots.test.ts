@@ -1,14 +1,15 @@
+import { humanOf, HUMAN_KEYS, HUMAN_OPTIONS, randomHuman } from '../src/core/human';
 import { describe, expect, it } from 'vitest';
 import { artLevel } from '../src/core/arts';
 import { createInventory, deriveStats, deserialize, equip, equipped, giveTrial, rollPart, serialize, startBody, startPicks, type ItemId } from '../src/core/inventory';
 import { makeRng } from '../src/core/math';
-import { act, actions, createGame, learnWeak, stepGame } from '../src/core/game';
-import { emptyInput } from '../src/core/input';
+import { act, actions, createGame, learnWeak, stepGame, type Game } from '../src/core/game';
+import { emptyInput, type Input } from '../src/core/input';
 import { deal, type Attr } from '../src/core/damage';
 import { createEnemy } from '../src/core/enemy';
 import type { GameEvent } from '../src/core/events';
 import { mapDef } from '../src/core/world';
-import { addPilot, berths, PILOT_SLOTS, pilotAt, removePilot, renamePilot, swapPilot } from '../src/core/pilots';
+import { addPilot, berths, PILOT_SLOTS, pilotAt, removePilot, renamePilot, setHuman, swapPilot } from '../src/core/pilots';
 import { leftovers, sellLeftovers, tidy } from '../src/core/storage';
 
 const two = () => {
@@ -182,5 +183,72 @@ describe('弱点の記録', () => {
     expect(deserialize(JSON.stringify(raw))!.known).toEqual({});
     raw.inv.known = { crawler: ['ice', 'blast'], nobody: ['fire'] };
     expect(deserialize(JSON.stringify(raw))!.known).toEqual({ crawler: ['blast'] });
+  });
+});
+
+describe('街で機体を降りる', () => {
+  const walkFor = (g: Game, s: number, input: Partial<Input> = {}) => {
+    const out: GameEvent[] = [];
+    for (let i = 0; i < s * 60; i++) out.push(...stepGame(g, { ...emptyInput(), ...input }, 1 / 60));
+    return out;
+  };
+  const off = () => {
+    const g = createGame(1);
+    walkFor(g, 0.2);
+    const a = actions(g).find((k) => k.do === 'getOff')!;
+    expect(act(g, a)).toEqual([{ type: 'foot', on: true }]);
+    return g;
+  };
+
+  it('降りると機体はその場に残り、歩いて離れ、戻ると乗れる', () => {
+    const g = off();
+    const { mech } = g.foot!;
+    expect(actions(g)).toEqual([]); // 綱で降りている間は何もできない
+    walkFor(g, 1.5);
+    expect(g.foot!.hang).toBeNull();
+    expect(g.player.pos.y).toBe(0);
+    const at = { ...g.player.pos };
+    g.player.yaw = mech.yaw;
+    walkFor(g, 1.5, { moveY: 1, boost: true, fire: true, art: 0 });
+    expect(Math.hypot(g.player.pos.x - at.x, g.player.pos.z - at.z)).toBeGreaterThan(8);
+    expect(g.player.energy).toBe(g.player.maxEnergy);
+    expect(g.shots).toEqual([]);
+    expect(actions(g).some((k) => k.do === 'getOn')).toBe(false);
+    Object.assign(g.player.pos, at);
+    expect(act(g, { do: 'getOn' })).toEqual([{ type: 'climb' }]);
+    expect(walkFor(g, 1.5)).toContainEqual({ type: 'foot', on: false });
+    expect(g.foot).toBeNull();
+    expect(g.player.pos).toMatchObject({ x: mech.x, z: mech.z });
+  });
+
+  it('歩いて外へは出られず、飛んでいる間と狩り場では降りられない', () => {
+    const g = off();
+    walkFor(g, 1.5);
+    const [gate] = g.world.portals!;
+    Object.assign(g.player.pos, { x: gate.x, z: gate.z });
+    walkFor(g, 1);
+    expect(g.map).toBe('town');
+    const h = createGame(1);
+    walkFor(h, 0.5, { rise: true });
+    expect(actions(h).some((k) => k.do === 'getOff')).toBe(false);
+    h.leaving = { map: 'waste', at: [0, 4, 0] };
+    walkFor(h, 0.5);
+    expect(actions(h).some((k) => k.do === 'getOff')).toBe(false);
+  });
+
+  it('見た目は1人ずつ持ち、交代と保存で入れ替わらない', () => {
+    const inv = createInventory();
+    const [a, b] = [randomHuman(() => 0), randomHuman(() => 0.99)];
+    setHuman(inv, 0, a);
+    addPilot(inv, 1, 'thunder', inv.body, startPicks());
+    expect(inv.human).toBeUndefined();
+    setHuman(inv, 1, b);
+    swapPilot(inv, 0);
+    const back = deserialize(serialize(inv))!;
+    expect([back.human, back.bench[1]!.human]).toEqual([a, b]);
+    // 選んでいない人は、置き場ごとに違う。知らない値は、はじめの見た目で補う
+    expect(new Set([0, 1, 2, 3, 4].map((i) => JSON.stringify(humanOf({}, i)))).size).toBe(5);
+    const odd = humanOf({ human: { ...a, hair: 'gone' as never } }, 0);
+    for (const k of HUMAN_KEYS) expect(HUMAN_OPTIONS[k]).toHaveProperty(odd[k]);
   });
 });

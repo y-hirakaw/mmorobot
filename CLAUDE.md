@@ -11,7 +11,7 @@
 - `npm run build:single` で `dist/single.html`（1ファイル版）を作る
 - `npm run build:site` で、公開用の `site/` を作る。手元で見るためのもので、コミットしない。公開は本人が GitHub の Actions で「site を公開」を動かしたときだけ起き、テストとビルドも GitHub の上で行う
 - `npm run check` で型検査とテスト（25秒ほど）。push の前に必ず通す。`npm run hooks` を1回動かすと、push のたびに自動で確かめる
-- `npm run shot -- enemy hornet` で見た目を1枚の画像にまとめて撮る（`shots/`。ほかに `tree`、`art`、`focus`、`nums`、`page`、`loot`、`town`、`dungeon`、`story`）。見た目を直したら、撮影の道具を自作せずにこれを使う
+- `npm run shot -- enemy hornet` で見た目を1枚の画像にまとめて撮る（`shots/`。ほかに `tree`、`art`、`focus`、`nums`、`page`、`loot`、`town`、`dungeon`、`story`、`human`）。見た目を直したら、撮影の道具を自作せずにこれを使う
 - `npm run screens -- tate`（先に build）で画面の崩れを見る。大きさを省くと5つ全部で6分かかるので、手元では絞り、全部は GitHub に任せる
 - `npm run balance -- hornet` でその敵だけの強さを数秒で見る。決まったら `npm run balance` で表を作り直す（1分ほど）
 - `npm run foes` で敵の登録（各 `index.ts`）、`npm run docs` で登録と敵の一覧を作り直す。生成した docs と `tests/balance.json` もコミットする
@@ -37,6 +37,7 @@
 音は録音素材を使わず計算で作る。`src/sound/recipes.ts` に音ごとの作り方、`dsp.ts` に波形の道具、`worker.ts` で起動時に別処理で波形を用意し、`view/audio.ts` が距離と方向を付けて鳴らす。スキルは、使うと `engage` を下に敷いて技の音を重ね、当たると属性ごとの音（`artHit`）が鳴る。BGMは、狩り場は拍で押す（`beat` の `riffs` が低音、`stabs` が刺す音、`layers` の `tense` が戦いの間だけの拍）。旋律（`songs`、「高さ:長さ」）は街と塔の話だけ。場面（`music.json` の `scenes`。土地は `maps.json` の `music` で選ぶ）ごとに速さと楽器を変える。`src/sound/{music,band}.ts`（1打ずつ予約して鳴らす）と `voices.ts`（楽器）。`npm run build:sounds` で聴き比べのページを作る。
 素材（敵ごとの通常ドロップ）は敵ごとのファイルの `material` と `core/materials.ts`。土地の等級は `maps.json` の `power.grade`。収納の許容量は脚などの `capacity`、入らない部品は `cargo.hand` に1つだけ抱える（`actions` の carry）。`drops.json` の `bulky` トン以上は、収納が空でも入らない。
 乗り手（キャラクター）は5人まで。いま乗っている1人の分は `Inventory` に開いてあり、ほかの人は `inv.bench` にしまう（`core/pilots.ts`）。1人に1機で、街の決まった場所（`maps.json` の `berth`）で待ち、近づくと交代できる（`actions` の swap、形は `view/berthView.ts`）。乗り手に台詞、口調、性格を付けない（遊ぶ人が自分で決める）。話の中の返事だけは、3つから選んでもらう。タイプは `arts.json` の `types`、スキルの `type` で使える人を決める（any は全員）。タイプの器官の形は `view/organs.ts`。スキルの数値は必ず `core/tune.ts` の `figures` を通す（魔導力、触媒、待ち時間の短縮がここで乗る）。データの `damage` は魔導力の何%か、`might` は火力（`Stats.fire`、装備の1秒あたりの威力）の何%か。能力値は `abilities.json` と `core/abilities.ts`。杖は `items.json` の `staff`、盾は `guard`（正面だけ自動で受ける。`game.ts` の `guard`）。`needs: melee` のスキルは剣か斧が要る。炎と氷の温度は敵の部位ごとの `heat`、`chill` で、`cast.ts` の `temper` が割れる判定をする。付与は `enchantHit`。攻防一体の溜めは `casting.store` で、`cast.ts` の `absorb` が受けた攻撃から溜める。敵を弱らせる状態は `Enemy` の `mark`、`bare`、`dull`。触媒は `items.json` の `slot: focus` で、`focus.pilot` のタイプだけが付けられる。タイプを足すには、スキルと器官を作って `ready` を true にする。
+乗り手の見た目は `people.json`（選べる物、歩く速さ）と `core/human.ts`、形は `view/human.ts`、選ぶ画面は `ui/mirror.ts`。髪型や服を足したら `npm run shot -- human all` で見る。街で降りている間は `Game` の `foot` があり、`player` は歩いている人を指す（停めた機体は `foot.mech`）。歩く姿と綱は `view/walker.ts`。
 スキルツリーは `ui/board.ts` が基板として描く（位置と配線を計算）。スキルを足したら、石に刻む絵を `ui/marks.ts` に足す（足さないと型検査に通らない）。部位をもいでから倒した得は `core/loot.ts` の `tornBonus`。
 持ち物は2か所に分かれる。`inv.cargo` が所持品、`inv` の直下（mats、parts、chips、supplies）が街の倉庫で、装備中の部品も倉庫側の `parts` にある。出し入れと装備は `core/storage.ts`。消耗品は `supplies.json` と `core/supplies.ts`。画面は `ui/menu.ts`（所持品、装備、育成と、施設の中）、マス目の絵は `view/icons.ts` が3Dの形から1回だけ描く。素材や消耗品を足したら、そこに形も足す。
 重さは `core/weight.ts` と `weight.json`。重さ ÷ 浮揚力を負荷と呼び、負荷ごとの倍率を表で決める。装備を足すときは `weight`（トン）も書く。

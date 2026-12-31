@@ -16,6 +16,7 @@ import type { ShieldView } from '../view/shieldView';
 import type { Stage } from '../view/stage';
 import type { LootView } from '../view/lootView';
 import type { buildPlayer } from '../view/machine';
+import type { Walker } from '../view/walker';
 import type { Wounds } from '../view/wounds';
 import type { Tag, TaleId } from '../core/story';
 import type { Clock } from './clock';
@@ -58,6 +59,11 @@ export interface Scene {
   openShop: (id: ShopId) => void;
   /** 話を始める。tags は戦いの終わり方 */
   tell: (id: TaleId, tags?: Tag[]) => void;
+  /** 見た目をまだ選んでいない人に、選んでもらう */
+  meetSelf: () => void;
+  walker: Walker;
+  /** 前のコマの、視点の向き */
+  facing: () => number;
   /** 主の部屋へ入るかを聞く */
   askGate: (to: { map: MapId; at: number[] }) => void;
   /** 乗り手が替わったので、街に立たせ直す */

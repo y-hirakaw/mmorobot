@@ -11,6 +11,7 @@
  *   npm run shot -- town all         コロニーを、門、通り、施設の前などから
  *   npm run shot -- dungeon all      屋内のダンジョンを、入口から奥まで。fight は主の攻撃を順に
  *   npm run shot -- story tower      話を1言ずつ進めて撮る（tower rest1 rest2 valley valleyEnd）。後ろに tate か yoko でスマホの大きさ
+ *   npm run shot -- human all        乗り手を、顔と、前と後ろの全身で。髪型と服をひととおり
  * dev サーバーは自分で立てて、終わると止める
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -27,7 +28,7 @@ const SHOPS = Object.keys(read('shops.json'));
 /** 立つ所 [x, z, 向き, 見上げる角度, 高さ] */
 const SPOTS = { gate: [0, 40, 3.14, 0.12, 0], plaza: [0, 14, 3.14, 0.3, 0], trade: [10, 28, 1.57, 0.12, 0], forge: [-10, 28, -1.57, 0.12, 0], depot: [14, -7, 1.57, 0.16, 0], hangar: [-13, -7, -1.57, 0.16, 0], back: [0, -20, 0, 0.2, 0], sky: [0, 50, 3.14, -0.35, 42] };
 const ROOMS = { hatch: ['waste', 216, -10, 1.57, 0.05, 0], hall: ['works', 0, -48, 0, 0.1, 0], press: ['works', -13, -22, 0, 0.1, 0], deep: ['works', 17, 10, 0, 0.1, 0], gate: ['works', -7, 30, 0.28, 0.1, 0], top: ['works', 0, -5, 0, -0.5, 14], core: ['foundry', 0, -36, 0, 0.18, 0], side: ['foundry', 38, 6, -1.57, 0.15, 0] };
-const names = { enemy: Object.values(read('maps.json')).flatMap((m) => m.groups.map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)), town: ['all', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], dungeon: ['all', 'fight', 'boss', ...Object.keys(ROOMS)], story: [...Object.keys(read('story.json').tales), 'fight'] }[mode];
+const names = { enemy: Object.values(read('maps.json')).flatMap((m) => m.groups.map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)), town: ['all', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], dungeon: ['all', 'fight', 'boss', ...Object.keys(ROOMS)], human: ['all'], story: [...Object.keys(read('story.json').tales), 'fight'] }[mode];
 if (!names?.includes(name)) {
   console.error(names ? `${mode} に使える名前：${[...new Set(names)].join(' ')}` : '使い方：npm run shot -- enemy|tree|art|focus|page|town|dungeon|loot|nums 名前');
   process.exit(1);
@@ -143,6 +144,19 @@ if (mode === 'enemy') {
     await page.waitForTimeout(170);
     await snap(page);
     await page.waitForTimeout(500);
+  }
+} else if (mode === 'human') {
+  const { start, hair, wear, eyes } = read('people.json');
+  const page = await open(900, 640);
+  const list = Object.keys(hair).map((h, i) => ({ ...start[i % start.length], hair: h, wear: Object.keys(wear)[i % 3], eyes: Object.keys(eyes)[(i + 1) % 3], shape: i % 2 ? 'woman' : 'man' }));
+  await page.evaluate(() => reflect(0));
+  for (const [near, angle] of [[true, 0.35], [false, 0.35], [false, 2.7]]) for (const h of list) {
+    await page.evaluate(([h, near, angle]) => {
+      Object.assign(booth, { near, angle });
+      booth.showPerson(new HumanView(h).root);
+    }, [h, near, angle]);
+    await page.waitForTimeout(700);
+    await snap(page, { x: 30, y: 10, width: 330, height: 600 });
   }
 } else if (mode === 'focus') {
   const items = { ...read('items.json') };

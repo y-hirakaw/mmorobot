@@ -159,7 +159,7 @@ export class Hud {
   private showActions(g: Game) {
     const list = actions(g);
     const label = (a: Action) =>
-      a.do === 'carry' ? `${itemDef(a.item).name}を手で持つ${a.big ? '' : '（収納がいっぱい）'}` : a.do === 'putDown' ? `${itemDef(a.item).name}を下ろす` : a.do === 'home' ? 'コロニーへ帰る' : a.do === 'enter' ? `${shopDef(a.shop).name}に入る` : a.do === 'story' ? (a.id === 'tower' ? 'ストーリーを始める' : '塔守と話す') : a.do === 'swap' ? `${a.name}と交代する` : a.do === 'warp' ? `${mapDef(a.map).name}へ飛ぶ` : `帰還ポイントを建てる　${money(a.cost)}${a.ok ? '' : '（不足）'}`;
+      a.do === 'carry' ? `${itemDef(a.item).name}を手で持つ${a.big ? '' : '（収納がいっぱい）'}` : a.do === 'putDown' ? `${itemDef(a.item).name}を下ろす` : a.do === 'home' ? 'コロニーへ帰る' : a.do === 'enter' ? `${shopDef(a.shop).name}に入る` : a.do === 'story' ? (a.id === 'tower' ? 'ストーリーを始める' : '塔守と話す') : a.do === 'getOff' ? 'マガネを降りる' : a.do === 'getOn' ? 'マガネに乗る' : a.do === 'swap' ? `${a.name}と交代する` : a.do === 'warp' ? `${mapDef(a.map).name}へ飛ぶ` : `帰還ポイントを建てる　${money(a.cost)}${a.ok ? '' : '（不足）'}`;
     const key = list.map(label).join('|');
     if (key === this.actsKey) return;
     this.actsKey = key;

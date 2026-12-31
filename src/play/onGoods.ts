@@ -39,6 +39,19 @@ export function onGoods(s: Scene) {
     swap() {
       s.board();
     },
+    climb() {
+      s.rig.glideFrom(s.walker.root.position);
+      sound.play('servo', { gain: 0.5 });
+    },
+    foot(e) {
+      sound.play('servo', { gain: 0.7, rate: e.on ? 1 : 0.8 });
+      s.rig.glideFrom(e.on ? s.mech.root.position : s.walker.root.position, e.on ? undefined : s.facing());
+      if (e.on) s.meetSelf();
+      else {
+        s.mech.crouchVel += 5;
+        track('mech_walked');
+      }
+    },
     levelUp(e) {
       sound.levelUp();
       hud.call(`${game.inv.name} Lv ${e.level}`, '能力値に3点振れる。スキルの1点は街で');

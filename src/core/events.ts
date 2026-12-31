@@ -106,6 +106,10 @@ export type GameEvent =
   | { type: 'wallHit'; pos: Vec3 }
   /** 街で乗り手が交代した */
   | { type: 'swap'; slot: number }
+  /** 街で機体を降りた、乗った */
+  | { type: 'foot'; on: boolean }
+  /** 停めた機体の綱につかまった */
+  | { type: 'climb' }
   /** 建物が傷ついた、崩れた */
   | { type: 'blockHit'; block: Block; pos: Vec3; amount: number }
   | { type: 'blockDown'; block: Block }

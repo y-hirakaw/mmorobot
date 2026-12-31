@@ -4,7 +4,8 @@ import { dispose } from '../debris';
 import { asActor, GLOW } from '../layers';
 import { armor, axle, box, paint, solid, toon } from '../shapes';
 import type { StorySet } from './film';
-import { Person } from './people';
+import type { Human } from '../../core/human';
+import { HumanView } from '../human';
 
 /** 画面の中のゲーム。横に1機、荒野に立っている。turn でこちらを向き、noise で乱れる */
 class Screen {
@@ -72,7 +73,7 @@ class Screen {
 }
 
 /** 2027年の部屋。灯りは画面と窓だけ。机に鏡餅が載っている */
-export function buildRoom(): StorySet {
+export function buildRoom(human: Human): StorySet {
   const rng = makeRng(2027);
   const scene = new THREE.Scene();
   const night = new THREE.Color('#0d1424');
@@ -121,7 +122,8 @@ export function buildRoom(): StorySet {
   const screen = new Screen();
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.52), new THREE.MeshBasicMaterial({ map: screen.texture, fog: false }));
   glass.position.set(0, 1.14, -1.876);
-  const me = new Person({ robe: '#7d8aa8', trim: '#39415a', skin: '#e2b48e', hair: '#2b2422', head: 'phones', wear: 'now' }, 'sit', 'desk').at(0, -0.92, Math.PI);
+  const me = new HumanView(human, true).at(0, -0.92, Math.PI);
+  me.pose = 'desk';
   // 雪。窓の外をゆっくり落ちる
   const flakes = Array.from({ length: 70 }, () => [-2.2 - rng() * 9, rng() * 6 - 1, -5 + rng() * 9]);
   const snow = new THREE.InstancedMesh(new THREE.BoxGeometry(0.035, 0.035, 0.035), new THREE.MeshBasicMaterial({ color: '#dfe8f8', fog: false }), flakes.length);
@@ -140,12 +142,16 @@ export function buildRoom(): StorySet {
   scene.add(walls, lamps, glass, me.root, asActor(solid(chair, toon())), snow, moon, moon.target, fill, glow);
 
   let wild = 0;
+  /** 顔に寄る間は、画面の光で白く飛ばないよう弱める */
+  let dim = 1;
   return {
     scene,
     shots: {
       wide: () => ({ from: [1.25, 1.75, 1.55], to: [-0.45, 1.0, -1.5], drift: [-0.03, -0.01, -0.03], fov: 46 }),
       desk: () => ({ from: [-0.95, 1.35, -0.35], to: [-0.1, 1.0, -1.65], drift: [0.012, 0, -0.012], fov: 40 }),
-      screen: () => ({ from: [0.34, 1.3, -0.5], to: [0, 1.14, -1.9], drift: [-0.01, -0.004, -0.02], fov: 32 }),
+      screen: () => ({ from: [0.36, 1.3, -0.92], to: [0, 1.12, -1.9], drift: [-0.01, -0.004, -0.01], fov: 44 }),
+      // 返事を選ぶ間。画面の光に照らされた顔を、机の奥から
+      you: () => ((dim = 0.3), { from: [0.3, 1.2, -1.72], to: [-0.02, 1.08, -0.9], drift: [-0.008, 0, 0], fov: 44 }),
       none: () => ({ from: [0, 1.2, -1], to: [0, 1.14, -1.9] }),
     },
     cues: {
@@ -160,7 +166,8 @@ export function buildRoom(): StorySet {
       if (screen.turn > 0) screen.turn = Math.min(1, screen.turn + dt * 0.55);
       screen.noise = wild * (0.4 + 0.6 * Math.abs(Math.sin(time * 9)));
       screen.draw(time);
-      glow.intensity = 2.2 + wild * (3 + Math.sin(time * 31) * 2);
+      glow.intensity = (2.2 + wild * (3 + Math.sin(time * 31) * 2)) * dim;
+      dim = 1;
       me.update(dt, time);
       flakes.forEach((f, i) => {
         f[1] -= dt * (0.35 + (i % 5) * 0.06);

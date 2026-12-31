@@ -1,17 +1,20 @@
 import * as THREE from 'three';
 import type { Game } from '../core/game';
+import { humanOf } from '../core/human';
 import { berths } from '../core/pilots';
 import { mapDef } from '../core/world';
 import { pilotType } from '../core/arts';
 import { dispose } from './debris';
 import { asActor } from './layers';
 import { buildStatue, outfitOf, SCALE } from './machine';
+import { HumanView } from './human';
 import { box, solid, toon } from './shapes';
 
 /** 街で出番を待つ、ほかの乗り手の機体。いま出ている人の場所は、台だけが空く */
 export class BerthView {
   private readonly group = new THREE.Group();
   private key = '';
+  private people: HumanView[] = [];
   constructor(scene: THREE.Scene) {
     scene.add(this.group);
   }
@@ -20,9 +23,10 @@ export class BerthView {
     const list = berths(g.inv);
     const show = g.world.safe && list.some((b) => !b.out);
     // 装備を1つ替えるたびに全員を組み直さない
-    const key = show ? list.map((b) => `${b.slot}${b.out ? '-' : b.pilot.name + b.pilot.type + JSON.stringify(b.pilot.equip)}`).join() : '';
+    const key = show ? list.map((b) => `${b.slot}${b.out ? '-' : b.pilot.name + b.pilot.type + JSON.stringify([b.pilot.equip, b.pilot.human])}`).join() : '';
     if (key === this.key) return;
     this.key = key;
+    this.people = [];
     for (const o of [...this.group.children]) {
       this.group.remove(o);
       dispose(o);
@@ -46,10 +50,18 @@ export class BerthView {
         m.scale.setScalar(SCALE);
         m.position.y = 0.3;
         stand.add(asActor(m));
+        // 乗り手は、自分の機体の足元で待つ
+        const who = new HumanView(humanOf(b.pilot, b.slot)).at(size * 0.75, size * 1.15 + 0.9, 0.2);
+        this.people.push(who);
+        stand.add(who.root);
       }
       stand.position.set(b.x, 0, b.z);
       stand.rotation.y = b.yaw;
       this.group.add(stand);
     }
+  }
+
+  update(dt: number, time: number) {
+    for (const p of this.people) p.update(dt, time);
   }
 }

@@ -719,6 +719,8 @@ body.in-garage .supply-bar { visibility: hidden; }
 .garage .pilot { padding: 0; overflow: hidden; border-left: 6px solid var(--c, #56605a); }
 .garage .pilot .who { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 14px; background: none; text-align: left; border-radius: 0; }
 .pilot .who i { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 6px solid var(--c); }
+.pilot .who i:has(img) { width: 56px; height: 56px; border-width: 3px; overflow: hidden; background: #87928a; }
+.pilot .who img { display: block; width: 190%; max-width: none; margin: -6% 0 0 -45%; }
 .pilot .who span { flex: 1; }
 .pilot .who b { font-size: 18px; }
 .pilot .who em { margin-left: 10px; font-style: normal; font-variant-numeric: tabular-nums; }
@@ -1073,3 +1075,10 @@ body.in-story .hud, body.in-story .touch, body.in-story .art-bar, body.in-story 
   .story .band { transition: none; }
   .story .more { animation: none !important; }
 }
+
+/* 街でマガネを降りている間。機体の計器と、戦う操作は出さない */
+.on-foot .status, .on-foot .art-bar, .on-foot .supply-bar, .on-foot .cross, .on-foot .help, .on-foot .fire, .on-foot .rise, .on-foot [data-a='lock'], .on-foot [data-a='view'] { display: none !important; }
+.on-foot .boost { font-size: 0; align-content: center; }
+body.in-mirror .menu-screen { visibility: hidden; }
+.on-foot .boost::after { content: '走る'; font-size: 14px; }
+.uses-touch.on-foot .cargo { top: calc(12px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); }

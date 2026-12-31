@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import playerCfg from '../data/player.json';
-import { clamp, damp } from '../core/math';
+import { clamp, damp, wrapAngle } from '../core/math';
 import type { Player } from '../core/player';
 import { ACTOR, GLOW, MAIN_ONLY, maskOf } from './layers';
 import { box, solid, toon, tube } from './shapes';
@@ -30,6 +30,10 @@ export class CameraRig {
   private fovKick = 0;
   private roll = 0;
   private readonly lag = new THREE.Vector3();
+  /** 0 で機体、1 で歩いている人に合わせた近さ。降りると近づき、乗ると離れる */
+  afoot = 0;
+  /** 乗り降りで見る相手が替わったとき、前の場所から滑らかに移る */
+  private readonly glide = new THREE.Vector3();
   gunR!: THREE.Object3D;
   gunL!: THREE.Object3D;
 
@@ -56,12 +60,20 @@ export class CameraRig {
     if (!this.calm) this.fovKick = Math.max(this.fovKick, deg);
   }
 
+  glideFrom(p: { x: number; y: number; z: number }, yaw?: number) {
+    this.from = new THREE.Vector3(p.x, p.y, p.z);
+    this.fromYaw = yaw ?? null;
+  }
+  private from: THREE.Vector3 | null = null;
+  private fromYaw: number | null = null;
+  private turn = 0;
+
   /** 話の間は別のカメラで写すので、操縦席の枠を消しておく */
   hideFrame() {
     this.cockpit.visible = false;
   }
 
-  update(p: Player, dt: number, real: number, time: number, locked = false) {
+  update(p: Player, dt: number, real: number, time: number, locked = false, foot = false) {
     const aspect = innerWidth / innerHeight;
     const cam = this.camera;
     const speed = Math.hypot(p.vel.x, p.vel.z);
@@ -80,37 +92,50 @@ export class CameraRig {
     cam.fov += (base - zoom + rush + this.fovKick - cam.fov) * damp(9, dt);
     cam.aspect = aspect;
 
-    const s = Math.sin(p.yaw);
-    const c = Math.cos(p.yaw);
+    if (this.fromYaw !== null) this.turn = wrapAngle(this.fromYaw - p.yaw);
+    this.fromYaw = null;
+    this.turn *= 1 - damp(4.2, dt);
+    const yaw = p.yaw + this.turn;
+    const s = Math.sin(yaw);
+    const c = Math.cos(yaw);
     const sideSpeed = -p.vel.x * c + p.vel.z * s;
     const lean = this.mode === 'cockpit' ? 0.05 : 0.03;
     this.roll += (-clamp(sideSpeed / 50, -1.4, 1.4) * lean * (this.calm ? 0.2 : 1) - this.roll) * damp(7, dt);
 
+    this.afoot += ((foot ? 1 : 0) - this.afoot) * damp(3.6, dt);
+    if (this.afoot < 0.002) this.afoot = 0;
+    if (this.from) {
+      this.glide.set(this.from.x - p.pos.x, this.from.y - p.pos.y, this.from.z - p.pos.z);
+      this.from = null;
+    }
+    this.glide.multiplyScalar(1 - damp(4.2, dt));
+    const near = (a: number, b: number) => a + (b - a) * this.afoot;
+    const chase = this.mode === 'chase' || foot || this.afoot > 0.02;
     const cosP = Math.cos(p.pitch);
     const dir = new THREE.Vector3(s * cosP, Math.sin(p.pitch), c * cosP);
-    if (this.mode === 'cockpit') {
+    if (!chase) {
       cam.position.set(p.pos.x + s * 0.8, p.pos.y + playerCfg.eyeHeight + this.dip, p.pos.z + c * 0.8);
       const bob = p.grounded && !p.boosting ? clamp(speed / playerCfg.walkSpeed, 0, 1) : 0;
       if (!this.calm) cam.position.y += Math.sin(time * 16) * 0.09 * bob;
     } else {
       // 速く動くほど少し遅れてついていく
       this.lag.lerp(new THREE.Vector3(p.vel.x, p.vel.y * 0.6, p.vel.z).multiplyScalar(this.calm ? 0.02 : 0.055), damp(6, dt));
-      const side = aspect < 1 ? 2.2 : 5.4;
-      const pivot = { x: p.pos.x - c * side, y: p.pos.y + 9.4 + this.dip, z: p.pos.z + s * side };
-      const want = aspect < 1 ? 19 : 15.5;
+      const side = near(aspect < 1 ? 2.2 : 5.4, aspect < 1 ? 0.15 : 0.8);
+      const pivot = { x: p.pos.x + this.glide.x - c * side, y: p.pos.y + this.glide.y + near(9.4, 1.75) + this.dip * near(1, 0.1), z: p.pos.z + this.glide.z + s * side };
+      const want = near(aspect < 1 ? 19 : 15.5, aspect < 1 ? 4.4 : 3.9);
       // 建物にさえぎられても距離は変えない。隠す側の建物を stage がくり抜く
       cam.position.set(pivot.x - dir.x * want, pivot.y - dir.y * want, pivot.z - dir.z * want).sub(this.lag);
-      cam.position.y = Math.max(0.8, cam.position.y);
+      cam.position.y = Math.max(near(0.8, 0.3), cam.position.y);
     }
     // 揺れだけは、時間が止まっている間も続ける
     this.shakeTime += real;
     const st = this.shakeTime;
     const t2 = this.trauma ** 2 * SHAKE_GAIN;
     const n = (k: number) => Math.sin(st * 61 * k + k * 9) * Math.sin(st * 37 * k + k);
-    cam.rotation.set(p.pitch + n(1) * t2 * 0.05 + this.dip * 0.02, p.yaw + Math.PI + n(1.3) * t2 * 0.05, this.roll + n(1.7) * t2 * 0.06, 'YXZ');
+    cam.rotation.set(p.pitch + n(1) * t2 * 0.05 + this.dip * 0.02, yaw + Math.PI + n(1.3) * t2 * 0.05, this.roll + n(1.7) * t2 * 0.06, 'YXZ');
     cam.updateProjectionMatrix();
 
-    this.cockpit.visible = this.mode === 'cockpit';
+    this.cockpit.visible = !chase;
     const h = Math.tan((cam.fov * Math.PI) / 360);
     this.cockpit.scale.set(h * aspect, h, 1);
     // 枠は体の揺れに少し遅れる

@@ -1,4 +1,5 @@
 import { createBook, type ArtBook, type PilotType } from './arts';
+import type { Human } from './human';
 import { mapDef } from './world';
 import { cleanName, freshName } from './names';
 import { createInventory, equipped, itemDef, SLOTS, type Body, type Cargo, type Inventory, type Part, type Picks, type Slot } from './inventory';
@@ -16,6 +17,8 @@ export interface Pilot {
   parts: Part[];
   equip: Record<Slot, number>;
   cargo: Cargo;
+  /** 乗り手の見た目。まだ選んでいなければ無い（core/human.ts の humanOf で補う） */
+  human?: Human;
 }
 /** 乗り手を置ける数 */
 export const PILOT_SLOTS = 5;
@@ -34,14 +37,14 @@ export const berths = (inv: Inventory): Berth[] =>
 
 const worn = (inv: Inventory) => SLOTS.flatMap((s) => equipped(inv, s) ?? []);
 export const pilotAt = (inv: Inventory, slot: number): Pilot | null =>
-  slot === inv.slot ? { type: inv.type, name: inv.name, arts: inv.arts, body: inv.body, parts: worn(inv), equip: inv.equip, cargo: inv.cargo } : inv.bench[slot] ?? null;
+  slot === inv.slot ? { type: inv.type, name: inv.name, arts: inv.arts, body: inv.body, parts: worn(inv), equip: inv.equip, cargo: inv.cargo, human: inv.human } : inv.bench[slot] ?? null;
 
 function seat(inv: Inventory, slot: number, p: Pilot) {
   inv.bench[inv.slot] = pilotAt(inv, inv.slot);
   const mine = new Set(worn(inv));
   inv.parts = [...inv.parts.filter((k) => !mine.has(k)), ...p.parts];
   inv.bench[slot] = null;
-  Object.assign(inv, { slot, type: p.type, name: p.name, arts: p.arts, body: p.body, equip: p.equip, cargo: p.cargo, place: { map: 'town', at: [...berthAt(slot), 0] } });
+  Object.assign(inv, { slot, type: p.type, name: p.name, arts: p.arts, body: p.body, equip: p.equip, cargo: p.cargo, human: p.human, place: { map: 'town', at: [...berthAt(slot), 0] } });
 }
 
 /** 街で乗り手を替える */
@@ -59,6 +62,12 @@ export function renamePilot(inv: Inventory, slot: number, text: string): boolean
   if (!name || !p) return false;
   p.name = name;
   return true;
+}
+
+/** 乗り手の見た目を決める */
+export function setHuman(inv: Inventory, slot: number, human: Human) {
+  const p = slot === inv.slot ? inv : inv.bench[slot];
+  if (p) p.human = human;
 }
 
 /** 空いている所へ新しい乗り手を置き、そのまま乗り替える。選んだ装備だけを持って始まる */

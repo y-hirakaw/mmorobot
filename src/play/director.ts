@@ -1,4 +1,5 @@
 import { alive, type Enemy } from '../core/enemy';
+import { humanOf } from '../core/human';
 import { turnToward, vec } from '../core/math';
 import { ahead, beginDuel, closeDuel, duelSpot, finish, settleDuel, TALES, Teller, type Beat, type Tag, type TaleId } from '../core/story';
 import type { StoryView } from '../ui/storyView';
@@ -24,6 +25,8 @@ export class Director {
   private set: StorySet | null = null;
   private setId = '';
   private shot: (() => Shot) | null = null;
+  /** 主人公を写す前のカメラ */
+  private back: (() => Shot) | null = null;
   private readonly film = new Film();
   private bell = 0;
   /** ゲームの土地の上で演じる間、歩かせる敵 */
@@ -32,6 +35,14 @@ export class Director {
 
   constructor(private readonly s: Scene, private readonly view: StoryView, private readonly painter: Painter, private readonly pause: (on: boolean) => void) {
     view.onNext = () => this.show(this.teller!.next());
+    // 返事を選ぶ間は、主人公を正面から写す
+    view.onAsk = () => {
+      const you = this.set?.shots.you;
+      if (!you) return;
+      this.back = this.shot;
+      this.shot = you;
+      this.film.cut();
+    };
     view.onPick = (i) => {
       s.sound.tick();
       this.show(this.teller!.pick(i));
@@ -64,6 +75,11 @@ export class Director {
     if (!b) return this.end();
     // 選んだ返事が別の話へ移る物なら、いまの話を閉じてから始める
     if (b.set !== this.setId) this.stageOn(b.set);
+    if (this.back && !b.shot) {
+      this.shot = this.back;
+      this.film.cut();
+    }
+    this.back = null;
     if (b.shot) {
       this.shot = this.set!.shots[b.shot];
       this.film.cut();
@@ -77,7 +93,7 @@ export class Director {
     this.set?.dispose();
     this.setId = id;
     this.bell = 0;
-    this.set = id === 'room' ? buildRoom() : id === 'hall' ? buildHall(s.game.inv) : id === 'yard' ? buildYard(s.game.inv, () => s.sound.step()) : this.field();
+    this.set = id === 'room' ? buildRoom(humanOf(s.game.inv, s.game.inv.slot)) : id === 'hall' ? buildHall(s.game.inv) : id === 'yard' ? buildYard(s.game.inv, () => s.sound.step()) : this.field();
     this.view.veil('black', 0);
     // 覆いを置いてから外すので、1コマ待つ
     requestAnimationFrame(() => requestAnimationFrame(() => this.active && this.view.veil('none', 0.9)));
@@ -112,7 +128,7 @@ export class Director {
     this.set?.dispose();
     this.set = null;
     this.setId = '';
-    this.shot = null;
+    this.shot = this.back = null;
     this.movers = [];
     this.smoke = 0;
     document.body.classList.remove('in-story');

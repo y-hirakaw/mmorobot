@@ -339,6 +339,8 @@ export class Sound {
   heavyStep() { this.play('step', { gain: 1.3, rate: 0.68 }); this.play('thud', { gain: 0.35, rate: 0.7 }); }
   slam(at?: Vec3) { this.play('slam', { gain: 1.1, at }); }
   scrape() { this.play('tear', { gain: 0.16, rate: 1.1 }); }
+  /** 機体を降りて、自分の足で歩く */
+  walk() { this.play('shoe', { gain: 0.3 }); }
   step() { this.play('step', { gain: 0.55 }); }
   dash() { this.play('dash', { gain: 0.85 }); }
   ignite() { this.play('ignite', { gain: 0.5 }); }

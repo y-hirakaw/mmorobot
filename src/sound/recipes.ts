@@ -365,6 +365,22 @@ const BASE = {
     add(w, shape(turbine(r, 0.2, (t) => 210 - t * 400, 0.5), (t) => Math.sin(Math.PI * Math.min(1, t / 0.2))), 0.12, 0.06);
     return level(weigh(w, 0.95, 0.7), 0.5);
   } },
+  shoe: { label: '人の足音', group: '機体', takes: 6, echo: 0.05, make: (r) => {
+    const w = wave(0.16);
+    add(w, boom(150 * vary(r, 0.12), 80, 0.014), 0, 0.7);
+    add(w, filter(decay(noise(0.05, r), 0.009, 0.001), 'bp', 900 * vary(r, 0.2), 0.8), 0, 1);
+    add(w, filter(decay(noise(0.05, r), 0.012, 0.004), 'bp', 2600 * vary(r, 0.2), 0.7), 0.022, 0.35);
+    return level(w, 0.5);
+  } },
+  servo: { label: 'マガネに乗り降りする（綱を巻く）', group: '機体', takes: 2, echo: 0.2, make: (r) => {
+    const w = wave(1.3);
+    add(w, shape(turbine(r, 1.0, (t) => 300 + t * 120, 0.5), (t) => Math.min(1, t * 9) * Math.min(1, Math.max(0, (1 - t) * 6))), 0.08, 0.3);
+    for (const t of [0, 1.06]) {
+      add(w, iron(r, { base: 260, top: 5000, tau: 0.025, sec: 0.2, n: 40, rough: 0.002 }), t, 0.8);
+      add(w, boom(120, 70, 0.03), t, 0.6);
+    }
+    return level(w, 0.5);
+  } },
   slam: { label: '重い着地', group: '機体', takes: 2, echo: 0.7, make: (r) => {
     const w = wave(2.2);
     add(w, blast(0.014), 0, 1.6);

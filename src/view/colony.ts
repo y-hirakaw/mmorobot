@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Person, type Look } from './story/people';
 import { makeRng } from '../core/math';
 import { doorOf, mapDef, SHOP_IDS, shopDef, type Block, type ShopId, type World } from '../core/world';
 import { asActor, MAIN_ONLY, PARTICLE_DEPTH_HEAD, PARTICLE_DEPTH_TEST, particleDepth } from './layers';
@@ -308,6 +310,16 @@ function guides(k: Kit, gateZ: number) {
   });
 }
 
+/** 町の人。裾の長い服で、足元は見えない */
+const FOLK: Look[] = [['#c8573a', '#5a3a34', 'bun', 'robe'], ['#3f7f86', '#2b3d3f', 'short', 'coat'], ['#d9a441', '#6a5a44', 'hood', 'robe'], ['#ece6d2', '#3f6f6c', 'short', 'robe'], ['#6b5a7a', '#d09a48', 'bun', 'coat'], ['#7f9a5a', '#4a4f3a', 'hood', 'robe']].map(([robe, trim, head, wear], i) => ({ robe, trim, head, wear, skin: ['#e2b48e', '#c98f68', '#d9a985'][i % 3], hair: ['#2b2422', '#5a4232', '#b9b4a8'][(i * 2) % 3] }) as Look);
+/** 動かない1つの形にまとめる。同じ人を何人も、まとめて描くため */
+function stillOf(p: Person): THREE.BufferGeometry {
+  p.root.updateMatrixWorld(true);
+  const list: THREE.BufferGeometry[] = [];
+  p.root.traverse((o) => o instanceof THREE.Mesh && list.push(o.geometry.clone().applyMatrix4(o.matrixWorld)));
+  return mergeGeometries(list);
+}
+
 interface Walker { r: number; a: number; v: number; x: number; z0: number; z1: number; ring: boolean }
 
 export interface Colony {
@@ -432,14 +444,15 @@ export function buildColony(world: World, seed: number, cutaway: <T extends THRE
   }
 
   // 人。機体の足元を避け、通りの端と外周の道を歩く
-  const cloth = ['#c8573a', '#3f7f86', '#d9a441', '#ece6d2', '#6b5a7a', '#7f9a5a'];
-  const person = solid([box('#59585a', 0.42, 0.85, 0.32, 0, 0.42, 0), box('#ffffff', 0.6, 0.75, 0.4, 0, 1.2, 0, 0.8), box('#e8c4a2', 0.3, 0.32, 0.3, 0, 1.75, 0)], toon());
+  const folk = FOLK.map((look) => stillOf(new Person(look)));
   const walkers: Walker[] = Array.from({ length: 54 }, (_, i) => ({ ring: i % 3 === 0, r: 46 + rng() * 3 - (i % 2) * 22, a: rng() * Math.PI * 2, v: (rng() < 0.5 ? -1 : 1) * (1 + rng() * 0.9), x: (i % 2 ? 1 : -1) * (13.4 + rng() * 5), z0: 16, z1: 52 }));
-  const crowd = new THREE.InstancedMesh(person.geometry, person.material as THREE.Material, walkers.length);
-  crowd.castShadow = true;
-  crowd.frustumCulled = false;
-  walkers.forEach((_, i) => crowd.setColorAt(i, new THREE.Color(cloth[i % cloth.length])));
-  group.add(asActor(crowd));
+  const crowds = folk.map((g) => {
+    const m = new THREE.InstancedMesh(g, toon(), Math.ceil(walkers.length / folk.length));
+    m.castShadow = true;
+    m.frustumCulled = false;
+    group.add(asActor(m));
+    return m;
+  });
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0);
@@ -470,9 +483,9 @@ export function buildColony(world: World, seed: number, cutaway: <T extends THRE
         }
         pos.y = Math.abs(Math.sin(time * 5 + i)) * 0.08;
         q.setFromAxisAngle(up, yaw);
-        crowd.setMatrixAt(i, m4.compose(pos, q, open(pos.x, pos.z) ? one : one.clone().setScalar(0.001)));
+        crowds[i % folk.length].setMatrixAt(Math.floor(i / folk.length), m4.compose(pos, q, open(pos.x, pos.z) ? one : one.clone().setScalar(0.001)));
       });
-      crowd.instanceMatrix.needsUpdate = true;
+      for (const m of crowds) m.instanceMatrix.needsUpdate = true;
     },
   };
 }

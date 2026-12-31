@@ -13,6 +13,10 @@ export class Booth {
   private model: THREE.Object3D | null = null;
   private top = 8;
   private see = 8;
+  /** 顔に寄って見せるか。人を立たせているときだけ */
+  near = false;
+  private zoom = 0;
+  private person = false;
   private readonly wall = new THREE.Color('#87928a');
 
   constructor() {
@@ -35,7 +39,17 @@ export class Booth {
     scene.add(camera, sun, sun.target, sky, floor, plate);
   }
 
+  /** 人を立たせる。機体と同じ台で見られるよう、大きくして置く */
+  showPerson(model: THREE.Object3D) {
+    if (!this.person) this.zoom = this.near ? 1 : 0;
+    this.show(new THREE.Group().add(model));
+    model.scale.multiplyScalar(3.9);
+    this.person = true;
+    this.top = 7;
+  }
+
   show(model: THREE.Object3D) {
+    this.person = false;
     if (this.model) {
       this.scene.remove(this.model);
       dispose(this.model);
@@ -52,19 +66,21 @@ export class Booth {
     this.see += (this.top - this.see) * 0.2;
     // 高さと、武器を含めた幅の両方が rect に入る距離
     const half = Math.tan((camera.fov * Math.PI) / 360);
-    const far = Math.max((this.see * 0.6) / half, (this.see * 0.5) / (half * (rect.width / rect.height)));
+    this.zoom += ((this.person && this.near ? 1 : 0) - this.zoom) * 0.16;
+    const z = this.zoom;
+    const far = Math.max((this.see * 0.6) / half, (this.see * 0.5) / (half * (rect.width / rect.height))) * (1 - 0.62 * z);
     camera.aspect = rect.width / rect.height;
     camera.setViewOffset(rect.width, rect.height, -rect.left, -rect.top, W, H);
     camera.far = far * 6;
     const fog = this.scene.fog as THREE.Fog;
     fog.near = far * 1.1;
     fog.far = far * 3;
-    camera.position.set(Math.sin(this.angle) * far, this.see * 0.62, Math.cos(this.angle) * far);
-    camera.lookAt(0, this.see * 0.47, 0);
+    camera.position.set(Math.sin(this.angle) * far, this.see * (0.62 + 0.24 * z), Math.cos(this.angle) * far);
+    camera.lookAt(0, this.see * (0.47 + 0.36 * z), 0);
     camera.updateProjectionMatrix();
     sun.position.set(Math.sin(this.angle + 0.8) * 14, 20, Math.cos(this.angle + 0.8) * 14);
     const { cellScale } = painter;
-    painter.cellScale = 0.95;
+    painter.cellScale = this.person ? 0.5 : 0.95;
     painter.render(this.scene, camera);
     painter.cellScale = cellScale;
   }

@@ -9,6 +9,8 @@ export class StoryView {
   isOpen = false;
   onNext = () => {};
   onPick = (_i: number) => {};
+  /** 台詞を出し終えて、返事を待ち始めた */
+  onAsk = () => {};
   onSkip = () => {};
   private readonly root = document.createElement('div');
   private readonly el: Record<'veil' | 'title' | 'who' | 'text' | 'asks', HTMLElement>;
@@ -125,7 +127,9 @@ export class StoryView {
     clearInterval(this.timer);
     this.letters.forEach((l) => l.classList.add('on'));
     this.shown = this.letters.length;
+    const was = this.asking;
     this.asking = !this.el.asks.hidden;
+    if (this.asking && !was) this.onAsk();
     this.root.classList.add('ready');
     this.root.classList.toggle('asking', this.asking);
   }

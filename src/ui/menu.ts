@@ -19,6 +19,7 @@ import type { Icons } from '../view/icons';
 import { attrIcon } from './attrIcons';
 import { loadMeter } from './loadMeter';
 import { artsAct, artsPanel, pickArt } from './artsPanel';
+import { humanOf } from '../core/human';
 import { bodyPicker } from './bodyPicker';
 import dmg from '../data/damage.json';
 import drops from '../data/drops.json';
@@ -119,6 +120,8 @@ export class Menu {
   onSettings = () => {};
   /** 乗り手を替えた、空きに新しく作る、機体の窓に見せる人を選んだ */
   onSwap = () => {};
+  /** 乗り手の見た目を選ぶ */
+  onMirror = (_slot: number) => {};
   onCreate = (_slot: number) => {};
   onLook = (_p: Pilot) => {};
   isOpen = false;
@@ -313,6 +316,7 @@ export class Menu {
     }
     // ここから先は、持ち物が変わる操作。街だけでできる
     if (!this.inTown) return;
+    if (what === 'mirror') return this.onMirror(Number(arg));
     if (what === 'create') return this.onCreate(Number(arg));
     if (what === 'swap') {
       if (!swapPilot(inv, Number(arg))) return;
@@ -443,6 +447,12 @@ export class Menu {
     return `${pips}<div class="acts"><button class="go" data-do="up" data-uid="${p.uid}" ${have < cost ? 'disabled' : ''}>強化する　${cost.toLocaleString('ja-JP')} ${currency}<small>${raise(p)}</small></button></div>${have < cost ? `<p class="why">あと ${(cost - have).toLocaleString('ja-JP')} ${currency} 足りません</p>` : ''}`;
   }
 
+  /** 乗り手の見た目を変えたあと、機体の姿に戻す */
+  refresh() {
+    this.draw();
+    if (this.showsMech) this.onLook(pilotAt(this.inv, this.seat)!);
+  }
+
   private draw(top = false) {
     const { inv, page } = this;
     const { room } = this;
@@ -466,7 +476,7 @@ export class Menu {
       </header>
       ${this.inTown ? '' : `<p class="note">${page === 'bag' ? '売るのは交易所、預けるのは倉庫です。どちらもコロニーにあります。' : '変えられるのはコロニーだけです。'}</p>`}
       ${room ? `<p class="lead">${shopDef(room).lead}</p>` : ''}
-      ${page === 'bag' || page === 'trade' || page === 'depot' ? this.bag() : page === 'gear' || page === 'forge' ? this.gear() : page === 'pilots' ? this.pilots() : page === 'arts' ? this.growth(s, lock) : `<p>素体は見た目だけを決めます。性能は変わりません。</p>${bodyPicker(inv.body, lock)}`}
+      ${page === 'bag' || page === 'trade' || page === 'depot' ? this.bag() : page === 'gear' || page === 'forge' ? this.gear() : page === 'pilots' ? this.pilots() : page === 'arts' ? this.growth(s, lock) : `<p>素体は見た目だけを決めます。性能は変わりません。</p>${bodyPicker(inv.body, lock)}<h3 class="sub">乗る人</h3><div class="acts"><button data-do="mirror" data-arg="${inv.slot}" ${lock}>乗り手の見た目を変える</button></div>`}
       ${this.showsMech ? `<footer>${loadMeter(s.mass, s.lift)}<span>火力 <b>${Math.round(s.fire.any)}</b></span><span>魔導力 <b>${s.magic}</b></span><span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * loadEffect('speed', s.mass / s.lift) * 100)}%</b></span><span>積載 部品 <b>${roomText(s.capacity)}</b></span></footer>` : ''}`;
     if (top) this.panel.scrollTop = 0;
     else if (slid) this.panel.querySelector('.pcb')?.scrollTo({ left: slid });
@@ -590,8 +600,8 @@ export class Menu {
       const t = pilotType(p.type);
       const on = i === inv.slot;
       return `<article class="pilot ${i === this.seat ? 'on' : ''}" style="--c:${t.color}">
-        <button class="who" data-do="seat" data-arg="${i}"><i></i><span><b>${esc(p.name)}</b><em>${t.name} Lv ${p.arts.level}</em>${on ? '<u>搭乗中</u>' : ''}<small>${armsOf(p).join('・')}</small></span></button>
-        ${i === this.seat ? `<p>${t.desc}</p><div class="naming"><input name="pilot" type="text" value="${esc(p.name)}" maxlength="${NAME_MAX}" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="乗り手の名前"><button data-do="rename" data-arg="${i}">名前を変える</button></div>${on ? '' : `<div class="acts"><button class="go" data-do="swap" data-arg="${i}" ${lock}>この人に替える</button><button data-do="retire" data-arg="${i}" ${lock}>${this.sure === i ? 'もう一度押すと消えます' : '引退させる'}</button></div>`}` : ''}
+        <button class="who" data-do="seat" data-arg="${i}"><i><img src="${this.icons.face(humanOf(p, i))}" alt=""></i><span><b>${esc(p.name)}</b><em>${t.name} Lv ${p.arts.level}</em>${on ? '<u>搭乗中</u>' : ''}<small>${armsOf(p).join('・')}</small></span></button>
+        ${i === this.seat ? `<p>${t.desc}</p><div class="naming"><input name="pilot" type="text" value="${esc(p.name)}" maxlength="${NAME_MAX}" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="乗り手の名前"><button data-do="rename" data-arg="${i}">名前を変える</button></div><div class="acts"><button data-do="mirror" data-arg="${i}" ${lock}>見た目を変える</button></div>${on ? '' : `<div class="acts"><button class="go" data-do="swap" data-arg="${i}" ${lock}>この人に替える</button><button data-do="retire" data-arg="${i}" ${lock}>${this.sure === i ? 'もう一度押すと消えます' : '引退させる'}</button></div>`}` : ''}
       </article>`;
     }).join('');
     return `<p>倉庫、お金、帰還ポイントは全員で共有します。レベル、スキル、付けている装備、所持品は1人ずつ持ちます。引退した人の装備と所持品は倉庫に戻ります。</p><div class="pilots">${cards}</div>`;

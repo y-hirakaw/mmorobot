@@ -17,10 +17,12 @@ import { SupplyButtons } from './ui/supplyButtons';
 import { Hud } from './ui/hud';
 import { createBook, pilotType, PILOT_TYPES } from './core/arts';
 import { freshName } from './core/names';
-import { addPilot, namesOf, pilotAt, PILOT_SLOTS } from './core/pilots';
+import { humanOf } from './core/human';
+import { addPilot, namesOf, pilotAt, PILOT_SLOTS, setHuman } from './core/pilots';
 import { DONE, guidePlace, stepOf, STEPS } from './core/guide';
 import { GuideView } from './ui/guideView';
 import { Title } from './ui/title';
+import { Mirror } from './ui/mirror';
 import { Outfitter } from './ui/outfitter';
 import { Ask } from './ui/ask';
 import { StoryView } from './ui/storyView';
@@ -47,7 +49,9 @@ import { asActor } from './view/layers';
 import { LootView, setRim } from './view/lootView';
 import { ArtView } from './view/artView';
 import { Fencer } from './view/blade';
+import { HumanView } from './view/human';
 import { Icons } from './view/icons';
+import { Walker } from './view/walker';
 import { Crushed } from './view/crushed';
 import { Halves } from './view/halves';
 import { Wounds } from './view/wounds';
@@ -124,6 +128,8 @@ const lootView = new LootView(stage.scene);
 const shieldView = new ShieldView(stage.scene);
 const zoneView = new ZoneView(stage.scene);
 const berthView = new BerthView(stage.scene);
+/** 機体を降りて歩いている自分 */
+const walker = new Walker(stage.scene);
 
 /** いまいる場所の地形、敵、目印を並べる */
 function loadPlace() {
@@ -139,6 +145,7 @@ function loadPlace() {
   clock.clear();
   stage.load(game.map, game.world);
   berthView.load(game);
+  walker.dress(humanOf(game.inv, game.inv.slot));
   lootView.load(game.world, game.inv.sites.includes(game.map), !!game.inv.place.felled);
   scene.enemies = game.enemies.map((e) => new EnemyView(stage.scene, fx, debris, e));
 }
@@ -175,7 +182,11 @@ const scene: Scene = {
   near: (p) => Math.max(0, 1 - Math.hypot(p.x - player.pos.x, p.z - player.pos.z) / 150),
   mote, save, refit, showCarry,
   board: () => relieve(),
-  tell: (id, tags) => director.start(id, tags),
+  // 主人公が映るので、第1話の前に見た目を決めてもらう
+  tell: (id, tags) => (id === 'tower' && !game.inv.human ? reflect(game.inv.slot, () => director.start(id, tags)) : director.start(id, tags)),
+  meetSelf: () => void (game.inv.human ? undefined : reflect(game.inv.slot)),
+  walker,
+  facing: () => wasYaw,
   askGate: (to) => ask.open(mapDef(to.map).name, '入りますか？', () => (game.leaving = to)),
   openShop: (id) => {
     if (!settings.isOpen && !maker && !title) garage.visit(id);
@@ -188,6 +199,7 @@ const scene: Scene = {
     fade.classList.add('show');
   },
 };
+let wasYaw = 0;
 const { muzzle } = scene;
 const director: Director = new Director(scene, storyView, painter, (on) => pause(on));
 const handlers: Handlers = { ...onMove(scene), ...onFight(scene), ...onGoods(scene) };
@@ -274,7 +286,42 @@ const rateCard = new RateCard(app);
 // 読める話がいまの所ここまでなので、見終えた人に感想を聞く
 director.onEnd = (id, next) => (id === 'valleyEnd' ? rateCard.open('第2話', 'story2', next) : next());
 const settings = new Settings(app, () => ({ style: painter.style, view: rig.mode }));
-const free = () => !director.active && !ask.isOpen && !rateCard.isOpen && !settings.isOpen && !maker && !title;
+let mirror: Mirror | null = null;
+/** 乗り手の見た目を選ぶ画面を開く */
+function reflect(slot: number, then = () => {}) {
+  const p = pilotAt(game.inv, slot);
+  if (!p || mirror) return;
+  const ui = new Mirror(app, humanOf(p, slot), p.name, 'マガネに乗る人の見た目です。性能は変わりません。あとから格納庫で変えられます。');
+  mirror = ui;
+  pause(true);
+  document.body.classList.add('in-garage', 'in-mirror');
+  const dressUi = () => {
+    booth.near = ui.close;
+    booth.showPerson(new HumanView(ui.human).root);
+  };
+  ui.onDress = dressUi;
+  booth.angle = 0.35;
+  spin(ui.window, booth);
+  dressUi();
+  ui.onDone = () => {
+    setHuman(game.inv, slot, ui.human);
+    ui.remove();
+    mirror = null;
+    document.body.classList.remove('in-mirror');
+    booth.near = false;
+    if (garage.isOpen) garage.refresh();
+    else {
+      pause(false);
+      document.body.classList.remove('in-garage');
+    }
+    walker.dress(humanOf(game.inv, game.inv.slot));
+    berthView.load(game);
+    save();
+    then();
+  };
+}
+garage.onMirror = (slot) => reflect(slot);
+const free = () => !director.active && !ask.isOpen && !rateCard.isOpen && !settings.isOpen && !maker && !mirror && !title;
 const openMenu = (page: Page) => {
   if (!free()) return;
   // 案内で腕を付ける段では、迷わないよう左腕の装備を開く
@@ -298,7 +345,7 @@ controls.onMenu = (page: Page) => {
 };
 garage.onSettings = () => settings.toggle();
 controls.onSettings = hud.onSettings = () => {
-  if (!director.active && !ask.isOpen && !rateCard.isOpen && !garage.isOpen && !maker && !title) settings.toggle();
+  if (!director.active && !ask.isOpen && !rateCard.isOpen && !garage.isOpen && !maker && !mirror && !title) settings.toggle();
 };
 controls.onEscape = () => {
   if (garage.isOpen) garage.close();
@@ -588,7 +635,7 @@ let time = 0;
 function frame(now: number) {
   const real = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
   last = now;
-  const bay = title ?? maker ?? (garage.isOpen ? garage : null);
+  const bay = mirror ?? title ?? maker ?? (garage.isOpen ? garage : null);
   if (bay) {
     sound.music({ on: garage.isOpen, quiet: true });
     sound.hold('jet', 0);
@@ -612,23 +659,29 @@ function frame(now: number) {
   if (part !== game.lock.part && (input.partX || input.partY)) sound.tick();
   scene.severed = new Set(events.flatMap((e) => (e.type === 'enemyDown' && (e.cut || e.crush) ? [e.enemy] : [])));
   events.forEach(handle);
+  wasYaw = player.yaw;
 
   const { mech, wounds } = scene;
-  mech.root.visible = rig.mode === 'chase' && player.down <= 0;
-  mech.root.position.set(player.pos.x, player.pos.y, player.pos.z);
-  mech.root.rotation.y = player.yaw;
+  // 降りている間、機体は停めた所で待つ
+  const { foot } = game;
+  document.body.classList.toggle('on-foot', !!foot);
+  mech.root.visible = (rig.mode === 'chase' || !!foot || rig.afoot > 0.02) && player.down <= 0;
+  if (foot) mech.root.position.set(foot.mech.x, 0, foot.mech.z);
+  else mech.root.position.set(player.pos.x, player.pos.y, player.pos.z);
+  mech.root.rotation.y = foot ? foot.mech.yaw : player.yaw;
+  if (walker.update(game, dt, time)) sound.walk();
   const s = Math.sin(player.yaw);
   const c = Math.cos(player.yaw);
   aimLeft = input.fire || game.lock.enemy !== null ? AIM_HOLD : aimLeft - dt;
   burden += ((player.overheated ? 1 : Math.min(0.6, Math.max(0, loadOf(player) - 1))) - burden) * Math.min(1, dt * 7);
   const stepped = animateMech(mech, {
-    forward: player.vel.x * s + player.vel.z * c,
-    right: -player.vel.x * c + player.vel.z * s,
+    forward: foot ? 0 : player.vel.x * s + player.vel.z * c,
+    right: foot ? 0 : -player.vel.x * c + player.vel.z * s,
     // 遅くなっても歩幅は縮めず、一歩ずつ踏みしめる
     walkSpeed: playerCfg.walkSpeed * player.speed * loadEffect('speed', loadOf(player)),
-    grounded: player.grounded,
+    grounded: !!foot || player.grounded,
     boosting: player.boosting,
-    pitch: player.pitch,
+    pitch: foot ? 0 : player.pitch,
     aiming: aimLeft > 0,
     // 打ち消しきれない重さがあるほど、足取りが重くなる
     tempo: Math.min(1.08, Math.max(0.62, 1.35 - loadOf(player) * 0.42)),
@@ -651,14 +704,14 @@ function frame(now: number) {
     fx.ring(player.pos, 2, 3, 1.4);
   }
   mech.root.updateWorldMatrix(true, true);
-  if (player.down <= 0) thrusters();
+  if (player.down <= 0 && !foot) thrusters();
   // 雷の乗り手は、板と板の間でときどき放電する
   if (game.inv.type === 'thunder' && rig.mode === 'chase' && player.down <= 0 && Math.random() < dt * 1.6) {
     const tip = (x: number, y: number, z: number) => mech.parts.core.localToWorld(tmp.set(x, y, z)).clone();
     const q = Math.random() < 0.5 ? 1 : -1;
     artView.arc(tip(0.6 * q, 2.2, -1.9), Math.random() < 0.4 ? tip(-0.6 * q, 2.2, -1.9) : tip(1.15 * q, 1.58, -2), 0.06, 0.12);
   }
-  motes();
+  if (!foot) motes();
   battered = Math.max(battered, 1 - player.hp / player.maxHp);
   mech.materials.core.color.setScalar(1).lerp(SOOT, battered * 0.45);
   wounds.update(dt);
@@ -695,7 +748,8 @@ function frame(now: number) {
     }
   }
 
-  rig.update(player, dt, real, time, game.lock.enemy !== null);
+  rig.update(player, dt, real, time, game.lock.enemy !== null, !!foot);
+  berthView.update(dt, time);
   findMuzzles();
   shieldView.update(player.pos, dt);
   shieldView.cover(game.casting.dome, time);
@@ -726,4 +780,4 @@ function frame(now: number) {
 renderer.setAnimationLoop(frame);
 
 // 開発中だけ、確認用にコンソールから触れるようにする
-if (import.meta.env.DEV) Object.assign(window, { __hit: handle, game, renderer, garage, painter, booth, save, frame, sound, controls, rig, hud, refit, scene, loadPlace, stage, player, fx, halves, fencer, nums, director, rateCard });
+if (import.meta.env.DEV) Object.assign(window, { __hit: handle, game, renderer, garage, painter, booth, save, frame, sound, controls, rig, hud, refit, scene, loadPlace, stage, player, fx, halves, fencer, nums, director, rateCard, walker, reflect, HumanView });

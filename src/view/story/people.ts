@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { damp } from '../../core/math';
+import type { Human } from '../../core/human';
+import { HEAD, headOf } from '../human';
 import { asActor } from '../layers';
 import { box, paint, solid, toon } from '../shapes';
 
@@ -39,13 +41,14 @@ export interface Look {
   trim: string;
   skin: string;
   hair: string;
-  /** 頭の形。hood は布をかぶる、bun は結い上げ、short は短い髪、phones は短い髪にヘッドホン */
-  head: 'hood' | 'bun' | 'short' | 'phones';
-  /** 裾の長い服か、今の時代の服か */
-  wear: 'robe' | 'coat' | 'now';
+  /** 頭の形。hood は布をかぶる、bun は結い上げ、short は短い髪 */
+  head: 'hood' | 'bun' | 'short';
+  wear: 'robe' | 'coat';
   tall?: number;
+  /** 顔を大きく写す人だけ、乗り手と同じ作りの顔にする */
+  face?: Human;
 }
-export type Pose = 'stand' | 'kneel' | 'sit';
+export type Pose = 'stand' | 'kneel';
 
 /** 人1人。正面は +Z。腰から上は bow で前へ倒れる */
 export class Person {
@@ -57,24 +60,21 @@ export class Person {
   private now: number;
   private readonly beat = Math.random() * 6;
 
-  constructor(look: Look, pose: Pose = 'stand', hands: 'down' | 'front' | 'desk' = 'down') {
+  constructor(look: Look, pose: Pose = 'stand', hands: 'down' | 'front' = 'down') {
     const { robe, trim, skin, hair } = look;
     const mat = toon();
     const low: Geo[] = [];
     const up: Geo[] = [];
     const face: Geo[] = [];
-    const now = look.wear === 'now';
     // 腰の高さ
-    const hip = pose === 'stand' ? 0.92 : pose === 'sit' ? 0.5 : 0.36;
-    if (pose === 'stand' && !now) low.push(wrap(robe, [[0, look.wear === 'coat' ? 0.24 : 0.33], [0.5, 0.23], [hip, 0.17]]), wrap(trim, [[0, look.wear === 'coat' ? 0.25 : 0.345], [0.06, look.wear === 'coat' ? 0.245 : 0.335]]));
-    else if (pose === 'kneel') low.push(wrap(robe, [[0, 0.36, 0.06], [0.16, 0.33, 0.05], [hip, 0.19]]), wrap(trim, [[0, 0.375, 0.06], [0.05, 0.37, 0.06]]));
-    else if (pose === 'sit') for (const s of [-1, 1]) low.push(tube(trim, [s * 0.1, hip, 0], [s * 0.13, hip, 0.44], 0.085, 0.07), tube(trim, [s * 0.13, hip, 0.44], [s * 0.13, 0.08, 0.46], 0.07, 0.05), box('#d8d4c8', 0.1, 0.09, 0.26, s * 0.13, 0.045, 0.52));
-    else for (const s of [-1, 1]) low.push(tube(trim, [s * 0.09, hip, 0], [s * 0.1, 0.08, 0], 0.085, 0.055), box('#d8d4c8', 0.1, 0.09, 0.26, s * 0.1, 0.045, 0.06));
+    const hip = pose === 'stand' ? 0.92 : 0.36;
+    if (pose === 'stand') low.push(wrap(robe, [[0, look.wear === 'coat' ? 0.24 : 0.33], [0.5, 0.23], [hip, 0.17]]), wrap(trim, [[0, look.wear === 'coat' ? 0.25 : 0.345], [0.06, look.wear === 'coat' ? 0.245 : 0.335]]));
+    else low.push(wrap(robe, [[0, 0.36, 0.06], [0.16, 0.33, 0.05], [hip, 0.19]]), wrap(trim, [[0, 0.375, 0.06], [0.05, 0.37, 0.06]]));
     up.push(wrap(robe, [[-0.04, 0.17], [0.2, 0.175], [0.4, 0.2], [0.5, 0.15], [0.55, 0.07]], 10, 0.66));
-    if (!now) up.push(wrap(trim, [[0.0, 0.182], [0.09, 0.182]], 10, 0.72), box(trim, 0.05, 0.44, 0.02, 0.05, 0.28, 0.135), box(trim, 0.05, 0.44, 0.02, -0.05, 0.28, 0.135));
+    up.push(wrap(trim, [[0.0, 0.182], [0.09, 0.182]], 10, 0.72), box(trim, 0.05, 0.44, 0.02, 0.05, 0.28, 0.135), box(trim, 0.05, 0.44, 0.02, -0.05, 0.28, 0.135));
     for (const s of [-1, 1]) {
       const sh = [s * 0.2, 0.44, 0];
-      const [el, ha] = hands === 'desk' ? [[s * 0.25, 0.2, 0.12], [s * 0.15, 0.2, 0.38]] : hands === 'front' ? [[s * 0.27, 0.18, 0.08], [s * 0.04, 0.16, 0.24]] : [[s * 0.25, 0.16, -0.02], [s * 0.24, -0.1, 0.08]];
+      const [el, ha] = hands === 'front' ? [[s * 0.27, 0.18, 0.08], [s * 0.04, 0.16, 0.24]] : [[s * 0.25, 0.16, -0.02], [s * 0.24, -0.1, 0.08]];
       up.push(tube(robe, sh, el, 0.062, 0.058), tube(robe, el, ha, look.wear === 'robe' ? 0.06 : 0.05, look.wear === 'robe' ? 0.085 : 0.045), box(skin, 0.06, 0.07, 0.08, ha[0], ha[1], ha[2] + 0.02));
     }
     face.push(tube(skin, [0, -0.05, 0], [0, 0.05, 0.01], 0.045), wrap(skin, [[0.02, 0.05, 0.02], [0.07, 0.078, 0.015], [0.16, 0.088], [0.23, 0.07]], 10, 1.05));
@@ -83,13 +83,18 @@ export class Person {
     if (look.head === 'hood') face.push(wrap(robe, [[-0.06, 0.13, -0.03], [0.1, 0.122, -0.035], [0.22, 0.118, -0.03], [0.3, 0.06, -0.03]], 10, 1), box(skin, 0.13, 0.15, 0.03, 0, 0.12, 0.08), ...[-1, 1].map((s) => box('#2a2320', 0.02, 0.012, 0.01, s * 0.034, 0.145, 0.099)));
     else face.push(wrap(hair, cap, 10, 1.05), box(hair, 0.15, 0.12, 0.05, 0, 0.12, -0.075), box(hair, 0.15, 0.035, 0.03, 0, 0.205, 0.08));
     if (look.head === 'bun') face.push(wrap(hair, [[0.27, 0.03, -0.05], [0.31, 0.05, -0.05], [0.36, 0.03, -0.05]]), box(trim, 0.2, 0.015, 0.015, 0, 0.31, -0.05));
-    if (look.head === 'phones') face.push(...[-1, 1].map((s) => box('#22262c', 0.035, 0.09, 0.075, s * 0.1, 0.145, 0)), box('#22262c', 0.2, 0.02, 0.035, 0, 0.29, 0), ...[-1, 1].map((s) => box('#22262c', 0.02, 0.12, 0.03, s * 0.1, 0.23, 0)), ...[-1, 1].map((s) => box('#ff6a4a', 0.012, 0.03, 0.03, s * 0.12, 0.145, 0)));
     this.root.add(solid(low, mat), this.torso);
     this.torso.position.y = hip;
     this.torso.add(solid(up, mat), this.neck);
     this.neck.position.set(0, 0.6, 0);
-    this.neck.add(solid(face, mat));
-    this.lean = pose === 'kneel' ? 0.5 : hands === 'desk' ? 0.12 : 0;
+    const head = solid(look.face ? headOf(look.face) : face, mat);
+    if (look.face) {
+      head.scale.setScalar(HEAD);
+      head.position.y = -0.03;
+      head.receiveShadow = false;
+    }
+    this.neck.add(head);
+    this.lean = pose === 'kneel' ? 0.5 : 0;
     this.want = this.now = this.lean;
     this.root.scale.setScalar(look.tall ?? 1);
     asActor(this.root);

@@ -1,4 +1,5 @@
 import bodyData from '../data/body.json';
+import type { Human } from './human';
 import chipData from '../data/chips';
 import drops from '../data/drops.json';
 import itemData from '../data/items';
@@ -158,6 +159,7 @@ export interface Inventory {
   /** いま乗っている人のタイプと、置き場の番号。body、equip、cargo、arts もこの人の物 */
   type: PilotType;
   name: string;
+  human?: Human;
   slot: number;
   /** ほかの乗り手。空きと、いま乗っている人の所は null */
   bench: (Pilot | null)[];
