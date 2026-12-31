@@ -69,16 +69,17 @@ export function onFight(s: Scene) {
     clock.stop(big ? 0.13 : 0.07);
     clock.slow(big ? 0.28 : tiny ? 0 : 0.12);
     if (crush.flat) {
-      fx.ring(at, Math.round(18 * Math.sqrt(scale)), 32 * Math.sqrt(scale), 1.9);
+      fx.ring(at, Math.round(9 * Math.sqrt(scale)), 26 * Math.sqrt(scale), 1.4);
     }
     for (let i = 0; i < (big ? 6 : 3); i++) {
       const a = Math.random() * Math.PI * 2;
-      debris.chips({ x: at.x + Math.sin(a) * scale, y: floor + (crush.flat ? 0.8 : 4 * scale), z: at.z + Math.cos(a) * scale }, { x: Math.sin(a), y: 0.25, z: Math.cos(a) }, look.colors.main, 4, 0.7 * Math.min(1.6, scale));
+      debris.chips({ x: at.x + Math.sin(a) * scale, y: floor + 4 * scale, z: at.z + Math.cos(a) * scale }, { x: Math.sin(a), y: 0.25, z: Math.cos(a) }, look.colors.main, 4, 0.7 * Math.min(1.6, scale));
     }
-    fx.spill({ ...at, y: floor + 1 }, crush.dir, 20);
+    fx.light({ ...at, y: floor + 5 * scale }, 7);
+    fx.spill({ ...at, y: floor + 4 * scale }, crush.dir, 12);
     if (crush.clean && !tiny) hud.call('一撃粉砕', tornCount(v.enemy) || big ? spoils(v.enemy) : '');
     else if (big) hud.call('撃破', spoils(v.enemy));
-    clock.after(0.95, () => cookOff({ ...at, y: floor + 1 }, v.enemy));
+    clock.after(crush.flat ? 1.5 : 0.95, () => cookOff({ ...at, y: floor + 1 }, v.enemy));
   }
 
   /** 倒した機体の弾薬と燃料が、時間差で誘爆して燃え残る */

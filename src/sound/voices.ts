@@ -1,12 +1,12 @@
 import { add, boom, decay, drive, filter, level, noise, RATE, shape, wave, type Rng, type Wave } from './dsp';
 
 /** 曲を弾く楽器。録音を使わず、弦や管の鳴り方から計算する */
-export type VoiceId = 'string' | 'reed' | 'cello' | 'bar' | 'brass' | 'guitar' | 'thumb' | 'bass' | 'pad';
+export type VoiceId = 'string' | 'reed' | 'cello' | 'bar' | 'brass' | 'guitar' | 'thumb' | 'bass' | 'pad' | 'growl';
 /** 用意しておく高さ（MIDIの番号）。間の高さは、近い物の速さを変えて鳴らす */
 export const PITCHES: Record<VoiceId, number[]> = {
   string: [46, 54, 62, 70], cello: [46, 54, 62, 70], brass: [46, 54, 62, 70],
   reed: [50, 59, 68, 77], bar: [62, 70, 78], guitar: [58, 66, 74, 80], thumb: [62, 70, 78],
-  bass: [34, 42], pad: [48, 57, 66],
+  bass: [34, 42], pad: [48, 57, 66], growl: [36, 42, 48],
 };
 export const VOICE_IDS = Object.keys(PITCHES) as VoiceId[];
 export const hzOf = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
@@ -108,6 +108,15 @@ const PLAY: Record<VoiceId, (r: Rng, hz: number) => Wave> = {
     const w = tone(hz, 0.9, (n) => (n > 9 ? 0 : 1 / n ** 1.15));
     add(w, pluck(r, hz, 0.9, 0.99, 1200), 0, 0.5);
     return shape(filter(drive(level(w, 1), 1.8), 'lp', (t) => 300 + 900 * Math.exp(-t / 0.12)), (t) => Math.min(1, t / 0.005) * Math.exp(-t / 0.34) * Math.min(1, (0.9 - t) / 0.05));
+  },
+  // 戦いの低音。唸るように開いて、すぐ閉じる
+  growl: (r, hz) => {
+    const sec = 0.42;
+    const w = tone(hz, sec, (n) => 1 / n ** 0.75);
+    add(w, tone(hz * 1.007, sec, (n) => 1 / n ** 0.75), 0, 0.8);
+    add(w, noise(sec, r), 0, 0.05);
+    const o = filter(w, 'lp', (t) => 300 + 4200 * Math.min(1, t / 0.006) * Math.exp(-t / 0.09), 1.2);
+    return shape(drive(level(o, 1), 3.2), (t) => Math.min(1, t / 0.003) * Math.exp(-t / 0.2) * Math.min(1, (sec - t) / 0.04));
   },
   // 遠くの幕のうなり。和音で薄く敷く
   pad: (r, hz) => {

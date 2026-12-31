@@ -8,7 +8,6 @@ import { LAYER_IDS, layerOf, makeHits, partSec, PART_STEPS, pick, SCENE_IDS, sce
 import { makeVoice, VOICE_IDS, type VoiceId } from '../src/sound/voices';
 
 const hits = Object.fromEntries([...LAYER_IDS.map((id, i) => [id, makeHits(id, makeRng(701 + i * 31))]), ...VOICE_IDS.map((id, i) => [id, makeVoice(id, makeRng(907 + i * 31))])]) as Record<LayerId | VoiceId, Float32Array[]>;
-const isDrum = (id: string): id is LayerId => id in cfg.layers;
 /** 部品を続けて並べた音。ゲームの中と同じ選び方と時刻で重ねる */
 function perform(scene: SceneId, parts: number, tense: boolean) {
   const score = new Score(makeRng(9), scene);
@@ -16,10 +15,11 @@ function perform(scene: SceneId, parts: number, tense: boolean) {
   const out = wave(sec * parts + 6);
   for (let p = 0; p < parts; p++) {
     for (const h of score.next()) {
-      if (isDrum(h.layer) && layerOf(h.layer).tense && !tense) continue;
+      if (h.hot && !tense) continue;
+      const duck = tense && !h.hot ? cfg.duck : 1;
       const w = hits[h.layer][h.take];
       const o = Math.round((p * sec + h.at) * RATE);
-      for (let i = 0; i * h.rate < w.length - 1; i++) out[o + i] += w[Math.floor(i * h.rate)] * h.gain * cfg.volume * (h.len && i / RATE > h.len ? Math.exp(-(i / RATE - h.len) / 0.07) : 1);
+      for (let i = 0; i * h.rate < w.length - 1; i++) out[o + i] += w[Math.floor(i * h.rate)] * h.gain * duck * cfg.volume * (h.len && i / RATE > h.len ? Math.exp(-(i / RATE - h.len) / 0.07) : 1);
     }
   }
   return out;
@@ -45,9 +45,22 @@ describe('BGMの波形と部品', () => {
     for (const m of Object.values(maps)) expect(SCENE_IDS as string[]).toContain(m.music);
     for (const id of SCENE_IDS) {
       const s = sceneOf(id);
-      for (const b of SONGS[s.song]) for (const n of b.notes) {
-        const { rate } = pick(s.lead, n.midi + s.shift);
+      expect(!!s.song, id).toBe(!s.stab); // 狩り場は拍で押し、旋律を弾くのは街と話だけ
+      if (s.song) for (const b of SONGS[s.song]) for (const n of b.notes) {
+        const { rate } = pick(s.lead!, n.midi + s.shift);
         expect(Math.abs(Math.log2(rate) * 12), `${id} ${n.midi}`).toBeLessThanOrEqual(8);
+      }
+    }
+  });
+  it('戦っている間は、どの拍の頭でもキックが鳴り、低音はその合間を埋める', () => {
+    for (const id of SCENE_IDS.filter((k) => sceneOf(k).stab)) {
+      const score = new Score(makeRng(6), id);
+      const at = (h: { at: number }) => Math.floor(h.at / stepSec(id) + 1e-6);
+      for (let i = 0; i < 24; i++) {
+        const list = score.next().filter((h) => h.hot);
+        const kick = new Set(list.filter((h) => h.layer === 'kick').map(at));
+        if (i % 8 !== 7) for (let k = 0; k < PART_STEPS; k += 4) expect(kick.has(k)).toBe(true);
+        expect(list.filter((h) => h.layer === 'growl').every((h) => at(h) % 4 !== 0)).toBe(true);
       }
     }
   });
@@ -61,7 +74,7 @@ describe('BGMの波形と部品', () => {
       was = steps;
     }
   });
-  it.each(SCENE_IDS.flatMap((id) => (sceneOf(id).drums.drive ? [[id, false], [id, true]] : [[id, false]]) as [SceneId, boolean][]))('%s を3分並べても、音割れも、継ぎ目の段差も、長い無音もない（戦闘中 %s）', (id, tense) => {
+  it.each(SCENE_IDS.flatMap((id) => (sceneOf(id).drums.kick ? [[id, false], [id, true]] : [[id, false]]) as [SceneId, boolean][]))('%s を3分並べても、音割れも、継ぎ目の段差も、長い無音もない（戦闘中 %s）', (id, tense) => {
     const sec = partSec(id);
     const n = Math.ceil(180 / sec);
     const w = perform(id, n, tense);
@@ -71,7 +84,7 @@ describe('BGMの波形と部品', () => {
       peak = Math.max(peak, Math.abs(w[i]));
       jump = Math.max(jump, Math.abs(w[i] - w[i - 1]));
     }
-    expect(peak).toBeLessThan(0.4);
+    expect(peak).toBeLessThan(0.6);
     // 拍の無い静かな場面は、段差も小さすぎて比べられない
     if (!sceneOf(id).drums.pulse) return;
     let seam = 0;

@@ -1,6 +1,6 @@
 import cfg from '../data/music.json';
 import { RATE, type Rng, type Wave } from './dsp';
-import { LAYER_IDS, layerOf, partSec, Score, type LayerId, type SceneId } from './music';
+import { LAYER_IDS, partSec, Score, type LayerId, type SceneId } from './music';
 import type { VoiceId } from './voices';
 
 export interface Mood {
@@ -20,6 +20,8 @@ interface Run {
   next: number;
   live: Set<AudioBufferSourceNode>;
   tense: GainNode;
+  /** ふだんの拍。戦っている間は下げて、キックに場所を空ける */
+  calm: GainNode;
 }
 /** setTargetAtTime は時定数で動くので、変わり終わるまでの秒に直して使う。時定数の3倍で95%まで進む */
 const glide = (p: AudioParam, to: number, now: number, sec: number) => p.setTargetAtTime(to, now, sec / 3);
@@ -67,7 +69,11 @@ export class Band {
     const hot = now < this.until;
     const run = (this.run ??= this.begin(now, hot, quiet, fade));
     if (quiet !== this.quiet) glide(run.bus.gain, this.volume(quiet), now, cfg.fade.level);
-    if (hot !== this.tense) glide(run.tense.gain, hot ? 1 : 0, now, cfg.fade.tense);
+    if (hot !== this.tense) {
+      const sec = hot ? cfg.fade.tense : cfg.fade.cool;
+      glide(run.tense.gain, hot ? 1 : 0, now, sec);
+      glide(run.calm.gain, hot ? cfg.duck : 1, now, sec);
+    }
     this.quiet = quiet;
     this.tense = hot;
     // 長く止まっていたら、過ぎた分は飛ばして始め直す
@@ -103,9 +109,12 @@ export class Band {
     const tense = this.ctx.createGain();
     tense.gain.value = hot ? 1 : 0;
     tense.connect(bus);
+    const calm = this.ctx.createGain();
+    calm.gain.value = hot ? cfg.duck : 1;
+    calm.connect(bus);
     this.quiet = quiet;
     this.tense = hot;
-    return { bus, tense, score: new Score(this.rng, this.scene), next: now + 0.1, live: new Set() };
+    return { bus, tense, calm, score: new Score(this.rng, this.scene), next: now + 0.1, live: new Set() };
   }
 
   private book(run: Run) {
@@ -120,9 +129,9 @@ export class Band {
       const from = run.next + h.at;
       if (h.len) {
         // 音の長さが来たら、次の音へつながるように引く
-        vol.gain.setTargetAtTime(0, from + h.len, 0.07);
+        vol.gain.setTargetAtTime(0, from + h.len, h.hot ? 0.025 : 0.07);
       }
-      src.connect(vol).connect(h.layer in cfg.layers && layerOf(h.layer as LayerId).tense ? run.tense : run.bus);
+      src.connect(vol).connect(h.hot ? run.tense : run.calm);
       run.live.add(src);
       src.onended = () => {
         run.live.delete(src);
