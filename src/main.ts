@@ -269,7 +269,7 @@ garage.onCreate = (slot) => {
   recruit(slot);
 };
 const ask = new Ask(app);
-const settings = new Settings(app, () => ({ style: painter.style, sound: !sound.muted, view: rig.mode }));
+const settings = new Settings(app, () => ({ style: painter.style, view: rig.mode }));
 const free = () => !director.active && !ask.isOpen && !settings.isOpen && !maker && !title;
 const openMenu = (page: Page) => {
   if (!free()) return;
@@ -317,7 +317,12 @@ settings.onChange = (c) => {
     rememberStyle();
   }
   if (c.view) rig.mode = c.view;
-  if (c.sound !== undefined && c.sound === sound.muted) sound.toggle();
+};
+settings.onVolume = (p, done) => {
+  sound.start();
+  sound.tune();
+  // 効果音は、指を離したときに1つ鳴らして確かめてもらう
+  if (p === 'sfx' && done) sound.play('rifle', { gain: 0.6 });
 };
 /** 付け替えた装備を、性能と見た目に反映する */
 function refit() {
@@ -667,7 +672,7 @@ function frame(now: number) {
   thrustWas = thrust;
   sound.hold('jet', thrust * 0.42, thrust);
   sound.hold('hover', game.drone.left > 0 && !settings.isOpen ? 0.03 : 0, 0.6);
-  sound.music({ on: true, scene: game.duel ? 'duel' : (mapDef(game.map).music as SceneId), tense: game.enemies.some((e) => e.mode === 'fight'), peak: cornered(), quiet: settings.isOpen });
+  sound.music({ on: true, scene: game.duel ? 'duel' : (mapDef(game.map).music as SceneId), tense: game.enemies.some((e) => e.mode === 'fight'), peak: cornered() });
   clock.run(dt);
   artView.update(dt, game.casting, player.pos, time);
   artButtons.update(game);

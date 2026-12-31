@@ -571,6 +571,14 @@ body[data-guide='tear'] .fire, body[data-guide='lift'] .art-bar [data-art='lift'
   .call { top: calc(272px + env(safe-area-inset-top)); font-size: 30px; }
 }
 
+.settings .volume { display: grid; grid-template-columns: 4.5em 1fr 2.6em; align-items: center; gap: 12px; min-height: 48px; font-size: 15px; font-weight: 700; }
+.settings .volume output { text-align: right; font-size: 14px; font-variant-numeric: tabular-nums; }
+.settings .volume input { appearance: none; -webkit-appearance: none; width: 100%; height: 44px; margin: 0; background: none; cursor: pointer; touch-action: pan-y; }
+.settings .volume input::-webkit-slider-runnable-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #7ff2d8 var(--at), #4a554d var(--at)); }
+.settings .volume input::-moz-range-track { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #7ff2d8 var(--at), #4a554d var(--at)); }
+.settings .volume input::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; margin-top: -9px; border-radius: 50%; background: #f4efe0; }
+.settings .volume input::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: #f4efe0; }
+.settings .volume input:focus-visible { outline: 3px solid #7ff2d8; outline-offset: -4px; border-radius: 6px; }
 .settings .fine { margin: 0 0 8px; font-size: 13px; line-height: 1.6; opacity: 0.85; }
 
 /* 格納庫と同じく、わずかに透かして、下の canvas の描画が省かれるのを避ける */

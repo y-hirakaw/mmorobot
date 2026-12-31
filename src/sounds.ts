@@ -5,7 +5,7 @@ import { Sound } from './view/audio';
 
 /** 効果音を1つずつ鳴らし、BGMを流して確かめるページ */
 const sound = new Sound();
-sound.wantMusic = () => true;
+sound.dial = () => 1;
 let scene: SceneId | '' = '';
 let tense = false;
 let peak = false;

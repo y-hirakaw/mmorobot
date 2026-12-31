@@ -5,6 +5,7 @@ import { Band } from '../src/sound/band';
 import maps from '../src/data/maps.json';
 import { RATE, wave } from '../src/sound/dsp';
 import { ARC, LAYER_IDS, layerOf, makeHits, partSec, PART_STEPS, pick, SCENE_IDS, sceneOf, Score, SONGS, stepSec, type LayerId, type SceneId } from '../src/sound/music';
+import { gainOf, PARTS } from '../src/sound/volume';
 import { makeVoice, VOICE_IDS, type VoiceId } from '../src/sound/voices';
 
 const hits = Object.fromEntries([...LAYER_IDS.map((id, i) => [id, makeHits(id, makeRng(701 + i * 31))]), ...VOICE_IDS.map((id, i) => [id, makeVoice(id, makeRng(907 + i * 31))])]) as Record<LayerId | VoiceId, Float32Array[]>;
@@ -84,7 +85,7 @@ describe('BGMの波形と部品', () => {
       peak = Math.max(peak, Math.abs(w[i]));
       jump = Math.max(jump, Math.abs(w[i] - w[i - 1]));
     }
-    expect(peak).toBeLessThan(0.6);
+    expect(peak).toBeLessThan(cfg.volume * 4);
     // 拍の無い静かな場面は、段差も小さすぎて比べられない
     if (!sceneOf(id).drums.pulse) return;
     let seam = 0;
@@ -127,6 +128,14 @@ function stage() {
   };
   return { ctx, srcs, gains, band: new Band(ctx as unknown as BaseAudioContext, {} as AudioNode, hits, makeRng(2)) };
 }
+
+it('音の大きさは、はじめの位置で1倍、0で無音、上げるほど大きい', () => {
+  for (const p of PARTS) {
+    expect(gainOf(p)).toBe(1);
+    expect(gainOf(p, 0)).toBe(0);
+    for (let v = 5; v <= 100; v += 5) expect(gainOf(p, v)).toBeGreaterThan(gainOf(p, v - 5));
+  }
+});
 
 describe('BGMを流す仕組み', () => {
   it('コマの間隔が乱れても、拍の時刻は揺れず、いつも先まで予約がある', () => {

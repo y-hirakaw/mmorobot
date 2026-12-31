@@ -4,7 +4,7 @@ import cfg from '../data/music.json';
 import { Band, type Mood } from '../sound/band';
 import { Bank } from '../sound/bank';
 import { RATE } from '../sound/dsp';
-import { musicOn } from '../sound/musicSwitch';
+import { gainOf, type Part } from '../sound/volume';
 import { RECIPES, SOUND_IDS, type SoundId } from '../sound/recipes';
 
 interface Play {
@@ -23,7 +23,12 @@ const VOICES = 34;
 
 /** 効果音。音声ファイルは使わず、波形を計算して作る。術や画面の音だけは発振器で鳴らす */
 export class Sound {
-  muted = false;
+  /** 設定で選んだ大きさ。試聴のページでは、いつも1倍にする */
+  dial: (p: Part) => number = gainOf;
+  private readonly parts: Partial<Record<Part, GainNode>> = {};
+  private get muted() {
+    return this.dial('sfx') === 0;
+  }
   private ctx: AudioContext | null = null;
   private out!: GainNode;
   private noise!: AudioBuffer;
@@ -44,12 +49,10 @@ export class Sound {
   private band: Band | null = null;
   /** 直前のコマで、BGMを流す場所にいたか */
   private field = false;
-  /** 音楽を流す設定か。試聴のページでは、設定によらず流す */
-  wantMusic = musicOn;
 
   /** 敵のいる場所のBGM。毎コマ呼ぶ */
   music(mood: Mood) {
-    const on = mood.on && !this.muted && this.wantMusic() && !document.hidden;
+    const on = mood.on && this.dial('music') > 0 && !document.hidden;
     if (!this.band || (on && (this.ctx!.state !== 'running' || !this.band.ready))) return;
     // 場所が変わったときはゆっくり、設定やタブの切り替えには素早く応える
     const moved = mood.on !== this.field;
@@ -188,16 +191,21 @@ export class Sound {
     comp.attack.value = 0.002;
     comp.release.value = 0.16;
     this.out = c.createGain();
-    this.out.gain.value = this.muted ? 0 : 0.75;
+    this.out.gain.value = 0.75;
     // 詰めきれなかった頭を丸め、耳障りな音割れを防ぐ
     const soft = c.createWaveShaper();
     soft.curve = Float32Array.from({ length: 1025 }, (_, i) => 0.95 * Math.tanh((i / 512 - 1) * 1.25));
     const down = c.createGain();
     down.gain.value = 0.62;
-    this.out.connect(comp).connect(down).connect(soft).connect(c.destination);
+    // 設定の大きさは圧縮のあとに掛ける。前に掛けると、下げても小さく聞こえにくい
+    const parts = { sfx: c.createGain(), music: c.createGain() };
+    Object.assign(this.parts, parts);
+    this.tune();
+    parts.music.connect(down);
+    this.out.connect(comp).connect(parts.sfx).connect(down).connect(soft).connect(c.destination);
     this.master = soft;
     // BGMは圧縮のあとに混ぜる。効果音を押し下げず、銃声のたびに拍がうねることもない
-    this.band = new Band(c, down, this.bank_.hits);
+    this.band = new Band(c, parts.music, this.bank_.hits);
     // 隠れたタブではコマが進まないので、ここで止める。戻ると次のコマから流れる
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.band!.stop(cfg.fade.cut);
@@ -209,11 +217,9 @@ export class Sound {
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
 
-  toggle(): boolean {
-    this.muted = !this.muted;
-    if (this.ctx) this.out.gain.value = this.muted ? 0 : 0.75;
-    if (this.muted) this.band?.stop(cfg.fade.cut);
-    return this.muted;
+  /** 設定の大きさを、鳴っている音にすぐ掛ける */
+  tune() {
+    for (const p of ['sfx', 'music'] as const) this.parts[p]?.gain.setTargetAtTime(this.dial(p), this.ctx!.currentTime, 0.03);
   }
 
   private env(vol: number, len: number, attack = 0.002) {
