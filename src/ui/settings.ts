@@ -2,6 +2,7 @@ import { setVolume, volumeOf, type Part } from '../sound/volume';
 import { STYLE_IDS, STYLE_INFO, type StyleId } from '../view/painter';
 import { canTrack, setTracking, tracking } from '../track';
 import { FEEDBACK } from './feedback';
+import { rate, rated, RATES } from './rate';
 import type { ViewMode } from '../view/cameraRig';
 
 /** ビルドのときに vite.config.ts が埋める、コミットの番号と日時 */
@@ -37,6 +38,7 @@ export class Settings {
       if (k === 'reset' && this.sure) return this.onReset();
       this.sure = k === 'reset';
       if (k === 'style') this.onChange({ style: v as StyleId });
+      if (k === 'rate') rate(v!, 'settings');
       if (k === 'track') setTracking(v === 'on');
       if (k === 'view') this.onChange({ view: v as ViewMode });
       this.draw();
@@ -85,6 +87,7 @@ export class Settings {
       <h3>音の大きさ</h3>
       ${slide('sfx', '効果音')}${slide('music', '音楽')}
       <h3>感想を送る</h3>
+      ${!canTrack() || !tracking() ? '' : rated() ? '<p class="fine">答えてくれて、ありがとうございます。</p>' : `<div class="opts three">${RATES.map((r) => `<button data-k="rate" data-v="${r.id}">${r.label}</button>`).join('')}</div>`}
       <div class="opts links"><a data-feedback="x" href="${FEEDBACK.x}" target="_blank" rel="noopener">Xに書く</a><a data-feedback="github" href="${FEEDBACK.github}" target="_blank" rel="noopener">GitHubに書く</a></div>
       ${canTrack() ? `<h3>遊ばれ方の統計</h3>
       <p class="fine">どこまで進んだか、どれくらい遊んだかを、Google アナリティクスに送ります。Cookie を使います。名前や連絡先は送らず、広告にも使いません。</p>

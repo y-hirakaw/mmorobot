@@ -18,6 +18,8 @@ const BELL = 8.5;
 /** 話を進める人。台詞の帯、舞台、カメラ、音を合わせて動かし、終わったらゲームへ戻す */
 export class Director {
   active = false;
+  /** 話が終わってゲームへ戻るとき。次の知らせは next で出す */
+  onEnd = (_id: TaleId, next: () => void) => next();
   private teller: Teller | null = null;
   private set: StorySet | null = null;
   private setId = '';
@@ -128,8 +130,8 @@ export class Director {
     }
     track('story_end', { tale: id });
     const { title, after } = TALES[id];
-    if (after) s.hud.call(title, after);
     s.save();
+    this.onEnd(id, () => after && s.hud.call(title, after));
   }
 
   frame(dt: number, time: number) {

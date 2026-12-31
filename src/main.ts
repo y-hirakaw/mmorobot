@@ -24,6 +24,7 @@ import { Title } from './ui/title';
 import { Outfitter } from './ui/outfitter';
 import { Ask } from './ui/ask';
 import { StoryView } from './ui/storyView';
+import { RateCard } from './ui/rate';
 import { Director } from './play/director';
 import { Settings } from './ui/settings';
 import { Clock } from './play/clock';
@@ -269,8 +270,11 @@ garage.onCreate = (slot) => {
   recruit(slot);
 };
 const ask = new Ask(app);
+const rateCard = new RateCard(app);
+// 読める話がいまの所ここまでなので、見終えた人に感想を聞く
+director.onEnd = (id, next) => (id === 'valleyEnd' ? rateCard.open('第2話', 'story2', next) : next());
 const settings = new Settings(app, () => ({ style: painter.style, view: rig.mode }));
-const free = () => !director.active && !ask.isOpen && !settings.isOpen && !maker && !title;
+const free = () => !director.active && !ask.isOpen && !rateCard.isOpen && !settings.isOpen && !maker && !title;
 const openMenu = (page: Page) => {
   if (!free()) return;
   // 案内で腕を付ける段では、迷わないよう左腕の装備を開く
@@ -294,7 +298,7 @@ controls.onMenu = (page: Page) => {
 };
 garage.onSettings = () => settings.toggle();
 controls.onSettings = hud.onSettings = () => {
-  if (!director.active && !ask.isOpen && !garage.isOpen && !maker && !title) settings.toggle();
+  if (!director.active && !ask.isOpen && !rateCard.isOpen && !garage.isOpen && !maker && !title) settings.toggle();
 };
 controls.onEscape = () => {
   if (garage.isOpen) garage.close();
@@ -305,7 +309,7 @@ const pause = (open: boolean) => {
   controls.paused = open;
 };
 settings.onToggle = pause;
-ask.onToggle = pause;
+ask.onToggle = rateCard.onToggle = pause;
 garage.onToggle = (open) => {
   pause(open);
   document.body.classList.toggle('in-garage', open);
@@ -597,14 +601,14 @@ function frame(now: number) {
     director.frame(real, time);
     return;
   }
-  const dt = settings.isOpen ? 0 : real * clock.scale(real);
+  const dt = settings.isOpen || rateCard.isOpen ? 0 : real * clock.scale(real);
   if (!settings.isOpen) trackPlay(real, () => ({ map: game.map, right: equipped(game.inv, 'armR')?.item ?? '', left: equipped(game.inv, 'armL')?.item ?? '', style: painter.style }));
   time += dt;
 
   controls.locked = game.lock.enemy !== null;
   const part = game.lock.part;
   const input = controls.read(real);
-  const events = settings.isOpen || ask.isOpen ? [] : stepGame(game, input, dt);
+  const events = settings.isOpen || ask.isOpen || rateCard.isOpen ? [] : stepGame(game, input, dt);
   if (part !== game.lock.part && (input.partX || input.partY)) sound.tick();
   scene.severed = new Set(events.flatMap((e) => (e.type === 'enemyDown' && (e.cut || e.crush) ? [e.enemy] : [])));
   events.forEach(handle);
@@ -722,4 +726,4 @@ function frame(now: number) {
 renderer.setAnimationLoop(frame);
 
 // 開発中だけ、確認用にコンソールから触れるようにする
-if (import.meta.env.DEV) Object.assign(window, { __hit: handle, game, renderer, garage, painter, booth, save, frame, sound, controls, rig, hud, refit, scene, loadPlace, stage, player, fx, halves, fencer, nums });
+if (import.meta.env.DEV) Object.assign(window, { __hit: handle, game, renderer, garage, painter, booth, save, frame, sound, controls, rig, hud, refit, scene, loadPlace, stage, player, fx, halves, fencer, nums, director, rateCard });
