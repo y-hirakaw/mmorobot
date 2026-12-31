@@ -69,7 +69,7 @@ export interface Weapon {
   magic?: number;
   attr?: Attr;
   /** 近接武器。reach は刃の届く距離、lunge は踏み込める距離、arc は巻き込む角度（度）、windup は振り始めから届くまで、recover は振ったあとにもう片方の腕を使えるまで（秒）。pair は、両手とも近接武器のときの振り方 */
-  melee?: { /** 刃がなく、叩いて潰す武器。属性は斬ではなく重になる */ blunt?: boolean; reach: number; lunge: number; arc: number; windup: number; recover: number; combo: Blow[]; pair?: Blow[]; /** 残像を引く、刃の根元と先。省くと腕ごとの標準（右は剣、左は斧） */ span?: [number, number] };
+  melee?: { /** 刃がなく、叩いて潰す武器。属性は斬ではなく重になる */ blunt?: boolean; reach: number; lunge: number; arc: number; windup: number; recover: number; combo: Blow[]; pair?: Blow[]; /** 残像を引く、刃の根元と先。省くと腕ごとの標準（右は剣、左は斧） */ span?: [number, number]; /** 両手で振る、加速器付きの大剣。左腕は使えない。energy は1振りで使うエネルギー。切れると tired の振りになり、wind（溜め）、slow（次までの間に足す秒数）、recover が延びて、self（最大耐久に対する割合）だけ自分の腕が傷む */ great?: { energy: number; tired: Blow; wind: number; slow: number; recover: number; self: number } };
 }
 
 /** スキルの数値の変え方。count と blast（m）は足し算、ほかは割合（0.2 なら +20%） */
@@ -274,9 +274,17 @@ function sumBonus(chips: ChipDef[]): Bonus {
 /** 連続で振る武器の、1振りあたりの平均の倍率 */
 export const meanBlow = (w: Weapon) => (w.melee ? w.melee.combo.reduce((v, c) => v + c.rate, 0) / w.melee.combo.length : 1);
 
+/** 右腕の大剣を、両手で持っているか */
+export const isGreat = (inv: Pick<Inventory, 'parts' | 'equip'>) => {
+  const p = equipped(inv, 'armR');
+  return !!p && !!itemDef(p.item).weapon?.melee?.great;
+};
+
 /** 装備とチップから、戦闘で使う数値を出す */
 export function deriveStats(inv: Inventory): Stats {
-  const worn = SLOTS.flatMap((s) => equipped(inv, s) ?? []);
+  // 両手持ちの間、左腕の装備は使わず、重さにも数えない
+  const great = isGreat(inv);
+  const worn = SLOTS.flatMap((s) => (great && s === 'armL' ? [] : equipped(inv, s) ?? []));
   const chips = worn.flatMap((p) => p.chips).map(chipDef);
   const armor = worn.flatMap((p) => itemDef(p.item).armor ?? []);
   const focuses = worn.flatMap((p) => itemDef(p.item).focus ?? []);
@@ -304,7 +312,7 @@ export function deriveStats(inv: Inventory): Stats {
   const h = itemDef(head.item).head!;
   const chains = chips.flatMap((c) => (c.chain ? [c.chain] : []));
   const armR = weapon('armR');
-  const armL = weapon('armL');
+  const armL = great ? { ...weapon('armL'), melee: undefined } : weapon('armL');
   // 杖の弾は魔導力の分を含むので、火力には数えない
   const perSecond = (w: Weapon) => (w.magic ? 0 : (w.damage * (w.pellets ?? 1) * meanBlow(w)) / w.interval);
   const bonus = addTo(sumBonus(chips), skill.bonus);
@@ -312,7 +320,7 @@ export function deriveStats(inv: Inventory): Stats {
   return {
     armR,
     armL,
-    fire: { any: Math.max(perSecond(armR), perSecond(armL)), melee: Math.max(0, ...[armR, armL].filter((w) => w.melee).map(perSecond)) },
+    fire: { any: Math.max(perSecond(armR), great ? 0 : perSecond(armL)), melee: Math.max(0, ...[armR, armL].filter((w) => w.melee).map(perSecond)) },
     critRate: own.critRate,
     guard: guards[0] ?? null,
     ease: skill.ease,

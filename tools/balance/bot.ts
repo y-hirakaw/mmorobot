@@ -20,6 +20,7 @@ export const BUILDS: Build[] = [
   { name: '初期（機関銃＋砲）', picks: {} },
   { name: '剣＋砲', picks: { armR: 'sword' } },
   { name: '機関銃＋斧', picks: { armL: 'axe', legs: 'legs' } },
+  { name: '大剣', picks: { armR: 'greatBlade', legs: 'legs' } },
   { name: '剣＋斧', picks: { armR: 'sword', armL: 'axe', legs: 'legs' } },
   { name: 'ミサイル＋榴弾砲', picks: { armR: 'missileArm', armL: 'howitzerArm', legs: 'heavyLegs' } },
   { name: '機関銃＋巨砲', picks: { armL: 'colossusArm', legs: 'colossusLegs' } },

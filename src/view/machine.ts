@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { isOptional, itemDef, picksOf, SLOTS, type Body, type Inventory, type Picks, type Slot } from '../core/inventory';
+import { isGreat, isOptional, itemDef, picksOf, SLOTS, type Body, type Inventory, type Picks, type Slot } from '../core/inventory';
 import { pilotType, type PilotType } from '../core/arts';
 import { ENEMIES } from '../core/enemy';
 import pilot from '../data/pilot.json';
@@ -7,7 +7,7 @@ import schemes from '../data/schemes.json';
 import { BENT, buildFrame, link, metaOf, Rig, RISE, shinOf, soleOf, type Shape } from './frame';
 import { GEAR } from './gear';
 import { ORGANS } from './organs';
-import { armOf, poseArm } from './hold';
+import { armOf, bothHands, poseArm } from './hold';
 import type { Gait, Mech, PartId } from './mechModel';
 import type { MechSpec } from '../core/look';
 import { animateMech } from './mechMotion';
@@ -21,7 +21,7 @@ export const LOOT = { loot: ENEMIES.howitzer.look.colors.main, lootMark: ENEMIES
 
 export const outfitOfPicks = (picks: Picks): Outfit =>
   Object.fromEntries(SLOTS.map((s) => [s, picks[s] ? itemDef(picks[s]).gear : undefined]));
-export const outfitOf = (inv: Pick<Inventory, 'parts' | 'equip'>) => outfitOfPicks(picksOf(inv));
+export const outfitOf = (inv: Pick<Inventory, 'parts' | 'equip'>): Outfit => ({ ...outfitOfPicks(picksOf(inv)), ...(isGreat(inv) ? { armL: undefined } : {}) });
 
 function build(body: Body, outfit: Outfit, type?: PilotType, paint: Partial<Scheme> = {}) {
   const r = new Rig();
@@ -50,14 +50,16 @@ export function buildStatue(body: Body, outfit: Outfit, aim = false, type?: Pilo
   at.pelvis.rotation.y = TORSO.hip;
   at.chest.rotation.set(TORSO.lean, TORSO.twist, 0);
   at.head.rotation.set(-TORSO.lean * 0.6, TORSO.head + 0.12, 0);
+  const arms = { L: armOf(S, at, 'L', r.hold.L), R: armOf(S, at, 'R', r.hold.R) };
   (['L', 'R'] as const).forEach((q) => {
     const p = legAt(gait, q, hip);
     at[`thigh${q}`].rotation.set(p.thigh, p.turn, p.open);
     at[`shin${q}`].rotation.x = p.shin;
     at[`foot${q}`].rotation.x = gait.bend.foot - p.thigh - p.shin;
     at[`toe${q}`].rotation.set(-gait.bend.foot, 0, -p.open);
-    poseArm(armOf(S, at, q, r.hold[q]), aim ? 1 : 0);
+    poseArm(arms[q], aim ? 1 : 0);
   });
+  if (arms.R.hold === 'great') bothHands(arms);
   root.updateMatrixWorld(true);
   const low = Math.min(...(['L', 'R'] as const).map((q) => at[`toe${q}`].getWorldPosition(new THREE.Vector3()).y));
   at.pelvis.position.y = soleOf(S, body.legs) - low;

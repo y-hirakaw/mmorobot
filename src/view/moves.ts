@@ -5,7 +5,7 @@ import type { V } from './sculpt';
  * 斬る動き。溜め、当たる瞬間、振り切り、止まる所の4つの形を書く。間は計算でつなぐ。
  * 位置は肩から、向きは胸から見て、x は振る腕の外側が +。左右どちらの腕でも同じ数値を使う。
  */
-export type MoveId = 'kesa' | 'back' | 'sweep' | 'chop' | 'rise' | 'leap' | 'bash';
+export type MoveId = 'kesa' | 'back' | 'sweep' | 'chop' | 'rise' | 'leap' | 'bash' | 'mow' | 'reap' | 'quake' | 'drag';
 interface Key {
   /** こぶしの位置と、ひじを逃がす向き */
   fist: V;
@@ -85,6 +85,42 @@ export const MOVES: Record<MoveId, Move> = {
       { fist: [0.05, -0.25, 2.1], elbow: [0.9, -0.6, 0], blade: [0, 0.1, 1], chest: -0.1, hip: -0.15, lean: 0.28, roll: 0, low: 0.82 },
       { fist: [-0.15, -0.15, 2.45], elbow: [0.8, -0.7, 0.1], blade: [-0.1, 0.1, 0.99], chest: -0.45, hip: -0.3, lean: 0.36, roll: -0.04, low: 0.8 },
       { fist: [-0.1, -0.25, 2.1], elbow: [0.8, -0.7, 0], blade: [-0.1, 0.05, 0.99], chest: -0.35, hip: -0.25, lean: 0.28, roll: -0.04, low: 0.83 },
+    ],
+  },
+  // 大剣。右後ろから、体ごと回して薙ぎ払う
+  mow: {
+    time: 0.27, edge: [-1, -0.04, 0], step: 'same', stride: 0.56, keys: [
+      { fist: [0.35, -0.25, 0.5], elbow: [0.9, -0.5, -0.6], blade: [0.72, 0.16, -0.67], chest: 1.05, hip: 0.5, lean: 0.02, roll: 0.06, low: 0.84 },
+      { fist: [-0.6, -0.5, 2.0], elbow: [1, -0.4, 0], blade: [0.3, 0.0, 0.95], chest: 0.0, hip: -0.2, lean: 0.22, roll: 0, low: 0.74 },
+      { fist: [-1.65, -0.55, 1.2], elbow: [1, -0.1, 0.5], blade: [-0.9, -0.03, 0.42], chest: -1.0, hip: -0.5, lean: 0.3, roll: -0.05, low: 0.71 },
+      { fist: [-1.7, -0.4, 0.75], elbow: [1, 0, 0.6], blade: [-0.78, 0.1, -0.61], chest: -1.25, hip: -0.55, lean: 0.24, roll: -0.05, low: 0.75 },
+    ],
+  },
+  // 大剣。左後ろから、逆に薙いで払い上げる
+  reap: {
+    time: 0.27, edge: [0.93, 0.36, 0], step: 'other', stride: 0.52, keys: [
+      { fist: [-1.6, -0.75, 0.75], elbow: [1, 0, 0.5], blade: [-0.76, -0.06, -0.64], chest: -1.15, hip: -0.5, lean: 0.26, roll: -0.06, low: 0.76 },
+      { fist: [-0.6, -0.5, 2.0], elbow: [1, -0.4, 0], blade: [-0.3, 0.0, 0.95], chest: -0.05, hip: 0.15, lean: 0.2, roll: 0, low: 0.76 },
+      { fist: [0.5, 0.15, 1.35], elbow: [0.7, -1, -0.1], blade: [0.86, 0.32, 0.4], chest: 0.9, hip: 0.45, lean: 0.02, roll: 0.1, low: 0.84 },
+      { fist: [0.55, 0.3, 0.9], elbow: [0.7, -1, -0.3], blade: [0.76, 0.46, -0.45], chest: 1.12, hip: 0.5, lean: -0.04, roll: 0.12, low: 0.87 },
+    ],
+  },
+  // 大剣。真上に振りかぶり、地面まで叩き割る
+  quake: {
+    time: 0.28, edge: [-0.06, -1, 0], step: 'same', stride: 0.56, keys: [
+      { fist: [-0.55, 1.75, 0.2], elbow: [1, 0.1, 0.5], blade: [0.08, 0.5, -0.86], chest: 0.35, hip: 0.2, lean: -0.32, roll: 0.05, low: 0.98 },
+      { fist: [-0.7, 0.9, 1.95], elbow: [1, -0.3, 0], blade: [0.02, 0.78, 0.62], chest: 0.0, hip: -0.1, lean: 0.2, roll: 0, low: 0.84 },
+      { fist: [-0.8, -1.15, 1.75], elbow: [1, -0.2, 0], blade: [-0.04, 0.2, 0.98], chest: -0.2, hip: -0.2, lean: 0.55, roll: -0.03, low: 0.66 },
+      { fist: [-0.8, -1.1, 1.7], elbow: [1, -0.2, 0], blade: [-0.04, 0.2, 0.98], chest: -0.2, hip: -0.2, lean: 0.5, roll: -0.03, low: 0.68 },
+    ],
+  },
+  // 大剣の重さに負けた振り。切っ先を引きずったまま持ち上げきれず、放り出すように落とす
+  drag: {
+    time: 0.62, edge: [-0.35, -0.94, 0], step: 'other', stride: 0.34, keys: [
+      { fist: [0.1, -1.55, 0.35], elbow: [1, -0.1, -0.5], blade: [0.5, -0.22, -0.84], chest: 0.75, hip: 0.3, lean: 0.52, roll: 0.16, low: 0.72 },
+      { fist: [-0.35, -0.75, 1.45], elbow: [1, -0.6, -0.1], blade: [0.62, 0.28, 0.73], chest: 0.2, hip: 0.05, lean: 0.12, roll: 0.12, low: 0.8 },
+      { fist: [-0.95, -1.7, 1.3], elbow: [1, -0.1, 0.2], blade: [-0.3, 0.42, 0.86], chest: -0.4, hip: -0.2, lean: 0.74, roll: -0.14, low: 0.6 },
+      { fist: [-0.95, -1.8, 1.15], elbow: [1, 0, 0.2], blade: [-0.36, 0.46, 0.82], chest: -0.45, hip: -0.2, lean: 0.84, roll: -0.16, low: 0.56 },
     ],
   },
   // 縮地。反対の腰に収めた所から、抜いて斬り上げる

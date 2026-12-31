@@ -692,6 +692,7 @@ function frame(now: number) {
     poseArm(mech.arms.L, 1, -1.25);
   }
   if (fencer.waiting && !game.casting.rush) fencer.strike(mech, false);
+  fencer.oneHand = !!carried;
   fencer.update(mech, dt, player.grounded);
   if (stepped && burden > 0.4) {
     rig.punch(3 + burden * 5);

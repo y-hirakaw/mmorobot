@@ -6,11 +6,12 @@ import { alert, alive, enemyDef, PART_IDS, partPos, partRadius, partRatio, type 
 import type { GameEvent } from './events';
 import type { Game } from './game';
 import type { Blow } from './inventory';
+import { spend } from './player';
 import { clamp, damp, distXZ, vec, wrapAngle, type Vec3 } from './math';
 
 /** 振っている途中の近接武器。left は刃が届くまで、step は連続で振った番号、rest は連続が切れるまでの残り、recover は振ったあとの隙、finish は剣の続きの斧か、leap は浮いた敵へ跳び上がる切り上げか */
-export interface Swing { left: number; step: number; rest: number; recover: number; finish: boolean; leap: boolean }
-const still = (): Swing => ({ left: 0, step: 0, rest: 0, recover: 0, finish: false, leap: false });
+export interface Swing { left: number; step: number; rest: number; recover: number; finish: boolean; leap: boolean; /** 加速器が使えず、大剣の重さに負けた振りか */ tired: boolean }
+const still = (): Swing => ({ left: 0, step: 0, rest: 0, recover: 0, finish: false, leap: false, tired: false });
 export const createSwings = (): Record<'armR' | 'armL', Swing> => ({ armR: still(), armL: still() });
 
 /** いまの組み合わせでの振り方。もう片方が銃か近接武器かで変わる */
@@ -25,6 +26,7 @@ export function comboOf(g: Game, arm: 'armR' | 'armL'): Blow[] {
  * 両手とも近接武器のときは、剣で続けて斬ってから斧でとどめ、の順につなぐ
  */
 export function mayUse(g: Game, arm: 'armR' | 'armL'): boolean {
+  if (g.stats.armR.melee?.great) return arm === 'armR';
   const other = arm === 'armR' ? 'armL' : 'armR';
   if (g.swing[other].left > 0 || g.swing[other].recover > 0) return false;
   if (!g.stats.armR.melee || !g.stats.armL.melee || g.inv.cargo.hand) return true;
@@ -73,18 +75,19 @@ export function startSwing(g: Game, arm: 'armR' | 'armL', target: Enemy | null, 
   const p = g.player;
   const s = g.swing[arm];
   const combo = comboOf(g, arm);
-  let time = m.windup;
+  const tired = !!m.great && (p.overheated || !!g.inv.cargo.hand);
+  let time = tired ? m.great!.wind : m.windup;
   // 頭上に浮いている敵へは、跳び上がって切り上げる
-  const leap = !!target && target.pos.y - p.pos.y > cfg.leap.from;
+  const leap = !tired && !!target && target.pos.y - p.pos.y > cfg.leap.from;
   if (leap && p.overheated) return false;
   if (target) {
     const d = distXZ(p.pos, target.pos) - size(target);
     if (d > m.reach) {
       const wary = !leap && arm === 'armL' && !g.stats.armR.melee && forward < cfg.charge;
-      if (d > m.reach + m.lunge || wary || p.overheated || p.dashTime > 0) return false;
+      if (tired || d > m.reach + m.lunge || wary || p.overheated || p.dashTime > 0) return false;
     }
     const go = d - m.reach * cfg.stop;
-    if (go > 1 && p.dashTime <= 0 && !p.overheated) {
+    if (go > 1 && !tired && p.dashTime <= 0 && !p.overheated) {
       p.dashDir = beside(p.pos, target.pos);
       p.dashTime = go / playerCfg.dash.speed;
       p.vel.y = clamp((target.pos.y - p.pos.y) / p.dashTime, 0, 60);
@@ -96,10 +99,13 @@ export function startSwing(g: Game, arm: 'armR' | 'armL', target: Enemy | null, 
   s.step = s.rest > 0 ? (s.step + 1) % combo.length : 0;
   s.left = time;
   s.leap = leap;
+  s.tired = tired;
   s.finish = arm === 'armL' && !!g.stats.armR.melee && g.swing.armR.rest > 0;
   if (s.finish) g.swing.armR.rest = 0;
   s.rest = time + g.stats[arm].interval + cfg.chainWait;
-  events.push({ type: 'swing', arm, step: s.step, move: leap ? cfg.leap.blow.move : combo[s.step].move, time });
+  events.push({ type: 'swing', arm, step: s.step, move: leap ? cfg.leap.blow.move : tired ? m.great!.tired.move : combo[s.step].move, time, ...(tired ? { tired } : {}) });
+  // 加速器を噴かす。使い切ると、この振りのあとは重さに負ける
+  if (m.great && !tired) spend(p, m.great.energy * p.thrift, events);
   return true;
 }
 
@@ -125,10 +131,11 @@ export function stepSwings(g: Game, target: Enemy | null, dt: number, events: Ga
     const m = g.stats[arm].melee;
     if (p.down > 0 || !m) s.left = 0;
     if (s.left > 0 || p.down > 0 || !m) continue;
-    s.recover = m.recover;
+    const { tired } = s;
+    s.recover = tired ? m.great!.recover : m.recover;
     const combo = comboOf(g, arm);
     s.step %= combo.length;
-    const blow: Blow = s.leap ? cfg.leap.blow : combo[s.step];
+    const blow: Blow = s.leap ? cfg.leap.blow : tired ? m.great!.tired : combo[s.step];
     const { tilt, arc = m.arc } = blow;
     const rate = blow.rate * (s.finish ? cfg.finish : 1);
     const dir = vec(Math.sin(p.yaw), 0, Math.cos(p.yaw));
@@ -139,7 +146,12 @@ export function stepSwings(g: Game, target: Enemy | null, dt: number, events: Ga
       return e === target || distXZ(e.pos, p.pos) < size(e) || Math.abs(wrapAngle(Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z) - p.yaw)) < (arc * Math.PI) / 360;
     };
     const hits = g.enemies.filter(inReach);
-    events.push({ type: 'swingHit', arm, step: s.step, move: blow.move, last: s.step === combo.length - 1, hits: hits.length });
+    events.push({ type: 'swingHit', arm, step: s.step, move: blow.move, last: s.step === combo.length - 1, hits: hits.length, ...(tired ? { tired } : {}) });
+    if (tired) {
+      const damage = Math.min(p.hp - 1, p.maxHp * m.great!.self);
+      p.hp -= damage;
+      events.push({ type: 'strain', damage });
+    }
     for (const e of hits) {
       const main = e === target;
       const part = reachable(g, e, main && alive(e, g.lock.part) ? g.lock.part : 'core');

@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import type { Joints, Shape, Side } from './frame';
 import type { V } from './sculpt';
 
-/** 武器の持ち方。gun は銃床を肩に寄せる、cannon は脇に抱える、mount は腕そのものが武器、huge は下ろすと地面に届くほど長い腕、sword と axe は休めで肩に担ぐ、long は長い銃身を空へ向けて立てる */
-export type Hold = 'gun' | 'cannon' | 'mount' | 'huge' | 'sword' | 'axe' | 'long';
+/** 武器の持ち方。gun は銃床を肩に寄せる、cannon は脇に抱える、mount は腕そのものが武器、huge は下ろすと地面に届くほど長い腕、sword と axe は休めで肩に担ぐ、long は長い銃身を空へ向けて立てる、great は両手で持つ */
+export type Hold = 'gun' | 'cannon' | 'mount' | 'huge' | 'sword' | 'axe' | 'long' | 'great';
 interface Stance {
   /** 肩から見たこぶしの位置。x は外側が + */
   fist: V;
@@ -35,6 +35,10 @@ const STANCES: Record<Hold, { aim: Stance; rest: Stance }> = {
     aim: { fist: [0.1, -1.25, 1.35], elbow: [0.8, -0.3, -1], down: -0.5, inward: 0.25 },
     rest: { fist: [0.42, -0.85, 0.85], elbow: [0.4, -1, -0.3], down: -2.35, inward: 0 },
   },
+  great: {
+    aim: { fist: [-0.35, -0.95, 1.25], elbow: [1, -0.5, -0.4], down: -1.28, inward: -0.4 },
+    rest: { fist: [-0.05, -0.75, 0.95], elbow: [0.8, -1, -0.2], down: -2.05, inward: -0.12 },
+  },
   long: {
     aim: { fist: [0.16, -0.42, 1.2], elbow: [1, -0.6, -0.25], down: 0, inward: 0 },
     rest: { fist: [0.3, -1.55, 0.95], elbow: [0.5, -0.6, -1], down: -1.2, inward: 0.1 },
@@ -53,6 +57,8 @@ export interface Arm {
   aim: ArmPose;
   rest: ArmPose;
   hold: Hold;
+  /** こぶしの位置を書くときの、長さの単位 */
+  unit: number;
   /** こぶしの位置、ひじを逃がす向き、武器の姿勢（どれも胸から見た向き）から、腕の形を求める */
   reach: (fist: THREE.Vector3, elbow: THREE.Vector3, weapon: THREE.Quaternion) => ArmPose;
 }
@@ -89,7 +95,7 @@ function reach(S: Shape, fist: THREE.Vector3, elbowTo: THREE.Vector3, face: THRE
 export function armOf(S: Shape, at: Joints, side: Side, hold: Hold): Arm {
   at[`grip${side}`].position.set(0, S.fore - reachOf(S), 0);
   const s = STANCES[hold];
-  return { shoulder: at[`shoulder${side}`], fore: at[`forearm${side}`], grip: at[`grip${side}`], aim: solve(S, side, s.aim), rest: solve(S, side, s.rest), hold, reach: (fist, elbow, weapon) => reach(S, fist, elbow, weapon) };
+  return { shoulder: at[`shoulder${side}`], fore: at[`forearm${side}`], grip: at[`grip${side}`], aim: solve(S, side, s.aim), rest: solve(S, side, s.rest), hold, unit: (S.upper + reachOf(S)) / 2.75, reach: (fist, elbow, weapon) => reach(S, fist, elbow, weapon) };
 }
 
 const tilt = new THREE.Quaternion();
@@ -106,4 +112,15 @@ export function blendArm(a: Arm, p: ArmPose, w: number) {
   a.shoulder.quaternion.slerp(p.shoulder, w);
   a.fore.rotation.x += (p.elbow - a.fore.rotation.x) * w;
   a.grip.quaternion.slerp(p.grip, w);
+}
+
+/** 柄を握る左手の、右手からの離れ */
+const GAP = 1.05;
+/** 右手の武器に、左手を添える。右腕の形を決めたあとに呼ぶ */
+export function bothHands({ L, R }: Record<Side, Arm>) {
+  const chest = R.shoulder.parent!;
+  R.grip.updateWorldMatrix(true, false);
+  const at = chest.worldToLocal(R.grip.localToWorld(new THREE.Vector3(0, 0, -GAP))).sub(L.shoulder.position).divideScalar(L.unit);
+  const face = chest.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(R.grip.getWorldQuaternion(new THREE.Quaternion()));
+  blendArm(L, L.reach(at, new THREE.Vector3(1, -0.7, -0.3), face), 1);
 }

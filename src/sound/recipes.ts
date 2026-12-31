@@ -444,6 +444,25 @@ const BASE = {
     add(w, shape(filter(brown(0.6, r), 'lp', 320), (t) => Math.exp(-(((t - peak) / 0.09) ** 2))), 0, 1);
     return level(weigh(w), 0.6);
   } },
+  greatBurn: { label: '大剣の加速器', group: '撃つ', takes: 3, echo: 0.6, make: (r) => {
+    const w = wave(1.5);
+    // 点火の一打から、振り抜くまで唸りが高くなる
+    add(w, blast(0.008), 0.13, 1.1);
+    add(w, boom(110, 40, 0.1), 0.13, 1.4);
+    const up = (t: number) => Math.min(1, t / 0.4);
+    const body = (t: number) => Math.min(1, t / 0.03) * (0.4 + 0.6 * up(t)) * (t < 0.42 ? 1 : Math.exp(-(t - 0.42) / 0.13));
+    add(w, shape(filter(noise(1.2, r), 'bp', (t) => 420 + 1900 * up(t) ** 1.6, 0.6), body), 0.13, 1.5);
+    add(w, shape(growl(r, 1.2, (t) => 62 + 150 * up(t) ** 1.5, (t) => 500 + 2200 * up(t)), body), 0.13, 1.1);
+    add(w, shape(filter(brown(1.2, r), 'lp', 240), body), 0.13, 1.4);
+    return level(drive(weigh(w, 0.7, 0.8), 1.4), 0.85);
+  } },
+  strain: { label: '大剣の重さに腕がきしむ', group: '機体', takes: 3, echo: 0.2, make: (r) => {
+    const w = wave(1.3);
+    add(w, shape(turbine(r, 0.9, (t) => 170 - t * 90, 0.6), (t) => Math.sin(Math.PI * Math.min(1, t / 0.9)) * (0.6 + 0.4 * Math.sin(t * 90))), 0, 0.5);
+    for (const t of [0.05, 0.32, 0.5, 0.72]) add(w, iron(r, { base: 90 * vary(r, 0.3), top: 1700, tau: 0.09, sec: 0.5, n: 60, rough: 0.03 }), t, 0.8);
+    add(w, shape(crush(r, 0.7, 40), (t) => Math.min(1, t * 6)), 0.1, 0.5);
+    return level(drive(weigh(w, 0.8, 0.6), 1.3), 0.7);
+  } },
   clash: { label: '剣で斬る（バギャリッ）', group: '当たる', takes: 5, echo: 0.35, make: (r) => cut(r, SWORD) },
   chopHit: { label: '斧で断つ（ドゴォッ）', group: '当たる', takes: 4, echo: 0.5, make: (r) => cut(r, AXE) },
   parry: { label: '刃や盾で受け止める（ガカーン）', group: '当たる', takes: 4, echo: 0.5, make: (r) => {

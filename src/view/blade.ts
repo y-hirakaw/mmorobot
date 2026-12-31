@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ACTOR } from './layers';
-import { blendArm } from './hold';
+import { JETS } from './gear';
+import { blendArm, bothHands } from './hold';
 import type { Mech } from './mechModel';
 import { between, bodies, during, MOVES, type Body, type MoveId } from './moves';
 import { plant, type Foot } from './stance';
@@ -16,7 +17,7 @@ const TRAIL = 0.2;
 const MAX = 40;
 const DOWN = new THREE.Vector3(0, -1, 0);
 /** 残像の色。根元側と、刃先側 */
-const TRAIL_COLOR = { art: [[0.12, 0.4, 0.95], [0.35, 0.68, 1]], steel: [[0.62, 0.6, 0.56], [0.96, 0.93, 0.84]], heavy: [[0.75, 0.26, 0.07], [1, 0.72, 0.34]], fire: [[1, 0.3, 0.05], [1, 0.8, 0.3]], ice: [[0.3, 0.72, 0.95], [0.85, 0.98, 1]] };
+const TRAIL_COLOR = { art: [[0.12, 0.4, 0.95], [0.35, 0.68, 1]], steel: [[0.62, 0.6, 0.56], [0.96, 0.93, 0.84]], burner: [[1, 0.36, 0.06], [1, 0.8, 0.42]], heavy: [[0.75, 0.26, 0.07], [1, 0.72, 0.34]], fire: [[1, 0.3, 0.05], [1, 0.8, 0.3]], ice: [[0.3, 0.72, 0.95], [0.85, 0.98, 1]] };
 
 export interface Stroke {
   move: MoveId;
@@ -28,6 +29,10 @@ export interface Stroke {
   art?: boolean;
   /** 溜めの長さ（秒）。過ぎたら振る。省くと strike を待つ */
   wind?: number;
+  /** 大剣の加速器を噴かす */
+  jets?: boolean;
+  /** 重さに負けて、震えながら振る。残像は出ない */
+  tired?: boolean;
 }
 
 /** 全身で斬る動きと残像。縮地の刃と近接武器で使う */
@@ -43,6 +48,9 @@ export class Fencer {
   /** 歩きや構えの姿勢に、斬る動きを混ぜる割合 */
   private weight = 0;
   private trail: { a: THREE.Vector3; b: THREE.Vector3; age: number }[] = [];
+  /** 大剣の峰から噴く炎と、その強さ */
+  private readonly jets = new THREE.Group();
+  power = 0;
   private readonly sweep: THREE.Mesh;
   private readonly pos = new Float32Array(MAX * 6);
   private readonly col = new Float32Array(MAX * 6);
@@ -57,6 +65,21 @@ export class Fencer {
     };
     this.blade.add(leaf(0.46, 0.12, '#7fc4ff', LENGTH), leaf(0.24, 0.17, '#ffffff', LENGTH * 0.93));
     this.blade.traverse((o) => o.layers.set(ACTOR));
+    const flame = new THREE.CylinderGeometry(0.02, 0.38, 3.4, 8, 6).translate(0, 1.7, 0);
+    // 根元は白く、先へいくほど赤くする
+    const at = flame.getAttribute('position');
+    const [hot, mid, end] = ['#ffffff', '#ffc65a', '#ff5a1c'].map((c) => new THREE.Color(c));
+    flame.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: at.count }, (_, i) => {
+      const k = at.getY(i) / 3.4;
+      return (k < 0.35 ? hot.clone().lerp(mid, k / 0.35) : mid.clone().lerp(end, (k - 0.35) / 0.65)).toArray();
+    }).flat(), 3));
+    for (const y of JETS) {
+      const f = new THREE.Mesh(flame, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
+      f.position.set(0, 1.3, y + 0.6);
+      f.layers.set(ACTOR);
+      this.jets.add(f);
+    }
+    this.jets.visible = false;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
     g.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
@@ -105,6 +128,13 @@ export class Fencer {
       // 溜めは早めに作り、斬る直前まで少しずつ絞り続ける
       const k = Math.min(1, this.t / (Math.max(0.1, wind ?? 0.12) * 0.8));
       const p = between(this.from ?? list[0], list[0], k * k * (3 - 2 * k), Math.sin((k * Math.PI) / 2));
+      if (this.stroke.tired) {
+        // 持ち上がらず、切っ先と腰が震える
+        const q = Math.sin(this.t * 47) * 0.5 + Math.sin(this.t * 31) * 0.5;
+        p.fist.y += q * 0.1;
+        p.low += q * 0.012;
+        p.lean += Math.sin(this.t * 23) * 0.03;
+      }
       p.chest *= 1 + 0.1 * Math.min(1, this.t / (wind ?? 0.4));
       return p;
     }
@@ -175,7 +205,7 @@ export class Fencer {
     const arm = mech.arms![this.stroke.side];
     for (let i = 0; i < n; i++) {
       this.t += dt / n;
-      if (this.t > time + SETTLE * 0.4) continue;
+      if (this.stroke.tired || this.t > time + SETTLE * 0.4) continue;
       const p = this.shape();
       mech.upper.rotation.set(p.lean, p.chest, p.roll);
       blendArm(arm, arm.reach(p.fist, p.elbow, p.weapon), 1);
@@ -222,8 +252,24 @@ export class Fencer {
       this.blade.quaternion.setFromUnitVectors(DOWN, new THREE.Vector3(0, 0, 1));
       this.blade.scale.set(1, size, 1);
     }
+    this.burn(mech, dt, time);
+    if (mech.arms.R.hold === 'great' && !this.oneHand) bothHands(mech.arms);
     this.sweep.visible = this.trail.length > 1;
     if (this.sweep.visible) this.draw();
+  }
+
+  /** 左手で荷を抱えているので、柄に添えられない */
+  oneHand = false;
+  /** 溜めの後半で火が入り、振り抜くまで噴く */
+  private burn(mech: Mech, dt: number, time: number) {
+    const { jets, wind = 0.3 } = this.stroke;
+    const want = !jets || this.state === 'off' ? 0 : this.state === 'ready' ? (this.t > wind * 0.45 ? 0.75 : 0.12) : this.t < time * 1.1 ? 1 : 0;
+    this.power += (want - this.power) * (1 - Math.exp(-dt * (want > this.power ? 26 : 14)));
+    this.jets.visible = this.power > 0.04 && mech.arms!.R.hold === 'great';
+    if (!this.jets.visible) return;
+    const { grip } = mech.arms!.R;
+    if (this.jets.parent !== grip) grip.add(this.jets);
+    for (const f of this.jets.children) f.scale.set(0.7 + this.power * 0.4, this.power * (0.7 + Math.random() * 0.5), 0.7 + this.power * 0.4);
   }
 
   /** 古い所ほど細くする。半透明にせず、ドットの絵柄でも形が残るようにする */

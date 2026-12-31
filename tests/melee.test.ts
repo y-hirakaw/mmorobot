@@ -4,7 +4,7 @@ import { createEnemy, type EnemyType } from '../src/core/enemy';
 import type { GameEvent } from '../src/core/events';
 import { applyLoadout, createGame, stepGame, type Game } from '../src/core/game';
 import { emptyInput, type Input } from '../src/core/input';
-import { createInventory, deserialize, equip, giveTrial, serialize, type ItemId, rollPart } from '../src/core/inventory';
+import { createInventory, deriveStats, deserialize, equip, giveTrial, serialize, type ItemId, rollPart } from '../src/core/inventory';
 import cfg from '../src/data/melee.json';
 import { split } from '../src/view/split';
 
@@ -190,3 +190,56 @@ describe('真っ二つ', () => {
     expect(area).toBeCloseTo(2 * 2 * 2 + 4 * 2 * 4, 3);
   });
 });
+
+describe('噴進大剣', () => {
+  const swingFor = (sec: number) => {
+    const out: GameEvent[] = [];
+    for (let i = 0; i < sec * 60; i++) out.push(...stepGame(g, { ...emptyInput(), fire: true }, 1 / 60));
+    return out;
+  };
+  const armed = (z: number) => {
+    field([['howitzer', 0, z]], 'greatBlade');
+    g.enemies[0].parts.core = 1e6;
+    g.enemies[0].parts.armR = 1e6;
+    g.enemies[0].stun = 99;
+  };
+
+  it('両手で持つので左腕は使えず、左腕の重さも掛からない', () => {
+    armed(12);
+    expect(g.stats.armL.melee).toBeUndefined();
+    const light = deriveStats(g.inv).mass;
+    equip(g.inv, g.inv.parts.find((p) => p.item === 'axe')!);
+    expect(deriveStats(g.inv).mass).toBe(light);
+    const out = swingFor(4);
+    expect(out.some((e) => e.type === 'fire' || (e.type === 'swing' && e.arm === 'armL'))).toBe(false);
+    expect(out.filter((e) => e.type === 'swing').slice(0, 3).map((e) => (e as { move: string }).move)).toEqual(['mow', 'reap', 'quake']);
+  });
+
+  it('振るたびにエネルギーを使い、遠くからでも飛び込む', () => {
+    armed(36);
+    const { energy } = g.player;
+    const out = swingFor(0.1);
+    expect(out.some((e) => e.type === 'swing')).toBe(true);
+    expect(g.player.energy).toBeLessThan(energy - 30);
+    expect(swingFor(0.6).some((e) => e.type === 'swingHit' && e.hits > 0)).toBe(true);
+    expect(g.player.hp).toBe(g.player.maxHp);
+  });
+
+  it('エネルギーが切れると、遅く弱い振りになって腕が傷むが、それで大破はしない', () => {
+    armed(9);
+    Object.assign(g.player, { energy: 0, overheated: true, hp: 5 });
+    const [first] = swingFor(0.1).filter((e) => e.type === 'swing');
+    expect(first).toMatchObject({ move: 'drag', tired: true });
+    const out = swingFor(1.1);
+    expect(out.find((e) => e.type === 'strain')).toBeDefined();
+    expect(g.player.hp).toBeGreaterThanOrEqual(1);
+    expect(g.player.down).toBe(0);
+  });
+
+  it('左手で荷を抱えていても、重さに負ける', () => {
+    armed(9);
+    g.inv.cargo.hand = { ...g.inv.parts[0], uid: 999 };
+    expect(swingFor(0.1).find((e) => e.type === 'swing')).toMatchObject({ tired: true });
+  });
+});
+

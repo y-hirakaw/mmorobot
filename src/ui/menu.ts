@@ -53,7 +53,7 @@ function facts(p: Part): [string, string][] {
 function ability(p: Part): [string, string][] {
   const d = itemDef(p.item);
   const k = power(p);
-  if (d.guard) {
+  if (d.guard && !d.weapon?.melee?.great) {
     const list: [string, string][] = [['砲弾・体当たり', `-${Math.round(d.guard.hit * 100)}%`], ['爆発', `-${Math.round(d.guard.blast * 100)}%`], ['威力', String(Math.round(d.weapon!.damage * k))]];
     if (d.guard.energy) list.push(['最大エネルギー', `-${d.guard.energy}`]);
     return list;
@@ -66,6 +66,7 @@ function ability(p: Part): [string, string][] {
       const mean = combo.reduce((v, c) => v + c.rate, 0) / combo.length;
       list[2][1] = String(Math.round((w.damage * k * mean) / w.interval));
       list.push(['間合い', `${reach} m`], ['踏み込み', `${lunge} m`]);
+      if (w.melee.great) list.push(['両手持ち', '左腕は使えない'], ['1振り', `エネルギー ${w.melee.great.energy}`], ['正面の守り', `-${Math.round(d.guard!.hit * 100)}%`]);
     }
     if (w.blast) list.push(['爆発', `${w.blast} m`]);
     if (w.magic) {

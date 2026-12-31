@@ -78,8 +78,10 @@ export type GameEvent =
   | { type: 'quake'; pos: Vec3; radius: number; power: number }
   | { type: 'slash'; by: 'rush' | 'blaze' | 'cross' | 'armR' | 'armL'; enemy: number; pos: Vec3; dir: Vec3 }
   /** 近接武器を振り始めた。time 秒後に刃が届き、swingHit になる */
-  | { type: 'swing'; arm: 'armR' | 'armL'; step: number; move: string; time: number }
-  | { type: 'swingHit'; arm: 'armR' | 'armL'; step: number; move: string; last: boolean; hits: number }
+  | { type: 'swing'; arm: 'armR' | 'armL'; step: number; move: string; time: number; /** 重さに負けた大剣の振り */ tired?: boolean }
+  | { type: 'swingHit'; arm: 'armR' | 'armL'; step: number; move: string; last: boolean; hits: number; tired?: boolean }
+  /** 大剣の重さで、自分の腕が傷んだ */
+  | { type: 'strain'; damage: number }
   | { type: 'reflect'; pos: Vec3 }
   /** 浮いていた敵が落ちた。hard は重圧で叩きつけたとき、burst は溜めた分 */
   /** 浮いている間に溜めた分が弾けた。落ちたときと、浮いたまま倒れたときに起きる */

@@ -352,6 +352,14 @@ export class Sound {
     if (hit) this.play(heavy ? 'chopHit' : 'clash', { gain: heavy ? 1.15 : 0.95 });
     else if (heavy && ground) this.play('thud', { gain: 0.9, rate: 0.8 });
   }
+  /** 大剣。加速器に火が入り、振り抜いて、当たる。重さに負けたときは、関節がきしむ */
+  greatWind() { this.play('greatBurn', { gain: 0.85 }); }
+  greatSwing(hit: boolean, last: boolean) {
+    this.play('swing', { gain: 1.2, rate: 0.6 });
+    if (hit) { this.play('chopHit', { gain: 1.2, rate: 0.84 }); this.play('slam', { gain: last ? 0.7 : 0.4, rate: 1.1 }); }
+    else if (last) this.play('slam', { gain: 0.8, rate: 1.05 });
+  }
+  strain(start: boolean) { this.play('strain', { gain: start ? 0.6 : 0.9, rate: start ? 1.1 : 0.9 }); if (!start) this.play('thud', { gain: 1, rate: 0.7 }); }
   /** 斬って倒し、機体が2つに分かれた */
   cleave(at: Vec3, big: boolean) { this.play('cleave', { gain: big ? 1.25 : 0.85, rate: big ? 0.94 : 1.06, at }); }
   /** 槌や盾で叩いて当たった、潰して倒した */

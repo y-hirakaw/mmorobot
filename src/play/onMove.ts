@@ -1,12 +1,17 @@
 import { artDef } from '../core/arts';
 import type { Stroke } from '../view/blade';
-import type { Handlers, Scene } from './scene';
+import * as THREE from 'three';
+import { rnd, type Handlers, type Scene } from './scene';
 
+let warned = 0;
 /** 縮地の刃 */
 const RUSH: Stroke = { move: 'rise', side: 'R', color: 'art', span: [1.4, 7.9], art: true };
 
 /** 自機の動きと術と斬撃に、揺れと音と煙を付ける */
 export function onMove(s: Scene) {
+  const great = () => game.stats.armR.melee?.great;
+  /** 大剣を持っているときは、スキルの斬撃も加速器を噴かして大剣で振る */
+  const GREAT: Stroke = { move: 'mow', side: 'R', color: 'burner', span: [2.2, 11.2], jets: true };
   const { game, player, fx, rig, sound, fencer, artView, clock } = s;
   return {
     dash() {
@@ -54,13 +59,17 @@ export function onMove(s: Scene) {
       rig.shake(school === '重' ? 0.3 : 0.12);
       if (e.art === 'rush') {
         rig.kickFov(16);
-        fencer.ready(RUSH);
+        fencer.ready(great() ? GREAT : RUSH);
+        if (great()) sound.greatWind();
       }
       if (e.art === 'blaze' || e.art === 'cross') {
         // 実際に持っている刃で斬る。右手の剣を優先する
         const right = !!game.stats.armR.melee;
         rig.kickFov(14);
-        fencer.ready({ move: 'sweep', side: right ? 'R' : 'L', color: e.art === 'cross' ? 'ice' : 'fire', span: right ? [1, 7.4] : [2.2, 6.4] });
+        if (great()) {
+          sound.greatWind();
+          fencer.ready({ ...GREAT, color: e.art === 'cross' ? 'ice' : 'fire' });
+        } else fencer.ready({ move: 'sweep', side: right ? 'R' : 'L', color: e.art === 'cross' ? 'ice' : 'fire', span: right ? [1, 7.4] : [2.2, 6.4] });
       }
       if (e.art === 'drop' && player.vel.y > 5) fx.ring(player.pos, 20, 14, 2.6);
       if (e.art === 'press') rig.punch(6);
@@ -87,7 +96,33 @@ export function onMove(s: Scene) {
       s.enemies[e.enemy].hit(game.lock.part, true);
       s.enemies[e.enemy].wound(game.lock.part, e.pos, e.dir, 60);
     },
+    strain(e) {
+      // 肩とひじから火花が散り、腕の装甲が割れる
+      const { fore, shoulder } = s.mech.arms!.R;
+      for (const o of [shoulder, fore]) {
+        const p = o.getWorldPosition(new THREE.Vector3());
+        for (let i = 0; i < 9; i++) fx.sparks.emit({ x: p.x, y: p.y, z: p.z, vx: rnd(9), vy: 2 + Math.random() * 8, vz: rnd(9), size: 0.4, grow: 0.2, life: 0.45, color: i % 3 ? '#ffb45a' : '#fff0c0', gravity: 26 });
+        fx.puffs(p, 2, 1, 0.8, '#3a3632', 1);
+      }
+      const at = fore.getWorldPosition(new THREE.Vector3());
+      s.wounds.strike({ x: at.x + rnd(0.6) - Math.sin(player.yaw) * 6, y: at.y + rnd(0.8), z: at.z + rnd(0.6) - Math.cos(player.yaw) * 6 }, { x: Math.sin(player.yaw), y: 0, z: Math.cos(player.yaw) }, 0.7, s.mech.parts.armR);
+      sound.strain(false);
+      rig.punch(16);
+      rig.shake(0.4);
+      s.mech.crouchVel += 12;
+      fx.ring({ x: player.pos.x + Math.sin(player.yaw) * 8, y: player.pos.y, z: player.pos.z + Math.cos(player.yaw) * 8 }, 14, 9, 2.6);
+      if (performance.now() - warned > 6000) s.hud.note(`大剣が重すぎる　腕に ${Math.round(e.damage)}`, 'bad');
+      warned = performance.now();
+    },
     swing(e) {
+      if (great()) {
+        fencer.ready({ ...GREAT, move: e.move as Stroke['move'], color: e.tired ? 'steel' : game.casting.enchant?.attr ?? 'burner', wind: e.time, jets: !e.tired, tired: e.tired });
+        if (e.tired) return sound.strain(true);
+        sound.greatWind();
+        if (e.move === 'leap' && player.grounded) fx.ring(player.pos, 24, 15, 2.8);
+        if (player.dashTime > 0) rig.kickFov(12);
+        return;
+      }
       const heavy = e.arm === 'armL';
       fencer.ready({ move: e.move as Stroke['move'], side: heavy ? 'L' : 'R', color: game.casting.enchant?.attr ?? (heavy ? 'heavy' : 'steel'), span: game.stats[e.arm].melee?.span ?? (heavy ? [2.6, 5.4] : [1, 6.2]), wind: e.time });
       if (e.move === 'leap') {
@@ -101,6 +136,19 @@ export function onMove(s: Scene) {
     swingHit(e) {
       const heavy = e.arm === 'armL';
       const { last } = e;
+      if (great()) {
+        fencer.strike(s.mech, e.hits > 0);
+        if (e.tired) return;
+        sound.greatSwing(e.hits > 0, e.move === 'quake');
+        rig.shake(e.move === 'quake' ? 0.65 : e.hits ? 0.5 : 0.2);
+        if (e.move === 'quake') {
+          rig.punch(10);
+          s.mech.crouchVel += 10;
+          fx.ring({ x: player.pos.x + Math.sin(player.yaw) * 10, y: player.pos.y, z: player.pos.z + Math.cos(player.yaw) * 10 }, 26, 16, 3);
+        }
+        if (e.hits) clock.stop(0.12);
+        return;
+      }
       fencer.strike(s.mech, e.hits > 0);
       // 真っ二つにしたときは、当たる音の代わりに断ち切る音（onFight の cutDown）を鳴らす
       const { blunt } = game.stats[e.arm].melee ?? {};
