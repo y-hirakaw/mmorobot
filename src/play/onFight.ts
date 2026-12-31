@@ -276,7 +276,7 @@ export function onFight(s: Scene) {
         }
         for (let i = 0; i < 8 + big * 16; i++) {
           const v = (rnd(1) > 0 ? 1 : -1) * (14 + Math.random() * 30);
-          fx.sparks.emit({ ...e.pos, vx: rx * v * Math.cos(tilt) + rnd(5), vy: v * Math.sin(tilt) + rnd(5), vz: rz * v * Math.cos(tilt) + rnd(5), size: 0.5, grow: 0.1, life: 0.14 + Math.random() * 0.2, color: i % 3 ? '#ffe9a0' : '#ffffff', gravity: 20 });
+          fx.sparks.emit({ ...e.pos, vx: rx * v * Math.cos(tilt) + rnd(5), vy: v * Math.sin(tilt) + rnd(5), vz: rz * v * Math.cos(tilt) + rnd(5), size: 0.5, grow: 0.1, life: 0.14 + Math.random() * 0.2, color: i % 3 ? ATTR_COLOR[e.attr] : '#ffffff', gravity: 20 });
         }
         // 続けて出ても画面が止まり続けないよう、間を空けた重い一発だけ止める
         if (e.amount >= 240 && performance.now() - lastCrit > 280) {

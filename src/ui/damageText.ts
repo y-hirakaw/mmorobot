@@ -13,14 +13,11 @@ const LIFE = 0.9;
 const BIG = 240;
 /** これより大きい一撃は、クリティカルでなくても派手に出す */
 const LOUD = 600;
-const HUGE = 1200;
 
 interface Num {
   node: HTMLElement;
   main: HTMLElement;
-  fill: HTMLElement;
   sub: HTMLElement;
-  tag: HTMLElement;
   key: string;
   pos: Vec3;
   total: number;
@@ -71,23 +68,18 @@ export class DamageText {
     k.total += e.amount;
     k.idle = 0;
     k.pos = e.pos;
-    // 縁取りは下に重ねた同じ文字で付ける（塗りを光らせると、縁取りが同時に使えないため）
-    k.fill.textContent = k.main.dataset.n = Math.round(k.total).toLocaleString('ja-JP');
-    // 小さい弾のクリティカルは、色と形だけで伝える
-    k.tag.textContent = e.crit && k.total >= 100 ? 'クリティカル' : '';
+    const text = (k.main.textContent = Math.round(k.total).toLocaleString('ja-JP'));
     k.sub.textContent = !loud || k.total < 100 ? '' : e.why.join('・') + (e.rate > 1.01 ? `${e.why.length ? ' ' : ''}×${e.rate.toFixed(1)}` : '');
     // ふだんは小さく控えめに。クリティカルと大きな一撃だけ、桁に応じて大きくする
     const tens = Math.max(0, Math.log10(k.total / 12));
-    const size = loud ? Math.min(e.crit ? 52 : 44, 17 + tens * (e.crit ? 11 : 9.5)) : Math.min(14.5, 11 + tens * 2);
+    const size = loud ? Math.min(e.crit ? 36 : 31, (e.crit ? 14 : 12) + tens * (e.crit ? 7 : 6.5)) : Math.min(14.5, 11 + tens * 2);
     k.node.style.fontSize = `${size}px`;
     // クリティカルは真ん中をそろえて置くので、数字の幅の半分だけ右へずらす
-    if (e.crit) k.dx = 34 + size * k.main.dataset.n.length * 0.3;
+    if (e.crit) k.dx = 34 + size * text.length * 0.3;
     k.node.style.color = ATTR_COLOR[e.attr];
+    k.node.style.setProperty('--c', ATTR_COLOR[e.attr]);
     k.node.classList.toggle('loud', loud);
     k.node.classList.toggle('crit', e.crit);
-    // 大きなクリティカルは、斬り跡を2本にして交差させる
-    k.node.classList.toggle('huge', e.crit && k.total >= HUGE);
-    k.node.style.setProperty('--tilt', `${(Math.random() < 0.5 ? -1 : 1) * (9 + Math.random() * 9)}deg`);
     k.node.classList.remove('pop');
     if (loud) {
       void k.node.offsetWidth;
@@ -99,11 +91,8 @@ export class DamageText {
     const node = document.createElement('div');
     const main = document.createElement('b');
     const sub = document.createElement('small');
-    const tag = document.createElement('em');
-    const fill = document.createElement('span');
-    main.append(fill);
-    node.append(tag, main, sub);
-    return { node, main, fill, sub, tag, key: '', pos: { x: 0, y: 0, z: 0 }, total: 0, idle: 0, age: 0, joins: false, crit: false, dx: 0, dy: 0, drift: 0 };
+    node.append(main, sub);
+    return { node, main, sub, key: '', pos: { x: 0, y: 0, z: 0 }, total: 0, idle: 0, age: 0, joins: false, crit: false, dx: 0, dy: 0, drift: 0 };
   }
   private drop(k: Num) {
     k.node.remove();

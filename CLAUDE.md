@@ -11,7 +11,7 @@
 - `npm run build:single` で `dist/single.html`（1ファイル版）を作る
 - `npm run build:site` で、公開用の `site/` を作る。手元で見るためのもので、コミットしない。公開は本人が GitHub の Actions で「site を公開」を動かしたときだけ起き、テストとビルドも GitHub の上で行う
 - `npm run check` で型検査とテスト（25秒ほど）。push の前に必ず通す。`npm run hooks` を1回動かすと、push のたびに自動で確かめる
-- `npm run shot -- enemy hornet` で見た目を1枚の画像にまとめて撮る（`shots/`。ほかに `tree`、`art`、`focus`、`page`、`loot`、`town`、`dungeon`）。見た目を直したら、撮影の道具を自作せずにこれを使う
+- `npm run shot -- enemy hornet` で見た目を1枚の画像にまとめて撮る（`shots/`。ほかに `tree`、`art`、`focus`、`nums`、`page`、`loot`、`town`、`dungeon`）。見た目を直したら、撮影の道具を自作せずにこれを使う
 - `npm run screens -- tate`（先に build）で画面の崩れを見る。大きさを省くと5つ全部で6分かかるので、手元では絞り、全部は GitHub に任せる
 - `npm run balance -- hornet` でその敵だけの強さを数秒で見る。決まったら `npm run balance` で表を作り直す（1分ほど）
 - `npm run foes` で敵の登録（各 `index.ts`）、`npm run docs` で登録と敵の一覧を作り直す。生成した docs と `tests/balance.json` もコミットする
