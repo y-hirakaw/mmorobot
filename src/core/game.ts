@@ -5,6 +5,7 @@ import weightCfg from '../data/weight.json';
 import weapons from '../data/weapons.json';
 import { alert, alive, createEnemy, damagePart, enemyDef, PART_IDS, partPos, partRadius, separate, stepEnemy, weakOf, type Enemy, type EnemyType, type PartId } from './enemy';
 import { gainExp } from './arts';
+import { recordFoe } from './atlas';
 import { knowWeak, absorb, afterMove, beforeMove, stepBlink, cast, burst, createCasting, enchantHit, landed, type Casting } from './cast';
 import { deal, shotAttr } from './damage';
 import type { GameEvent } from './events';
@@ -458,6 +459,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
       scatter(g, e.pos, dropFromPart(g.enemies[e.enemy], e.part, g.inv, g.rng, mapDef(g.map).power.roll), events);
     } else if (e.type === 'enemyDown') {
       const enemy = g.enemies[e.enemy];
+      if (recordFoe(g.inv, enemy.type)) events.push({ type: 'foeKnown', enemy: enemy.id });
       if (enemy.once) {
         enemy.respawn = Infinity;
         g.inv.place.felled = true;

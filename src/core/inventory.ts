@@ -83,12 +83,14 @@ export interface ItemDef {
   /** 重さ（トン） */
   weight: number;
   sell: number;
+  /** 交易所での値段。書いた物は店で買え、敵は落とさない */
+  price?: number;
   weapon?: Weapon;
   legs?: { hp: number; speed: number; capacity: number; lift: number };
   /** energy はエネルギーの上限に足す量 */
   head?: { lock: number; droneHeight: number; wired: boolean; energy?: number };
   /** 場所を問わず足される効果。speed は足し算、interval、cannon、haste（スキルの待ち時間）は掛け算 */
-  armor?: { energy?: number; hp?: number; speed?: number; capacity?: number; interval?: number; cannon?: number; haste?: number };
+  armor?: { energy?: number; hp?: number; speed?: number; capacity?: number; interval?: number; cannon?: number; haste?: number; /** 魔導力に足す量。個体差と強化で伸びる */ magic?: number };
   /** 盾。正面 arc 度から来た攻撃を、hit（砲弾と体当たり）と blast（爆発する物）の割合だけ減らす。energy は張るために使うエネルギーの最大値、drain は受けた分に応じて減る量 */
   guard?: { arc: number; hit: number; blast: number; energy?: number; drain?: number };
   /** 杖。腕に持つ代わりに、魔導力が上がり、スキルの待ち時間が縮む */
@@ -147,6 +149,10 @@ export interface Inventory {
   cargo: Cargo;
   /** 見つけた敵の弱点。敵の種類ごとの属性。乗り手全員で共有する */
   known: Known;
+  /** 1回でも倒した敵。地図に、落とす物が載る */
+  beaten: EnemyType[];
+  /** 狙っている装備。落とす敵に印が付く */
+  want: ItemId | null;
   /** 帰還ポイントを建てた場所 */
   sites: MapId[];
   /** いまいる場所と、そこへ入ったときの立ち位置 [x, z, 向き] */
@@ -190,7 +196,7 @@ export function createInventory(body = startBody(), picks = startPicks(), type: 
   const items = [...new Set([...SLOTS.flatMap((s) => picks[s] ?? []), ...STANDARD])];
   const parts = items.map((item, i): Part => ({ uid: i + 1, item, roll: 0, level: 0, sockets: itemDef(item).weapon ? 1 : 0, chips: [] }));
   const equip = Object.fromEntries(SLOTS.map((s) => [s, parts.find((p) => p.item === picks[s])?.uid ?? 0])) as Inventory['equip'];
-  return { money: 0, mats: {}, parts, chips: [], supplies: {}, body: { ...body }, equip, cargo: { ...emptyCargo(), supplies: { ...drops.startSupplies } }, known: {}, sites: [], place: townPlace(), nextUid: parts.length + 1, created: false, arts: createBook(type), type, name: nameIdea(0), slot: 0, bench: emptyBench() };
+  return { money: 0, mats: {}, parts, chips: [], supplies: {}, body: { ...body }, equip, cargo: { ...emptyCargo(), supplies: { ...drops.startSupplies } }, known: {}, beaten: [], want: null, sites: [], place: townPlace(), nextUid: parts.length + 1, created: false, arts: createBook(type), type, name: nameIdea(0), slot: 0, bench: emptyBench() };
 }
 
 /** いま付けている装備を、機体を作る画面の形で返す */
@@ -294,7 +300,7 @@ export function deriveStats(inv: Inventory): Stats {
   const skill = passives(inv.arts);
   // 触媒とパッシブは、同じ数値どうしを足す
   for (const [k, t] of Object.entries(focuses[0]?.tune ?? {}) as [keyof Tunes, Tune][]) addTo((skill.tune[k] ??= {}), t);
-  const gearMagic = worn.reduce((v, p) => v + ((itemDef(p.item).focus?.magic ?? 0) + (itemDef(p.item).staff?.magic ?? 0)) * power(p), 0);
+  const gearMagic = worn.reduce((v, p) => v + ((itemDef(p.item).focus?.magic ?? 0) + (itemDef(p.item).staff?.magic ?? 0) + (itemDef(p.item).armor?.magic ?? 0)) * power(p), 0);
   const magic = Math.round(playerCfg.magic.base + playerCfg.magic.perLevel * (inv.arts.level - 1) + own.magic + gearMagic);
   const armorHp = worn.reduce((v, p) => v + (itemDef(p.item).armor?.hp ?? 0) * power(p), 0);
   const interval = [...chips, ...armor].reduce((v, c) => v * (c.interval ?? 1), 1);
@@ -385,11 +391,31 @@ export function sellSpares(inv: Inventory, p: Part): boolean {
 
 export const upgradeCost = (p: Part) => Math.round(drops.level.cost * drops.level.growth ** p.level);
 
-export function upgrade(inv: Inventory, p: Part): boolean {
+/** 次の強化が成功する確率。強化5までは必ず成功する */
+export const upgradeRate = (p: Part) => drops.level.rates[p.level + 1 - drops.level.safe - 1] ?? 1;
+
+/** 強化する。失敗すると、そのままか、1つ下がる。必ず成功する段より下へは下がらない。できないときは null */
+export function upgrade(inv: Inventory, p: Part, rng: () => number): 'up' | 'stay' | 'down' | null {
   const cost = upgradeCost(p);
-  if (p.level >= drops.level.max || inv.money < cost) return false;
+  if (p.level >= drops.level.max || inv.money < cost) return null;
   inv.money -= cost;
-  p.level++;
+  if (rng() < upgradeRate(p)) {
+    p.level++;
+    return 'up';
+  }
+  if (p.level <= drops.level.safe || rng() >= drops.level.slip) return 'stay';
+  p.level--;
+  return 'down';
+}
+
+/** 交易所で買える装備。安い順 */
+export const SHOP_ITEMS = (Object.keys(itemData) as ItemId[]).filter((i) => itemDef(i).price).sort((a, b) => itemDef(a).price! - itemDef(b).price!);
+/** 装備を買う。倉庫に届く */
+export function buyItem(inv: Inventory, item: ItemId): boolean {
+  const { price } = itemDef(item);
+  if (!price || inv.money < price) return false;
+  inv.money -= price;
+  inv.parts.push({ uid: inv.nextUid++, item, roll: 0, level: 0, sockets: 1, chips: [] });
   return true;
 }
 
@@ -498,6 +524,10 @@ export function deserialize(text: string | null): Inventory | null {
       const list = weakOf(t).filter((a) => inv.known?.[t]?.includes(a));
       return list.length ? [[t, list]] : [];
     }));
+    // 手帳ができる前の保存は、弱点を見つけた敵と、素材を持っている敵を、倒したことにする
+    const mats = [inv, inv.cargo].flatMap((c) => Object.keys(c?.mats ?? {})).map((k) => k.split('.')[0]);
+    inv.beaten = ENEMY_TYPES.filter((t) => (inv.beaten ? inv.beaten.includes(t) : !!inv.known[t] || mats.includes(t)));
+    if (!inv.want || !(inv.want in itemData)) inv.want = null;
     if (!inv.place || !mapDef(inv.place.map) || inv.place.at?.length !== 3) inv.place = townPlace();
     if (!PILOT_TYPES.includes(inv.type)) inv.type = 'gravity';
     if (!(inv.slot >= 0 && inv.slot < PILOT_SLOTS)) inv.slot = 0;

@@ -23,7 +23,7 @@ const [mode, name, size] = process.argv.slice(2);
 const read = (f) => JSON.parse(readFileSync(new URL(`../src/data/${f}`, import.meta.url), 'utf8'));
 const arts = read('arts.json');
 const TYPES = Object.keys(arts.types).filter((t) => arts.types[t].ready);
-const KEYS = { bag: 'i', gear: 'g', arts: 'k' };
+const KEYS = { bag: 'i', gear: 'g', arts: 'k', atlas: 'm' };
 const SHOPS = Object.keys(read('shops.json'));
 /** 立つ所 [x, z, 向き, 見上げる角度, 高さ] */
 const SPOTS = { gate: [0, 40, 3.14, 0.12, 0], plaza: [0, 14, 3.14, 0.3, 0], trade: [10, 28, 1.57, 0.12, 0], forge: [-10, 28, -1.57, 0.12, 0], depot: [14, -7, 1.57, 0.16, 0], hangar: [-13, -7, -1.57, 0.16, 0], back: [0, -20, 0, 0.2, 0], sky: [0, 50, 3.14, -0.35, 42] };

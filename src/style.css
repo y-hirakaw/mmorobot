@@ -1115,3 +1115,88 @@ body.in-mirror .menu-screen { visibility: hidden; }
 .garage .skill h3 .kind { margin-left: 8px; padding: 1px 7px; border: 1px solid currentColor; border-radius: 9px; font-size: 12px; font-weight: 700; opacity: 0.85; white-space: nowrap; }
 .garage .skill h3 em { font-size: 13px; letter-spacing: 0; white-space: nowrap; }
 .garage .skill h3 em b { font-size: 18px; color: inherit; }
+
+/* 地図の手帳。狙っている装備と、土地の敵と、落とす物 */
+.star { width: 14px; height: 14px; flex: none; fill: #ffd34d; stroke: #1c201b; stroke-width: 2; paint-order: stroke; vertical-align: -2px; }
+.goal { display: flex; align-items: center; gap: 12px; margin: 12px 0 0; padding: 8px 12px; background: #4a4021; border-left: 4px solid #ffd34d; border-radius: 4px; }
+.garage .goal.none { background: none; border: 0; padding: 0; opacity: 0.85; }
+.goal img { width: 48px; height: 48px; }
+.garage .goal p { flex: 1; min-width: 0; margin: 0; }
+.goal b, .goal small { display: block; }
+.goal b .star { margin-right: 6px; }
+.menu-screen .lands button { gap: 6px; align-items: center; }
+.atlas { display: grid; grid-template-columns: minmax(0, 46vh) minmax(0, 1fr) minmax(300px, 380px); gap: 14px 18px; align-items: start; padding-top: 14px; border-top: 3px solid #e6dfca; }
+.land { position: relative; aspect-ratio: 1; }
+.land svg:first-child { display: block; width: 100%; height: 100%; }
+.land circle { fill: #4b4a3b; stroke: #8a866c; stroke-width: 0.6%; }
+.land path { fill: #2c2f29; }
+.land em { position: absolute; left: 0; top: 0; padding: 1px 8px; background: #e6dfca; color: #1c201b; border-radius: 3px; font: 700 13px/1.6 inherit; font-family: inherit; }
+.garage .land .pin { position: absolute; width: 13%; min-height: 0; aspect-ratio: 1; padding: 0; translate: -50% -50%; background: none; border-radius: 50%; }
+.pin img { display: block; width: 100%; pointer-events: none; filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 2px #000a); }
+.pin[aria-pressed='true'] { outline: 3px solid #f4efe0; }
+.garage .land .pin.want { background: #ffd34d66; box-shadow: 0 0 0 2px #ffd34d; }
+.dark img { filter: brightness(0); opacity: 0.62; }
+.gate { position: absolute; translate: -50% -50%; display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; white-space: nowrap; color: #ffe49a; text-shadow: 0 1px 3px #000, 0 0 5px #000; }
+.gate i { width: 10px; height: 10px; flex: none; border: 3px solid #ffd34d; border-radius: 50%; }
+.gate.start { translate: -8px -50%; }
+.gate.end { translate: calc(8px - 100%) -50%; flex-direction: row-reverse; }
+.foes .grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+.garage .foes .cell { aspect-ratio: auto; padding: 0 0 5px; }
+.foes .cell img { aspect-ratio: 1; height: auto; padding: 4%; }
+.foes .cell span { display: block; font-size: 13px; line-height: 1.25; }
+.foes .cell .star { position: absolute; right: 5px; top: 5px; width: 18px; height: 18px; }
+.garage .foes .fig { margin: 0 0 8px; }
+.foe-page { padding: 14px; background: #323a35; border-radius: 6px; }
+.foe-page.none { background: none; border: 1px dashed #6d776f; opacity: 0.8; }
+.foe-page .what { display: flex; gap: 12px; align-items: center; }
+.foe-page .what img { width: 84px; height: 84px; }
+.foe-page .what small { display: block; flex: 1 1 100%; font-size: 13px; font-weight: 500; opacity: 0.85; }
+.foe-page h4 { margin: 14px 0 4px; font-size: 14px; }
+.drops { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; }
+.garage .drops > li > button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 3px 10px 3px 4px; text-align: left; background: #262c28; }
+.drops img { width: 46px; height: 46px; flex: none; }
+.drops button span { flex: 1; min-width: 0; }
+.drops b, .drops small { display: block; }
+.drops b .star { margin-right: 5px; }
+.drops em { font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
+.drops .on { background: #262c28; box-shadow: inset 3px 0 0 #ffd34d; border-radius: 4px; }
+.drops li > div { padding: 2px 12px 10px; }
+.garage .drops li p { margin: 0 0 8px; font-size: 14px; }
+.wants span { position: absolute; left: 0; top: 0; width: 80px; margin: -34px 0 0 -40px; text-align: center; font-size: 12px; font-weight: 700; color: #ffe49a; text-shadow: 0 1px 3px #000, 0 0 5px #000; font-variant-numeric: tabular-nums; }
+.wants span::after { content: ''; display: block; width: 13px; height: 13px; margin: 3px auto 0; rotate: 45deg; background: #ffd34d; box-shadow: 0 0 0 2px #2e2418; }
+.doll path.want { stroke: #ffd34d; stroke-width: 4; paint-order: stroke; }
+/* 交易所の装備 */
+.wares { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; margin-bottom: 18px; }
+.saving { height: 8px; margin: 6px 0; background: #1d221f; border-radius: 1px; overflow: hidden; }
+.saving i { display: block; height: 100%; background: var(--room); transform-origin: 0 50%; }
+.garage .forged { margin: 6px 0; padding: 6px 12px; border-radius: 4px; font-weight: 700; background: #7c2f20; }
+.garage .forged.up { background: #2f6b4d; }
+.garage .forged.stay { background: #5a5140; }
+@media (max-width: 1180px) {
+  .atlas { grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); }
+  .atlas .land { max-width: 46vh; width: 100%; }
+  .atlas .foe-page { grid-area: 1 / 2 / 3; }
+}
+@media (max-width: 760px) {
+  .atlas { grid-template-columns: minmax(0, 1fr); }
+  .atlas .land { justify-self: center; max-width: 44vh; }
+  .atlas .foe-page { grid-area: auto; }
+  .menu-screen .lands button { padding: 4px 2px; font-size: 13px; line-height: 1.25; }
+  .foe-page.none { display: none; }
+  .goal { gap: 8px; }
+  .garage .goal button { padding: 4px 10px; }
+}
+@media (max-width: 760px) {
+  .menu-screen .tabs button { white-space: nowrap; gap: 5px; }
+  .menu-screen .lands button { white-space: normal; }
+  .menu-screen[data-room='trade'] .tabs button { padding: 6px 2px; font-size: 15px; align-items: baseline; }
+  .foe-page { scroll-margin-top: 58px; }
+}
+@media (max-height: 460px) and (min-width: 761px) {
+  .atlas { grid-template-columns: 170px minmax(0, 1fr) minmax(0, 270px); gap: 10px; padding-top: 8px; }
+  .atlas .foe-page { grid-area: auto; }
+  .foes .grid { grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); }
+  .goal { margin-top: 4px; padding: 3px 10px; }
+  .goal img { width: 36px; height: 36px; }
+  .garage .goal button { min-height: 36px; }
+}

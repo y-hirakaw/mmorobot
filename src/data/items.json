@@ -52,5 +52,8 @@
   "slabRam": {"name": "衝角の板", "slot": "focus", "weight": 1.6, "desc": "前へ突き出した板。突貫と地割れが強くなる", "sell": 1000, "focus": {"pilot": "bulwark", "magic": 5, "tune": {"onrush": {"damage": 0.3}, "fissure": {"damage": 0.2}}}, "gear": "ram"},
   "ventHeat": {"name": "過熱の排気板", "slot": "focus", "weight": 0.8, "desc": "炎の側の板を増やす。炎のスキルが強くなる", "sell": 1000, "focus": {"pilot": "thermal", "magic": 5, "tune": {"flare": {"damage": 0.3}, "pillar": {"damage": 0.3, "time": 0.4}, "blaze": {"damage": 0.2}}}, "gear": "heat"},
   "ventFrost": {"name": "霜の結晶板", "slot": "focus", "weight": 0.8, "desc": "氷の側の結晶を増やす。凍らせる範囲と時間が伸びる", "sell": 1000, "focus": {"pilot": "thermal", "magic": 5, "tune": {"freeze": {"radius": 0.3, "time": 0.4}, "wall": {"time": 0.5}, "iceEnchant": {"time": 0.4}}}, "gear": "frost"},
-  "ventCrack": {"name": "割れ目の楔", "slot": "focus", "weight": 1, "desc": "炎と氷の境目に打つ楔。装甲が割れたときのダメージが大きく増える", "sell": 1200, "focus": {"pilot": "thermal", "magic": 5, "tune": {"shock": {"damage": 0.5}}}, "gear": "crack"}
+  "ventCrack": {"name": "割れ目の楔", "slot": "focus", "weight": 1, "desc": "炎と氷の境目に打つ楔。装甲が割れたときのダメージが大きく増える", "sell": 1200, "focus": {"pilot": "thermal", "magic": 5, "tune": {"shock": {"damage": 0.5}}}, "gear": "crack"},
+  "loomVeil": {"name": "導糸の肩掛け", "slot": "shoulder", "weight": 1, "desc": "乗り手の力をよく通す糸を、カスミの織り手が編んだ肩掛け。敵の機械は魔導を使わないので、人の手でしか作れない", "sell": 5000, "price": 18000, "armor": {"hp": 60, "magic": 14}, "gear": "veil"},
+  "loomRobe": {"name": "導衣", "slot": "chest", "weight": 1.5, "desc": "胸から垂らした導糸の布。乗り手の力を、機体のすみずみまで行き渡らせる", "sell": 9000, "price": 32000, "armor": {"hp": 90, "energy": 10, "magic": 20}, "gear": "robe"},
+  "loomCore": {"name": "導核", "slot": "back", "weight": 2, "desc": "導糸を何重にも巻いた輪の核。魔導力を大きく高め、スキルの待ちも縮める。織り上げるのに半年かかる", "sell": 16000, "price": 60000, "armor": {"haste": 0.92, "magic": 28}, "gear": "core"}
 }

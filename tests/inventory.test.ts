@@ -189,9 +189,9 @@ describe('格納庫', () => {
     const inv = createInventory();
     const p = inv.parts[0];
     const before = deriveStats(inv).armR.damage;
-    expect(upgrade(inv, p)).toBe(false);
+    expect(upgrade(inv, p, () => 0)).toBeNull();
     inv.money = drops.level.cost;
-    expect(upgrade(inv, p)).toBe(true);
+    expect(upgrade(inv, p, () => 0)).toBe('up');
     expect(inv.money).toBe(0);
     expect(deriveStats(inv).armR.damage).toBeGreaterThan(before);
   });

@@ -50,6 +50,17 @@ export const GEAR: Record<Slot, Record<string, (r: Rig, S: Shape) => void>> = {
     },
   },
   shoulder: {
+    // カスミの織り手が作る物は、布のように垂れ、光る糸で縁取る
+    veil: (r) => {
+      const hang = (g: THREE.BufferGeometry, out: number) => move(g, 0.4 + out, 0.24, 0, 0, Math.PI / 2, 0.16 + out * 0.4);
+      const under: [number, number][] = [[-0.5, 0.2], [0.5, 0.2], [0.66, -0.95], [0.2, -1.5], [-0.12, -1.2], [-0.62, -1.3]];
+      const over: [number, number][] = [[-0.44, 0.26], [0.44, 0.26], [0.56, -0.5], [0.05, -0.92], [-0.5, -0.56]];
+      r.both('shoulder', hang(slab('sub', under, 0.05, [0.34, 0.04]), 0), hang(slab('main', over, 0.06, [0.34, 0.06], 0.05), 0.09), move(shell('main', [{ y: -0.06, w: 0.6, f: 0.48 }, { y: 0.14, w: 0.5, f: 0.4 }, { y: 0.26, w: 0.26, f: 0.2 }]), 0.2, 0.22, 0, 0, 0, -0.16), move(disc('accent', 0.15, 0.1, 'x', 'metal'), 0.56, 0.26, 0));
+      for (const [j, s] of [['shoulderL', 1], ['shoulderR', -1]] as const) {
+        r.streak(j, [0.66 * s, -0.22, 0.5], [0.72 * s, -0.62, 0.04], 0.045);
+        r.streak(j, [0.72 * s, -0.62, -0.04], [0.66 * s, -0.28, -0.46], 0.045);
+      }
+    },
     lames: (r) => {
       const g = move(lames(5, (i) => 0.72 + i * 0.07, 0.36, 0.055, 0.25, 0.045), 0.42, 0.3, 0, 0, Math.PI / 2, 0.12);
       const top = move(shell('main', [{ y: -0.08, w: 0.56, f: 0.46 }, { y: 0.14, w: 0.5, f: 0.4 }, { y: 0.28, w: 0.28, f: 0.22 }]), 0.18, 0.2, 0, 0, 0, 0.2);
@@ -71,6 +82,14 @@ export const GEAR: Record<Slot, Record<string, (r: Rig, S: Shape) => void>> = {
     },
   },
   chest: {
+    robe: (r, S) => {
+      const W = S.W;
+      // 前に垂れる布を2枚重ね、両脇へ細い帯を流す
+      r.add('chest', move(slab('sub', [[-0.4 * W, 0.62], [0.4 * W, 0.62], [0.5 * W, -0.2], [0.24 * W, -0.95], [-0.24 * W, -0.95], [-0.5 * W, -0.2]], 0.05, [0.32, 0.12]), 0, 0.62, 0.72, 0.06), move(slab('main', [[-0.26 * W, 0.62], [0.26 * W, 0.62], [0.3 * W, -0.1], [0, -0.66], [-0.3 * W, -0.1]], 0.06, [0.4, 0.12], 0.05), 0, 0.68, 0.82, 0.06));
+      r.add('chest', shell('main', [{ y: 1.12, w: 0.92 * W, f: 0.5, b: 0.44 }, { y: 1.26, w: 0.84 * W, f: 0.48, b: 0.44 }, { y: 1.46, w: 0.98 * W, f: 0.56, b: 0.52 }], 18), ...pair(move(slab('sub', [[-0.12, 0.5], [0.12, 0.5], [0.16, -0.8], [0, -1.05], [-0.14, -0.7]], 0.05), 0.62 * W, 0.62, 0.46, 0.02, 0.6)), move(disc('metal', 0.17, 0.08, 'z', 'accent'), 0, 0.98, 0.9));
+      r.glow('chest', [0, 0.98, 0.96], [0.13, 0.13, 0.04]);
+      for (const s of [-1, 1]) r.streak('chest', [0.22 * W * s, 0.52, 0.93], [0.03 * s, 0.1, 0.98], 0.045);
+    },
     prow: (r, S) => {
       const W = S.W;
       r.add('chest', shell('main', [{ y: 0.1, w: 0.98 * W, f: 0.62, b: 0.3, k: 0.16 }, { y: 0.5, w: 1.42 * W, f: 0.8, b: 0.3, k: 0.3, e: 4 }, { y: 0.54, w: 1.38 * W, f: 0.77, b: 0.3, k: 0.28, e: 4, c: 'dark' }, { y: 0.58, w: 1.42 * W, f: 0.79, b: 0.3, k: 0.28, e: 4 }, { y: 1.02, w: 1.5 * W, f: 0.6, b: 0.3, k: 0.1, e: 4 }], 20));
@@ -128,6 +147,19 @@ export const GEAR: Record<Slot, Record<string, (r: Rig, S: Shape) => void>> = {
     },
   },
   back: {
+    core: (r, S) => {
+      const q = S.W;
+      const at = (a: number, R: number): [number, number] => [Math.sin(a) * R, 0.72 + Math.cos(a) * R];
+      // 糸を巻いた輪。外の輪は切れ目を入れ、間から光る芯を見せる
+      const arc = Array.from({ length: 9 }, (_, i) => (i / 9) * Math.PI * 2);
+      r.add('chest', move(shell('sub', [{ y: -0.4, w: 0.5 * q, f: 0.2, e: 5 }, { y: 0.4, w: 0.62 * q, f: 0.24, e: 5 }], 14), 0, 0.62, -0.76), move(disc('dark', 0.46, 0.2, 'z', 'metal'), 0, 0.72, -1.04), move(disc('main', 0.3, 0.34, 'z', 'accent'), 0, 0.72, -1.08), ...arc.map((a) => move(slab(arc.indexOf(a) % 3 ? 'main' : 'accent', [[-0.17, 0.09], [0.17, 0.09], [0.13, -0.09], [-0.13, -0.09]], 0.16), ...at(a, 0.62), -1.1, 0, 0, -a)));
+      r.add('chest', ...pair(cable('accent', [0.5 * q, 1.2, -1.05], [0.4 * q, 1.3, -0.5], [0.12, 0.2, 0], 0.045)), ...pair(cable('metal', [0.44 * q, 0.24, -1.05], [0.4 * q, 0.1, -0.5], [0.16, -0.16, 0], 0.04)));
+      r.glow('chest', [0, 0.72, -1.28], [0.17, 0.17, 0.05]);
+      for (const k of [0, 1, 2]) {
+        const [a, b] = [at((k / 3) * Math.PI * 2 + 0.35, 0.44), at((k / 3) * Math.PI * 2 + 1.5, 0.44)];
+        r.streak('chest', [a[0], a[1], -1.18], [b[0], b[1], -1.18], 0.05);
+      }
+    },
     reservoir: (r, S) => {
       const q = S.W;
       // 太い槽を左右に斜めに背負い、締め金と細い窓を付ける

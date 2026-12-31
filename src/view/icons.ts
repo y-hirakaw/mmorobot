@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import schemes from '../data/schemes.json';
 import { itemDef, type ChipId, type ItemId } from '../core/inventory';
 import type { Cell } from '../core/storage';
+import { enemyDef, type EnemyType } from '../core/enemy';
+import { buildMech } from './mechModel';
 import type { MatId } from '../core/materials';
 import type { SupplyId } from '../core/supplies';
 import { dispose } from './debris';
@@ -92,6 +94,11 @@ export class Icons {
     // 長い武器は斜めに、背中の物は裏から見せる
     const arm = slot === 'armR' || slot === 'armL';
     return this.get(`item:${id}`, () => gearModel(id), 0.32, arm ? 1.05 : slot === 'back' || slot === 'focus' ? 2.6 : 0.6, arm);
+  }
+
+  /** 敵の姿。地図の手帳で使う */
+  foe(type: EnemyType): string {
+    return this.get(`foe:${type}`, () => buildMech(enemyDef({ type }).look).root, 0.18, 0.55);
   }
 
   face(h: Human, behind = false): string {

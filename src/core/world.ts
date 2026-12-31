@@ -52,7 +52,7 @@ export interface MapDef {
   blockHalfSize: number[];
   blockHeight: number[];
   /** この場所の敵の強さと、部品の個体差への上乗せ */
-  power: { hp: number; damage: number; roll: number };
+  power: { grade: number; hp: number; damage: number; roll: number };
   look: { haze: string; sky: string; ground: string };
   /** brood は、その敵（母機）が送り出す仲間。同じ群れになる */
   /** once は、倒したら、同じダンジョンにいる間は出直さない主 */

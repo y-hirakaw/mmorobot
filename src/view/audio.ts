@@ -278,6 +278,14 @@ export class Sound {
   hit(at: Vec3) { this.play('hit', { gain: 0.6, at }); }
   /** 案内が1つ進んだ */
   guide(last: boolean) { this.play(last ? 'jackpot' : 'glint', { gain: last ? 0.8 : 0.7, rate: last ? 1 : 1.15 }); }
+  hammer() { this.play('hammer', { gain: 0.9 }); }
+  /** 強化の結果 */
+  forge(how: 'up' | 'stay' | 'down') { this.play(({ up: 'forgeUp', stay: 'forgeStay', down: 'forgeDown' } as const)[how], { gain: 1 }); }
+  /** 狙っていた装備が落ちた */
+  wanted() {
+    this.play('jackpot', { gain: 1.1 });
+    [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => this.tone(0.26, 0.6, f, f, 'triangle'), 120 + i * 95));
+  }
   crit(at: Vec3, k: number) { this.play('crit', { gain: 0.35 + 0.55 * k, rate: 1.3 - 0.35 * k, at }); }
   heavyHit(at?: Vec3) { this.play('heavyHit', { gain: 0.9, at }); }
   shed(at?: Vec3) { this.play('tear', { gain: 0.75, at }); }

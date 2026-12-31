@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import {
-  BODY_OPTIONS, createInventory, deriveStats, deserialize, dressUp, picksOf, starters, startPicks, equip, equipped, isOptional, itemDef, rollPart, setBody, SLOTS, startBody, unequip,
+  BODY_OPTIONS, SHOP_ITEMS, createInventory, deriveStats, deserialize, dressUp, picksOf, starters, startPicks, equip, equipped, isOptional, itemDef, rollPart, setBody, SLOTS, startBody, unequip,
   type Body, type ItemId,
 } from '../src/core/inventory';
 import { makeRng } from '../src/core/math';
@@ -84,7 +84,9 @@ describe('増えた装備の場所', () => {
   it('街で始まる装備を除き、どの装備もどこかで手に入る', () => {
     const got = new Set<string>(createInventory().parts.map((p) => p.item));
     for (const t of Object.values(ENEMIES)) [...Object.values(t.drops.parts), ...t.drops.rare].forEach((i) => got.add(i));
-    expect(ids.filter((i) => !got.has(i))).toEqual([]);
+    // 店で売る物は、敵からは落ちない
+    for (const i of SHOP_ITEMS) expect(got.has(i), i).toBe(false);
+    expect(ids.filter((i) => !got.has(i) && !SHOP_ITEMS.includes(i))).toEqual([]);
   });
   it('素体が無かったころの保存も、持ち物を残して読める', () => {
     const { body: _, created: __, ...old } = createInventory();

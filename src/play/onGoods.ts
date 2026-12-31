@@ -66,6 +66,21 @@ export function onGoods(s: Scene) {
       s.save();
     },
     loot(e) {
+      if (e.loot.kind === 'part' && e.loot.part.item === game.inv.want) {
+        // 狙っていた物。ほかの音や知らせに埋もれないよう、時間をゆるめて金色の光を立てる
+        const { pos } = e.loot;
+        sound.wanted();
+        hud.call('ほしい物が出た！', itemDef(e.loot.part.item).name);
+        clock.slow(1.1);
+        fx.light({ ...pos, y: pos.y + 4 }, 9);
+        fx.ring(pos, 34, 16, 2.6, '#ffd34d');
+        for (let i = 0; i < 130; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const v = 4 + Math.random() * 15;
+          fx.sparks.emit({ ...pos, y: pos.y + 0.6, vx: Math.sin(a) * v, vy: 14 + Math.random() * 38, vz: Math.cos(a) * v, size: 0.5 + Math.random() * 0.6, grow: 0.2, life: 0.8 + Math.random() * 0.9, color: i % 3 ? '#ffd34d' : '#fffbe0', gravity: 26 });
+        }
+        return;
+      }
       if (e.loot.kind === 'part' || e.loot.kind === 'chip') sound.drop(e.loot.kind, e.loot.pos);
       if (e.loot.kind === 'chip') {
         const { pos } = e.loot;
@@ -81,6 +96,11 @@ export function onGoods(s: Scene) {
     pickup(e) {
       const l = e.loot;
       sound.pick(l.kind);
+      // 手に入ったら、狙いの印を外す
+      if (l.kind === 'part' && l.part.item === game.inv.want) {
+        game.inv.want = null;
+        track('want_got', { item: l.part.item });
+      }
       if (l.kind === 'mat') hud.note(`${matName(l.mat)} ×${l.amount}`);
       else if (l.kind === 'part') hud.note(`部品 ${itemDef(l.part.item).name}${l.part.roll ? ` +${Math.round(l.part.roll * 100)}%` : ''}`, 'part');
       else if (l.kind === 'supply') hud.note(supplyDef(l.supply).name, 'part');

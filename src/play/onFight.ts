@@ -324,6 +324,10 @@ export function onFight(s: Scene) {
         sound.crit(e.pos, big);
       }
     },
+    foeKnown(e) {
+      hud.note(`${enemyDef(s.enemies[e.enemy].enemy).name}の落とし物が、地図に載った`, 'part');
+      s.save();
+    },
     weakFound(e) {
       hud.note(`弱点を見つけた：${attrName(e.attr)}`);
       s.save();

@@ -781,6 +781,47 @@ const BASE = {
     add(w, boom(120, 60, 0.05), 0.095, 0.35);
     return level(w, 0.8);
   } },
+  hammer: { label: '強化で打つ', group: '操作', takes: 3, echo: 0.25, make: (r) => {
+    // カン。金床の上で、熱い鋼を打つ
+    const w = wave(0.7);
+    add(w, blast(0.0022), 0, 1.1);
+    add(w, filter(decay(noise(0.06, r), 0.006), 'bp', 2600, 0.7), 0, 1.4);
+    add(w, clang(r, 720 * vary(r, 0.05), 0.12, 0.6), 0, 1);
+    add(w, boom(140, 70, 0.04), 0, 0.9);
+    return level(drive(w, 1.2), 0.8);
+  } },
+  forgeUp: { label: '強化に成功', group: '操作', takes: 1, echo: 0.5, make: (r) => {
+    // 澄んだ鋼の響きが、下から上へ3つ重なって伸びる
+    const w = wave(1.9);
+    const bell = (hz: number, tau: number, at: number, g: number) => {
+      for (const [k, v] of [[1, 1], [2.01, 0.4], [3.02, 0.16]]) add(w, wave(tau * 5).map((_, i) => Math.sin((i / RATE) * hz * k * Math.PI * 2) * Math.min(1, i / RATE / 0.003) * Math.exp((-i / RATE / tau) * k ** 0.5)), at, g * v);
+    };
+    add(w, clang(r, 880, 0.22, 1), 0, 0.5);
+    bell(659, 0.2, 0, 0.55);
+    bell(988, 0.24, 0.085, 0.6);
+    bell(1319, 0.34, 0.17, 0.75);
+    bell(1976, 0.2, 0.17, 0.25);
+    add(w, scatter(0.7, r, (t) => 70 * Math.exp(-t / 0.2), () => filter(decay(noise(0.01, r), 0.0015), 'hp', 5000), (t) => Math.exp(-t / 0.25)), 0.17, 0.35);
+    return level(w, 0.8);
+  } },
+  forgeStay: { label: '強化に失敗（そのまま）', group: '操作', takes: 1, echo: 0.2, make: (r) => {
+    // 鈍くこもった一打ち。響かずに止まり、熱が抜ける
+    const w = wave(0.9);
+    add(w, boom(120, 62, 0.07), 0, 1.2);
+    add(w, iron(r, { base: 95, top: 900, tau: 0.05, sec: 0.35, n: 40, rough: 0.012 }), 0, 1.2);
+    add(w, shape(filter(noise(0.7, r), 'bp', 1800, 0.6), (t) => Math.min(1, t / 0.05) * Math.exp(-t / 0.16)), 0.06, 0.35);
+    return level(drive(w, 1.2), 0.75);
+  } },
+  forgeDown: { label: '強化に失敗（下がる）', group: '操作', takes: 1, echo: 0.4, make: (r) => {
+    // 鋼にひびが走り、割れた欠片が落ちる
+    const w = wave(1.6);
+    add(w, fracture(r, 0.9), 0, 1.4);
+    add(w, blast(0.005), 0.01, 1.2);
+    add(w, clang(r, 260, 0.16, 0.8), 0.01, 0.8);
+    add(w, boom(105, 36, 0.16), 0.01, 1.3);
+    add(w, rubble(r, 1.2, 0.35, 1.1), 0.12, 0.7);
+    return level(drive(w, 1.25), 0.9);
+  } },
   glint: { label: '部品が出た', group: '操作', takes: 2, echo: 0.3, make: (r) => {
     const w = wave(0.7);
     for (const [hz, tau, g] of [[1568, 0.09, 0.6], [2349, 0.07, 0.45], [4186 * vary(r, 0.01), 0.04, 0.25]]) add(w, wave(tau * 6).map((_, i) => Math.sin((i / RATE) * hz * 6.2832) * Math.exp(-i / RATE / tau) * Math.min(1, i / 60)), 0, g);

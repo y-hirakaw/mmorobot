@@ -416,6 +416,17 @@ garage.onGrow = () => {
   sound.bank();
   save();
 };
+garage.onWant = () => {
+  sound.tick();
+  save();
+};
+garage.onHammer = () => sound.hammer();
+garage.onForge = (how) => {
+  sound.forge(how);
+  refit();
+  dress();
+  save();
+};
 garage.onSell = () => {
   sound.bank();
   save();

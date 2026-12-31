@@ -29,6 +29,8 @@ export type GameEvent =
   /** 敵に与えたダメージ。rate は掛かった倍率、why はその理由 */
   | { type: 'damage'; enemy: number; part: PartId; amount: number; attr: Attr; rate: number; why: string[]; crit: boolean; pos: Vec3 }
   /** 敵の弱点を初めて突いた */
+  /** 初めて倒した敵が、地図の手帳に載った */
+  | { type: 'foeKnown'; enemy: number }
   | { type: 'weakFound'; enemy: number; attr: Attr }
   /** 主の部屋へ続く移動ポイントに入った。入るかどうかを聞く */
   | { type: 'gateAsk'; to: { map: MapId; at: number[] } }

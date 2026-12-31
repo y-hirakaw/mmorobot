@@ -3,6 +3,7 @@ import { berths } from '../core/pilots';
 import * as THREE from 'three';
 import cfg from '../data/player.json';
 import { enemyDef, isDeadly, lifeRatio, PART_IDS, weakOf, partLabel, partPos, partRadius, partRatio, type Enemy, type PartId } from '../core/enemy';
+import { wantedPart } from '../core/atlas';
 import { ATTRS, statesOf, stateDef } from '../core/damage';
 import { attrIcon, unknownIcon } from './attrIcons';
 import { actions, droneOn, type Action, type Game } from '../core/game';
@@ -23,9 +24,11 @@ const SHAPES: Record<PartId, string> = {
 
 const KEYS: [string, string][] = [
   ['移動', 'W A S D'], ['加速', 'Shift'], ['上昇', 'Space'], ['攻撃', 'クリック・J'], ['狙う所', 'Q E・矢印'], ['スキル', '1〜4'], ['消耗品', '5 6'],
-  ['ロック', 'F'], ['視点', 'V'], ['ドローン', 'C'], ['メニュー', 'Tab'], ['拾う・建てる・入る', 'R'], ['絵柄', 'B'], ['設定', 'O'], ['この一覧', 'H'],
+  ['ロック', 'F'], ['視点', 'V'], ['ドローン', 'C'], ['メニュー', 'Tab'], ['地図', 'Tab のあと M'], ['拾う・建てる・入る', 'R'], ['絵柄', 'B'], ['設定', 'O'], ['この一覧', 'H'],
 ];
 const FINGERS: [string, string][] = [['移動', '左半分をなぞる'], ['狙う所', '右側をはじく'], ['見回す', '右側をなぞる（ロック切）']];
+/** ほしい物の印を出す距離（m） */
+const WANT_FAR = 230;
 const HELP_KEY = 'mmorobot.help';
 
 export class Hud {
@@ -61,6 +64,7 @@ export class Hud {
       <div class="boss" data-e="boss"><b data-e="bossName"></b><div class="bar"><i class="late" data-e="bossLate"></i><i data-e="bossHp"></i></div></div>
       <button class="drone" data-a="drone" aria-label="ドローンの映像を拡大"><span data-e="droneText">ドローン</span></button>
       <div class="signs" data-e="signs"></div>
+      <div class="wants" data-e="wants"></div>
       <div class="acts-bar" data-e="acts"></div>
       <button class="cargo" data-a="menu" data-e="cargo"></button>
       <div class="log" data-e="log" aria-live="polite"></div>
@@ -264,6 +268,31 @@ export class Hud {
     return ok;
   }
 
+  /** ほしい物を持っている敵に、印と距離を出す。近い順に4つまで */
+  private showWants(g: Game) {
+    const p = g.player.pos;
+    const list = !g.inv.want || g.world.safe ? [] : g.enemies
+      .flatMap((e) => {
+        const part = wantedPart(g.inv, e);
+        return part ? [{ e, part, d: Math.hypot(e.pos.x - p.x, e.pos.z - p.z) }] : [];
+      })
+      .filter((k) => k.d < WANT_FAR)
+      .sort((a, b) => a.d - b.d)
+      .slice(0, 4);
+    const { wants } = this.el;
+    while (wants.children.length < list.length) wants.append(document.createElement('span'));
+    [...wants.children].forEach((n, i) => {
+      const node = n as HTMLElement;
+      const k = list[i];
+      if (!k) return void (node.style.display = 'none');
+      if (this.place(node, partPos(k.e, k.part), this.cam)) {
+        // 狙っている敵には、照準の札があるので字を出さない
+        const text = k.e.id === g.lock.enemy ? '' : `${Math.round(k.d)} m`;
+        if (node.textContent !== text) node.textContent = text;
+      }
+    });
+  }
+
   /** 画面の外から向かってくる敵の方向を、画面の縁に出す */
   private pointOut(g: Game) {
     const p = g.player;
@@ -317,6 +346,7 @@ export class Hud {
     this.showCargo(g);
     this.showActions(g);
     this.showSigns(g);
+    this.showWants(g);
     e.speed.textContent = String(Math.round(Math.hypot(p.vel.x, p.vel.y, p.vel.z) * 3.6));
     e.energy.style.scale = `${p.energy / p.maxEnergy} 1`;
     e.energyBar.style.width = `${(p.maxEnergy / cfg.energy.max) * 100}%`;
@@ -371,12 +401,14 @@ export class Hud {
     // 背中側から見ているときは図も裏返す
     const facing = (p.pos.x - target.pos.x) * Math.sin(target.yaw) + (p.pos.z - target.pos.z) * Math.cos(target.yaw);
     e.doll.classList.toggle('back', facing < 0);
+    const want = wantedPart(g.inv, target);
     for (const id of PART_IDS) {
       const r = partRatio(target, id);
       const n = this.shapes[id];
       n.style.display = def.parts[id] ? '' : 'none';
       n.classList.toggle('sel', id === part);
       n.classList.toggle('gone', r <= 0);
+      n.classList.toggle('want', id === want);
       n.style.fill = r > 0.66 ? '#e6dfca' : r > 0.33 ? '#f2b04a' : '#ff5a36';
     }
   }
