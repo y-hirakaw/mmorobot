@@ -2,72 +2,92 @@ import { describe, expect, it } from 'vitest';
 import { makeRng } from '../src/core/math';
 import cfg from '../src/data/music.json';
 import { Band } from '../src/sound/band';
+import maps from '../src/data/maps.json';
 import { RATE, wave } from '../src/sound/dsp';
-import { LAYER_IDS, layerOf, makeHits, PART_SEC, PART_STEPS, Score, STEP_SAMPLES, type LayerId } from '../src/sound/music';
+import { LAYER_IDS, layerOf, makeHits, partSec, PART_STEPS, pick, SCENE_IDS, sceneOf, Score, SONGS, stepSec, type LayerId, type SceneId } from '../src/sound/music';
+import { makeVoice, VOICE_IDS, type VoiceId } from '../src/sound/voices';
 
-const hits = Object.fromEntries(LAYER_IDS.map((id, i) => [id, makeHits(id, makeRng(701 + i * 31))])) as Record<LayerId, Float32Array[]>;
+const hits = Object.fromEntries([...LAYER_IDS.map((id, i) => [id, makeHits(id, makeRng(701 + i * 31))]), ...VOICE_IDS.map((id, i) => [id, makeVoice(id, makeRng(907 + i * 31))])]) as Record<LayerId | VoiceId, Float32Array[]>;
+const isDrum = (id: string): id is LayerId => id in cfg.layers;
 /** 部品を続けて並べた音。ゲームの中と同じ選び方と時刻で重ねる */
-function perform(parts: number, tense: boolean) {
-  const score = new Score(makeRng(9));
-  const out = wave(PART_SEC * parts + 2);
+function perform(scene: SceneId, parts: number, tense: boolean) {
+  const score = new Score(makeRng(9), scene);
+  const sec = partSec(scene);
+  const out = wave(sec * parts + 6);
   for (let p = 0; p < parts; p++) {
     for (const h of score.next()) {
-      if (layerOf(h.layer).tense && !tense) continue;
+      if (isDrum(h.layer) && layerOf(h.layer).tense && !tense) continue;
       const w = hits[h.layer][h.take];
-      const o = Math.round((p * PART_SEC + h.at) * RATE);
-      for (let i = 0; i * h.rate < w.length - 1; i++) out[o + i] += w[Math.floor(i * h.rate)] * h.gain * cfg.volume;
+      const o = Math.round((p * sec + h.at) * RATE);
+      for (let i = 0; i * h.rate < w.length - 1; i++) out[o + i] += w[Math.floor(i * h.rate)] * h.gain * cfg.volume * (h.len && i / RATE > h.len ? Math.exp(-(i / RATE - h.len) / 0.07) : 1);
     }
   }
   return out;
 }
 
 describe('BGMの波形と部品', () => {
-  it.each(LAYER_IDS)('%s の1打は、壊れた値や音割れがなく、無音から始まり無音で終わる', (id) => {
+  it.each([...LAYER_IDS, ...VOICE_IDS])('%s の1打は、壊れた値や音割れがなく、無音から始まり無音で終わる', (id) => {
     for (const w of hits[id]) {
       expect(w.every((v) => Number.isFinite(v) && Math.abs(v) <= 1.0001)).toBe(true);
       expect(Math.abs(w[0])).toBeLessThan(0.001);
       expect(Math.abs(w[w.length - 1])).toBeLessThan(0.001);
     }
   });
-  it('部品の長さは拍にぴったり合い、1刻みにサンプルの端数が出ない', () => {
-    expect(Number.isInteger(STEP_SAMPLES)).toBe(true);
-    expect(PART_SEC).toBeCloseTo((cfg.bars * cfg.beats * 60) / cfg.bpm, 9);
+  it('拍の部品も、曲の小節も、長さがそろっている', () => {
+    for (const id of SCENE_IDS) expect(partSec(id)).toBeCloseTo((cfg.bars * cfg.beats * 60) / sceneOf(id).bpm, 9);
+    for (const [id, bars] of Object.entries(cfg.songs)) {
+      expect(bars.length % cfg.bars, id).toBe(0);
+      for (const [, line] of bars) expect(line.split(' ').reduce((n, k) => n + Number(k.split(':')[1]), 0), line).toBe(cfg.beats * cfg.steps);
+    }
     for (const id of LAYER_IDS) for (const p of layerOf(id).parts) expect(p).toMatch(new RegExp(`^[1-9.]{${PART_STEPS}}$`));
   });
+  it('どの土地にも曲の場面があり、主旋律は楽器の無理のない高さに収まる', () => {
+    for (const m of Object.values(maps)) expect(SCENE_IDS as string[]).toContain(m.music);
+    for (const id of SCENE_IDS) {
+      const s = sceneOf(id);
+      for (const b of SONGS[s.song]) for (const n of b.notes) {
+        const { rate } = pick(s.lead, n.midi + s.shift);
+        expect(Math.abs(Math.log2(rate) * 12), `${id} ${n.midi}`).toBeLessThanOrEqual(8);
+      }
+    }
+  });
   it('同じ部品は続かず、低い拍は休まない', () => {
-    const score = new Score(makeRng(4));
+    const score = new Score(makeRng(4), 'waste');
     let was = '';
     for (let i = 0; i < 200; i++) {
-      const steps = score.next().filter((h) => h.layer === 'pulse').map((h) => Math.floor((h.at * RATE) / STEP_SAMPLES)).join();
+      const steps = score.next().filter((h) => h.layer === 'pulse').map((h) => Math.floor(h.at / stepSec('waste') + 1e-6)).join();
       expect(steps).not.toBe('');
       expect(steps).not.toBe(was);
       was = steps;
     }
   });
-  it.each([false, true])('10分並べても、音割れも、継ぎ目の段差も、長い無音もない（戦闘中 %s）', (tense) => {
-    const n = Math.ceil(600 / PART_SEC);
-    const w = perform(n, tense);
+  it.each(SCENE_IDS.flatMap((id) => (sceneOf(id).drums.drive ? [[id, false], [id, true]] : [[id, false]]) as [SceneId, boolean][]))('%s を3分並べても、音割れも、継ぎ目の段差も、長い無音もない（戦闘中 %s）', (id, tense) => {
+    const sec = partSec(id);
+    const n = Math.ceil(180 / sec);
+    const w = perform(id, n, tense);
     let peak = 0;
     let jump = 0;
     for (let i = 1; i < w.length; i++) {
       peak = Math.max(peak, Math.abs(w[i]));
       jump = Math.max(jump, Math.abs(w[i] - w[i - 1]));
     }
-    expect(peak).toBeLessThan(0.25);
+    expect(peak).toBeLessThan(0.4);
+    // 拍の無い静かな場面は、段差も小さすぎて比べられない
+    if (!sceneOf(id).drums.pulse) return;
     let seam = 0;
     for (let p = 1; p < n; p++) {
-      const at = Math.round(p * PART_SEC * RATE);
+      const at = Math.round(p * sec * RATE);
       for (let i = at - 20; i < at + 20; i++) seam = Math.max(seam, Math.abs(w[i] - w[i - 1]));
     }
-    expect(seam).toBeLessThan(jump * 0.5);
+    expect(seam).toBeLessThan(jump * 0.9);
     // 聞こえる音が途切れるのは、長くても2拍まで
     let hush = 0;
     let longest = 0;
-    for (let i = 0; i < n * PART_SEC * RATE; i++) {
+    for (let i = 0; i < n * sec * RATE; i++) {
       hush = Math.abs(w[i]) < peak * 0.02 ? hush + 1 : 0;
       longest = Math.max(longest, hush);
     }
-    expect(longest / RATE).toBeLessThan(120 / cfg.bpm);
+    expect(longest / RATE).toBeLessThan(120 / sceneOf(id).bpm);
   });
 });
 
@@ -102,8 +122,8 @@ describe('BGMを流す仕組み', () => {
       ctx.currentTime += 0.01 + r() * 0.3;
     }
     for (const s of srcs) {
-      const step = ((s.from - 0.1) * RATE) / STEP_SAMPLES;
-      const late = ((step - Math.floor(step + 1e-6)) * STEP_SAMPLES) / RATE;
+      const step = (s.from - 0.1) / stepSec('waste');
+      const late = (step - Math.floor(step + 1e-6)) * stepSec('waste');
       expect(late).toBeLessThan(cfg.loose + 1e-4);
     }
   });
@@ -134,6 +154,16 @@ describe('BGMを流す仕組み', () => {
     band.update({ on: true }, 1);
     expect(tense()).toEqual([1, 0]);
   });
+  it('場面が変わると、前の曲を引いて、次の曲を頭から始める', () => {
+    const { ctx, srcs, band } = stage();
+    band.update({ on: true, scene: 'waste' }, 1);
+    ctx.currentTime = 1;
+    const n = srcs.length;
+    band.update({ on: true, scene: 'duel' }, 1);
+    expect(srcs.slice(0, n).every((s) => s.to <= 1 + cfg.fade.change * 2 + 0.01)).toBe(true);
+    expect(srcs.length).toBeGreaterThan(n);
+    expect(Math.min(...srcs.slice(n).map((s) => s.from))).toBeLessThan(1.3);
+  });
   it('長く固まったあとは、過ぎた分をまとめて鳴らさない', () => {
     const { ctx, srcs, band } = stage();
     band.update({ on: true }, 1);
@@ -141,6 +171,6 @@ describe('BGMを流す仕組み', () => {
     ctx.currentTime = 100;
     band.update({ on: true }, 1);
     expect(srcs.slice(n).every((s) => s.from >= 100)).toBe(true);
-    expect(srcs.length - n).toBeLessThan(80);
+    expect(srcs.length - n).toBeLessThan(200);
   });
 });

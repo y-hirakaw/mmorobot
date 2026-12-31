@@ -1,5 +1,6 @@
 import { makeRng } from '../core/math';
 import { LAYER_IDS, makeHits } from './music';
+import { makeVoice, VOICE_IDS } from './voices';
 import { RECIPES, nearby, outdoors, SOUND_IDS } from './recipes';
 
 /** 波形づくりを別の処理で行い、できた順に渡す */
@@ -17,6 +18,11 @@ for (let take = 0; take < 8; take++) {
   // BGMの打音は短いので、効果音が1種類ずつそろったところで作る
   if (take === 0) for (const [i, layer] of LAYER_IDS.entries()) {
     const hits = makeHits(layer, makeRng(701 + i * 31));
+    post({ layer, hits }, hits.map((w) => w.buffer) as Transferable[]);
+  }
+  // 楽器は長いので、効果音の変化が半分ほどそろってから
+  if (take === 1) for (const [i, layer] of VOICE_IDS.entries()) {
+    const hits = makeVoice(layer, makeRng(907 + i * 31));
     post({ layer, hits }, hits.map((w) => w.buffer) as Transferable[]);
   }
 }

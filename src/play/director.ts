@@ -48,7 +48,6 @@ export class Director {
     this.pause(true);
     document.body.classList.add('in-story');
     for (const k of ['jet', 'hover'] as const) s.sound.hold(k, 0);
-    s.sound.music({ on: false, quiet: true });
     s.sound.start();
     this.teller = new Teller(id, s.game.inv.type, tags);
     if (id === 'valleyEnd') {
@@ -139,6 +138,8 @@ export class Director {
       s.sound.play('storyBell', { gain: 0.8 });
       this.bell = BELL;
     }
+    // 2027年の部屋は鐘だけ。谷で向き合う間は、土地の曲を小さく続ける
+    s.sound.music(this.setId === 'room' ? { on: false } : this.setId === 'field' ? { on: true, scene: 'valley', quiet: true } : { on: true, scene: 'hall' });
     this.set!.update(dt, time);
     if (this.shot) film.aim(this.shot(), dt, this.view.bands);
     s.fx.layered = painter.layered;

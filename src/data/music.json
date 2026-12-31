@@ -1,13 +1,12 @@
 {
-  "bpm": 84,
   "beats": 4,
   "steps": 4,
   "bars": 2,
-  "volume": 0.09,
+  "volume": 0.15,
   "quiet": 0.45,
   "ahead": 2.5,
   "linger": 5,
-  "fade": { "in": 6, "out": 4, "cut": 0.5, "level": 1, "tense": 4 },
+  "fade": { "in": 3, "out": 3, "cut": 0.5, "level": 1, "tense": 3, "change": 1.4 },
   "sway": 0.15,
   "loose": 0.008,
   "detune": 0.02,
@@ -49,5 +48,28 @@
         "..5...6...5...6.3.5...6...5...6."
       ]
     }
-  }
+  },
+  "scenes": {
+    "waste": { "label": "錆の荒野", "bpm": 84, "song": "rust", "lead": "string", "shift": -12, "gain": 0.62, "bass": 0.5, "pad": 0, "rest": 2, "drums": { "pulse": 1, "tick": 1, "clank": 1, "drive": 1 } },
+    "valley": { "label": "灰の谷", "bpm": 72, "song": "rust", "lead": "reed", "shift": 0, "gain": 0.4, "bass": 0.45, "pad": 0.16, "rest": 2, "drums": { "pulse": 0.9, "tick": 0.8, "clank": 1, "drive": 1 } },
+    "graveyard": { "label": "巨砲の墓場", "bpm": 90, "song": "rust", "lead": "cello", "shift": -12, "gain": 0.5, "bass": 0.55, "pad": 0.14, "rest": 2, "drums": { "pulse": 1.1, "tick": 0.8, "clank": 1.2, "drive": 1 } },
+    "works": { "label": "無人工廠", "bpm": 104, "song": "rust", "lead": "bar", "shift": 0, "gain": 0.56, "bass": 0.6, "pad": 0, "rest": 1, "drums": { "pulse": 1, "tick": 1.2, "clank": 1.4, "drive": 1 } },
+    "lair": { "label": "主との戦い", "bpm": 126, "song": "forge", "lead": "brass", "shift": -12, "gain": 0.6, "bass": 0.7, "pad": 0, "rest": 0, "drums": { "pulse": 1.1, "tick": 1, "clank": 1, "drive": 1.1 } },
+    "duel": { "label": "謎の乗り手", "bpm": 138, "song": "forge", "lead": "guitar", "shift": 0, "gain": 0.62, "bass": 0.7, "pad": 0, "rest": 0, "drums": { "pulse": 1.1, "tick": 1.2, "clank": 0.6, "drive": 1.1 } },
+    "town": { "label": "コロニー", "bpm": 66, "song": "rust", "lead": "thumb", "shift": 0, "gain": 0.44, "bass": 0.25, "pad": 0.15, "rest": 1, "drums": { "pulse": 0, "tick": 0.35, "clank": 0, "drive": 0 } },
+    "hall": { "label": "塔の話", "bpm": 60, "song": "rust", "lead": "reed", "shift": -12, "gain": 0.32, "bass": 0, "pad": 0.17, "rest": 1, "drums": { "pulse": 0, "tick": 0, "clank": 0, "drive": 0 } }
+  },
+  "songs": {
+    "rust": [
+      ["Dm", "A4:6 D5:2 C5:4 A4:4"], ["Dm", "G4:6 F4:2 G4:4 -:4"], ["Bb", "F4:6 G4:2 A4:4 D5:4"], ["C", "C5:10 -:6"],
+      ["Dm", "A4:6 D5:2 E5:4 F5:4"], ["Am", "E5:6 C5:2 A4:4 -:4"], ["Bb", "D5:4 C5:4 Bb4:4 A4:4"], ["Gm", "G4:6 A4:10"],
+      ["F", "C5:4 A4:4 F5:6 E5:2"], ["C", "E5:4 D5:2 C5:2 G4:8"], ["Gm", "Bb4:4 A4:2 G4:2 D5:8"], ["Dm", "D5:4 C5:2 A4:2 A4:4 -:4"],
+      ["Bb", "F5:6 E5:2 D5:4 C5:4"], ["C", "E5:6 D5:2 C5:4 G4:4"], ["Am", "A4:4 E4:4 G4:4 E4:4"], ["Dm", "D4:12 -:4"]
+    ],
+    "forge": [
+      ["Dm", "D5:3 D5:3 F5:2 E5:4 C5:4"], ["Dm", "D5:3 A4:3 C5:2 D5:8"], ["Bb", "D5:3 D5:3 F5:2 G5:4 F5:4"], ["C", "E5:6 C5:2 E5:8"],
+      ["Gm", "Bb4:3 D5:3 G5:2 F5:4 D5:4"], ["Dm", "F5:3 E5:3 D5:2 A4:8"], ["Eb", "Eb5:3 Eb5:3 G5:2 F5:4 Eb5:4"], ["A", "E5:6 C#5:2 A4:8"]
+    ]
+  },
+  "chords": { "Dm": [38, 3], "Am": [33, 3], "Gm": [43, 3], "Bb": [34, 4], "C": [36, 4], "F": [41, 4], "Eb": [39, 4], "A": [33, 4] }
 }

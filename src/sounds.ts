@@ -1,12 +1,14 @@
 import './sounds.css';
 import { RECIPES, SOUND_IDS, type SoundId } from './sound/recipes';
+import { SCENE_IDS, sceneOf, type SceneId } from './sound/music';
 import { Sound } from './view/audio';
 
 /** 効果音を1つずつ鳴らし、BGMを流して確かめるページ */
 const sound = new Sound();
 sound.wantMusic = () => true;
-let mood = '';
-setInterval(() => sound.music({ on: !!mood, tense: mood === 'tense' }), 50);
+let scene: SceneId | '' = '';
+let tense = false;
+setInterval(() => sound.music(scene ? { on: true, scene, tense } : { on: false }), 50);
 let far = 0;
 const at = (side = 0) => (far ? { x: side * far, y: 0, z: far } : undefined);
 const play = (id: SoundId, gain = 0.9, side = 0) => sound.play(id, { gain, at: at(side), late: true });
@@ -107,8 +109,8 @@ app.innerHTML = `
     <div class="far" role="radiogroup" aria-label="音の高さ">${[[1, 'いまの高さ'], [0.85, '少し低く'], [0.7, 'かなり低く']].map(([d, l]) => `<button role="radio" aria-checked="${d === 1}" data-pitch="${d}">${l}</button>`).join('')}</div>
   </header>
   <section><h2>BGM</h2>
-    <p>敵のいる場所で、後ろに小さく流れる拍です。流したまま下の場面を押すと、戦闘の音との釣り合いを確かめられます。</p>
-    <div class="grid">${[['calm', 'ふだん'], ['tense', '戦闘中'], ['', '止める']].map(([v, l]) => `<button data-mood="${v}" aria-pressed="${v === ''}">${l}</button>`).join('')}</div></section>
+    <p>曲は2つで、場所ごとに速さと主旋律の楽器が変わります。流したまま下の「場面で聴く」を押すと、戦闘の音との釣り合いを確かめられます。</p>
+    <div class="grid">${[...SCENE_IDS.map((id) => [id, `${sceneOf(id).label}（${sceneOf(id).bpm}）`]), ['', '止める']].map(([v, l]) => `<button data-mood="${v}" aria-pressed="${v === ''}">${l}</button>`).join('')}<button data-tense aria-pressed="false">戦闘中の拍を足す</button></div></section>
   <section><h2>場面で聴く</h2><div class="grid">${SCENES.map(([l], i) => `<button data-scene="${i}">${l}</button>`).join('')}</div></section>
   ${groups.map((g) => `<section><h2>${g}</h2><div class="grid">${SOUND_IDS.filter((id) => RECIPES[id].group === g).map((id) => `<button data-id="${id}" disabled>${RECIPES[id].label}</button>`).join('')}</div></section>`).join('')}`;
 
@@ -127,11 +129,14 @@ app.addEventListener('click', async (e) => {
     far = Number(b.dataset.far);
     app.querySelectorAll('[data-far]').forEach((k) => k.setAttribute('aria-checked', String(k === b)));
   } else if (b.dataset.mood !== undefined) {
-    mood = b.dataset.mood;
+    scene = b.dataset.mood as SceneId | '';
     app.querySelectorAll('[data-mood]').forEach((k) => {
       k.setAttribute('aria-pressed', String(k === b));
-      k.classList.toggle('on', k === b && !!mood);
+      k.classList.toggle('on', k === b && !!scene);
     });
+  } else if (b.dataset.tense !== undefined) {
+    tense = b.classList.toggle('on');
+    b.setAttribute('aria-pressed', String(tense));
   } else if (b.dataset.pitch) {
     sound.pitch = Number(b.dataset.pitch);
     app.querySelectorAll('[data-pitch]').forEach((k) => k.setAttribute('aria-checked', String(k === b)));

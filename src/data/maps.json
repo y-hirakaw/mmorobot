@@ -1,6 +1,7 @@
 {
   "town": {
-    "name": "コロニー カスミ", "safe": true, "seed": 11, "radius": 78,
+    "name": "コロニー カスミ",
+    "music": "town", "safe": true, "seed": 11, "radius": 78,
     "clusters": 0, "blocksPerCluster": [0, 0], "blockHalfSize": [1, 1], "blockHeight": [1, 1],
     "power": { "grade": 0, "hp": 1, "damage": 1, "roll": 0 },
     "look": { "haze": "#a9bdb6", "sky": "#2f535c", "ground": "#8f988c" },
@@ -37,7 +38,8 @@
     ]
   },
   "waste": {
-    "name": "錆の荒野", "seed": 20261229, "radius": 300,
+    "name": "錆の荒野",
+    "music": "waste", "seed": 20261229, "radius": 300,
     "clusters": 26, "blocksPerCluster": [2, 5], "blockHalfSize": [3, 9], "blockHeight": [3, 26],
     "power": { "grade": 0, "hp": 1, "damage": 1, "roll": 0 },
     "look": { "haze": "#bdb089", "sky": "#4a6c78", "ground": "#ffffff" },
@@ -70,7 +72,8 @@
     "site": { "x": 20, "z": 205, "cost": 600 }
   },
   "valley": {
-    "name": "灰の谷", "seed": 7302, "radius": 280,
+    "name": "灰の谷",
+    "music": "valley", "seed": 7302, "radius": 280,
     "clusters": 32, "blocksPerCluster": [3, 6], "blockHalfSize": [4, 11], "blockHeight": [8, 38],
     "power": { "grade": 1, "hp": 1.8, "damage": 1.4, "roll": 0.1 },
     "look": { "haze": "#8f9499", "sky": "#3d4650", "ground": "#a7adb8" },
@@ -102,7 +105,8 @@
     "site": { "x": 60, "z": 130, "cost": 1400 }
   },
   "graveyard": {
-    "name": "巨砲の墓場", "seed": 4419, "radius": 260,
+    "name": "巨砲の墓場",
+    "music": "graveyard", "seed": 4419, "radius": 260,
     "clusters": 14, "blocksPerCluster": [1, 3], "blockHalfSize": [5, 14], "blockHeight": [4, 20],
     "power": { "grade": 2, "hp": 2.8, "damage": 1.9, "roll": 0.2 },
     "look": { "haze": "#9c7468", "sky": "#40303c", "ground": "#b58f86" },
@@ -125,7 +129,8 @@
     "site": { "x": 0, "z": 0, "cost": 2600 }
   },
   "works": {
-    "name": "無人工廠", "dungeon": "works", "ceiling": 24, "seed": 41, "radius": 78,
+    "name": "無人工廠",
+    "music": "works", "dungeon": "works", "ceiling": 24, "seed": 41, "radius": 78,
     "clusters": 0, "blocksPerCluster": [0, 0], "blockHalfSize": [1, 1], "blockHeight": [1, 1],
     "power": { "grade": 0, "hp": 1.25, "damage": 1.15, "roll": 0.05 },
     "look": { "haze": "#4a4742", "sky": "#26282b", "ground": "#8d8a84" },
@@ -164,7 +169,8 @@
     ]
   },
   "foundry": {
-    "name": "鋳込みの間", "dungeon": "works", "ceiling": 36, "seed": 43, "radius": 60,
+    "name": "鋳込みの間",
+    "music": "lair", "dungeon": "works", "ceiling": 36, "seed": 43, "radius": 60,
     "clusters": 0, "blocksPerCluster": [0, 0], "blockHalfSize": [1, 1], "blockHeight": [1, 1],
     "power": { "grade": 1, "hp": 1, "damage": 1, "roll": 0.15 },
     "look": { "haze": "#4d3f38", "sky": "#2a2220", "ground": "#8b8078" },

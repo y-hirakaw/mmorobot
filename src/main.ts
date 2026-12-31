@@ -31,6 +31,7 @@ import { onFight } from './play/onFight';
 import { onGoods } from './play/onGoods';
 import { onMove } from './play/onMove';
 import { rnd, type Handlers, type Scene } from './play/scene';
+import type { SceneId } from './sound/music';
 import { Sound } from './view/audio';
 import { CameraRig } from './view/cameraRig';
 import { ShieldView } from './view/shieldView';
@@ -577,7 +578,7 @@ function frame(now: number) {
   last = now;
   const bay = title ?? maker ?? (garage.isOpen ? garage : null);
   if (bay) {
-    sound.music({ on: garage.isOpen && !game.world.safe, quiet: true });
+    sound.music({ on: garage.isOpen, quiet: true });
     sound.hold('jet', 0);
     sound.hold('hover', 0);
     if (bay !== garage || garage.showsMech) booth.render(renderer, painter, bay.window.getBoundingClientRect());
@@ -663,7 +664,7 @@ function frame(now: number) {
   thrustWas = thrust;
   sound.hold('jet', thrust * 0.42, thrust);
   sound.hold('hover', game.drone.left > 0 && !settings.isOpen ? 0.03 : 0, 0.6);
-  sound.music({ on: !game.world.safe, tense: game.enemies.some((e) => e.mode === 'fight'), quiet: settings.isOpen });
+  sound.music({ on: true, scene: game.duel ? 'duel' : (mapDef(game.map).music as SceneId), tense: game.enemies.some((e) => e.mode === 'fight'), quiet: settings.isOpen });
   clock.run(dt);
   artView.update(dt, game.casting, player.pos, time);
   artButtons.update(game);

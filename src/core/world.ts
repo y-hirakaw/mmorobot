@@ -57,6 +57,8 @@ export interface MapDef {
   /** brood は、その敵（母機）が送り出す仲間。同じ群れになる */
   /** once は、倒したら、同じダンジョンにいる間は出直さない主 */
   groups: { type: string; x: number; z: number; count: number; once?: boolean; brood?: { type: string; count: number } }[];
+  /** BGMの場面。data/music.json の scenes から選ぶ */
+  music: string;
   portals: Portal[];
   /** 同じ名前のマップどうしで1つのダンジョン。主を倒したことを、出るまで覚えている */
   dungeon?: string;
