@@ -23,8 +23,8 @@ const slash3 = (id: SoundId, last: SoundId = id) => async () => {
 };
 const SCENES: [string, () => Promise<void>][] = [
   ['剣A（いまゲームに入っている音）で3回斬る', slash3('clash')],
-  ['剣B で3回斬る', slash3('cutLight')],
-  ['剣C で3回斬る', slash3('cutTear')],
+  ['剣B で3回斬る', slash3('cutLong')],
+  ['剣C で3回斬る', slash3('cutDeep')],
   ['剣Aで2回、斧で締める', slash3('clash', 'chopHit')],
   ['軽機関銃を撃ち続けて当てる', async () => {
     for (let i = 0; i < 22; i++) {

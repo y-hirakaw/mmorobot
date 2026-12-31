@@ -1,5 +1,5 @@
 import { FOE_SOUNDS } from './foes';
-import { add, clang, arcing, blast, boom, brown, comb, crack, crackle, creak, decay, drive, filter, fracture, gale, growl, howl, iron, level, loop, lower, noise, plate, RATE, ring, rubble, scatter, slice, shape, sizzle, swell, thunderclap, turbine, wave, weigh, type Rng, type Wave } from './dsp';
+import { add, clang, arcing, blast, boom, brown, comb, crack, crackle, creak, decay, drive, filter, fracture, gale, growl, howl, iron, level, loop, lower, noise, plate, RATE, ring, rubble, scatter, scrape, shape, sizzle, swell, thunderclap, turbine, wave, weigh, type Rng, type Wave } from './dsp';
 
 /** 音の作り方。r を変えると、同じ音でも毎回わずかに違う1つができる */
 export interface Recipe {
@@ -169,11 +169,23 @@ export function rotors(r: Rng, sec: number, speed: (t: number) => number): Wave 
   return out;
 }
 
-type Cut = Parameters<typeof slice>[1];
-const SWORD: Cut = { sec: 0.085, low: 1500, high: 4400, rip: 1, shine: 0.55, tau: 0.13, weight: 0.4 };
-const AXE: Cut = { sec: 0.13, low: 620, high: 2700, rip: 1.1, shine: 0.42, tau: 0.17, weight: 0.85 };
-/** 刃が通り抜ける1回分。高さと速さを少しずつ変える */
-const cut = (r: Rng, o: Cut) => level(drive(weigh(slice(r, { ...o, sec: o.sec * vary(r, 0.12), low: o.low * vary(r, 0.12), high: o.high * vary(r, 0.08) }), 0.9, 0.35), 1.25), 0.9);
+type Cut = Parameters<typeof scrape>[1] & { bass: number; deep: number; wire: number };
+const SWORD: Cut = { sec: 0.24, from: 110, to: 330, base: 210, top: 4600, tau: 0.045, grit: 1, bass: 1, deep: 40, wire: 0.75 };
+const AXE: Cut = { sec: 0.32, from: 70, to: 190, base: 120, top: 3000, tau: 0.07, grit: 1.2, bass: 1.5, deep: 30, wire: 0.7 };
+/** 刃が鋼に食い込んで走る。当たる瞬間の重低音と、ワイヤーで鋼をこするような響きを重ねる。deep は低音の行き着く高さ */
+const cut = (r: Rng, o: Cut) => {
+  const k = vary(r, 0.09);
+  const low = wave(o.sec + 0.75);
+  add(low, blast(0.013), 0, 1.5);
+  add(low, boom(o.deep * 3, o.deep, 0.09 + 0.05 * o.bass), 0, 2.4);
+  add(low, filter(decay(brown(0.5, r), 0.1), 'lp', 120), 0, 1.2);
+  add(low, filter(decay(noise(0.12, r), 0.014, 0.0005), 'lp', 900), 0, 1.4);
+  const out = level(drive(weigh(level(low, 1), 1, 0.7), 1.8), 0.8 * Math.min(1.1, 0.6 + 0.4 * o.bass));
+  // 低音と一緒に潰すと濁って消えるので、こする音はあとから重ねる
+  const wire = scrape(r, { ...o, sec: o.sec * vary(r, 0.12), from: o.from * k, to: o.to * k, base: o.base * k, top: o.top * k });
+  add(out, level(drive(wire, 2.6), 1), 0.008, o.wire);
+  return level(drive(out, 1.2), 0.93);
+};
 
 const BASE = {
   rifle: { label: '機関砲（標準ライフル）', group: '撃つ', takes: 6, echo: 0.75, make: (r) => level(lower(gun(r, 1.7, { sec: 0.8, snap: 0.8, action: 0.8, body: 1, tail: 0.15 }), 0.92), 0.95) },
@@ -411,11 +423,11 @@ const BASE = {
     add(w, shape(filter(brown(0.6, r), 'lp', 320), (t) => Math.exp(-(((t - peak) / 0.09) ** 2))), 0, 1);
     return level(weigh(w), 0.6);
   } },
-  clash: { label: '剣で切り裂く（ズシャッ）', group: '当たる', takes: 5, echo: 0.3, make: (r) => cut(r, SWORD) },
-  chopHit: { label: '斧で断つ（ズガシャッ）', group: '当たる', takes: 4, echo: 0.45, make: (r) => cut(r, AXE) },
+  clash: { label: '剣で斬る（ズギャリッ）', group: '当たる', takes: 5, echo: 0.35, make: (r) => cut(r, SWORD) },
+  chopHit: { label: '斧で断つ（ドギャリッ）', group: '当たる', takes: 4, echo: 0.5, make: (r) => cut(r, AXE) },
   // 選ぶまでの候補。決まったら消す
-  cutLight: { label: '剣B：軽く鋭い（シャキーン）', group: '斬る音の候補', takes: 3, echo: 0.3, make: (r) => cut(r, { sec: 0.055, low: 2600, high: 5200, rip: 0.6, shine: 0.95, tau: 0.2, weight: 0.22 }) },
-  cutTear: { label: '剣C：引き裂く（ズバァッ）', group: '斬る音の候補', takes: 3, echo: 0.3, make: (r) => cut(r, { sec: 0.15, low: 700, high: 3400, rip: 1.2, shine: 0.22, tau: 0.09, weight: 0.55 }) },
+  cutLong: { label: '剣B：こする音を長く（ギャリリリッ）', group: '斬る音の候補', takes: 3, echo: 0.35, make: (r) => cut(r, { ...SWORD, sec: 0.4, from: 90, to: 420, tau: 0.06, wire: 0.9, bass: 0.8 }) },
+  cutDeep: { label: '剣C：重低音を主に（ズドッ）', group: '斬る音の候補', takes: 3, echo: 0.4, make: (r) => cut(r, { ...SWORD, sec: 0.17, from: 80, to: 220, base: 150, top: 3000, bass: 1.5, deep: 32, wire: 0.5 }) },
   parry: { label: '刃や盾で受け止める（ガカーン）', group: '当たる', takes: 4, echo: 0.5, make: (r) => {
     const w = wave(1.6);
     // 分厚い刃が、装甲ごと叩き潰す
