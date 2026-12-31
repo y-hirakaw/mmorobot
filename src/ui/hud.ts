@@ -8,7 +8,8 @@ import { attrIcon, unknownIcon } from './attrIcons';
 import { actions, droneOn, type Action, type Game } from '../core/game';
 import { cargoWeight, itemDef, totalMass } from '../core/inventory';
 import { matTotal, matValue, money } from '../core/materials';
-import { doorOf, isLair, mapDef, shopDef, SHOP_IDS } from '../core/world';
+import { storyOf, tower } from '../core/story';
+import { towerDoor, doorOf, isLair, mapDef, shopDef, SHOP_IDS } from '../core/world';
 import { clamp, wrapAngle, type Vec3 } from '../core/math';
 
 // 敵を正面から見た図。敵の右腕は画面の左にくる
@@ -158,7 +159,7 @@ export class Hud {
   private showActions(g: Game) {
     const list = actions(g);
     const label = (a: Action) =>
-      a.do === 'carry' ? `${itemDef(a.item).name}を手で持つ${a.big ? '' : '（収納がいっぱい）'}` : a.do === 'putDown' ? `${itemDef(a.item).name}を下ろす` : a.do === 'home' ? 'コロニーへ帰る' : a.do === 'enter' ? `${shopDef(a.shop).name}に入る` : a.do === 'swap' ? `${a.name}と交代する` : a.do === 'warp' ? `${mapDef(a.map).name}へ飛ぶ` : `帰還ポイントを建てる　${money(a.cost)}${a.ok ? '' : '（不足）'}`;
+      a.do === 'carry' ? `${itemDef(a.item).name}を手で持つ${a.big ? '' : '（収納がいっぱい）'}` : a.do === 'putDown' ? `${itemDef(a.item).name}を下ろす` : a.do === 'home' ? 'コロニーへ帰る' : a.do === 'enter' ? `${shopDef(a.shop).name}に入る` : a.do === 'story' ? (a.id === 'tower' ? 'ストーリーを始める' : '塔守と話す') : a.do === 'swap' ? `${a.name}と交代する` : a.do === 'warp' ? `${mapDef(a.map).name}へ飛ぶ` : `帰還ポイントを建てる　${money(a.cost)}${a.ok ? '' : '（不足）'}`;
     const key = list.map(label).join('|');
     if (key === this.actsKey) return;
     this.actsKey = key;
@@ -181,6 +182,8 @@ export class Hud {
       const { h } = mapDef('town').shops![id];
       list.push({ ...doorOf(id), y: h + (id === 'depot' ? 13.6 : 7.8), text: shopDef(id).name, more: `　${shopDef(id).desc}`, color: shopDef(id).color });
     }
+    // 話の始まる塔
+    if (g.world.safe) list.push({ ...towerDoor(), y: 15, text: tower.name, more: storyOf(g.inv) ? '　塔守と話す' : '　ストーリーが始まる', color: tower.color });
     // 街で待っている乗り手は、機体の上に名前を出す
     if (g.world.safe) for (const b of berths(g.inv)) if (!b.out) list.push({ x: b.x, z: b.z, text: b.pilot.name, more: `　${pilotType(b.pilot.type).name} Lv ${b.pilot.arts.level}` });
     const { site } = g.world;

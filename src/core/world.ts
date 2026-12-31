@@ -142,6 +142,12 @@ export function doorOf(id: ShopId): { x: number; z: number } {
   return { x: s.x - Math.sign(s.x) * (s.hx + playerCfg.radius), z: s.z };
 }
 
+/** 話を聞ける、塔の前 */
+export function towerDoor(): { x: number; z: number } {
+  const s = mapDef('town').buildings!.find((b) => b.kind === 'spire')!;
+  return { x: s.x, z: s.z + s.hz + playerCfg.radius };
+}
+
 /** 中心から r 離れた所の天井。街は町を覆う幕、屋内は平ら、外は無限 */
 export function roofAt(world: World, r: number): number {
   if (!world.safe) return world.ceiling ?? Infinity;

@@ -13,5 +13,6 @@ import carrier from './carrier.json';
 import strider from './strider.json';
 import colossus from './colossus.json';
 import kiln from './kiln.json';
+import rival from './rival.json';
 
-export default { crawler, hornet, watcher, hound, jammer, sniper, mortar, howitzer, warden, carrier, strider, colossus, kiln };
+export default { crawler, hornet, watcher, hound, jammer, sniper, mortar, howitzer, warden, carrier, strider, colossus, kiln, rival };

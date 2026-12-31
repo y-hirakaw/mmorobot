@@ -161,6 +161,8 @@ export interface Inventory {
   slot: number;
   /** ほかの乗り手。空きと、いま乗っている人の所は null */
   bench: (Pilot | null)[];
+  /** 何話まで見たか。無ければ、まだ始めていない */
+  story?: number;
   /** 初めての案内の、いまの段。無ければ終わっている */
   guide?: number;
   /** 試作用のチップを渡した枚数。初めの版では true だけを残していた */

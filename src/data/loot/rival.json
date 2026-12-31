@@ -1,0 +1,6 @@
+{
+  "items": {
+    "nodachi": { "name": "黒鋼の長刀", "slot": "armR", "weight": 5, "desc": "谷で会った乗り手の腕ごと、もぎ取った長い刀。長剣より遠くから踏み込め、一振りが重い。振りは少し遅い", "sell": 3000, "weapon": { "kind": "blade", "damage": 150, "interval": 0.72, "speed": 0, "spread": 0, "life": 0, "homing": 0, "blast": 0, "size": 1, "melee": { "reach": 12, "lunge": 26, "arc": 160, "windup": 0.22, "recover": 0.24, "span": [1.2, 7.8], "combo": [{ "move": "back", "rate": 1, "tilt": 0.36 }, { "move": "kesa", "rate": 1.1, "tilt": 0.75 }, { "move": "sweep", "rate": 1.7, "tilt": 0.06 }], "pair": [{ "move": "rise", "rate": 1, "tilt": 0.5 }, { "move": "kesa", "rate": 1.2, "tilt": 0.75 }, { "move": "sweep", "rate": 1.4, "tilt": 0.06 }] } }, "gear": "nodachi" }
+  },
+  "chips": {}
+}

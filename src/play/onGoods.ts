@@ -14,6 +14,16 @@ const cargoText = (c: Cargo) =>
 export function onGoods(s: Scene) {
   const { game, player, fx, sound, hud, nums, lootView, clock } = s;
   return {
+    story(e) {
+      s.tell(e.id);
+    },
+    duelWord(e) {
+      hud.call(`「${e.text}」`, '？？？');
+    },
+    duelEnd(e) {
+      track('duel_end', { how: e.how, torn: e.torn });
+      s.tell('valleyEnd', [e.how, ...(e.torn ? ['torn' as const] : [])]);
+    },
     gateAsk(e) {
       s.askGate(e.to);
     },

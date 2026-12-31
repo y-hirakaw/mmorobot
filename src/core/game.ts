@@ -20,7 +20,8 @@ import { createPlayer, spend, stepPlayer, type Player } from './player';
 import { leadPoint, sweepSphere, velocityTo, type Shot } from './shots';
 import { createLock, defaultPart, enemyInDirection, partInDirection, updateLock, type Lock } from './targeting';
 import { SUPPLY_IDS, useSupply, type SupplyId } from './supplies';
-import { blocked, createWorld, isLair, doorOf, roofAt, SHOP_IDS, type ShopId, floorAt, mapDef, PORTAL_HOLD, PORTAL_RADIUS, SITE_RADIUS, type MapId, type World, hitBlock, wallBetween } from './world';
+import { setDuel, stepDuel, taleAt, tower, type Duel, type TaleId } from './story';
+import { blocked, createWorld, isLair, doorOf, towerDoor, roofAt, SHOP_IDS, type ShopId, floorAt, mapDef, PORTAL_HOLD, PORTAL_RADIUS, SITE_RADIUS, type MapId, type World, hitBlock, wallBetween } from './world';
 
 /** 少しあとに爆発する場所 */
 export interface Zone { id: number; pos: Vec3; radius: number; left: number; time: number; damage: number }
@@ -50,6 +51,8 @@ export interface Game {
   /** 消耗品を続けて使えるまでの残り秒数 */
   supplyWait: Partial<Record<SupplyId, number>>;
   swing: Record<'armR' | 'armL', Swing>;
+  /** 話の中の戦い */
+  duel: Duel | null;
   rng: () => number;
 }
 
@@ -76,6 +79,7 @@ export function createGame(seed = 1, inv = createInventory()): Game {
     casting: createCasting(),
     supplyWait: {},
     swing: createSwings(),
+    duel: null,
     rng: makeRng(seed),
   };
   enter(g, inv.place);
@@ -93,6 +97,7 @@ function enter(g: Game, place: Inventory['place']) {
   g.world = createWorld(place.map);
   g.enemies = guideFoes(g.inv, place.map, placeEnemies(place.map));
   if (felled) for (const e of g.enemies) if (e.once || g.enemies.some((k) => k.once && k.id === e.nest)) Object.assign(e, { mode: 'dead', respawn: Infinity });
+  g.duel = setDuel(g.inv, place.map, g.enemies, place.at);
   g.shots = [];
   g.zones = [];
   g.swing = createSwings();
@@ -122,17 +127,21 @@ export type Action =
   | { do: 'swap'; slot: number; name: string }
   /** 街の施設に入る */
   | { do: 'enter'; shop: ShopId }
+  /** 塔で話を始める */
+  | { do: 'story'; id: TaleId }
   | { do: 'warp'; map: MapId };
 
 /** いまの立ち位置でできること。画面のボタンになる */
 export function actions(g: Game): Action[] {
-  if (g.player.down > 0) return [];
+  if (g.player.down > 0 || g.duel) return [];
   if (g.world.safe) {
     const { pos } = g.player;
     const { reach } = mapDef('town').berth!;
     const next = berths(g.inv).filter((b) => !b.out).map((b) => ({ b, d: Math.hypot(b.x - pos.x, b.z - pos.z) })).filter((k) => k.d < reach).sort((a, b) => a.d - b.d)[0]?.b;
     const shop = SHOP_IDS.map((id) => ({ id, d: Math.hypot(doorOf(id).x - pos.x, doorOf(id).z - pos.z) })).filter((k) => k.d < mapDef('town').reach!).sort((a, b) => a.d - b.d)[0]?.id;
-    return [...(shop ? [{ do: 'enter' as const, shop }] : []), ...(next ? [{ do: 'swap' as const, slot: next.slot, name: next.pilot.name }] : []), ...g.inv.sites.map((map) => ({ do: 'warp' as const, map }))];
+    const door = towerDoor();
+    const tale = Math.hypot(door.x - pos.x, door.z - pos.z) < tower.reach;
+    return [...(tale ? [{ do: 'story' as const, id: taleAt(g.inv) }] : []), ...(shop ? [{ do: 'enter' as const, shop }] : []), ...(next ? [{ do: 'swap' as const, slot: next.slot, name: next.pilot.name }] : []), ...g.inv.sites.map((map) => ({ do: 'warp' as const, map }))];
   }
   const { site } = g.world;
   const { cargo } = g.inv;
@@ -153,6 +162,7 @@ export function act(g: Game, a: Action): GameEvent[] {
   const now = actions(g).find((k) => k.do === a.do && (k.do !== 'warp' || a.do !== 'warp' || k.map === a.map));
   if (!now) return [];
   if (now.do === 'swap') return swapPilot(g.inv, now.slot) ? [{ type: 'swap', slot: now.slot }] : [];
+  if (now.do === 'story') return [{ type: 'story', id: now.id }];
   if (now.do === 'enter') return [{ type: 'enterShop', shop: now.shop }];
   if (now.do === 'home') g.leaving = townPlace();
   if (now.do === 'warp') {
@@ -276,6 +286,14 @@ const eye = (p: Player): Vec3 => vec(p.pos.x, p.pos.y + playerCfg.eyeHeight, p.p
 
 export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   const events: GameEvent[] = [];
+  // 話している間は、何も進めない
+  if (g.duel && g.duel.phase !== 'fight') {
+    if (g.duel.phase === 'meet') {
+      g.duel.phase = 'talk';
+      events.push({ type: 'story', id: 'valley' });
+    }
+    return events;
+  }
   const p = g.player;
   const down = p.down > 0;
   const input = down ? emptyInput() : g.world.safe ? { ...raw, fire: false } : raw;
@@ -438,6 +456,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   }
 
   events.push(...learnWeak(g, events));
+  stepDuel(g, dt, events);
   stepGuide(g, events, (part, near) => scatter(g, near.pos, [{ kind: 'part', part }], events));
 
   // 移動ポイントに入ると、つながった場所へ移る
@@ -445,7 +464,8 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   g.gateStay = gate ? g.gateStay + dt : 0;
   // 主と戦う間は、避けた拍子に部屋を出てしまわないよう、しばらく立ち止まったときだけ移る
   const hold = g.enemies.some((e) => e.once && e.mode === 'fight') ? PORTAL_HOLD : 0;
-  if (!gate) g.portalReady = true;
+  if (g.duel) g.portalReady = false;
+  else if (!gate) g.portalReady = true;
   else if (g.portalReady && p.down <= 0 && g.gateStay >= hold) {
     const to = { map: gate.to, at: gate.at };
     // 主の部屋へは、確かめてから入る。断ったら、輪を出て入り直すまで聞かない
@@ -585,7 +605,11 @@ function hurt(g: Game, raw: number, dir: Vec3, events: GameEvent[], blast = fals
     p.lost.push(slot);
     events.push({ type: 'gearLost', slot, dir });
   }
-  if (p.hp === 0) {
+  if (p.hp === 0 && g.duel) {
+    // 話の中では、やられても大破せず、次の場面へ進む
+    p.hp = 1;
+    g.duel.how ??= 'lose';
+  } else if (p.hp === 0) {
     p.down = playerCfg.downTime;
     events.push({ type: 'playerDown' });
   }

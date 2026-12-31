@@ -23,6 +23,8 @@ import { GuideView } from './ui/guideView';
 import { Title } from './ui/title';
 import { Outfitter } from './ui/outfitter';
 import { Ask } from './ui/ask';
+import { StoryView } from './ui/storyView';
+import { Director } from './play/director';
 import { Settings } from './ui/settings';
 import { Clock } from './play/clock';
 import { onFight } from './play/onFight';
@@ -103,6 +105,7 @@ const player = game.player;
 const stage = createStage();
 const rig = new CameraRig(stage.scene);
 const fx = new Effects(stage.scene);
+const storyView = new StoryView(app);
 const clock = new Clock();
 const sound = new Sound();
 const painter = new Painter(renderer);
@@ -167,6 +170,7 @@ const scene: Scene = {
   near: (p) => Math.max(0, 1 - Math.hypot(p.x - player.pos.x, p.z - player.pos.z) / 150),
   mote, save, refit, showCarry,
   board: () => relieve(),
+  tell: (id, tags) => director.start(id, tags),
   askGate: (to) => ask.open(mapDef(to.map).name, '入りますか？', () => (game.leaving = to)),
   openShop: (id) => {
     if (!settings.isOpen && !maker && !title) garage.visit(id);
@@ -180,6 +184,7 @@ const scene: Scene = {
   },
 };
 const { muzzle } = scene;
+const director: Director = new Director(scene, storyView, painter, (on) => pause(on));
 const handlers: Handlers = { ...onMove(scene), ...onFight(scene), ...onGoods(scene) };
 const handle = (e: GameEvent) => (handlers[e.type] as (e: GameEvent) => void)(e);
 loadPlace();
@@ -261,7 +266,7 @@ garage.onCreate = (slot) => {
 };
 const ask = new Ask(app);
 const settings = new Settings(app, () => ({ style: painter.style, sound: !sound.muted, view: rig.mode }));
-const free = () => !ask.isOpen && !settings.isOpen && !maker && !title;
+const free = () => !director.active && !ask.isOpen && !settings.isOpen && !maker && !title;
 const openMenu = (page: Page) => {
   if (!free()) return;
   // 案内で腕を付ける段では、迷わないよう左腕の装備を開く
@@ -285,7 +290,7 @@ controls.onMenu = (page: Page) => {
 };
 garage.onSettings = () => settings.toggle();
 controls.onSettings = hud.onSettings = () => {
-  if (!ask.isOpen && !garage.isOpen && !maker && !title) settings.toggle();
+  if (!director.active && !ask.isOpen && !garage.isOpen && !maker && !title) settings.toggle();
 };
 controls.onEscape = () => {
   if (garage.isOpen) garage.close();
@@ -408,7 +413,7 @@ function make() {
   const worn = picksOf(game.inv);
   const ui = new Outfitter(app, game.inv.body, worn, {
     title: '機体をつくる',
-    lead: saved ? '持ち物はそのまま残ります。' : '人が乗る機体「術甲」を組みます。素体は見た目、装備は性能、スキルは乗り手の技です。素体とスキルは街でいつでも変えられます。選ばなかった装備は、敵が落とすまで手に入りません。',
+    lead: saved ? '持ち物はそのまま残ります。' : '人が乗る機体「マガネ」を組みます。素体は見た目、装備は性能、スキルは乗り手の技です。素体とスキルは街でいつでも変えられます。選ばなかった装備は、敵が落とすまで手に入りません。',
     finish: 'start',
     pool: (s) => [...new Set([...starters(s), ...(worn[s] ? [worn[s]] : [])])],
   });
@@ -573,6 +578,11 @@ function frame(now: number) {
     sound.hold('jet', 0);
     sound.hold('hover', 0);
     if (bay !== garage || garage.showsMech) booth.render(renderer, painter, bay.window.getBoundingClientRect());
+    return;
+  }
+  if (director.active) {
+    time += real;
+    director.frame(real, time);
     return;
   }
   const dt = settings.isOpen ? 0 : real * clock.scale(real);

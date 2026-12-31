@@ -42,7 +42,8 @@ describe('データの整合', () => {
         expect(def.parts, `${type} の ${part}`).toHaveProperty(part);
         expect(itemDef(item as ItemId), item as string).toBeDefined();
       }
-      expect(chipDef(type as ChipId)).toBeDefined();
+      // 話の相手は倒しきれないので、チップを持たない
+      if (!ENEMIES[type as keyof typeof ENEMIES].story) expect(chipDef(type as ChipId)).toBeDefined();
     }
   });
 });

@@ -9,6 +9,9 @@ import { GEAR } from './gear';
 import { ORGANS } from './organs';
 import { armOf, poseArm } from './hold';
 import type { Gait, Mech, PartId } from './mechModel';
+import type { MechSpec } from '../core/look';
+import { animateMech } from './mechMotion';
+import { skin, type Scheme } from './sculpt';
 import { HIP_AT, legAt, TORSO } from './stance';
 
 export type Outfit = Partial<Record<Slot, string>>;
@@ -20,7 +23,7 @@ export const outfitOfPicks = (picks: Picks): Outfit =>
   Object.fromEntries(SLOTS.map((s) => [s, picks[s] ? itemDef(picks[s]).gear : undefined]));
 export const outfitOf = (inv: Pick<Inventory, 'parts' | 'equip'>) => outfitOfPicks(picksOf(inv));
 
-function build(body: Body, outfit: Outfit, type?: PilotType) {
+function build(body: Body, outfit: Outfit, type?: PilotType, paint: Partial<Scheme> = {}) {
   const r = new Rig();
   const S = buildFrame(r, body);
   r.see();
@@ -31,7 +34,7 @@ function build(body: Body, outfit: Outfit, type?: PilotType) {
     else r.see();
   }
   if (type) ORGANS[type](r, S);
-  return { r, S, ...link(r, S, body.legs, { ...schemes[body.scheme], ...LOOT, ...(type ? { glow: pilotType(type).glow } : {}) }) };
+  return { r, S, ...link(r, S, body.legs, { ...schemes[body.scheme], ...LOOT, ...(type ? { glow: pilotType(type).glow } : {}), ...paint }) };
 }
 
 const gaitOf = (S: Shape, legs: Body['legs']): Gait => ({
@@ -62,8 +65,8 @@ export function buildStatue(body: Body, outfit: Outfit, aim = false, type?: Pilo
 }
 
 /** ゲームで動かす自機。敵と同じ mechMotion で動く */
-export function buildPlayer(body: Body, outfit: Outfit, type?: PilotType): Mech {
-  const { r, S, root: figure, at, gear, material } = build(body, outfit, type);
+export function buildPlayer(body: Body, outfit: Outfit, type?: PilotType, paint?: Partial<Scheme>): Mech {
+  const { r, S, root: figure, at, gear, material } = build(body, outfit, type, paint);
   figure.remove(at.pelvis);
   const root = new THREE.Group();
   const lower = new THREE.Group();
@@ -103,3 +106,32 @@ export function buildPlayer(body: Body, outfit: Outfit, type?: PilotType): Mech 
     phase: 0, crouch: 0, crouchVel: 0, recoilR: 0, recoilL: 0, still: 1, breath: 0,
   };
 }
+
+/** 人の乗る敵。自機と同じ作りに、敵としての傷みと光り方を付ける */
+export function buildRider(spec: MechSpec): Mech {
+  const w = spec.wear!;
+  const { main, sub, frame, dark, glow } = spec.colors;
+  const m = buildPlayer(w.body, w.gear, undefined, { main, sub, frame, dark, glow, accent: w.accent, metal: w.metal, loot: sub, lootMark: w.accent });
+  // 部位ごとに色を変えられるよう、材質を分ける。腕と頭は胸の下にぶら下がっているので、先に胸を塗る
+  const was = m.materials.core;
+  for (const id of ['core', 'head', 'armR', 'armL', 'legs'] as PartId[]) {
+    const own = skin();
+    m.parts[id].traverse((o) => {
+      if (o instanceof THREE.Mesh && (o.material === was || o.userData.rider)) {
+        o.material = own;
+        o.userData.rider = true;
+      }
+    });
+    m.materials[id] = own;
+  }
+  const walk: Mech['walk'] = (k, s, dt) => {
+    k.walk = undefined;
+    const stepped = animateMech(k, { ...s, boosting: Math.hypot(s.right, s.forward) > s.walkSpeed * 1.6, aiming: s.pitch !== 0 || !!k.root.userData.armed }, dt);
+    k.walk = walk;
+    after.get(k)?.(dt);
+    return stepped;
+  };
+  return Object.assign(m, { spec, walk });
+}
+/** 姿勢を決めたあとに足す動き。斬る動きは play/foes が入れる */
+export const after = new WeakMap<Mech, (dt: number) => void>();

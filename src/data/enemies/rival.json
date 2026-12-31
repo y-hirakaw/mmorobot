@@ -1,0 +1,50 @@
+{
+  "name": "？？？",
+  "story": true,
+  "weak": { "thunder": 0.3 },
+  "scale": 1.16,
+  "size": "medium",
+  "radius": 2.1,
+  "parts": {
+    "core": { "label": "胴体", "hp": 17000, "offset": [0, 5.0, 0.1], "radius": 1.25 },
+    "head": { "label": "頭部", "hp": 1900, "offset": [0, 6.9, 0.2], "radius": 0.7, "lost": "狙いが甘くなった" },
+    "armR": { "label": "長刀の腕", "hp": 4200, "offset": [-1.6, 5.2, 0.3], "radius": 0.9, "lost": "もう斬ってこない" },
+    "armL": { "label": "砲の腕", "hp": 3600, "offset": [1.6, 5.2, 0.3], "radius": 0.9, "lost": "撃ってこなくなった" },
+    "legs": { "label": "脚部", "hp": 4000, "offset": [0, 2.3, 0], "radius": 1.2, "lost": "避ける回数が減った" }
+  },
+  "aimOrder": ["armR", "armL", "core"],
+  "breakCoreDamage": 0.1,
+  "repair": 1,
+  "respawn": 99999,
+  "exp": 600,
+  "sense": { "aggroRange": 200, "giveUpRange": 900, "leash": 900 },
+  "move": { "armed": "dance", "unarmed": "dance", "range": 25, "speed": 21, "speedNoLegs": 13, "turnRate": 5, "turnRateNoLegs": 3, "wander": 0, "hover": 0.01 },
+  "attacks": { "range": 120, "spread": 0.02, "spreadNoHead": 0.07, "ram": { "range": 6, "cooldown": 2, "damage": 60 } },
+  "special": {
+    "id": "duelist", "label": "踏み込んで斬る、続けて撃つ、背から誘導弾を放つ", "arms": "armR armL",
+    "first": 1.6, "wait": 1.0, "hurry": 0.6,
+    "hop": 1.7, "hopTime": 0.24, "hopPace": 62,
+    "wind": 0.62, "again": 0.36, "chance": 0.45, "pace": 82, "over": 5, "short": 0.16, "long": 0.62, "read": 0.7, "reach": 8.5, "tall": 7, "climb": 18, "blade": 140, "kick": 60, "rest": 0.85,
+    "burst": 7, "gap": 0.11, "aim": 0.4, "speed": 135, "shot": 19,
+    "every": 7, "pods": 4, "podGap": 0.12, "podSpeed": 52, "homing": 1.5, "pod": 34
+  },
+  "material": { "names": ["焼けた封印管", "継いだ封印管", "無銘の封印管"], "price": 400, "count": 1 },
+  "drops": {
+    "chips": ["edge"],
+    "partRate": 1,
+    "parts": { "armR": "nodachi", "armL": "rayArm" },
+    "rareRate": 0,
+    "rare": []
+  },
+  "look": {
+    "wear": {
+      "body": { "head": "visor", "build": "middle", "arms": "claw", "legs": "human", "scheme": "night" },
+      "gear": { "armR": "nodachi", "armL": "ray", "shoulder": "wing", "chest": "mantle", "waist": "tails", "back": "tanks", "legs": "heel" },
+      "accent": "#a3302c", "metal": "#8b8580"
+    },
+    "colors": { "main": "#33302f", "sub": "#5a2622", "frame": "#403c3a", "dark": "#121010", "glow": "#ff3a3a" },
+    "legLength": 3.9, "legWidth": 0.95, "footLength": 2.3, "hipWidth": 1.05,
+    "torso": [2.5, 2.1, 2.0], "shoulderWidth": 2.15, "shoulderSize": 1.45, "armLength": 2.9, "armWidth": 0.8, "headSize": 0.85,
+    "armR": "none", "armL": "none", "back": "none"
+  }
+}

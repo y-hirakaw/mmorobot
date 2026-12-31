@@ -1,5 +1,9 @@
+import type { Body, Slot } from './inventory';
+
 /** 機体の体つきと色と、付けている物。形にするのは view/mechModel.ts */
 export interface MechSpec {
+  /** 自機と同じ作りの機体（素体と、付けている装備の形）。人の乗る敵に使う */
+  wear?: { body: Body; gear: Partial<Record<Slot, string>>; accent: string; metal: string };
   /** 2本脚で済まない体。view/foes の名前。省くと2本脚 */
   shape?: string;
   colors: { main: string; sub: string; frame: string; dark: string; glow: string };

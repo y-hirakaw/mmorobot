@@ -4,6 +4,7 @@ import type { Cargo, ItemId, Slot } from './inventory';
 import type { SupplyId } from './supplies';
 import type { Step } from './guide';
 import type { Loot } from './loot';
+import type { Outcome, TaleId } from './story';
 import type { Vec3 } from './math';
 import type { PartId } from './enemy';
 import type { Block, MapId, ShopId } from './world';
@@ -29,6 +30,11 @@ export type GameEvent =
   | { type: 'gateAsk'; to: { map: MapId; at: number[] } }
   /** ダンジョンの主を倒した */
   | { type: 'cleared'; map: MapId }
+  /** 話が始まる */
+  | { type: 'story'; id: TaleId }
+  /** 謎の乗り手が戦いながら話す、戦いが終わった */
+  | { type: 'duelWord'; text: string }
+  | { type: 'duelEnd'; how: Outcome; torn: boolean }
   /** 街の施設に入った */
   | { type: 'enterShop'; shop: ShopId }
   | { type: 'blast'; pos: Vec3; radius: number }

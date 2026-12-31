@@ -56,6 +56,11 @@ export class CameraRig {
     if (!this.calm) this.fovKick = Math.max(this.fovKick, deg);
   }
 
+  /** 話の間は別のカメラで写すので、操縦席の枠を消しておく */
+  hideFrame() {
+    this.cockpit.visible = false;
+  }
+
   update(p: Player, dt: number, real: number, time: number, locked = false) {
     const aspect = innerWidth / innerHeight;
     const cam = this.camera;

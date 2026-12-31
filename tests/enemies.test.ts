@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { foes } from '../tools/foes.mjs';
 import chips from '../src/data/chips';
 import items from '../src/data/items';
+import story from '../src/data/story.json';
 import maps from '../src/data/maps.json';
 import { steerOf } from '../src/core/attacks';
 import { SPECIALS } from '../src/core/foes';
@@ -17,7 +18,7 @@ it('敵の登録が、いまあるファイルと揃っている', () => {
 });
 
 const mapIds = Object.keys(maps) as MapId[];
-const placed = (t: string) => mapIds.filter((m) => mapDef(m).groups.some((g) => g.type === t));
+const placed = (t: string) => ENEMIES[t as (typeof ENEMY_TYPES)[number]].story ? [story.duel.map as MapId] : mapIds.filter((m) => mapDef(m).groups.some((g) => g.type === t));
 
 it('data/enemies にあるファイルは、すべて一覧に載っている', () => {
   const files = Object.keys(import.meta.glob('../src/data/enemies/*.json')).map((f) => f.replace(/.*\/|\.json/g, ''));
@@ -61,7 +62,7 @@ it('敵と落とし物の一覧が、データと合っている', async () => {
     const e = ENEMIES[t];
     const { shell, missile, ram } = e.attacks;
     out.push('', `## ${e.name}（\`${t}\`）`, '',
-      `- 出る土地：${placed(t).map((m) => `${mapDef(m).name}（${mapDef(m).groups.filter((g) => g.type === t).reduce((n, g) => n + g.count, 0)}体${broods(m, t) ? `、母機の連れ ${broods(m, t)}体` : ''}）`).join('、')}`,
+      `- 出る土地：${e.story ? `${mapDef(story.duel.map as MapId).name}（話の中で1回だけ）` : placed(t).map((m) => `${mapDef(m).name}（${mapDef(m).groups.filter((g) => g.type === t).reduce((n, g) => n + g.count, 0)}体${broods(m, t) ? `、母機の連れ ${broods(m, t)}体` : ''}）`).join('、')}`,
       `- 部位の耐久：${Object.values(e.parts).map((p) => `${p.label} ${p.hp}`).join('、')}`,
       `- 弱点：${Object.entries(e.weak ?? {}).map(([a, v]) => `${attrName(a as (typeof ATTRS)[number])} +${pct(v)}`).join('、') || 'なし'}`,
       `- 攻撃：${[shell && `砲 ${shell.damage}`, missile && `ミサイル ${missile.damage}×${missile.count}`, e.special && String(e.special.label ?? '特別な攻撃'), `体当たり ${ram.damage}`].filter(Boolean).join('、')}`,

@@ -78,6 +78,8 @@ export interface EnemyDef {
     rare: ItemId[];
   };
   look: MechSpec;
+  /** 話の中だけに出る敵。土地には置かず、強さの表にも載せない */
+  story?: boolean;
 }
 
 export interface Power {
@@ -99,6 +101,8 @@ export interface Enemy {
   nest?: number;
   /** 倒したら、ダンジョンを出るまで出直さない */
   once?: boolean;
+  /** 話の相手。胴体が尽きる手前で止まり、倒れない */
+  spare?: boolean;
   id: number;
   type: EnemyType;
   home: Vec3;
@@ -245,6 +249,7 @@ export function damagePart(e: Enemy, part: PartId, amount: number, dir: Vec3, ev
   const stage = (hp: number) => (hp <= max * 0.33 ? 2 : hp <= max * 0.66 ? 1 : 0);
   const before = stage(e.parts[part]);
   e.parts[part] = Math.max(0, e.parts[part] - amount);
+  if (e.spare && part === 'core') e.parts.core = Math.max(1, e.parts.core);
   const after = stage(e.parts[part]);
   for (let s = before + 1; s <= after; s++) events.push({ type: 'damageStage', enemy: e.id, part, stage: s, dir });
   if (e.parts[part] > 0) return;

@@ -16,6 +16,7 @@ import type { Stage } from '../view/stage';
 import type { LootView } from '../view/lootView';
 import type { buildPlayer } from '../view/machine';
 import type { Wounds } from '../view/wounds';
+import type { Tag, TaleId } from '../core/story';
 import type { Clock } from './clock';
 import type { MapId, ShopId } from '../core/world';
 
@@ -53,6 +54,8 @@ export interface Scene {
   enter: () => void;
   /** 街の施設の画面を開く */
   openShop: (id: ShopId) => void;
+  /** 話を始める。tags は戦いの終わり方 */
+  tell: (id: TaleId, tags?: Tag[]) => void;
   /** 主の部屋へ入るかを聞く */
   askGate: (to: { map: MapId; at: number[] }) => void;
   /** 乗り手が替わったので、街に立たせ直す */

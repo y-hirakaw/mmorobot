@@ -4,6 +4,7 @@ import type { Slot } from '../core/inventory';
 import type { Arm } from './hold';
 import { hurtable, markPlate } from './wounds';
 import { FOE_BODIES } from './foes';
+import { buildRider } from './machine';
 import type { Motion } from './mechMotion';
 import { armor, axle, box, solid, toon, tube } from './shapes';
 
@@ -74,6 +75,7 @@ export interface Mech {
 
 /** 数値だけから機体を組む。右手側は -X、正面は +Z */
 export function buildMech(spec: MechSpec): Mech {
+  if (spec.wear) return buildRider(spec);
   if (spec.shape) return FOE_BODIES[spec.shape](spec);
   const { main, sub, frame, dark } = spec.colors;
   const ids: PartId[] = ['core', 'head', 'armR', 'armL', 'legs'];
