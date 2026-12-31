@@ -5,7 +5,7 @@ import { asActor, MAIN_ONLY, PARTICLE_DEPTH_HEAD, PARTICLE_DEPTH_TEST, particleD
 import { armor, box, paint, solid, toon } from './shapes';
 
 /**
- * 人のコロニー。光学迷彩とジャミングの幕（帳）で空から隠れた、すり鉢の底の町。
+ * 人のコロニー。光学迷彩とジャミングの幕で空から隠れた、すり鉢の底の町。
  * 中央の塔が幕を張り、煙も光も外へ漏らさない。白い焼き物の壁と、深い緑の影、灯りの暖かさで、外の荒野と分ける
  */
 const WHITE = '#d8d6c6';
@@ -392,7 +392,7 @@ export function buildColony(world: World, seed: number, cutaway: <T extends THRE
     return h;
   });
 
-  // 帳。外の景色を映す升と、映しきれずにちらつく升。塔から波が広がる
+  // 幕。外の景色を映す升と、映しきれずにちらつく升。塔から波が広がる
   const dome = veilMat(`
     float r = length(at.xz);
     vec2 p = at.xz / max(r, 0.001) * atan(r, at.y + 0.2) * 1.0;
