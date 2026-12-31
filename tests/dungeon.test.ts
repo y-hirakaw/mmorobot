@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import maps from '../src/data/maps.json';
-import { damagePart, partPos, type Enemy } from '../src/core/enemy';
+import { damagePart, lifeRatio, partPos, type Enemy } from '../src/core/enemy';
 import type { GameEvent } from '../src/core/events';
 import { act, actions, createGame, stepGame, type Game } from '../src/core/game';
 import { emptyInput } from '../src/core/input';
@@ -13,7 +13,7 @@ function run(g: Game, seconds: number) {
   for (let i = 0; i < seconds * 60; i++) events.push(...stepGame(g, emptyInput(), 1 / 60));
   return events;
 }
-const go = (g: Game, map: MapId, at = [0, -26, 0]) => {
+const go = (g: Game, map: MapId, at = [0, -34, 0]) => {
   g.leaving = { map, at };
   run(g, 0.05);
 };
@@ -116,6 +116,39 @@ describe('ダンジョンの主', () => {
       run(g, 0.02);
     }
     expect(g.map).toBe('works');
+  });
+  it('主の部屋へは、聞いてから入る。断ると、輪を出て入り直すまで聞かない', () => {
+    const g = createGame(1);
+    go(g, 'works', [0, -42, 0]);
+    tough(g);
+    run(g, 0.05);
+    const door = mapDef('works').portals.find((p) => p.to === 'foundry')!;
+    const step = (z: number) => {
+      Object.assign(g.player.pos, { x: door.x, z });
+      return run(g, 0.05).filter((e) => e.type === 'gateAsk').length;
+    };
+    expect(step(door.z)).toBe(1);
+    expect(step(door.z)).toBe(0);
+    expect(g.map).toBe('works');
+    step(door.z - 14);
+    expect(step(door.z)).toBe(1);
+    g.inv.place.felled = true;
+    step(door.z - 14);
+    expect(step(door.z)).toBe(0);
+    expect(g.map).toBe('foundry');
+  });
+  it('全体の体力は、部位を撃っている間も減り、倒れるまでは空にならない', () => {
+    const e = boss(start());
+    expect(lifeRatio(e)).toBe(1);
+    damagePart(e, 'armR', e.parts.armR! - 1, vec(0, 0, 1), []);
+    const before = lifeRatio(e);
+    expect(before).toBeLessThan(0.9);
+    damagePart(e, 'armR', 10, vec(0, 0, 1), []);
+    expect(lifeRatio(e)).toBeCloseTo(before, 1);
+    e.parts.core = 100;
+    expect(lifeRatio(e)).toBeGreaterThan(0);
+    kill(e);
+    expect(lifeRatio(e)).toBe(0);
   });
   it('吊り索が切れると胴が落ちて、しばらく動けない', () => {
     const g = start();

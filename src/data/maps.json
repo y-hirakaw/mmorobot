@@ -140,7 +140,7 @@
     ],
     "portals": [
       { "x": 0, "z": -54, "to": "waste", "at": [224, -10, -1.5708] },
-      { "x": 0, "z": 54, "to": "foundry", "at": [0, -26, 0] }
+      { "x": 0, "z": 54, "to": "foundry", "at": [0, -34, 0] }
     ],
     "buildings": [
       { "kind": "wall", "x": -41, "z": 0, "hx": 3, "hz": 68, "h": 26 },
@@ -164,17 +164,17 @@
     ]
   },
   "foundry": {
-    "name": "鋳込みの間", "dungeon": "works", "ceiling": 36, "seed": 43, "radius": 48,
+    "name": "鋳込みの間", "dungeon": "works", "ceiling": 36, "seed": 43, "radius": 60,
     "clusters": 0, "blocksPerCluster": [0, 0], "blockHalfSize": [1, 1], "blockHeight": [1, 1],
     "power": { "grade": 1, "hp": 1, "damage": 1, "roll": 0.15 },
     "look": { "haze": "#4d3f38", "sky": "#2a2220", "ground": "#8b8078" },
-    "groups": [{ "type": "kiln", "x": 0, "z": 7, "count": 1, "once": true, "brood": { "type": "crawler", "count": 4 } }],
-    "portals": [{ "x": 0, "z": -38, "to": "works", "at": [0, 43, 3.1416] }],
+    "groups": [{ "type": "kiln", "x": 0, "z": 9, "count": 1, "once": true, "brood": { "type": "crawler", "count": 4 } }],
+    "portals": [{ "x": 0, "z": -48, "to": "works", "at": [0, 43, 3.1416] }],
     "buildings": [
-      { "kind": "pillar", "x": -27, "z": -16, "hx": 2.6, "hz": 2.6, "h": 36 },
-      { "kind": "pillar", "x": 27, "z": -16, "hx": 2.6, "hz": 2.6, "h": 36 },
-      { "kind": "pillar", "x": -27, "z": 26, "hx": 2.6, "hz": 2.6, "h": 36 },
-      { "kind": "pillar", "x": 27, "z": 26, "hx": 2.6, "hz": 2.6, "h": 36 }
+      { "kind": "pillar", "x": -34, "z": -20, "hx": 2.6, "hz": 2.6, "h": 36 },
+      { "kind": "pillar", "x": 34, "z": -20, "hx": 2.6, "hz": 2.6, "h": 36 },
+      { "kind": "pillar", "x": -34, "z": 33, "hx": 2.6, "hz": 2.6, "h": 36 },
+      { "kind": "pillar", "x": 34, "z": 33, "hx": 2.6, "hz": 2.6, "h": 36 }
     ]
   }
 }

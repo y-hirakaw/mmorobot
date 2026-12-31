@@ -24,8 +24,8 @@ const KEYS = { bag: 'i', gear: 'g', arts: 'k' };
 const SHOPS = Object.keys(read('shops.json'));
 /** 立つ所 [x, z, 向き, 見上げる角度, 高さ] */
 const SPOTS = { gate: [0, 40, 3.14, 0.12, 0], plaza: [0, 14, 3.14, 0.3, 0], trade: [10, 28, 1.57, 0.12, 0], forge: [-10, 28, -1.57, 0.12, 0], depot: [14, -7, 1.57, 0.16, 0], hangar: [-13, -7, -1.57, 0.16, 0], back: [0, -20, 0, 0.2, 0], sky: [0, 50, 3.14, -0.35, 42] };
-const ROOMS = { hatch: ['waste', 216, -10, 1.57, 0.05, 0], hall: ['works', 0, -48, 0, 0.1, 0], press: ['works', -13, -22, 0, 0.1, 0], deep: ['works', 17, 10, 0, 0.1, 0], gate: ['works', -8, 34, 0.3, 0.1, 0], top: ['works', 0, -5, 0, -0.5, 14], core: ['foundry', 0, -30, 0, 0.18, 0], side: ['foundry', 30, 4, -1.57, 0.15, 0] };
-const names = { enemy: Object.values(read('maps.json')).flatMap((m) => m.groups.map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)), town: ['all', ...Object.keys(SPOTS)], nums: ['all'], dungeon: ['all', 'fight', ...Object.keys(ROOMS)] }[mode];
+const ROOMS = { hatch: ['waste', 216, -10, 1.57, 0.05, 0], hall: ['works', 0, -48, 0, 0.1, 0], press: ['works', -13, -22, 0, 0.1, 0], deep: ['works', 17, 10, 0, 0.1, 0], gate: ['works', -7, 30, 0.28, 0.1, 0], top: ['works', 0, -5, 0, -0.5, 14], core: ['foundry', 0, -36, 0, 0.18, 0], side: ['foundry', 38, 6, -1.57, 0.15, 0] };
+const names = { enemy: Object.values(read('maps.json')).flatMap((m) => m.groups.map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)), town: ['all', ...Object.keys(SPOTS)], nums: ['all'], dungeon: ['all', 'fight', 'boss', ...Object.keys(ROOMS)] }[mode];
 if (!names?.includes(name)) {
   console.error(names ? `${mode} に使える名前：${[...new Set(names)].join(' ')}` : '使い方：npm run shot -- enemy|tree|art|focus|page|town|dungeon|loot|nums 名前');
   process.exit(1);
@@ -207,6 +207,23 @@ if (mode === 'enemy') {
     await page.waitForTimeout(y ? 120 : 900);
     await snap(page);
   }
+} else if (mode === 'dungeon' && name === 'boss') {
+  // 入る前の確認と、主の体力の欄を、PC、縦、横で
+  for (const [w, h] of [[1280, 720], [390, 844], [844, 390]]) {
+    const page = await open(w, h);
+    if (w < 1000) await page.evaluate(() => document.body.classList.add('uses-touch'));
+    await page.evaluate(() => void (game.leaving = { map: 'works', at: [0, 43, 0] }));
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => { for (const k of game.enemies) k.stun = 99; Object.assign(player, { hp: 1e7, maxHp: 1e7 }); Object.assign(player.pos, { x: 0, z: 54 }); });
+    await page.waitForTimeout(500);
+    await snap(page);
+    await page.click('[data-yes]');
+    await page.waitForTimeout(1500);
+    await page.evaluate(() => { const e = game.enemies[0]; Object.assign(e, { mode: 'fight' }); e.parts.core *= 0.62; game.lock.enemy = 0; Object.assign(player, { hp: 1e7, maxHp: 1e7 }); });
+    await page.waitForTimeout(1300);
+    await snap(page);
+    await page.close();
+  }
 } else if (mode === 'dungeon' && name === 'fight') {
   const page = await open(960, 600);
   await stageUp(page, 'kiln', 'foundry', 0);
@@ -250,6 +267,7 @@ if (mode === 'enemy') {
     }
     await page.evaluate(([x, z, yaw, pitch, y]) => {
       for (const k of game.enemies) k.stun = 9;
+      game.lock.enabled = false;
       Object.assign(player.pos, { x, z, y });
       Object.assign(player, { yaw, pitch, hp: 1e7, maxHp: 1e7, energy: 999, maxEnergy: 999 });
       player.vel.x = player.vel.y = player.vel.z = 0;
@@ -267,6 +285,17 @@ if (mode === 'enemy') {
     else await page.evaluate((id) => garage.visit(id), name);
     await page.waitForTimeout(900);
     await snap(page);
+    // 装備は、種類が増えたときの並びと、別の物を選んだ形も撮る
+    if (name === 'gear') {
+      await page.evaluate((ids) => {
+        for (const item of ids) for (const roll of [0.1, 0.34]) game.inv.parts.push({ uid: game.inv.nextUid++, item, roll, level: 0, sockets: 2, chips: [] });
+      }, Object.entries(Object.assign({}, read('items.json'), ...readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => read(`loot/${f}`).items))).filter(([, d]) => d.slot === 'armR').map(([id]) => id));
+      await page.click('.slots [data-arg=armR]');
+      await page.waitForTimeout(1200);
+      await page.click('.fit .cell:nth-child(9)');
+      await page.waitForTimeout(300);
+      await snap(page);
+    }
     await page.close();
   }
 }

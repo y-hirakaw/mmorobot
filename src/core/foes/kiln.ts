@@ -84,7 +84,7 @@ export function kiln({ e, def, t, dt, aim, rng, zone, cue, shoot, events, fallen
   m.hatch = Math.max(0, (m.hatch ?? p.first * 2) - dt);
   if (m.hatch <= 0 && fallen('crawler') >= p.wave) {
     for (let i = 0; i < p.wave; i++) {
-      const pos = vec((i % 2 ? -1 : 1) * p.hatches, 2.5, clamp(t.pos.z, -12, 20));
+      const pos = vec((i % 2 ? -1 : 1) * p.hatches, 2.5, clamp(t.pos.z, -15, 25));
       if (revive('crawler', pos)) cue('leap', pos);
     }
     m.hatch = def.special!.supply as number;

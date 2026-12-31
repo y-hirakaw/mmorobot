@@ -165,6 +165,17 @@ export function iron(r: Rng, o: { base: number; top: number; tau: number; sec: n
   return add(level(out, 1), filter(strike, 'lp', top), 0, 0.45);
 }
 
+/**
+ * 鋼を打ったときの「カーン」。澄ませると鉄琴になるので、近い高さをいくつも重ねて濁らせ、高い響きから先に消す。
+ * base は響きの中心、tau は余韻
+ */
+export function clang(r: Rng, base: number, tau: number, sec = tau * 5): Wave {
+  const modes = [0.56, 1, 1.09, 1.47, 1.83, 2.21, 2.64, 3.32, 4.18, 5.4].map((k, i): [number, number, number] => [base * k, tau / (0.75 + 0.42 * i), [0.35, 1, 0.75, 0.8, 0.55, 0.6, 0.4, 0.3, 0.2, 0.12][i]]);
+  const w = level(filter(ring(modes, sec, r, 0.03), 'lp', (t) => 7500 * Math.exp(-t / (tau * 0.7)) + base * 2.4), 1);
+  // 打った瞬間の、硬い接触。響きより大きくすると、音量をそろえたときに響きが埋もれる
+  return add(w, level(filter(decay(noise(0.02, r), 0.003), 'bp', base * 3.4, 0.6), 0.5));
+}
+
 /** 岩やコンクリートが砕けて崩れる音。響かず、低くこもった大小の粒が重なる */
 export function rubble(r: Rng, sec: number, tau: number, big: number): Wave {
   const out = scatter(sec, r, (t) => 150 * Math.exp(-t / tau) + 3, () => {

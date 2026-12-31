@@ -262,6 +262,19 @@ export function damagePart(e: Enemy, part: PartId, amount: number, dir: Vec3, ev
   damagePart(e, 'core', partMax(e, 'core') * enemyDef(e).breakCoreDamage, dir, events, show && { attr: 'wreck', rate: 1, why: [] });
 }
 
+/**
+ * 敵全体の残り。倒れるのは胴体が尽きたときなので胴体をもとにし、部位に入れた分は、壊れたときに胴体へ響く割合だけ先に減らして見せる。
+ * 部位を撃っている間も減り、壊れた瞬間に急に飛ばない
+ */
+export function lifeRatio(e: Enemy): number {
+  if (e.mode === 'dead') return 0;
+  const core = partRatio(e, 'core');
+  const def = enemyDef(e);
+  const worn = (Object.keys(def.parts) as PartId[]).filter((k) => k !== 'core' && alive(e, k)).reduce((v, k) => v + (1 - partRatio(e, k)) * def.breakCoreDamage, 0);
+  // 部位が残っていても倒れるまでは空にしない
+  return Math.max(core * 0.4, core - worn);
+}
+
 export interface EnemyTarget {
   pos: Vec3;
   vel: Vec3;

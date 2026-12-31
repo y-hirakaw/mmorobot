@@ -2,13 +2,13 @@ import { pilotType } from '../core/arts';
 import { berths } from '../core/pilots';
 import * as THREE from 'three';
 import cfg from '../data/player.json';
-import { enemyDef, isDeadly, PART_IDS, weakOf, partLabel, partPos, partRadius, partRatio, type Enemy, type PartId } from '../core/enemy';
+import { enemyDef, isDeadly, lifeRatio, PART_IDS, weakOf, partLabel, partPos, partRadius, partRatio, type Enemy, type PartId } from '../core/enemy';
 import { ATTRS, statesOf, stateDef } from '../core/damage';
 import { attrIcon, unknownIcon } from './attrIcons';
 import { actions, droneOn, type Action, type Game } from '../core/game';
 import { cargoWeight, itemDef, totalMass } from '../core/inventory';
 import { matTotal, matValue, money } from '../core/materials';
-import { doorOf, mapDef, shopDef, SHOP_IDS } from '../core/world';
+import { doorOf, isLair, mapDef, shopDef, SHOP_IDS } from '../core/world';
 import { clamp, wrapAngle, type Vec3 } from '../core/math';
 
 // 敵を正面から見た図。敵の右腕は画面の左にくる
@@ -57,6 +57,7 @@ export class Hud {
         <svg viewBox="0 0 60 66" aria-label="敵の部位">${PART_IDS.map((p) => `<path data-p="${p}" d="${SHAPES[p]}"/>`).join('')}</svg>
         <div><b data-e="name"></b><span data-e="range"></span><span class="weak" data-e="weak"></span><span class="state" data-e="state"></span><em data-e="deadly">一撃で大破</em></div>
       </div>
+      <div class="boss" data-e="boss"><b data-e="bossName"></b><div class="bar"><i class="late" data-e="bossLate"></i><i data-e="bossHp"></i></div></div>
       <button class="drone" data-a="drone" aria-label="ドローンの映像を拡大"><span data-e="droneText">ドローン</span></button>
       <div class="signs" data-e="signs"></div>
       <div class="acts-bar" data-e="acts"></div>
@@ -175,7 +176,7 @@ export class Hud {
 
   /** 移動ポイントなどの行き先と距離を、光の柱の上に出す */
   private showSigns(g: Game) {
-    const list: { x: number; z: number; text: string; more?: string; y?: number; color?: string }[] = (g.world.portals ?? []).map((p) => ({ x: p.x, z: p.z, text: mapDef(p.to).name }));
+    const list: { x: number; z: number; text: string; more?: string; y?: number; color?: string; tint?: string }[] = (g.world.portals ?? []).map((p) => ({ x: p.x, z: p.z, text: mapDef(p.to).name, tint: isLair(p.to) && !g.inv.place.felled ? '#ff8a78' : '' }));
     if (g.world.safe) for (const id of SHOP_IDS) {
       const { h } = mapDef('town').shops![id];
       list.push({ ...doorOf(id), y: h + (id === 'depot' ? 13.6 : 7.8), text: shopDef(id).name, more: `　${shopDef(id).desc}`, color: shopDef(id).color });
@@ -191,7 +192,7 @@ export class Hud {
       // 同じ方向にあっても文字が重ならないよう、段をずらす
       const p = list[i];
       node.style.marginTop = `${p?.more ? 0 : i * -20}px`;
-      node.style.color = p?.color ?? '';
+      node.style.color = p?.color ?? p?.tint ?? '';
       const d = p ? Math.hypot(p.x - g.player.pos.x, p.z - g.player.pos.z) : 0;
       // 戦っている間は、敵の情報と重なるので出さない
       if (!p || (d < 9 && !p.more) || busy) {
@@ -321,6 +322,16 @@ export class Hud {
     e.hp.style.scale = `${p.hp / p.maxHp} 1`;
     this.root.querySelector('[data-a=lock]')!.classList.toggle('off', !g.lock.enabled);
     if (this.callTimer > 0 && (this.callTimer -= dt) <= 0) e.call.classList.remove('show');
+
+    // 主の体力。戦っている間と、倒した直後だけ出す
+    const boss = g.enemies.find((k) => k.once);
+    const on = !!boss && boss.mode === 'fight';
+    e.boss.classList.toggle('on', on);
+    this.root.classList.toggle('has-boss', on);
+    if (boss) {
+      if (on) e.bossName.textContent = enemyDef(boss).name;
+      e.bossHp.style.scale = e.bossLate.style.scale = `${lifeRatio(boss)} 1`;
+    }
 
     e.doll.classList.toggle('on', !!target);
     if (!target) {

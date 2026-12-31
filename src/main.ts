@@ -22,6 +22,7 @@ import { DONE, guidePlace, stepOf, STEPS } from './core/guide';
 import { GuideView } from './ui/guideView';
 import { Title } from './ui/title';
 import { Outfitter } from './ui/outfitter';
+import { Ask } from './ui/ask';
 import { Settings } from './ui/settings';
 import { Clock } from './play/clock';
 import { onFight } from './play/onFight';
@@ -130,7 +131,7 @@ function loadPlace() {
   clock.clear();
   stage.load(game.map, game.world);
   berthView.load(game);
-  lootView.load(game.world, game.inv.sites.includes(game.map));
+  lootView.load(game.world, game.inv.sites.includes(game.map), !!game.inv.place.felled);
   scene.enemies = game.enemies.map((e) => new EnemyView(stage.scene, fx, debris, e));
 }
 
@@ -166,6 +167,7 @@ const scene: Scene = {
   near: (p) => Math.max(0, 1 - Math.hypot(p.x - player.pos.x, p.z - player.pos.z) / 150),
   mote, save, refit, showCarry,
   board: () => relieve(),
+  askGate: (to) => ask.open(mapDef(to.map).name, '入りますか？', () => (game.leaving = to)),
   openShop: (id) => {
     if (!settings.isOpen && !maker && !title) garage.visit(id);
   },
@@ -257,8 +259,9 @@ garage.onCreate = (slot) => {
   garage.close();
   recruit(slot);
 };
+const ask = new Ask(app);
 const settings = new Settings(app, () => ({ style: painter.style, sound: !sound.muted, view: rig.mode }));
-const free = () => !settings.isOpen && !maker && !title;
+const free = () => !ask.isOpen && !settings.isOpen && !maker && !title;
 const openMenu = (page: Page) => {
   if (!free()) return;
   // 案内で腕を付ける段では、迷わないよう左腕の装備を開く
@@ -282,7 +285,7 @@ controls.onMenu = (page: Page) => {
 };
 garage.onSettings = () => settings.toggle();
 controls.onSettings = hud.onSettings = () => {
-  if (!garage.isOpen && !maker && !title) settings.toggle();
+  if (!ask.isOpen && !garage.isOpen && !maker && !title) settings.toggle();
 };
 controls.onEscape = () => {
   if (garage.isOpen) garage.close();
@@ -293,6 +296,7 @@ const pause = (open: boolean) => {
   controls.paused = open;
 };
 settings.onToggle = pause;
+ask.onToggle = pause;
 garage.onToggle = (open) => {
   pause(open);
   document.body.classList.toggle('in-garage', open);
@@ -578,7 +582,7 @@ function frame(now: number) {
   controls.locked = game.lock.enemy !== null;
   const part = game.lock.part;
   const input = controls.read(real);
-  const events = settings.isOpen ? [] : stepGame(game, input, dt);
+  const events = settings.isOpen || ask.isOpen ? [] : stepGame(game, input, dt);
   if (part !== game.lock.part && (input.partX || input.partY)) sound.tick();
   scene.severed = new Set(events.flatMap((e) => (e.type === 'enemyDown' && e.cut ? [e.enemy] : [])));
   events.forEach(handle);

@@ -17,7 +17,7 @@
   "repair": 1,
   "respawn": 99999,
   "exp": 520,
-  "sense": { "aggroRange": 40, "giveUpRange": 200, "leash": 200 },
+  "sense": { "aggroRange": 46, "giveUpRange": 200, "leash": 200 },
   "move": { "armed": "hang", "unarmed": "hang", "range": 25, "speed": 1, "speedNoLegs": 1, "turnRate": 0.9, "turnRateNoLegs": 0.35, "wander": 0 },
   "attacks": {
     "range": 100,
@@ -27,12 +27,12 @@
   },
   "special": {
     "id": "kiln", "label": "槌を続けて落とし、溶けた鉄を撒く", "arms": "armR armL",
-    "first": 2.2, "daze": 7, "wild": 0.4, "room": 45,
+    "first": 2.2, "daze": 7, "wild": 0.4, "room": 56,
     "hits": 3, "gap": 0.6, "wait": 4.4, "warn": 1.05, "crush": 7, "damage": 150, "lead": 0.55, "blind": 26,
     "drops": 5, "refill": 7.5, "scatter": 13, "splash": 5, "fly": 1.5, "scald": 70,
     "sky": 6, "patience": 1.1, "glint": 0.55, "volley": 4, "speed": 105, "sting": 45, "again": 1.6,
     "every": 8.5, "flare": 17, "brew": 1.8, "blaze": 190,
-    "wave": 2, "hatches": 42, "supply": 10
+    "wave": 2, "hatches": 53, "supply": 10
   },
   "material": { "names": ["割れた鋳型", "百槌の鋳型", "炉母の型"], "price": 380, "count": 6 },
   "drops": {

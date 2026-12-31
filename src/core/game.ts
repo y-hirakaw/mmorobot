@@ -20,7 +20,7 @@ import { createPlayer, spend, stepPlayer, type Player } from './player';
 import { leadPoint, sweepSphere, velocityTo, type Shot } from './shots';
 import { createLock, defaultPart, enemyInDirection, partInDirection, updateLock, type Lock } from './targeting';
 import { SUPPLY_IDS, useSupply, type SupplyId } from './supplies';
-import { blocked, createWorld, doorOf, roofAt, SHOP_IDS, type ShopId, floorAt, mapDef, PORTAL_HOLD, PORTAL_RADIUS, SITE_RADIUS, type MapId, type World, hitBlock, wallBetween } from './world';
+import { blocked, createWorld, isLair, doorOf, roofAt, SHOP_IDS, type ShopId, floorAt, mapDef, PORTAL_HOLD, PORTAL_RADIUS, SITE_RADIUS, type MapId, type World, hitBlock, wallBetween } from './world';
 
 /** 少しあとに爆発する場所 */
 export interface Zone { id: number; pos: Vec3; radius: number; left: number; time: number; damage: number }
@@ -446,7 +446,14 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   // 主と戦う間は、避けた拍子に部屋を出てしまわないよう、しばらく立ち止まったときだけ移る
   const hold = g.enemies.some((e) => e.once && e.mode === 'fight') ? PORTAL_HOLD : 0;
   if (!gate) g.portalReady = true;
-  else if (g.portalReady && p.down <= 0 && g.gateStay >= hold) g.leaving = { map: gate.to, at: gate.at };
+  else if (g.portalReady && p.down <= 0 && g.gateStay >= hold) {
+    const to = { map: gate.to, at: gate.at };
+    // 主の部屋へは、確かめてから入る。断ったら、輪を出て入り直すまで聞かない
+    if (isLair(gate.to) && !g.inv.place.felled) {
+      g.portalReady = false;
+      events.push({ type: 'gateAsk', to });
+    } else g.leaving = to;
+  }
   if (g.leaving) {
     enter(g, g.leaving);
     g.leaving = null;

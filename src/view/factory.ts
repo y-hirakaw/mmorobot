@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { makeRng } from '../core/math';
 import type { Block, World } from '../core/world';
+import { PLACE_COLOR } from './lootView';
 import { armor, box, paint, solid, toon } from './shapes';
 
 /**
@@ -14,6 +15,8 @@ const STEEL = '#5a5f60';
 const RUST = '#7a4a30';
 const YELLOW = '#d9a531';
 const HOT = '#ff8a2c';
+/** 主の部屋の口。移動ポイントの色とそろえる */
+const LAIR = PLACE_COLOR.lair;
 const PALE = '#ffe9c0';
 const GREEN = '#8ff0c0';
 
@@ -113,7 +116,7 @@ function door(k: Kit, x: number, z: number, dir: number, color: string) {
 /** 床。敷いた鉄板を1枚ずつ色を変える */
 function plates(k: Kit, size: number, inside: (x: number, z: number) => boolean, rng: () => number) {
   const g: THREE.BufferGeometry[] = [];
-  for (let x = -66; x <= 66; x += size) for (let z = -66; z <= 66; z += size) {
+  for (let x = -66; x <= 72; x += size) for (let z = -66; z <= 72; z += size) {
     if (!inside(x, z)) continue;
     const c = new THREE.Color('#57544d').multiplyScalar(0.84 + Math.floor(rng() * 4) * 0.09);
     g.push(paint(new THREE.PlaneGeometry(size - 0.12, size - 0.12).rotateX(-Math.PI / 2).translate(x, 0.01, z), `#${c.getHexString()}`));
@@ -142,7 +145,7 @@ export function buildFactory(world: World, seed: number, cutaway: <T extends THR
   if (round) {
     // 丸い部屋。外周の壁、炉へ続く溝、天井の軌道
     plates(k, 6, (x, z) => Math.hypot(x, z) < R + 6, rng);
-    const n = 28;
+    const n = 35;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
       const w = ((R + 3) * Math.PI * 2) / n + 0.4;
@@ -156,21 +159,21 @@ export function buildFactory(world: World, seed: number, cutaway: <T extends THR
       k.bare.push(turn(pipe(RUST, 0.7, w, 0, 25, -1.9, 'x')), turn(pipe(STEEL, 0.4, w, 0, 26.6, -1.7, 'x')));
     }
     // 左右の壁の、作りかけの群れが出てくる口
-    for (const s of [-1, 1]) for (const z of [-12, 4, 20]) {
+    for (const s of [-1, 1]) for (const z of [-15, 5, 25]) {
       const x = s * Math.sqrt((R + 1.6) ** 2 - z * z);
       k.bare.push(box(DARK, 1.6, 4.4, 5, x, 2.2, z), box(YELLOW, 1.8, 0.6, 5.8, x, 4.7, z));
       k.lit.push(box('#ff5a3c', 0.5, 0.3, 4.4, x - s * 1.1, 4.1, z));
     }
-    const o = { x: 0, z: 7 };
+    const o = { x: 0, z: 9 };
     k.bare.push(paint(new THREE.RingGeometry(13, 14, 40).rotateX(-Math.PI / 2).translate(o.x, 0.04, o.z), YELLOW), paint(new THREE.CircleGeometry(9, 32).rotateX(-Math.PI / 2).translate(o.x, 0.03, o.z), DARK));
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2 + 0.39;
-      const g = strip(HOT, 0.9, 15, 0, 22, 0.05).rotateY(a).translate(o.x, 0, o.z);
-      const c = new THREE.Vector3(Math.sin(a) * 22 + o.x, 0, Math.cos(a) * 22 + o.z);
+      const g = strip(HOT, 0.9, 20, 0, 25, 0.05).rotateY(a).translate(o.x, 0, o.z);
+      const c = new THREE.Vector3(Math.sin(a) * 25 + o.x, 0, Math.cos(a) * 25 + o.z);
       if (c.length() < R - 6) k.lit.push(g);
     }
     k.bare.push(paint(new THREE.CircleGeometry(R + 4, 36).rotateX(Math.PI / 2).translate(0, top, 0), '#3b3733'));
-    for (const r of [8, 26]) k.bare.push(paint(new THREE.TorusGeometry(r, 0.7, 5, 36).rotateX(Math.PI / 2).translate(o.x, top - 1, o.z * (r > 10 ? 0.4 : 1)), RUST));
+    for (const r of [8, 33]) k.bare.push(paint(new THREE.TorusGeometry(r, 0.7, 5, 36).rotateX(Math.PI / 2).translate(o.x, top - 1, o.z * (r > 10 ? 0.4 : 1)), RUST));
     for (let i = 0; i < 4; i++) k.bare.push(box(STEEL, 1.6, 2, R * 2 - 4, 0, top - 1.4, 0).rotateY((i * Math.PI) / 4));
     door(k, 0, -R - 1.6, -1, GREEN);
   } else {
@@ -193,7 +196,7 @@ export function buildFactory(world: World, seed: number, cutaway: <T extends THR
     });
     for (const [z] of BELTS) k.bare.push(box(DARK, 76, 0.3, 3.2, 0, 0.15, z), ...[-1, 1].map((s) => box(YELLOW, 76, 0.4, 0.24, 0, 0.2, z + s * 1.7)));
     door(k, 0, -61.8, -1, GREEN);
-    door(k, 0, 61.8, 1, HOT);
+    door(k, 0, 61.8, 1, LAIR);
   }
 
   const group = new THREE.Group();

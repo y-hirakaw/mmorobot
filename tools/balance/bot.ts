@@ -170,7 +170,7 @@ export function duel(build: Build, type: EnemyType, map: MapId, n: number, seed:
   g.player.yaw = 0;
   const lair = lairOf(type);
   if (lair) {
-    g.leaving = { map: lair, at: [0, -26, 0] };
+    g.leaving = { map: lair, at: [0, -34, 0] };
     stepGame(g, emptyInput(), DT);
     // 避けた拍子に外へ出てしまわないようにする
     g.world.portals = [];

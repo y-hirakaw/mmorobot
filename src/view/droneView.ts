@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import cfg from '../data/drone.json';
 import { enemyDef } from '../core/enemy';
+import { isLair } from '../core/world';
+import { PLACE_COLOR } from './lootView';
 import type { Game } from '../core/game';
 import { damp } from '../core/math';
 import { ACTOR, GLOW, MARKS, maskOf } from './layers';
@@ -180,7 +182,7 @@ export class DroneView {
     // 高さが変わっても、画面上の大きさが変わらないようにする
     const unit = this.height * Math.tan((cfg.fov * Math.PI) / 360) * 0.05;
     this.dotCount = 0;
-    for (const p of g.world.portals ?? []) this.edgeDot(p, unit * 1.7, '#ffe600');
+    for (const p of g.world.portals ?? []) this.edgeDot(p, unit * 1.7, isLair(p.to) && !g.inv.place.felled ? PLACE_COLOR.lair : '#ffe600');
     if (g.world.site) this.edgeDot(g.world.site, unit * 1.7, g.inv.sites.includes(g.map) ? '#28e0b0' : '#1c8f74');
     for (const l of g.loot) if (l.kind !== 'mat') this.dot(l.pos.x, l.pos.z, unit * 1.5, l.kind === 'part' ? '#ff4fe0' : '#20c8ff');
     this.self.visible = p.down <= 0;

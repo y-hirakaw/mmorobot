@@ -78,6 +78,8 @@ export interface MapDef {
 }
 
 export const mapDef = (id: MapId): MapDef => (maps as unknown as Record<MapId, MapDef>)[id];
+/** ダンジョンの主がいる部屋か */
+export const isLair = (id: MapId) => mapDef(id).groups.some((g) => g.once);
 export const PORTAL_RADIUS = 6;
 /** ダンジョンの主と戦う間、移動ポイントに立ち止まらないと出られない秒数 */
 export const PORTAL_HOLD = 1.2;

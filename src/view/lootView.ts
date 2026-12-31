@@ -1,15 +1,16 @@
 import * as THREE from 'three';
 import type { Loot } from '../core/loot';
-import { PORTAL_RADIUS, SITE_RADIUS, type World } from '../core/world';
+import { isLair, PORTAL_RADIUS, SITE_RADIUS, type World } from '../core/world';
 import { dispose } from './debris';
 import { ACTOR, GLOW } from './layers';
-import { box, solid, toon } from './shapes';
+import { disc, move, pair, slab } from './sculpt';
+import { box, paint, solid, toon } from './shapes';
 
 /** 縁の色。光の柱と同じ系統で、素材だけは柱がないので淡い黄色 */
 const RIM_COLOR = { mat: '#ffe08a', part: '#ff9ef0', chip: '#8ff0ff', supply: '#a6f59a' };
 export const LOOT_COLOR = { mat: '#c9b88a', part: '#ff9ef0', chip: '#4fe3ff' };
 
-export const PLACE_COLOR = { portal: '#ffd34d', site: '#5ff0c8', empty: '#c9c4b0' };
+export const PLACE_COLOR = { portal: '#ffd34d', lair: '#ff3b2a', site: '#5ff0c8', empty: '#c9c4b0' };
 
 /** 光の柱。上にいくほど薄くなる */
 function beam(color: string, radius: number, height: number, strength: number) {
@@ -88,13 +89,13 @@ export class LootView {
   }
 
   /** 移動ポイントと帰還ポイントの目印を、いまの場所のものに置き換える */
-  load(world: World, built: boolean) {
+  load(world: World, built: boolean, felled = false) {
     if (this.marks) {
       this.scene.remove(this.marks);
       dispose(this.marks);
     }
     this.marks = new THREE.Group();
-    for (const p of world.portals ?? []) this.pad(p.x, p.z, PORTAL_RADIUS, PLACE_COLOR.portal, true);
+    for (const p of world.portals ?? []) isLair(p.to) && !felled ? this.lair(p.x, p.z, PORTAL_RADIUS) : this.pad(p.x, p.z, PORTAL_RADIUS, PLACE_COLOR.portal, true);
     if (world.site) this.pad(world.site.x, world.site.z, SITE_RADIUS, built ? PLACE_COLOR.site : PLACE_COLOR.empty, built);
     this.scene.add(this.marks);
   }
@@ -113,9 +114,57 @@ export class LootView {
     this.marks!.add(ring, solid(posts, toon()), light);
   }
 
+  /** 主の部屋の口。赤い輪に内向きの棘を並べ、内へ傾いた爪で囲み、上に大きな機械の顔を浮かべる */
+  private lair(x: number, z: number, r: number) {
+    const color = PLACE_COLOR.lair;
+    const glow = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85 });
+    const flat = [new THREE.RingGeometry(r - 0.9, r, 40), new THREE.RingGeometry(r + 0.5, r + 0.8, 40)];
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const p = (d: number, s: number) => [Math.sin(a + s) * d, Math.cos(a + s) * d, 0];
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute([...p(r - 0.9, 0.13), ...p(r - 3, 0), ...p(r - 0.9, -0.13)], 3));
+      this.marks!.add(new THREE.Mesh(g.rotateX(-Math.PI / 2).translate(x, 0.13, z), glow));
+    }
+    for (const g of flat) this.marks!.add(new THREE.Mesh(g.rotateX(-Math.PI / 2).translate(x, 0.12, z), glow));
+    const claws = [0, 1, 2, 3].flatMap((i) => {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      // 根元が太く、先が内側へ曲がる
+      return [[1.5, 0, 0], [1.1, 2.6, -0.3], [0.7, 4.8, -1.2]].map(([w, y, d], k) => box(k === 1 ? color : '#2b2625', w, k === 1 ? 0.5 : 2.6, w, 0, y + 1.2, r + 0.6 + d, 0.72).rotateY(a).translate(x, 0, z));
+    });
+    const light = beam(color, 2.2, 110, 0.34);
+    light.position.set(x, 0, z);
+    this.marks!.add(solid(claws, toon()), light);
+    // 顔。額当てと、吊り上がった目と、噛み合わせた歯
+    const face = new THREE.Group();
+    const strip = (g: THREE.BufferGeometry, c: string) => {
+      for (const k of ['tone', 'shade']) g.deleteAttribute(k);
+      return paint(g, c);
+    };
+    const dark = [
+      slab('dark', [[-2.1, 1.7], [-0.9, 2.3], [0.9, 2.3], [2.1, 1.7], [2.3, 0.1], [1.3, -1.1], [1.0, -2.3], [-1.0, -2.3], [-1.3, -1.1], [-2.3, 0.1]], 0.5),
+      ...pair(move(slab('dark', [[-0.3, 0], [0.35, 0.1], [1.5, 2.2], [0.2, 1.0]], 0.4), 1.7, 1.5, 0)),
+    ];
+    const red = [
+      ...pair(slab('main', [[0.35, 0.05], [1.65, 0.75], [1.6, 0.15], [0.75, -0.35]], 0.2).translate(0, 0, 0.3)),
+      ...[-0.6, -0.2, 0.2, 0.6].map((k) => slab('main', [[-0.13, 0.45], [0.13, 0.45], [0, -0.45]], 0.2).translate(k, -1.6, 0.3)), move(disc('main', 0.24, 0.2, 'z'), 0, 1.4, 0.3),
+    ];
+    const rim = slab('main', [[-2.3, 1.85], [-1.0, 2.55], [1.0, 2.55], [2.3, 1.85], [2.55, 0.05], [1.5, -1.2], [1.2, -2.55], [-1.2, -2.55], [-1.5, -1.2], [-2.55, 0.05]], 0.2).translate(0, 0, -0.25);
+    face.add(solid(dark.map((g) => strip(g, '#221c1c')), toon()), solid([...red, rim].map((g) => strip(g, color)), new THREE.MeshBasicMaterial({ vertexColors: true })));
+    face.name = 'face';
+    face.position.set(x, 10.5, z);
+    this.marks!.add(face);
+  }
+
   update(list: Loot[], player: { x: number; z: number }, dt: number, time: number) {
     // 柱は遠くから探すための目印なので、近くでは消して視界をふさがない
     for (const m of this.marks?.children ?? []) {
+      if (m.name === 'face') {
+        m.rotation.y = Math.atan2(player.x - m.position.x, player.z - m.position.z);
+        // 輪の中では、目の前をふさぐので消す
+        m.visible = Math.hypot(player.x - m.position.x, player.z - m.position.z) > 9;
+        m.position.y = 10.5 + Math.sin(time * 1.3) * 0.3;
+      }
       if (m.name === 'beam') m.visible = Math.hypot(m.position.x - player.x, m.position.z - player.z) > 16;
     }
     const seen = new Set<number>();

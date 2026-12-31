@@ -141,6 +141,8 @@ export class Menu {
   private buying = false;
   /** 同じ物の余りを広げて見せている種類 */
   private shown = '';
+  /** 装備の画面で説明を開いている物 */
+  private look = 0;
   /** 一覧で見ている乗り手と、消してよいか確かめている所 */
   private seat = 0;
   private sure = -1;
@@ -205,7 +207,12 @@ export class Menu {
     this.inTown = inTown;
     this.page = page;
     if (!room) this.last = page;
-    if (slot) this.slot = slot;
+    this.look = 0;
+    if (slot) {
+      this.slot = slot;
+      // 案内から開いたときは、拾ってきたばかりの物を選んでおく
+      this.look = Math.max(0, ...allParts(this.inv).filter((k) => itemDef(k.part.item).slot === slot && !isEquipped(this.inv, k.part)).map((k) => k.part.uid));
+    }
     this.pick = this.clearing = null;
     this.sure = -1;
     this.seat = this.inv.slot;
@@ -235,6 +242,8 @@ export class Menu {
     if (what === 'page') return void (this.page !== arg && this.open(arg as Page, this.inTown, undefined, this.room));
     if (what === 'slot') {
       this.slot = arg as Slot;
+      this.look = 0;
+      this.shown = '';
       return this.draw(true);
     }
     if (what === 'grow') {
@@ -287,6 +296,11 @@ export class Menu {
     }
     if (what === 'pickChip') {
       this.picking = this.picking === uid ? 0 : uid;
+      return this.draw();
+    }
+    if (what === 'look') {
+      this.look = uid;
+      this.picking = 0;
       return this.draw();
     }
     if (what === 'more') {
@@ -356,24 +370,29 @@ export class Menu {
     return cells(this.inv, this.pick.at, this.kind).find((c) => c.key === this.pick!.key) ?? null;
   }
 
-  /** 同じ物の余りは、いちばん良い1つの下にまとめる */
-  private stacks(list: Part[], where: Map<Part, Place>): string {
+  /** 付けられる物をマス目に並べ、選んだ1つだけ説明を出す。同じ物の余りは、いちばん良い1つのマスにまとめる */
+  private fit(list: Part[], where: Map<Part, Place>): string {
+    if (!list.length) return '';
     const { inv } = this;
+    const on = (p: Part) => isEquipped(inv, p);
+    const rest = new Map<Part, Part[]>();
     const hidden = new Set<Part>();
-    const best = new Set<Part>();
-    for (const p of [...list].sort((a, b) => Number(isEquipped(inv, b)) - Number(isEquipped(inv, a)) || power(b) - power(a))) {
+    for (const p of [...list].sort((a, b) => Number(on(b)) - Number(on(a)) || power(b) - power(a))) {
       if (hidden.has(p)) continue;
-      const rest = spares(inv, p);
-      if (rest.length) best.add(p);
-      rest.forEach((k) => hidden.add(k));
+      rest.set(p, spares(inv, p));
+      rest.get(p)!.forEach((k) => hidden.add(k));
     }
-    return list.map((p) => {
-      if (hidden.has(p)) return this.shown === p.item ? this.card(p, where) : '';
-      if (!best.has(p)) return this.card(p, where);
-      const rest = spares(inv, p);
-      return this.card(p, where, `<p class="stack">同じ物の余り ${rest.length}個
-        <button data-do="more" data-arg="${p.item}">${this.shown === p.item ? 'たたむ' : '見る'}</button></p>`);
+    // 選んでいた物が売れたり、まとめられたりしたら、付けている物に戻す
+    const seen = list.filter((p) => !hidden.has(p) || this.shown === p.item);
+    const now = seen.find((p) => p.uid === this.look) ?? seen[0];
+    const n = rest.get(now)?.length ?? 0;
+    const cells = seen.map((p) => {
+      const more = this.shown === p.item ? 0 : (rest.get(p)?.length ?? 0);
+      const tag = on(p) ? '装備中' : p.level ? `強化${p.level}` : '';
+      return `<button class="cell ${on(p) ? 'worn' : ''} ${canWear(inv.type, p.item) ? '' : 'unfit'}" data-do="look" data-uid="${p.uid}" aria-pressed="${p === now}" aria-label="${itemDef(p.item).name}${on(p) ? '、装備中' : ''}"><img alt="" src="${this.icons.item(p.item)}">${tag ? `<small>${tag}</small>` : ''}${more ? `<u>×${more + 1}</u>` : ''}<b>${p.roll > 0 ? `+${Math.round(p.roll * 100)}%` : ''}</b></button>`;
     }).join('');
+    const foot = n ? `<p class="stack">同じ物の余り ${n}個 <button data-do="more" data-arg="${now.item}">${this.shown === now.item ? 'たたむ' : '見る'}</button></p>` : '';
+    return `<div class="fit"><div class="grid">${cells}</div>${this.card(now, where, foot)}</div>`;
   }
 
   private card(p: Part, where: Map<Part, Place>, foot = ''): string {
@@ -402,9 +421,8 @@ export class Menu {
       : '';
     return `<article class="${on ? 'on' : ''}">
       <img alt="" src="${this.icons.item(p.item)}"><h3>${title(p)}${on ? '<b>装備中</b>' : `<b class="at">${PLACE_NAME[where.get(p)!]}</b>`}</h3>
-      <p>${d.desc}</p>
-      ${focusText(p)}
       <dl>${stat}</dl>
+      <div class="say"><p>${d.desc}</p>${focusText(p)}</div>
       ${sockets && !forge ? `<div class="sockets">${sockets}</div>` : ''}
       ${forge ? this.raising(p, cost) : `<div class="acts">
         ${on && isOptional(d.slot) ? `<button data-do="off" data-uid="${p.uid}" ${lock}>外す</button>` : ''}
@@ -584,14 +602,18 @@ export class Menu {
     const all = allParts(inv).filter((k) => itemDef(k.part.item).slot === this.slot);
     const where = new Map(all.map((k) => [k.part, k.at]));
     const list = all.map((k) => k.part).sort((a, b) => Number(isEquipped(inv, b)) - Number(isEquipped(inv, a)) || b.uid - a.uid);
-    return `<nav>${SLOTS.map((s) => `<button data-do="slot" data-arg="${s}" aria-pressed="${s === this.slot}">${SLOT_NAME[s]}<small>${equipped(inv, s) ? itemDef(equipped(inv, s)!.item).name : 'なし'}</small></button>`).join('')}</nav>${this.shelf(list, where)}`;
+    const slots = SLOTS.map((s) => {
+      const p = equipped(inv, s);
+      return `<button data-do="slot" data-arg="${s}" aria-pressed="${s === this.slot}" aria-label="${SLOT_NAME[s]}、${p ? itemDef(p.item).name : 'なし'}">${p ? `<img alt="" src="${this.icons.item(p.item)}">` : '<i></i>'}<span>${SLOT_NAME[s]}</span></button>`;
+    }).join('');
+    return `<nav class="slots">${slots}</nav>${this.shelf(list, where)}`;
   }
 
   private shelf(list: Part[], where: Map<Part, Place>): string {
     const { inv } = this;
     const total = bonusLines(deriveStats(inv).bonus);
     return `${list.length ? '' : `<p class="none">ここに付ける装備はまだありません。敵がまれに落とします。${this.slot === 'focus' ? '触媒はタイプごとに専用で、スキルの効き方を変えます。' : ''}</p>`}
-      <div class="cards">${this.stacks(list, where)}</div>
+      ${this.fit(list, where)}
       <h3 class="sub">いま効いている効果</h3>
       ${total.length ? `<ul class="lines total">${total.map((t) => `<li>${t}</li>`).join('')}</ul>` : '<p class="none">まだありません。両腕などの空き枠にチップを差すと増えます。</p>'}
       <details class="rules"><summary>属性と状態のしくみ</summary>

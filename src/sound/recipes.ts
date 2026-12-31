@@ -1,5 +1,5 @@
 import { FOE_SOUNDS } from './foes';
-import { add, arcing, blast, boom, brown, comb, crack, crackle, creak, decay, drive, filter, fracture, gale, growl, howl, iron, level, loop, lower, noise, plate, RATE, ring, rubble, scatter, shape, sizzle, swell, thunderclap, turbine, wave, weigh, type Rng, type Wave } from './dsp';
+import { add, clang, arcing, blast, boom, brown, comb, crack, crackle, creak, decay, drive, filter, fracture, gale, growl, howl, iron, level, loop, lower, noise, plate, RATE, ring, rubble, scatter, shape, sizzle, swell, thunderclap, turbine, wave, weigh, type Rng, type Wave } from './dsp';
 
 /** 音の作り方。r を変えると、同じ音でも毎回わずかに違う1つができる */
 export interface Recipe {
@@ -405,7 +405,7 @@ const BASE = {
     add(w, shape(filter(brown(0.6, r), 'lp', 320), (t) => Math.exp(-(((t - peak) / 0.09) ** 2))), 0, 1);
     return level(weigh(w), 0.6);
   } },
-  clash: { label: '剣が当たる（ガキン）', group: '当たる', takes: 5, echo: 0.3, make: (r) => {
+  clash: { label: '剣が当たる（カキーン）', group: '当たる', takes: 5, echo: 0.3, make: (r) => {
     const w = wave(1);
     // 「ガ」。分厚い装甲に刃が食い込む。音の重心はここに置く
     add(w, blast(0.0045), 0, 1.3);
@@ -419,9 +419,13 @@ const BASE = {
     // 刃が装甲を削って離れる
     add(w, crush(r, 0.24, 130), at, 0.5);
     add(w, shape(comb(filter(noise(0.2, r), 'bp', (t) => 2600 - 6000 * t, 0.9), (t) => 0.0009 + 0.003 * t, 0.7), (t) => Math.min(1, t / 0.01) * Math.exp(-t / 0.04)), at + 0.006, 0.4);
-    return level(drive(weigh(w, 0.7, 0.6), 1.7), 0.85);
+    const out = shape(level(drive(weigh(w, 0.7, 0.6), 1.7), 0.62), (t) => 0.35 + 0.65 * Math.exp(-t / 0.05));
+    // 「カキーン」。硬く弾いたあと、濁った鋼の響きが残る。詰めると音割れで潰れるので、最後に重ねる
+    add(out, clang(r, 1050 * vary(r, 0.07), 0.05, 0.3), 0, 0.45);
+    add(out, clang(r, 760 * vary(r, 0.07), 0.26, 0.95), 0.026, 0.8);
+    return level(drive(out, 1.35), 0.9);
   } },
-  chopHit: { label: '斧が当たる（ガゴン）', group: '当たる', takes: 4, echo: 0.5, make: (r) => {
+  chopHit: { label: '斧が当たる（ガカーン）', group: '当たる', takes: 4, echo: 0.5, make: (r) => {
     const w = wave(1.6);
     // 分厚い刃が、装甲ごと叩き潰す
     add(w, blast(0.009), 0, 1.8);
@@ -431,7 +435,10 @@ const BASE = {
     add(w, crush(r, 0.45, 72), 0.012, 0.9);
     add(w, iron(r, { base: 190, top: 3600, tau: 0.09, sec: 0.5, n: 90, rough: 0.007 }), 0.032 * vary(r, 0.2), 0.65);
     add(w, rubble(r, 1, 0.24, 1.7), 0.06, 0.45);
-    return level(drive(weigh(w), 1.7), 0.95);
+    const out = shape(level(drive(weigh(w), 1.7), 0.62), (t) => 0.28 + 0.7 * Math.exp(-t / 0.09));
+    // 「カーン」。厚い鋼を打った、低く鈍い響き
+    add(out, clang(r, 430 * vary(r, 0.07), 0.38, 1.55), 0.008, 1.1);
+    return level(drive(out, 1.35), 0.95);
   } },
   cleave: { label: '真っ二つに断つ', group: '壊れる', takes: 3, echo: 0.7, make: (r) => {
     const w = wave(2.2);

@@ -929,3 +929,83 @@ body.in-garage .supply-bar { visibility: hidden; }
 /* タイプの名前の横に、中身を短く添える */
 .pilot b em { margin-left: 10px; font-size: 13px; font-weight: 700; font-style: normal; color: var(--c); }
 .pilot .who small.lore { font-size: 14px; opacity: 1; }
+
+/* 主の名前と、全体の体力。減った分は白く残ってから縮む */
+.boss { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: 50%; translate: -50% 0; width: min(440px, calc(100vw - 480px)); opacity: 0; transition: opacity 0.6s; }
+.boss.on { opacity: 1; transition-duration: 0.2s; }
+.boss b { display: block; margin-bottom: 4px; font-size: 16px; font-weight: 800; text-align: center; text-shadow: 0 1px 3px #000c; }
+.boss .bar { position: relative; height: 12px; background: #1c201bcc; box-shadow: 0 0 0 2px #1c201bcc; }
+.boss .bar i { position: absolute; inset: 0; background: #ff3b2a; }
+.boss .bar .late { background: #ffe3c2; transition: scale 0.5s 0.25s ease-out; }
+.hud .doll { transition: opacity 0.2s, top 0.2s; }
+.has-boss .doll { top: calc(58px + env(safe-area-inset-top)); }
+@media (max-width: 760px) {
+  .boss { top: calc(288px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); right: calc(12px + env(safe-area-inset-right)); width: auto; translate: 0; }
+  .boss b { font-size: 14px; text-align: left; }
+  .has-boss .doll { top: calc(66px + env(safe-area-inset-top)); }
+}
+@media (max-height: 460px) {
+  .boss { top: calc(8px + env(safe-area-inset-top)); }
+  .boss b { margin-bottom: 2px; font-size: 13px; }
+  .boss .bar { height: 8px; }
+  .has-boss .doll { top: calc(40px + env(safe-area-inset-top)); }
+}
+
+/* 進む前の確認 */
+.ask { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: #0c0f0d99; }
+.ask[hidden] { display: none; }
+.ask > div { width: min(340px, calc(100vw - 40px)); padding: 22px 20px 20px; background: #262c28; color: #f4efe0; border-radius: 6px; text-align: center; }
+.ask small { display: block; font-size: 14px; opacity: 0.85; }
+.ask h2 { margin: 6px 0 18px; font-size: 24px; }
+.ask p { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
+.ask button { min-height: 52px; background: #3b4642; border-radius: 4px; font-size: 16px; font-weight: 700; }
+.ask button[data-yes] { background: var(--hot); color: #1c201b; }
+.ask kbd { margin-left: 8px; padding: 1px 6px; border: 1px solid currentColor; border-radius: 3px; font: 600 12px/1.3 inherit; font-family: inherit; opacity: 0.75; }
+.uses-touch .ask kbd { display: none; }
+
+/* 装備。場所と、付けられる物をマス目で見せ、選んだ1つだけ説明を出す */
+.garage nav.slots { grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 4px; margin: 10px 0; }
+.garage nav.slots button { display: grid; justify-items: center; padding: 3px 0 5px; min-height: 0; font-size: 13px; line-height: 1.2; }
+.slots img, .slots i { display: block; width: 100%; max-width: 46px; aspect-ratio: 1; pointer-events: none; }
+.slots i { border: 1px dashed #ffffff40; border-radius: 4px; scale: 0.7; }
+.slots [aria-pressed='true'] i { border-color: #1c201b80; }
+.fit .grid { margin-bottom: 10px; }
+.cell.worn { background: #4b5f57; }
+.cell.unfit img { opacity: 0.35; }
+.garage .cell.worn small { color: #7ff2d8; }
+.cell u { position: absolute; right: 4px; top: 2px; font-size: 12px; font-weight: 700; text-decoration: none; -webkit-text-stroke: 3px #1c201b; paint-order: stroke fill; }
+.garage .fit article { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; position: sticky; bottom: 78px; z-index: 1; padding: 10px 14px 12px; box-shadow: 0 -8px 18px #0008; }
+.fit article > img { display: none; }
+.fit article h3, .fit article dl { margin-block: 0 6px; }
+/* ボタンは性能の右に置き、低く収める。工房の強化の欄だけは横いっぱいに使う */
+.fit article > * { grid-column: 1 / -1; }
+.fit article > dl { grid-column: 1; grid-row: 2; }
+.fit article > .acts:not(.pick) { grid-column: 2; grid-row: 2; align-self: center; margin: 0; }
+.fit article > .acts button { min-height: 46px; padding-inline: 16px; }
+.garage .fit .sockets { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; }
+.garage .fit .socket { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; width: auto; min-height: 38px; padding: 6px 10px; text-align: left; font-size: 13px; }
+.garage .fit .socket small { margin: 0; }
+.garage .fit .stack { margin: 8px 0 0; padding: 0; border: 0; font-size: 13px; }
+.garage .fit .stack button { min-height: 34px; padding: 0 12px; }
+.fit .say p { margin: 2px 0 0; font-size: 13px; }
+@media (max-width: 760px) and (orientation: portrait) {
+  .garage nav.slots { gap: 3px; margin-top: 0; }
+  .garage nav.slots button { font-size: 12px; padding: 2px 0 5px; }
+  .garage .fit article { bottom: 88px; }
+  .cell b { font-size: 13px; right: 2px; }
+  .menu-screen:not(.wide) footer { gap: 4px 9px; font-size: 12px; }
+  .menu-screen:not(.wide) footer b { font-size: 14px; }
+  .menu-screen[data-page='gear'] header { display: none; }
+  .fit .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+@media (max-height: 460px) {
+  .garage nav.slots { margin: 4px 0 6px; }
+  .garage nav.slots button { font-size: 11px; padding: 1px 0 3px; }
+  .slots img, .slots i { max-width: 32px; }
+  /* 背が低い画面では、重ねずに上から順に送って見る */
+  .garage .fit article { position: static; box-shadow: none; }
+  .menu-screen:not(.wide) footer { position: static; }
+  .fit .grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}
+/* チップの種類が多いときは、欄の中で送る */
+.fit article > .pick { max-height: 26vh; overflow: auto; overscroll-behavior: contain; }

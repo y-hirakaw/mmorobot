@@ -14,6 +14,9 @@ const cargoText = (c: Cargo) =>
 export function onGoods(s: Scene) {
   const { game, player, fx, sound, hud, nums, lootView, clock } = s;
   return {
+    gateAsk(e) {
+      s.askGate(e.to);
+    },
     cleared(e) {
       track('dungeon_clear', { map: e.map });
       clock.after(2.4, () => hud.call(`${mapDef(e.map).name} 制圧`, 'ダンジョンを出るまで、主は戻らない'));
