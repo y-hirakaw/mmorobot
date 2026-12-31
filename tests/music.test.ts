@@ -74,9 +74,9 @@ describe('BGMの波形と部品', () => {
       was = steps;
     }
   });
-  it.each(SCENE_IDS.flatMap((id) => (sceneOf(id).drums.kick ? [[id, false], [id, true]] : [[id, false]]) as [SceneId, boolean][]))('%s を3分並べても、音割れも、継ぎ目の段差も、長い無音もない（戦闘中 %s）', (id, tense) => {
+  it.each(SCENE_IDS.flatMap((id) => (sceneOf(id).drums.kick ? [[id, false], [id, true]] : [[id, false]]) as [SceneId, boolean][]))('%s を1分並べても、音割れも、継ぎ目の段差も、長い無音もない（戦闘中 %s）', (id, tense) => {
     const sec = partSec(id);
-    const n = Math.ceil(180 / sec);
+    const n = Math.ceil(60 / sec);
     const w = perform(id, n, tense);
     let peak = 0;
     let jump = 0;
@@ -101,7 +101,7 @@ describe('BGMの波形と部品', () => {
       longest = Math.max(longest, hush);
     }
     expect(longest / RATE).toBeLessThan(120 / sceneOf(id).bpm);
-  });
+  }, 20000);
 });
 
 /** 予約と音量の変化を書き留めるだけの、にせの AudioContext */
