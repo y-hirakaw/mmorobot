@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ACTOR } from './layers';
-import { JETS } from './gear';
+import { JETS, JET_ROOT } from './gear';
 import { blendArm, bothHands } from './hold';
 import type { Mech } from './mechModel';
 import { between, bodies, during, MOVES, type Body, type MoveId } from './moves';
@@ -75,7 +75,7 @@ export class Fencer {
     }).flat(), 3));
     for (const y of JETS) {
       const f = new THREE.Mesh(flame, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
-      f.position.set(0, 1.3, y + 0.6);
+      f.position.set(0, 0.28 - JET_ROOT, y + 0.6);
       f.layers.set(ACTOR);
       this.jets.add(f);
     }

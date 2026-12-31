@@ -22,6 +22,8 @@ const leaf = (tone: Parameters<typeof slab>[0], pts: [number, number][], thick: 
 
 /** 大剣の峰に並ぶ加速器の、つばからの距離 */
 export const JETS = [3.0, 4.6, 6.2, 7.8];
+/** 噴き出し口の付け根。ここから1m先が口になる */
+export const JET_ROOT = -0.52;
 
 /** 装備の形。付けると素体に部品を足し、必要なら元の部品を外す */
 export const GEAR: Record<Slot, Record<string, (r: Rig, S: Shape) => void>> = {
@@ -294,7 +296,11 @@ export const GEAR: Record<Slot, Record<string, (r: Rig, S: Shape) => void>> = {
         leaf('accent', [[-0.34, 5.4], [-0.2, 5.4], [-0.2, 8.0], [-0.34, 8.0]], 0.33),
         // 加速器の背骨と、噴き出し口
         move(shell('main', [{ y: 1.9, w: 0.34, f: 0.2, e: 4 }, { y: 2.3, w: 0.52, f: 0.3, e: 4 }, { y: 8.3, w: 0.44, f: 0.25, e: 4 }, { y: 8.9, w: 0.22, f: 0.12, e: 4 }], 12), -0.82, 0, 0),
-        ...JETS.map((y) => nozzle([-1.02, y, 0], [-1, 0.0, 0], 0.32)),
+        // 噴き出し口は半分を峰に埋め、覆いから口だけを出す
+        ...JETS.flatMap((y) => [
+          nozzle([JET_ROOT, y, 0], [-1, 0, 0], 0.32),
+          along(loft('main', [{ y: -0.3, w: 1.15, f: 0.3, e: 4 }, { y: 0.1, w: 1.0, f: 0.38, e: 4 }, { y: 0.3, w: 0.84, f: 0.38, e: 4 }, { y: 0.31, w: 0.7, f: 0.34, e: 4, c: 'dark' }], 12), [-0.9, y, 0], [-1.0, y, 0]),
+        ]),
         cable('accent', [-0.62, 1.1, 0.2], [-0.8, 2.4, 0.28], [-0.3, 0, 0.14], 0.07), cable('accent', [-0.62, 1.1, -0.2], [-0.8, 2.4, -0.28], [-0.3, 0, -0.14], 0.07),
         // つばを兼ねた、燃料の胴
         move(disc('metal', 0.62, 0.62, 'z', 'dark'), -0.05, 0.75, 0), move(disc('accent', 0.34, 0.72, 'z', 'metal'), -0.05, 0.75, 0),
