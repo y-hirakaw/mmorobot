@@ -13,6 +13,8 @@ const LIFE = 0.9;
 const BIG = 240;
 /** これより大きい一撃は、クリティカルでなくても派手に出す */
 const LOUD = 600;
+/** これより大きいクリティカルは、切り口の光を長く伸ばす */
+const HUGE = 1200;
 
 interface Num {
   node: HTMLElement;
@@ -68,7 +70,7 @@ export class DamageText {
     k.total += e.amount;
     k.idle = 0;
     k.pos = e.pos;
-    const text = (k.main.textContent = Math.round(k.total).toLocaleString('ja-JP'));
+    const text = (k.main.dataset.n = k.main.textContent = Math.round(k.total).toLocaleString('ja-JP'));
     k.sub.textContent = !loud || k.total < 100 ? '' : e.why.join('・') + (e.rate > 1.01 ? `${e.why.length ? ' ' : ''}×${e.rate.toFixed(1)}` : '');
     // ふだんは小さく控えめに。クリティカルと大きな一撃だけ、桁に応じて大きくする
     const tens = Math.max(0, Math.log10(k.total / 12));
@@ -80,6 +82,13 @@ export class DamageText {
     k.node.style.setProperty('--c', ATTR_COLOR[e.attr]);
     k.node.classList.toggle('loud', loud);
     k.node.classList.toggle('crit', e.crit);
+    if (e.crit) {
+      // 切り口の傾き。数字の幅が違っても、左の6割の高さから右の4割の高さへ抜ける
+      const wide = text.length * 0.6;
+      k.node.style.setProperty('--w', `${wide}em`);
+      k.node.style.setProperty('--tilt', `${-Math.atan(0.24 / wide)}rad`);
+      k.node.classList.toggle('huge', k.total >= HUGE);
+    } else k.node.classList.remove('huge');
     k.node.classList.remove('pop');
     if (loud) {
       void k.node.offsetWidth;

@@ -187,8 +187,14 @@ if (mode === 'enemy') {
       nums.clear();
       for (const [amount, crit, attr, why, rate] of set) nums.add({ type: 'damage', enemy: foe.id, part: 'core', pos: { ...foe.pos, y: 3.5 }, amount, crit, attr, why, rate });
     }, set);
-    await page.waitForTimeout(230);
-    await snap(page);
+    // 動きの途中（出た瞬間、開いた所）と、落ち着いた形を撮る
+    for (const ms of [60, 150, 900]) {
+      await page.evaluate((ms) => {
+        for (const k of nums.list) k.idle = 0;
+        for (const a of document.getAnimations()) if (a.effect.target.closest?.('.nums')) Object.assign(a, { currentTime: ms }), ms < 900 && a.pause();
+      }, ms);
+      await snap(page, { x: 230, y: 90, width: 300, height: 230 });
+    }
   }
 } else if (mode === 'town') {
   const page = await open(960, 600);
