@@ -9,6 +9,8 @@ export const ATTR_COLOR: Record<Attr, string> = { bullet: '#fff7e2', blast: '#ff
 const JOIN = 0.3;
 const HOLD = 1.1;
 const LIFE = 0.9;
+/** 数字の濃さ。くっきりしすぎないよう、後ろの景色を少し透かす */
+const INK = 0.9;
 /** これより小さい分は、部位ごとに1つの数字へ足していく */
 const BIG = 240;
 /** これより大きい一撃は、クリティカルでなくても派手に出す */
@@ -121,7 +123,7 @@ export class DamageText {
       const f = Math.max(0, t);
       k.node.style.visibility = this.v.z < 1 ? '' : 'hidden';
       k.node.style.translate = `${((this.v.x + 1) / 2) * innerWidth + k.dx + k.drift * f}px ${((1 - this.v.y) / 2) * innerHeight + k.dy - 18 - 46 * f}px`;
-      k.node.style.opacity = String(Math.min(1, (1 - f) * 2.2));
+      k.node.style.opacity = String(INK * Math.min(1, (1 - f) * 2.2));
       return true;
     });
   }
