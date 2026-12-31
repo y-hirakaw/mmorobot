@@ -7,6 +7,8 @@ import { ACTOR } from './layers';
 
 /** 系統ごとの色。見ただけで何が起きたか分かるようにする */
 export const SCHOOL: Record<string, [string, string]> = { 引: ['#c78bff', '#f1dcff'], 浮: ['#6ff0d2', '#e2fff6'], 重: ['#ff9b45', '#ffe2b8'], 刃: ['#7fc4ff', '#eaf6ff'], 雷: ['#ffd21f', '#fffbd6'], 炎: ['#ff7a3c', '#ffe0a0'], 氷: ['#8fe4ff', '#f2fdff'], 技: ['#8ff08a', '#eaffe6'], 守: ['#7fd0ff', '#e9f7ff'] };
+/** カメラからこの距離より近い稲妻は、轟雷では描かない（m） */
+export const NEAR = 15;
 const rnd = (a: number) => (Math.random() - 0.5) * 2 * a;
 
 /** 半径1の陣。二重の輪と、内側の多角形、刻みを組み合わせる */
@@ -153,6 +155,27 @@ export class ArtView {
       const a = (i / 44) * Math.PI * 2 + k * 0.07;
       const v = radius * (2.4 + k * 0.7);
       this.fx.sparks.emit({ x: pos.x + Math.sin(a) * 2, y: pos.y + 0.6 + k * 1.5, z: pos.z + Math.cos(a) * 2, vx: Math.sin(a) * v, vy: 3 + k * 5, vz: Math.cos(a) * v, size: 1 + power * 1.3, grow: 0.3, life: 0.35 + Math.random() * 0.2, color: i % 3 ? c : hi, drag: 1.5 });
+    }
+  }
+  /** 轟雷の1回分。周りの地面へ、輪になって何本も落ちる。eye（カメラ）のそばは画面をふさぐので、稲妻を描かない */
+  storm(pos: Vec3, radius: number, last: boolean, eye: Vec3) {
+    const [c, hi] = SCHOOL['雷'];
+    const n = last ? 11 : 6;
+    const turn = Math.random() * Math.PI * 2;
+    this.add(this.geo['雷'], last ? hi : c, { ...pos, y: pos.y + 0.3 }, radius, last ? 0.9 : 0.4, last ? 3 : -2);
+    this.fx.light({ ...pos, y: pos.y + 7 }, last ? 9 : 5);
+    for (let i = 0; i < n; i++) {
+      const a = turn + (i / n) * Math.PI * 2 + rnd(0.25);
+      const r = radius * (last ? (i % 2 ? 0.92 : 0.55) : 0.5 + Math.random() * 0.45);
+      const to = { x: pos.x + Math.sin(a) * r, y: 0.2, z: pos.z + Math.cos(a) * r };
+      if (Math.hypot(to.x - eye.x, to.z - eye.z) > NEAR) this.arc({ x: to.x + rnd(3), y: pos.y + 44, z: to.z + rnd(3) }, to, last ? 0.42 : 0.26, last ? 0.26 : 0.18);
+      for (let k = 0; k < 14; k++) this.fx.sparks.emit({ ...to, y: 0.6, vx: rnd(15), vy: 8 + Math.random() * 22, vz: rnd(15), size: 0.5 + Math.random() * 0.5, grow: 0.2, life: 0.2 + Math.random() * 0.35, color: k % 3 ? c : hi, gravity: 40 });
+    }
+    if (!last) return;
+    this.fx.ring({ ...pos, y: pos.y + 0.4 }, 30, radius * 1.5, 2.8, '#cbb98a');
+    for (let i = 0; i < 70; i++) {
+      const a = (i / 70) * Math.PI * 2;
+      this.fx.sparks.emit({ x: pos.x + Math.sin(a) * 3, y: pos.y + 0.8, z: pos.z + Math.cos(a) * 3, vx: Math.sin(a) * radius * 2.6, vy: 2 + Math.random() * 5, vz: Math.cos(a) * radius * 2.6, size: 0.9, grow: 0.3, life: 0.32 + Math.random() * 0.15, color: i % 3 ? c : hi, drag: 1.4 });
     }
   }
   /** 地面の割れ目が走る */

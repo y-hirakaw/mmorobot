@@ -22,6 +22,8 @@ export interface Casting {
   rush: { enemy: number | null; part: PartId; level: number; art: 'rush' | 'blaze' | 'onrush' } | null;
   pulls: { pos: Vec3; left: number; level: number }[];
   pillars: { pos: Vec3; left: number; tick: number; level: number }[];
+  /** 轟雷。残りの回数と、次に落ちるまでの秒 */
+  storm: { left: number; tick: number; level: number } | null;
   /** 氷の壁。yaw は壁の正面 */
   wall: { pos: Vec3; yaw: number; left: number; half: number } | null;
   enchant: { attr: 'fire' | 'ice'; left: number; level: number } | null;
@@ -33,7 +35,7 @@ export interface Casting {
   /** 受けた攻撃を溜めた量 */
   store: number;
 }
-export const createCasting = (): Casting => ({ wait: {}, ward: 0, feather: 0, drop: null, rush: null, pulls: [], pillars: [], wall: null, enchant: null, volley: null, brace: null, dome: null, store: 0 });
+export const createCasting = (): Casting => ({ wait: {}, ward: 0, feather: 0, drop: null, rush: null, pulls: [], pillars: [], storm: null, wall: null, enchant: null, volley: null, brace: null, dome: null, store: 0 });
 
 /** 大きい敵ほど、術のかかりが浅い */
 export const grip = (e: Enemy) => Math.min(1, 1 / enemyDef(e).scale);
@@ -95,6 +97,21 @@ export function enchantHit(g: Game, e: Enemy, part: PartId, arm: 'armR' | 'armL'
 /** 飛び移った先で狂わせる部位。撃つ腕を優先する */
 const weakSpot = (e: Enemy) => (['armR', 'armL', 'head', 'legs'] as PartId[]).find((p) => alive(e, p)) ?? 'core';
 
+/** 轟雷の1回分。いま居る所の周りへ落とす。最後の1回は重く、撃つ腕を狂わせる */
+function thunderstorm(g: Game, c: NonNullable<Casting['storm']>, events: GameEvent[]) {
+  const a = cfg.list.storm;
+  const { radius, hit, time } = figures(g.stats, 'storm', c.level);
+  const last = --c.left <= 0;
+  c.tick += a.tick;
+  events.push({ type: 'storm', pos: { ...g.player.pos }, radius, last });
+  for (const e of within(g, g.player.pos, radius)) {
+    const part = weakSpot(e);
+    events.push({ type: 'arc', how: 'storm', from: vec(e.pos.x, e.pos.y + 46, e.pos.z), to: partPos(e, 'core') });
+    if (last) glitch(g, e, part, time(a.time, true), hit, events);
+    strike(g, e, 'core', hit(a.damage) * (last ? a.last : 1), events, UP, 'thunder');
+  }
+}
+
 /** 使えない理由。使えるなら null */
 export function whyNot(g: Game, id: ArtId): 'wait' | 'energy' | 'blade' | null {
   const p = g.player;
@@ -115,7 +132,7 @@ export function cast(g: Game, id: ArtId, events: GameEvent[]): boolean {
   const at = target ? vec(target.pos.x, 0, target.pos.z) : vec(p.pos.x + s * cfg.reach, 0, p.pos.z + z * cfg.reach);
   const { hit, rate, time, count, radius, cooldown } = figures(g.stats, id, level);
   const ahead = (d: number) => vec(p.pos.x + s * d, p.pos.y, p.pos.z + z * d);
-  const own = ['volley', 'brace', 'release', 'onrush', 'fissure', 'dome'].includes(id) || id === 'blaze' || id === 'cross' || id === 'wall' || id === 'fireEnchant' || id === 'iceEnchant' || id === 'drop' || id === 'ward' || id === 'feather' || id === 'shards' || id === 'rush';
+  const own = ['storm', 'volley', 'brace', 'release', 'onrush', 'fissure', 'dome'].includes(id) || id === 'blaze' || id === 'cross' || id === 'wall' || id === 'fireEnchant' || id === 'iceEnchant' || id === 'drop' || id === 'ward' || id === 'feather' || id === 'shards' || id === 'rush';
   c.wait[id] = cooldown;
   events.push({ type: 'cast', art: id, pos: own ? { ...p.pos } : at, radius });
 
@@ -234,6 +251,8 @@ export function cast(g: Game, id: ArtId, events: GameEvent[]): boolean {
     }
   } else if (id === 'pillar') {
     c.pillars.push({ pos: at, left: time(cfg.list.pillar.time, true), tick: 0, level });
+  } else if (id === 'storm') {
+    c.storm = { left: count(cfg.list.storm.count), tick: 0.12, level };
   } else if (id === 'wall') {
     c.wall = { pos: ahead(cfg.list.wall.ahead), yaw: p.yaw, left: time(cfg.list.wall.time, true), half: radius };
     events.push({ type: 'temper', attr: 'ice', how: 'sweep', pos: c.wall.pos, radius: radius * 0.6 });
@@ -427,6 +446,8 @@ export function afterMove(g: Game, dt: number, events: GameEvent[]) {
     }
   }
   c.pillars = c.pillars.filter((f) => f.left > 0);
+  if (c.storm && (c.storm.tick -= dt) <= 0) thunderstorm(g, c.storm, events);
+  if (c.storm && c.storm.left <= 0) c.storm = null;
   if (c.wall) standWall(g, c.wall, events);
   if (c.dome) holdDome(g, c.dome, events);
   for (const f of c.pulls) {

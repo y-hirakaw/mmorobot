@@ -241,6 +241,29 @@ describe('雷のスキル', () => {
     expect(hit).toHaveLength(3);
     expect(new Set(hit).size).toBe(3);
   });
+  it('轟雷は、自分の周りへ3回落ち、最後の1回だけ敵を狂わせる。遠い敵には届かない', () => {
+    field([['howitzer', 0, 10], ['howitzer', -9, -6], ['howitzer', 0, 70]]);
+    wait(0.1);
+    for (const e of g.enemies) e.stun = 99;
+    const before = g.enemies.map((e) => e.parts.core);
+    const ev = use('storm', 1.4);
+    const falls = ev.filter((k) => k.type === 'storm');
+    expect(falls.map((k) => k.type === 'storm' && k.last)).toEqual([false, false, true]);
+    expect(g.enemies.map((e, i) => e.parts.core < before[i])).toEqual([true, true, false]);
+    expect(new Set(ev.flatMap((k) => (k.type === 'glitch' ? [k.enemy] : []))).size).toBe(2);
+    expect(g.casting.storm).toBeNull();
+  });
+  it('轟雷は、撃っている間に動くと付いてくる', () => {
+    field([['howitzer', 0, 60]]);
+    wait(0.1);
+    g.enemies[0].stun = 99;
+    const hp = g.enemies[0].parts.core;
+    use('storm', 0.2);
+    expect(g.enemies[0].parts.core).toBe(hp);
+    g.player.pos.z = g.enemies[0].pos.z - 8;
+    wait(0.6);
+    expect(g.enemies[0].parts.core).toBeLessThan(hp);
+  });
   it('磁縛の間は、ほとんど進めない', () => {
     const run = (bind: boolean) => {
       const e = thunder();

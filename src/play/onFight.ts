@@ -1,3 +1,4 @@
+import { NEAR } from '../view/artView';
 import { FOE_CUES } from './foes';
 import { pilotType } from '../core/arts';
 import * as THREE from 'three';
@@ -154,14 +155,21 @@ export function onFight(s: Scene) {
       s.enemies[e.enemy].hit('core', true);
     },
     arc(e) {
-      artView.arc(e.from, e.to, e.how === 'sky' ? 0.8 : 0.4, e.how === 'sky' ? 0.26 : 0.2);
+      const eye = rig.camera.position;
+      if (e.how !== 'storm' || Math.hypot(e.to.x - eye.x, e.to.z - eye.z) > NEAR) artView.arc(e.from, e.to, e.how === 'sky' ? 0.8 : 0.4, e.how === 'sky' ? 0.26 : 0.2);
       sound.arc(e.how, e.to);
       fx.light(e.to, e.how === 'sky' ? 7 : 4);
       for (let i = 0; i < (e.how === 'hop' ? 12 : 26); i++) fx.sparks.emit({ ...e.to, vx: rnd(24), vy: rnd(16) + 8, vz: rnd(24), size: 0.45, grow: 0.2, life: 0.15 + Math.random() * 0.3, color: i % 3 ? '#fff27a' : '#ffffff', gravity: 40 });
-      if (e.how !== 'hop') {
+      if (e.how !== 'hop' && e.how !== 'storm') {
         rig.shake((e.how === 'sky' ? 0.8 : 0.45) * s.near(e.to));
         clock.stop(e.how === 'sky' ? 0.07 : 0.04);
       }
+    },
+    storm(e) {
+      artView.storm(e.pos, e.radius, e.last, rig.camera.position);
+      sound.storm(e.pos, e.last);
+      rig.shake(e.last ? 1.5 : 0.7);
+      if (e.last) clock.stop(0.08);
     },
     temper(e) {
       artView.temper(e.attr, e.how, e.pos, e.radius);

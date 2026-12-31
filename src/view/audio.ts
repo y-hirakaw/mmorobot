@@ -292,6 +292,7 @@ export class Sound {
     else if (id === 'rush' || id === 'blaze') this.play('dash', { gain: 0.8, rate: 1.05 });
     else if (id === 'drop') this.play('ignite', { gain: 0.9, rate: 0.75 });
     else if (id === 'shards') this.play('lift', { gain: 0.55, rate: 1.25 });
+    else if (id === 'storm') this.play('zap', { gain: 0.9, rate: 0.6 });
     else if (id === 'bind') this.play('zap', { gain: 1.1, rate: 0.72, at });
     else if (id === 'chain' || id === 'surge') this.play('zap', { gain: 0.6 });
     else if (id === 'fireEnchant') this.play('flame', { gain: 0.6, rate: 1.2 });
@@ -314,9 +315,15 @@ export class Sound {
   release(at: Vec3, k: number) { this.play('release', { gain: 0.7 + 0.45 * k, rate: 1.14 - 0.2 * k, at }); }
   fissure(at: Vec3) { this.play('press', { gain: 0.75, rate: 1.15, at }); this.play('collapse', { gain: 0.35, rate: 1.5, at }); }
   /** 稲妻 */
-  arc(how: 'sky' | 'hop' | 'surge', at: Vec3) {
+  arc(how: 'sky' | 'hop' | 'surge' | 'storm', at: Vec3) {
+    // 轟雷は1回ごとにまとめて鳴らす
+    if (how === 'storm') return;
     if (how === 'sky') this.play('bolt', { gain: 1.15, at });
     else this.play('zap', { gain: how === 'surge' ? 1 : 0.8, rate: how === 'surge' ? 0.8 : 1.1 + Math.random() * 0.2, at });
+  }
+  storm(at: Vec3, last: boolean) {
+    this.play('bolt', { gain: last ? 1.3 : 0.85, rate: last ? 0.84 : 1.12 + Math.random() * 0.12, at });
+    if (last) this.play('blast', { gain: 0.7, rate: 0.75, at });
   }
   temper(attr: 'fire' | 'ice', how: 'burst' | 'tick' | 'sweep', at: Vec3) {
     if (attr === 'fire') this.play('flame', { gain: how === 'tick' ? 0.3 : 1, rate: how === 'burst' ? 0.9 : 1.15, at });

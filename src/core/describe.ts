@@ -76,6 +76,7 @@ export function artFacts(id: ArtId, s: Skilled = PLAIN): ArtFacts {
     case 'ward': return { rows: [long('続く時間', l.ward.time), area], notes: ['つかんだ弾は、元の威力のまま敵へ返る'] };
     case 'bolt': return { rows: [dmg(l.bolt.damage, thunder), dmg(artCfg.glitch.misfire, '暴発のダメージ'), long('不具合', l.bolt.time, true)], notes: ['頭は狙いが乱れ、腕は撃てず、脚は止まる', '撃つ直前の腕に当てると暴発する', ...(tuneOf(s, 'bolt', 'blast') ? [`暴発が周り${tuneOf(s, 'bolt', 'blast')}mにも広がる`] : []), during('glitch')] };
     case 'chain': return { rows: [dmg(l.chain.damage, thunder), { name: '飛び移る数', at: (lv) => `${f(lv).count(l.chain.count)}体` }, long('不具合', l.chain.time)], notes: [`1体飛び移るごとに${Math.round((1 - l.chain.fade) * 100)}%減る`] };
+    case 'storm': return { rows: [dmg(l.storm.damage, `${thunder}（1、2回目）`), dmg(l.storm.damage * l.storm.last, '最後の1回'), long('不具合', l.storm.time, true), area], notes: ['自分を中心に落ちる。動くと、落ちる場所も付いてくる', '最後の1回は撃つ腕を狂わせる。過電流につなぐと大きい', during('glitch')] };
     case 'bind': return { rows: [dmg(l.bind.damage, thunder), long('脚の不具合', l.bind.time, true), area], notes: [] };
     case 'surge': return { rows: [dmg(l.surge.damage, '不具合1か所ごと'), area], notes: ['流したあと、不具合は消える', `不具合がない敵には${l.surge.dry}%しか効かない`] };
     case 'flare': return { rows: [dmg(l.flare.damage, fire), long('熱い時間', l.flare.time, true), area], notes: [during('hot'), crack] };

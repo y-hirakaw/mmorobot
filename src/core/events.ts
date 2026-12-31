@@ -89,8 +89,8 @@ export type GameEvent =
   | { type: 'enemyLand'; enemy: number; hard: boolean; pos: Vec3; fall: number; burst: number }
   /** 案内が次へ進んだ。null は終わり */
   | { type: 'guide'; step: Step | null }
-  /** 稲妻が走った。sky は空から、hop は敵から敵へ、surge は部位から噴き出す */
-  | { type: 'arc'; how: 'sky' | 'hop' | 'surge'; from: Vec3; to: Vec3 }
+  /** 稲妻が走った。sky は空から、hop は敵から敵へ、surge は部位から噴き出す。storm は轟雷が敵に落ちた分 */
+  | { type: 'arc'; how: 'sky' | 'hop' | 'surge' | 'storm'; from: Vec3; to: Vec3 }
   /** 雷で部位が狂った。misfire は、撃とうとした腕が暴発したとき */
   | { type: 'glitch'; enemy: number; part: PartId; pos: Vec3; misfire: boolean }
   /** 炎や氷が広がった。how で見せ方を変える */
@@ -100,6 +100,8 @@ export type GameEvent =
   /** 溜めた力を返した。power は溜まり具合（0〜1） */
   | { type: 'release'; pos: Vec3; radius: number; power: number }
   | { type: 'fissure'; from: Vec3; to: Vec3 }
+  /** 轟雷が1回落ちた。last は最後の重い1回 */
+  | { type: 'storm'; pos: Vec3; radius: number; last: boolean }
   /** 結界が弾を止めた */
   | { type: 'domeHit'; pos: Vec3 }
   /** 敵を看破した、剥がした、鈍らせた */
