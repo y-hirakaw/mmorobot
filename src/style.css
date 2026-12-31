@@ -921,3 +921,7 @@ body.in-garage .supply-bar { visibility: hidden; }
   .skill:not(.open) .below { display: none; }
   .garage .menu-screen .skill.open, .menu-screen .skill.open { max-height: min(62vh, calc(100vh - 72px)); }
 }
+
+/* タイプの名前の横に、中身を短く添える */
+.pilot b em { margin-left: 10px; font-size: 13px; font-weight: 700; font-style: normal; color: var(--c); }
+.pilot .who small.lore { font-size: 14px; opacity: 1; }

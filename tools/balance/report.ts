@@ -65,7 +65,7 @@ export function report(minutes: number): string {
     out.push('', `## 錆の荒野の敵：${arts ? 'スキルも使う（衝天で浮かせ、重圧で落とす）' : '武器だけ'}`, '');
     out.push(table(['装備', ...TYPES.map(name)], BUILDS.map((b) => [b.name, ...TYPES.map((t) => show(cellOf(b, t, 'waste', arts)))])));
   }
-  out.push('', '## 錆の荒野の敵：杖や炎と氷で、スキルを使って戦う', '');
+  out.push('', '## 錆の荒野の敵：杖やユラギで、スキルを使って戦う', '');
   out.push(table(['装備', ...TYPES.map(name)], CASTERS.map((b) => [b.name, ...TYPES.map((t) => show(cellOf(b, t, 'waste', true)))])));
   out.push('', '## 場所ごとの違い：初期の装備、武器だけ', '');
   out.push(table(['場所', ...TYPES.map(name)], HUNT.map((m) => [mapDef(m).name, ...TYPES.map((t) => show(cellOf(BUILDS[0], t, m, false)))])));

@@ -131,7 +131,7 @@ export class Outfitter {
   private types() {
     return `<p>使えるスキルと、機体に付く器官が変わります。あとから街で、別のタイプの乗り手を足せます。スキルは街でいつでも振り直せます。</p><div class="pilots">${PILOT_TYPES.map((t) => {
       const d = pilotType(t);
-      return `<article class="pilot ${t === this.type ? 'on' : ''} ${d.ready ? '' : 'later'}" style="--c:${d.color}"><button class="who" data-do="type" data-arg="${t}" aria-pressed="${t === this.type}" ${d.ready ? '' : 'disabled'}><i></i><span><b>${d.name}</b>${d.ready ? '' : '<u>準備中</u>'}<small>${d.desc}</small>${d.ready ? `<small>${artsOf(t).filter((a) => artDef(a).type === t && !passiveOf(a)).map((a) => artDef(a).name).join('・')}</small>` : ''}</span></button></article>`;
+      return `<article class="pilot ${t === this.type ? 'on' : ''} ${d.ready ? '' : 'later'}" style="--c:${d.color}"><button class="who" data-do="type" data-arg="${t}" aria-pressed="${t === this.type}" ${d.ready ? '' : 'disabled'}><i></i><span><b>${d.name}<em>${d.kind}</em></b>${d.ready ? '' : '<u>準備中</u>'}<small class="lore">${d.lore}</small><small>${d.desc}</small>${d.ready ? `<small>${artsOf(t).filter((a) => artDef(a).type === t && !passiveOf(a)).map((a) => artDef(a).name).join('・')}</small>` : ''}</span></button></article>`;
     }).join('')}</div>`;
   }
 

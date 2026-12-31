@@ -27,15 +27,15 @@ export const BUILDS: Build[] = [
 const STAFF = { armR: 'wand', armL: 'conduit' } as const;
 /** スキルで戦う組み合わせ。始めたばかりと、少し育った人 */
 export const CASTERS: Build[] = [
-  { name: '重力・杖 Lv1', picks: STAFF },
-  { name: '炎と氷・杖 Lv1', picks: STAFF, type: 'thermal', set: ['flare', 'freeze', 'fireEnchant'] },
-  { name: '炎と氷・杖 Lv10', picks: STAFF, type: 'thermal', set: ['flare', 'freeze', 'pillar'], skills: 10 },
-  { name: '炎と氷・銃 Lv1', picks: {}, type: 'thermal', set: ['flare', 'freeze', 'fireEnchant'] },
-  { name: '炎と氷・剣 Lv10', picks: { armR: 'sword' }, type: 'thermal', set: ['blaze', 'cross', 'fireEnchant', 'iceEnchant'], skills: 10 },
-  { name: '器用貧乏・銃 Lv1', picks: {}, type: 'tuner', set: ['volley', 'scan', 'strip', 'rush'] },
-  { name: '器用貧乏・剣 Lv10', picks: { armR: 'sword' }, type: 'tuner', set: ['volley', 'scan', 'strip', 'rush'], skills: 10 },
-  { name: '攻防一体・銃 Lv1', picks: {}, type: 'bulwark', set: ['brace', 'release', 'onrush', 'ward'] },
-  { name: '攻防一体・盾 Lv10', picks: { armL: 'beamShield' }, type: 'bulwark', set: ['brace', 'release', 'onrush', 'fissure'], skills: 10 },
+  { name: 'ホシヨセ・杖 Lv1', picks: STAFF },
+  { name: 'ユラギ・杖 Lv1', picks: STAFF, type: 'thermal', set: ['flare', 'freeze', 'fireEnchant'] },
+  { name: 'ユラギ・杖 Lv10', picks: STAFF, type: 'thermal', set: ['flare', 'freeze', 'pillar'], skills: 10 },
+  { name: 'ユラギ・銃 Lv1', picks: {}, type: 'thermal', set: ['flare', 'freeze', 'fireEnchant'] },
+  { name: 'ユラギ・剣 Lv10', picks: { armR: 'sword' }, type: 'thermal', set: ['blaze', 'cross', 'fireEnchant', 'iceEnchant'], skills: 10 },
+  { name: 'シラベ・銃 Lv1', picks: {}, type: 'tuner', set: ['volley', 'scan', 'strip', 'rush'] },
+  { name: 'シラベ・剣 Lv10', picks: { armR: 'sword' }, type: 'tuner', set: ['volley', 'scan', 'strip', 'rush'], skills: 10 },
+  { name: 'コダマ・銃 Lv1', picks: {}, type: 'bulwark', set: ['brace', 'release', 'onrush', 'ward'] },
+  { name: 'コダマ・盾 Lv10', picks: { armL: 'beamShield' }, type: 'bulwark', set: ['brace', 'release', 'onrush', 'fissure'], skills: 10 },
 ];
 const DT = 1 / 30;
 /** 人が溜めに気づいて避けるまでの遅れ（秒）と、避け損ねる割合 */
