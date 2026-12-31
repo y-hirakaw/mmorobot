@@ -17,18 +17,18 @@ const TRAIL = 0.2;
 const MAX = 40;
 const DOWN = new THREE.Vector3(0, -1, 0);
 /** 大剣の炎。長さと太さ（m）、根元の濃さ */
-const FLAME = { long: 4.2, wide: 0.46, opacity: 0.8 };
+const FLAME = { long: 5, wide: 0.44, opacity: 0.8 };
 
 /**
- * 噴き出す炎1本。core が 1 なら中の白い芯、0 なら外の炎。
+ * 噴き出す炎1本。火が入った瞬間は橙で、力が上がると高温の青白い炎に変わる。芯には、強い噴射に出る明るい節が並ぶ。core が 1 なら中の白い芯、0 なら外の炎。
  * 根元は丸く膨らみ、先へいくほど細かくちぎれて揺れる。色は段で分けて、ドットの絵柄に合わせる。
  * 機体と同じ層では半透明にならないので、粒の層に描く。手前の物に隠れるかは自分で調べる
  */
-function flame(size: typeof FLAME, clock: { value: number }, seed: number, core: 0 | 1) {
+function flame(size: typeof FLAME, clock: { value: number }, power: { value: number }, seed: number, core: 0 | 1) {
   const mat = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { sceneDepth: particleDepth.map, useDepth: particleDepth.on, time: clock, seed: { value: seed }, opacity: { value: size.opacity }, size: { value: new THREE.Vector2(size.wide * (core ? 0.5 : 1), size.long * (core ? 0.5 : 1)) } },
+    uniforms: { sceneDepth: particleDepth.map, useDepth: particleDepth.on, time: clock, power, seed: { value: seed }, opacity: { value: size.opacity }, size: { value: new THREE.Vector2(size.wide * (core ? 0.5 : 1), size.long * (core ? 0.62 : 1)) } },
     vertexShader: `
       uniform float time, seed; uniform vec2 size; varying vec3 at;
       void main(){
@@ -43,7 +43,7 @@ function flame(size: typeof FLAME, clock: { value: number }, seed: number, core:
       }`,
     fragmentShader: `
       ${PARTICLE_DEPTH_HEAD}
-      uniform float time, seed, opacity; varying vec3 at;
+      uniform float time, seed, opacity, power; varying vec3 at;
       float rand(vec3 p){ return fract(sin(dot(p, vec3(12.98, 78.23, 37.72))) * 43758.5); }
       float noise(vec3 p){
         vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -57,11 +57,18 @@ function flame(size: typeof FLAME, clock: { value: number }, seed: number, core:
         float k = at.y;
         // 縦に伸びた模様が、口から先へ流れる
         float n = noise(vec3(at.x * 1.7, k * 4.5 - time * 13.0, at.z * 1.7) + seed * 7.0);
-        float heat = 1.0 - k * 1.05 + (n - 0.5) * (0.25 + k * 1.3);
+        // 全開では勢いが強く、口の近くはまっすぐで、先だけがちぎれる
+        float heat = 1.0 - k * 1.05 + (n - 0.5) * (0.25 + k * 1.3) * mix(1.0, 0.8, power);
+        float hot = smoothstep(0.46, 0.54, power - k * 0.14);
         if (heat < 0.16) discard;
         ${core
-    ? 'vec3 c = heat > 0.45 ? vec3(1.0, 0.97, 0.84) : vec3(1.0, 0.82, 0.38); float a = 0.9;'
-    : 'vec3 c = heat > 0.72 ? vec3(1.0, 0.7, 0.2) : heat > 0.42 ? vec3(1.0, 0.36, 0.06) : vec3(0.72, 0.12, 0.03); float a = opacity * (heat > 0.42 ? 1.0 : heat > 0.27 ? 0.75 : 0.5);'}
+    ? `float knot = step(0.35, sin(k * 26.0 - 1.0));
+        vec3 c = mix(heat > 0.45 ? vec3(1.0, 0.97, 0.84) : vec3(1.0, 0.82, 0.38), knot > 0.5 || k < 0.12 ? vec3(1.0) : vec3(0.62, 0.88, 1.0), hot);
+        float a = 0.9;`
+    : `vec3 warm = heat > 0.72 ? vec3(1.0, 0.7, 0.2) : heat > 0.42 ? vec3(1.0, 0.36, 0.06) : vec3(0.72, 0.12, 0.03);
+        vec3 blue = heat > 0.72 ? vec3(0.42, 0.78, 1.0) : heat > 0.42 ? vec3(0.1, 0.42, 1.0) : vec3(0.16, 0.16, 0.78);
+        vec3 c = mix(warm, blue, hot);
+        float a = opacity * (heat > 0.42 ? 1.0 : heat > 0.27 ? 0.75 : 0.5);`}
         gl_FragColor = vec4(c, a);
         #include <colorspace_fragment>
       }`,
@@ -72,7 +79,7 @@ function flame(size: typeof FLAME, clock: { value: number }, seed: number, core:
   return mesh;
 }
 /** 残像の色。根元側と、刃先側 */
-const TRAIL_COLOR = { art: [[0.12, 0.4, 0.95], [0.35, 0.68, 1]], steel: [[0.62, 0.6, 0.56], [0.96, 0.93, 0.84]], burner: [[1, 0.36, 0.06], [1, 0.8, 0.42]], heavy: [[0.75, 0.26, 0.07], [1, 0.72, 0.34]], fire: [[1, 0.3, 0.05], [1, 0.8, 0.3]], ice: [[0.3, 0.72, 0.95], [0.85, 0.98, 1]] };
+const TRAIL_COLOR = { art: [[0.12, 0.4, 0.95], [0.35, 0.68, 1]], steel: [[0.62, 0.6, 0.56], [0.96, 0.93, 0.84]], burner: [[0.16, 0.42, 1], [0.78, 0.92, 1]], heavy: [[0.75, 0.26, 0.07], [1, 0.72, 0.34]], fire: [[1, 0.3, 0.05], [1, 0.8, 0.3]], ice: [[0.3, 0.72, 0.95], [0.85, 0.98, 1]] };
 
 export interface Stroke {
   move: MoveId;
@@ -106,6 +113,7 @@ export class Fencer {
   /** 大剣の峰から噴く炎と、その強さ */
   private readonly jets = new THREE.Group();
   private readonly clock = { value: 0 };
+  private readonly heat = { value: 0 };
   power = 0;
   private readonly sweep: THREE.Mesh;
   private readonly pos = new Float32Array(MAX * 6);
@@ -124,7 +132,7 @@ export class Fencer {
     for (const y of JETS) {
       const f = new THREE.Group();
       f.position.set(0, 0.28 - JET_ROOT, y + 0.6);
-      f.add(flame(FLAME, this.clock, y, 0), flame(FLAME, this.clock, y, 1));
+      f.add(flame(FLAME, this.clock, this.heat, y, 0), flame(FLAME, this.clock, this.heat, y, 1));
       f.traverse((o) => o.layers.set(MAIN_ONLY));
       this.jets.add(f);
     }
@@ -315,6 +323,7 @@ export class Fencer {
     const want = !jets || this.state === 'off' ? 0 : this.state === 'ready' ? (this.t > wind * 0.45 ? 0.75 : 0.12) : this.t < time * 1.1 ? 1 : 0;
     this.clock.value += dt;
     this.power += (want - this.power) * (1 - Math.exp(-dt * (want > this.power ? 26 : 14)));
+    this.heat.value = this.power;
     this.jets.visible = this.power > 0.04 && mech.arms!.R.hold === 'great';
     if (!this.jets.visible) return;
     const { grip } = mech.arms!.R;
