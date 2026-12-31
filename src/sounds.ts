@@ -18,14 +18,13 @@ const slash3 = (id: SoundId, last: SoundId = id) => async () => {
   for (const [k, wait_] of [[id, 430], [id, 430], [last, 700]] as const) {
     sound.play('swing', { gain: k === 'chopHit' ? 1 : 0.7, rate: k === 'chopHit' ? 0.72 : 1.1 });
     sound.play(k, { gain: k === 'chopHit' ? 1.15 : 0.95 });
-    await wait(wait_);
+    await wait(k === 'chopHit' ? 900 : wait_);
   }
 };
 const SCENES: [string, () => Promise<void>][] = [
-  ['剣1：火薬を足した音（いまゲームに入っている）で3回斬る', slash3('clash')],
-  ['剣2：火薬を強く、太くした音で3回斬る', slash3('cutBang')],
-  ['剣0：火薬なし（前のA）で3回斬る', slash3('cutPlain')],
-  ['剣1で2回、斧で締める', slash3('clash', 'chopHit')],
+  ['剣で3回斬る', slash3('clash')],
+  ['斧で3回断つ', slash3('chopHit')],
+  ['剣で2回、斧で締める', slash3('clash', 'chopHit')],
   ['軽機関銃を撃ち続けて当てる', async () => {
     for (let i = 0; i < 22; i++) {
       sound.play('smg', { gain: 0.5 });

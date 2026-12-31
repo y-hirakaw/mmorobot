@@ -170,8 +170,8 @@ export function rotors(r: Rng, sec: number, speed: (t: number) => number): Wave 
 }
 
 type Cut = Parameters<typeof scrape>[1] & { bass: number; deep: number; wire: number; powder: number; charge: number };
-const SWORD: Cut = { sec: 0.24, from: 110, to: 330, base: 210, top: 4600, tau: 0.045, grit: 1, bass: 1, deep: 40, wire: 0.62, powder: 1.2, charge: 2.3 };
-const AXE: Cut = { sec: 0.32, from: 70, to: 190, base: 120, top: 3000, tau: 0.07, grit: 1.2, bass: 1.5, deep: 30, wire: 0.6, powder: 1.25, charge: 4 };
+const SWORD: Cut = { sec: 0.24, from: 110, to: 330, base: 210, top: 4600, tau: 0.045, grit: 1, bass: 1, deep: 40, wire: 0.62, powder: 1.8, charge: 3.8 };
+const AXE: Cut = { sec: 0.15, from: 70, to: 170, base: 110, top: 2800, tau: 0.06, grit: 1.2, bass: 2.2, deep: 27, wire: 0.42, powder: 2.4, charge: 7 };
 /** 刃が鋼に食い込んで走る。当たる瞬間の重低音と、ワイヤーで鋼をこするような響きを重ねる。deep は低音の行き着く高さ。
  * powder は当たった瞬間に弾ける火薬の強さ、charge はその量（大きいほど太く長い） */
 const cut = (r: Rng, o: Cut) => {
@@ -185,9 +185,9 @@ const cut = (r: Rng, o: Cut) => {
   // 低音と一緒に潰すと濁って消えるので、こする音はあとから重ねる
   const wire = scrape(r, { ...o, sec: o.sec * vary(r, 0.12), from: o.from * k, to: o.to * k, base: o.base * k, top: o.top * k });
   // 火薬が弾ける一瞬は、こする音を控えて隠さない。弾けたあとから、こする音が前に出る
-  const duck = o.powder ? 0.03 * o.charge ** 0.5 : 0.001;
+  const duck = 0.03 * o.charge ** 0.5;
   add(out, shape(level(drive(wire, 2.6), 1), (t) => 1 - 0.75 * Math.exp(-t / duck)), 0.008, o.wire);
-  if (o.powder) add(out, level(gun(r, o.charge * vary(r, 0.12), { sec: 0.22 + 0.1 * o.charge, snap: 0.9, action: 0, body: 1, tail: 0.05 }), 1), 0, o.powder);
+  add(out, level(gun(r, o.charge * vary(r, 0.12), { sec: 0.22 + 0.1 * o.charge, snap: 0.9, action: 0, body: 1, tail: 0.05 }), 1), 0, o.powder);
   return level(drive(out, 1.2), 0.95);
 };
 
@@ -428,10 +428,7 @@ const BASE = {
     return level(weigh(w), 0.6);
   } },
   clash: { label: '剣で斬る（バギャリッ）', group: '当たる', takes: 5, echo: 0.35, make: (r) => cut(r, SWORD) },
-  chopHit: { label: '斧で断つ（ドガギャリッ）', group: '当たる', takes: 4, echo: 0.5, make: (r) => cut(r, AXE) },
-  // 選ぶまでの候補。決まったら消す
-  cutPlain: { label: '剣0：火薬なし（前のA）', group: '斬る音の候補', takes: 3, echo: 0.35, make: (r) => cut(r, { ...SWORD, wire: 0.75, powder: 0 }) },
-  cutBang: { label: '剣2：火薬を強く、太く', group: '斬る音の候補', takes: 3, echo: 0.45, make: (r) => cut(r, { ...SWORD, powder: 1.8, charge: 3.8 }) },
+  chopHit: { label: '斧で断つ（ドゴォッ）', group: '当たる', takes: 4, echo: 0.5, make: (r) => cut(r, AXE) },
   parry: { label: '刃や盾で受け止める（ガカーン）', group: '当たる', takes: 4, echo: 0.5, make: (r) => {
     const w = wave(1.6);
     // 分厚い刃が、装甲ごと叩き潰す
