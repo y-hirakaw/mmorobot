@@ -65,6 +65,17 @@ function zigzag(a: { mesh: THREE.Mesh; from: Vec3; to: Vec3; width: number }) {
   a.mesh.geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
 }
 
+/** 抜ける先の印。遠くでも潰れないよう、太い輪を3つに切った形にする */
+function spotGeo(): THREE.BufferGeometry {
+  const pos: number[] = [];
+  for (let k = 0; k < 3; k++) {
+    const g = new THREE.RingGeometry(2.7, 3.7, 12, 1, (k * Math.PI * 2) / 3, 1.5).rotateX(-Math.PI / 2).toNonIndexed();
+    pos.push(...(g.getAttribute('position').array as Float32Array));
+  }
+  pos.push(...(new THREE.CircleGeometry(0.9, 10).rotateX(-Math.PI / 2).toNonIndexed().getAttribute('position').array as Float32Array));
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+}
+
 interface Mark { mesh: THREE.Mesh; left: number; life: number; size: number; spin: number }
 
 /** 術の陣、壁、斬撃の見た目 */
@@ -74,6 +85,7 @@ export class ArtView {
   private arcs: { mesh: THREE.Mesh; left: number; from: Vec3; to: Vec3; width: number; redraw: number }[] = [];
   private wall: THREE.Group | null = null;
   private readonly hoops: THREE.Group;
+  private readonly spot: THREE.Mesh;
 
   constructor(private readonly scene: THREE.Scene, private readonly fx: Effects) {
     this.hoops = new THREE.Group();
@@ -84,6 +96,10 @@ export class ArtView {
       m.layers.set(ACTOR);
       this.hoops.add(m);
     }
+    this.spot = new THREE.Mesh(spotGeo(), new THREE.MeshBasicMaterial({ color: SCHOOL['雷'][0], side: THREE.DoubleSide, fog: false }));
+    this.spot.layers.set(ACTOR);
+    this.spot.visible = false;
+    scene.add(this.spot);
     this.hoops.visible = false;
     scene.add(this.hoops);
   }
@@ -176,6 +192,23 @@ export class ArtView {
     for (let i = 0; i < 70; i++) {
       const a = (i / 70) * Math.PI * 2;
       this.fx.sparks.emit({ x: pos.x + Math.sin(a) * 3, y: pos.y + 0.8, z: pos.z + Math.cos(a) * 3, vx: Math.sin(a) * radius * 2.6, vy: 2 + Math.random() * 5, vz: Math.cos(a) * radius * 2.6, size: 0.9, grow: 0.3, life: 0.32 + Math.random() * 0.15, color: i % 3 ? c : hi, drag: 1.4 });
+    }
+  }
+  /** 迅雷で抜ける先の印。null なら消す */
+  aim(to: Vec3 | null, time: number) {
+    this.spot.visible = !!to;
+    if (!to) return;
+    this.spot.position.set(to.x, to.y + 0.3, to.z);
+    this.spot.rotation.y = time * 9;
+  }
+  /** 迅雷。低い稲妻が、抜けた跡に残る */
+  blink(from: Vec3, to: Vec3) {
+    const [c, hi] = SCHOOL['雷'];
+    for (const [y, w] of [[1.2, 0.2], [3.4, 0.3], [5.4, 0.16]]) this.arc({ ...from, y: from.y + y }, { ...to, y: to.y + y }, w, 0.34);
+    this.add(this.geo['雷'], c, { ...from, y: from.y + 0.3 }, 6, 0.4, 5);
+    for (let i = 0; i < 90; i++) {
+      const k = Math.random();
+      this.fx.sparks.emit({ x: from.x + (to.x - from.x) * k + rnd(1.6), y: from.y + Math.random() * 6, z: from.z + (to.z - from.z) * k + rnd(1.6), vx: rnd(7), vy: rnd(7), vz: rnd(7), size: 0.4 + Math.random() * 0.5, grow: 0.2, life: 0.2 + Math.random() * 0.4, color: i % 3 ? c : hi });
     }
   }
   /** 地面の割れ目が走る */

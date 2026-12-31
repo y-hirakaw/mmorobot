@@ -16,6 +16,7 @@ export const MARKS: Record<ArtId, string> = {
   bolt: 'M14 2L6 13h5l-2 9 9-12h-5z',
   chain: 'M3 5l5 3-2 3 6 2M12 13l4-6 5-2M12 13l2 4 6 3M3 4v2M21 4v2M20 19v2',
   storm: 'M6 2L3 8h3l-1 5M13 1L9 9h4l-2 7M20 2l-3 6h3l-1 5M2 19c3-3 17-3 20 0M6 22c3-1.500 9-1.500 12 0',
+  blink: 'M2 7h5M1 12h4M2 17h5M13 2L8 12h5l-3 10 10-13h-6l3-7z',
   bind: 'M5 3v8a7 7 0 0 0 14 0V3M9 3v8a3 3 0 0 0 6 0V3M5 6h4M15 6h4M3 21h18M12 18v3',
   surge: 'M2 12h4l2-6 3 13 3-16 3 12 2-3h3',
   charge: 'M4 8h14v10H4zM18 11h3v4h-3M8 11v4M6 13h4M13 13h3M8 5V3M14 5V3',

@@ -47,6 +47,7 @@ import { EnemyView } from './view/enemyView';
 import { buildCarried } from './view/carried';
 import { asActor } from './view/layers';
 import { LootView, setRim } from './view/lootView';
+import { blinkTo, paceOf } from './core/cast';
 import { ArtView } from './view/artView';
 import { Fencer } from './view/blade';
 import { HumanView } from './view/human';
@@ -671,7 +672,7 @@ function frame(now: number) {
     director.frame(real, time);
     return;
   }
-  const dt = settings.isOpen || rateCard.isOpen ? 0 : real * clock.scale(real);
+  const dt = settings.isOpen || rateCard.isOpen ? 0 : real * clock.scale(real) * paceOf(game);
   if (!settings.isOpen) trackPlay(real, () => ({ map: game.map, right: equipped(game.inv, 'armR')?.item ?? '', left: equipped(game.inv, 'armL')?.item ?? '', style: painter.style }));
   time += dt;
 
@@ -682,6 +683,8 @@ function frame(now: number) {
   if (part !== game.lock.part && (input.partX || input.partY)) sound.tick();
   scene.severed = new Set(events.flatMap((e) => (e.type === 'enemyDown' && (e.cut || e.crush) ? [e.enemy] : [])));
   events.forEach(handle);
+  artView.aim(game.casting.blink ? blinkTo(game, input) : null, now / 1000);
+  document.body.classList.toggle('hush', !!game.casting.blink);
   wasYaw = player.yaw;
 
   const { mech, wounds } = scene;

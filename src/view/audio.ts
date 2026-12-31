@@ -293,6 +293,7 @@ export class Sound {
     else if (id === 'drop') this.play('ignite', { gain: 0.9, rate: 0.75 });
     else if (id === 'shards') this.play('lift', { gain: 0.55, rate: 1.25 });
     else if (id === 'storm') this.play('zap', { gain: 0.9, rate: 0.6 });
+    else if (id === 'blink') this.play('liftOff', { gain: 0.8, rate: 1.3 });
     else if (id === 'bind') this.play('zap', { gain: 1.1, rate: 0.72, at });
     else if (id === 'chain' || id === 'surge') this.play('zap', { gain: 0.6 });
     else if (id === 'fireEnchant') this.play('flame', { gain: 0.6, rate: 1.2 });
@@ -321,6 +322,8 @@ export class Sound {
     if (how === 'sky') this.play('bolt', { gain: 1.15, at });
     else this.play('zap', { gain: how === 'surge' ? 1 : 0.8, rate: how === 'surge' ? 0.8 : 1.1 + Math.random() * 0.2, at });
   }
+  /** 迅雷で抜けた。遠くの雷のような低い音を薄く重ねる */
+  blink() { this.play('zap', { gain: 1, rate: 1.25 }); this.play('dash', { gain: 1, rate: 1.3 }); this.play('bolt', { gain: 0.4, rate: 1.4 }); }
   storm(at: Vec3, last: boolean) {
     this.play('bolt', { gain: last ? 1.3 : 0.85, rate: last ? 0.84 : 1.12 + Math.random() * 0.12, at });
     if (last) this.play('blast', { gain: 0.7, rate: 0.75, at });

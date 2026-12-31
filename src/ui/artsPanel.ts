@@ -63,7 +63,7 @@ function detail(b: ArtBook, id: ArtId, free: number, lock: string, s: Skilled): 
   const below = `${figs.length ? `<p class="fig">${figs.join('')}</p>` : ''}
     ${notes.length ? `<ul class="lines">${notes.map((t) => `<li>${t}</li>`).join('')}</ul>` : ''}
     ${d.type === 'any' ? '<p class="next">どのタイプでも覚えられます</p>' : ''}
-    ${passive ? '' : `<p class="fig">待ち ${wait}秒・消費 ${d.energy}</p>`}
+    ${passive ? '' : `<p class="fig">待ち ${wait}秒・消費 ${Math.round(figures(s, id, at).energy)}</p>`}
     ${kids.length ? `<p class="next">派生　${kids.map((k) => `${artDef(k).name}（Lv ${rootOf(k)!.need}）`).join('、')}</p>` : ''}`;
   return `<article class="skill${more ? ' open' : ''}" style="${colorOf(id)}">
     <h3><i><svg viewBox="0 0 24 24"><path d="${MARKS[id]}"/></svg></i>${d.name}<small class="kind">${passive ? '常時' : '使う'}</small><em>Lv <b>${lv}</b> / ${max}</em></h3>

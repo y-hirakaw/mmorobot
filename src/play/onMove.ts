@@ -20,6 +20,13 @@ export function onMove(s: Scene) {
       sound.dash();
       if (player.grounded) fx.ring(player.pos, 12, 13, 2.2);
     },
+    blink(e) {
+      artView.blink(e.from, e.to);
+      sound.blink();
+      rig.kickFov(24);
+      rig.shake(0.35);
+      if (player.grounded) fx.ring(e.from, 22, 15, 2.6);
+    },
     land(e) {
       if (e.slam) {
         // 浮揚なしの着地。地面が割れるほどの重さで落ちる

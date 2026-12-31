@@ -7,9 +7,9 @@ import { applyLoadout, createGame, stepGame, type Game } from '../src/core/game'
 import { emptyInput, type Input } from '../src/core/input';
 import { createInventory, deriveStats, deserialize, dressUp, equip, picksOf, startBody, type ItemId } from '../src/core/inventory';
 import { artFacts, focusLines } from '../src/core/describe';
-import { absorb } from '../src/core/cast';
+import { absorb, paceOf } from '../src/core/cast';
 import { rateOf } from '../src/core/damage';
-import { figures } from '../src/core/tune';
+import { figures, PLAIN } from '../src/core/tune';
 import items from '../src/data/items';
 import cfg from '../src/data/arts.json';
 
@@ -263,6 +263,37 @@ describe('雷のスキル', () => {
     g.player.pos.z = g.enemies[0].pos.z - 8;
     wait(0.6);
     expect(g.enemies[0].parts.core).toBeLessThan(hp);
+  });
+  it('迅雷は、周りが遅い間に選んだ方向へ、同じ距離だけ抜ける', () => {
+    for (const dt of [1 / 60, 1 / 30]) {
+      field([]);
+      wait(0.3);
+      use('blink', 0);
+      expect(paceOf(g)).toBe(cfg.list.blink.slow);
+      const from = { ...g.player.pos };
+      const ev: GameEvent[] = [];
+      for (let i = 0; i < 90 && paceOf(g) < 1; i++) ev.push(...stepGame(g, { ...emptyInput(), moveX: 1 }, dt * paceOf(g)));
+      expect(ev.filter((k) => k.type === 'blink')).toHaveLength(1);
+      while (g.player.dashTime > 0) stepGame(g, { ...emptyInput(), moveX: 1 }, dt);
+      expect(Math.hypot(g.player.pos.x - from.x, g.player.pos.z - from.z)).toBeCloseTo(cfg.list.blink.reach, -0.3);
+      // 横に倒すと少しずつ向きも回るので、その分だけ逸れる
+      expect(Math.abs(g.player.pos.z - from.z)).toBeLessThan(5);
+      expect(Math.hypot(g.player.vel.x, g.player.vel.z)).toBeLessThan(60);
+    }
+  });
+  it('迅雷は、薄い壁をすり抜けない', () => {
+    field([]);
+    g.world = { ...g.world, blocks: [{ x: 0, z: 14, hx: 30, hz: 0.6, h: 30 } as (typeof g.world.blocks)[number]] };
+    wait(0.3);
+    use('blink', 1.2);
+    expect(g.player.pos.z).toBeLessThan(14);
+  });
+  it('迅雷は、レベルが上がるほど消費が減るが、待ち時間は変わらない', () => {
+    const at = (lv: number) => figures(PLAIN, 'blink', lv);
+    expect(at(1).energy).toBe(30);
+    expect(at(10).energy).toBeCloseTo(9);
+    expect(at(10).cooldown).toBe(at(1).cooldown);
+    expect(at(1).cooldown).toBeGreaterThan(5);
   });
   it('磁縛の間は、ほとんど進めない', () => {
     const run = (bind: boolean) => {

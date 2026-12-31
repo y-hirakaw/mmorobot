@@ -1,4 +1,4 @@
-import { artDef, artPower, artRadius, type ArtId } from './arts';
+import { artDef, artPower, artRadius, worth, type ArtId } from './arts';
 import type { Stats, Tune } from './inventory';
 
 /** スキルの威力や長さに効く、乗り手と装備の数値 */
@@ -22,6 +22,8 @@ export function figures(s: Skilled, id: ArtId, level: number) {
     time: (v: number, soft = false) => v * long * (soft ? 1 + (power - 1) * 0.5 : power),
     radius: artRadius(id, level) * (1 + tuneOf(s, id, 'radius')),
     count: (v: number) => v + tuneOf(s, id, 'count'),
+    /** 消費。save を書いたスキルは、レベルが上がるほど減る */
+    energy: artDef(id).energy * (1 - ((artDef(id) as { save?: number }).save ?? 0) * (worth(level) - 1)),
     cooldown: artDef(id).cooldown * (1 + tuneOf(s, id, 'cooldown')) * s.haste,
   };
 }

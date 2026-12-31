@@ -38,6 +38,8 @@ export interface Player {
   dashTime: number;
   dashCooldown: number;
   dashDir: { x: number; z: number };
+  /** 0 より大きいと、いつものダッシュの代わりにこの速さで抜ける（迅雷） */
+  dashFast: number;
 }
 
 export const createPlayer = (maxHp = cfg.hp, speed = 1, maxEnergy = cfg.energy.max): Player => ({
@@ -64,10 +66,19 @@ export const createPlayer = (maxHp = cfg.hp, speed = 1, maxEnergy = cfg.energy.m
   dashTime: 0,
   dashCooldown: 0,
   dashDir: { x: 0, z: 1 },
+  dashFast: 0,
 });
 
 /** 重さ ÷ 浮揚力。オーバーヒート中は浮揚が弱まり、本来の重さが戻ってくる */
 export const loadOf = (p: Player) => p.mass / (p.lift * (p.overheated ? weightCfg.overheatLift : 1));
+
+/** 倒している方向。倒していなければ正面 */
+export function heading(p: Player, input: Input): { x: number; z: number } {
+  const s = Math.sin(p.yaw);
+  const c = Math.cos(p.yaw);
+  const l = Math.hypot(input.moveX, input.moveY);
+  return l > 0.12 ? { x: (s * input.moveY - c * input.moveX) / l, z: (c * input.moveY + s * input.moveX) / l } : { x: s, z: c };
+}
 
 /** aim があれば（ロック中なら）そちらを向き、なければ操作で視点を回す */
 export function stepPlayer(
@@ -105,8 +116,8 @@ export function stepPlayer(
   // ダッシュ
   p.dashCooldown = Math.max(0, p.dashCooldown - dt);
   if (input.dash && p.dashCooldown === 0 && !p.overheated) {
-    const l = moving ? Math.hypot(wx, wz) : 1;
-    p.dashDir = moving ? { x: wx / l, z: wz / l } : { x: s, z: c };
+    p.dashDir = heading(p, input);
+    p.dashFast = 0;
     p.dashTime = cfg.dash.time;
     p.dashCooldown = cfg.dash.cooldown;
     spend(p, cfg.dash.energy, events);
@@ -117,9 +128,11 @@ export function stepPlayer(
   p.rising = input.rise && !p.overheated;
 
   if (p.dashTime > 0) {
+    // 迅雷は、コマの長さが違っても同じ距離で止まるよう、最後の1コマを端数にする
+    const speed = p.dashFast ? p.dashFast * Math.min(1, p.dashTime / dt) : cfg.dash.speed;
     p.dashTime -= dt;
-    p.vel.x = p.dashDir.x * cfg.dash.speed;
-    p.vel.z = p.dashDir.z * cfg.dash.speed;
+    p.vel.x = p.dashDir.x * speed;
+    p.vel.z = p.dashDir.z * speed;
     p.vel.y = Math.max(p.vel.y, 0);
   } else {
     const speed = moving ? (p.boosting ? cfg.boostSpeed : cfg.walkSpeed) * p.speed * loadEffect('speed', load) : 0;
@@ -144,9 +157,19 @@ export function stepPlayer(
   if (p.dive > 0) p.vel.y = -p.dive;
 
   const wasGrounded = p.grounded;
-  p.pos.x += p.vel.x * dt;
-  p.pos.z += p.vel.z * dt;
-  collide(world, p.pos, p.vel, cfg.radius);
+  // 速いときは刻んで進め、薄い壁をすり抜けないようにする
+  const cuts = Math.max(1, Math.ceil((Math.hypot(p.vel.x, p.vel.z) * dt) / cfg.radius));
+  for (let i = 0; i < cuts; i++) {
+    p.pos.x += (p.vel.x * dt) / cuts;
+    p.pos.z += (p.vel.z * dt) / cuts;
+    collide(world, p.pos, p.vel, cfg.radius);
+  }
+  if (p.dashFast && p.dashTime <= 0) {
+    const keep = Math.min(1, cfg.boostSpeed / Math.max(1, Math.hypot(p.vel.x, p.vel.z)));
+    p.vel.x *= keep;
+    p.vel.z *= keep;
+    p.dashFast = 0;
+  }
   const floor = floorAt(world, p.pos);
   p.pos.y += p.vel.y * dt;
   p.grounded = p.pos.y <= floor;

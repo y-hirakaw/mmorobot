@@ -5,7 +5,7 @@ import weightCfg from '../data/weight.json';
 import weapons from '../data/weapons.json';
 import { alert, alive, createEnemy, damagePart, enemyDef, PART_IDS, partPos, partRadius, separate, stepEnemy, weakOf, type Enemy, type EnemyType, type PartId } from './enemy';
 import { gainExp } from './arts';
-import { knowWeak, absorb, afterMove, beforeMove, cast, burst, createCasting, enchantHit, landed, type Casting } from './cast';
+import { knowWeak, absorb, afterMove, beforeMove, stepBlink, cast, burst, createCasting, enchantHit, landed, type Casting } from './cast';
 import { deal, shotAttr } from './damage';
 import type { GameEvent } from './events';
 import ruins from '../data/ruins.json';
@@ -339,6 +339,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   }
 
   p.mass = totalMass(g.stats, g.inv.cargo) - p.lost.reduce((v, k) => v + (worn(g, k)?.weight ?? 0), 0);
+  stepBlink(g, input, dt, events);
   const art = g.inv.arts.set[input.art];
   if (art && !cast(g, art, events)) events.push({ type: 'castFail' });
   for (const id of SUPPLY_IDS) g.supplyWait[id] = Math.max(0, (g.supplyWait[id] ?? 0) - dt);

@@ -2,7 +2,7 @@ import cfg from '../data/arts.json';
 import meleeCfg from '../data/melee.json';
 import playerCfg from '../data/player.json';
 import weightCfg from '../data/weight.json';
-import { artDef, artLevel, needsBlade, type ArtId } from './arts';
+import { artLevel, needsBlade, type ArtId } from './arts';
 import { deal, type Attr } from './damage';
 import { alert, alive, enemyDef, PART_IDS, partPos, weakOf, type Enemy, type PartId } from './enemy';
 import type { GameEvent } from './events';
@@ -10,7 +10,8 @@ import type { Game } from './game';
 import { meanBlow } from './inventory';
 import { beside, slash } from './melee';
 import { clamp, damp, dist, distXZ, vec, type Vec3 } from './math';
-import { spend } from './player';
+import type { Input } from './input';
+import { heading, spend } from './player';
 import { figures, tuneOf } from './tune';
 
 /** 術の途中経過。時間は残り秒数 */
@@ -24,6 +25,8 @@ export interface Casting {
   pillars: { pos: Vec3; left: number; tick: number; level: number }[];
   /** 轟雷。残りの回数と、次に落ちるまでの秒 */
   storm: { left: number; tick: number; level: number } | null;
+  /** 迅雷。周りが遅く見えている残り秒数（遊ぶ人の時計で） */
+  blink: { left: number } | null;
   /** 氷の壁。yaw は壁の正面 */
   wall: { pos: Vec3; yaw: number; left: number; half: number } | null;
   enchant: { attr: 'fire' | 'ice'; left: number; level: number } | null;
@@ -35,7 +38,7 @@ export interface Casting {
   /** 受けた攻撃を溜めた量 */
   store: number;
 }
-export const createCasting = (): Casting => ({ wait: {}, ward: 0, feather: 0, drop: null, rush: null, pulls: [], pillars: [], storm: null, wall: null, enchant: null, volley: null, brace: null, dome: null, store: 0 });
+export const createCasting = (): Casting => ({ wait: {}, ward: 0, feather: 0, drop: null, rush: null, pulls: [], pillars: [], storm: null, blink: null, wall: null, enchant: null, volley: null, brace: null, dome: null, store: 0 });
 
 /** 大きい敵ほど、術のかかりが浅い */
 export const grip = (e: Enemy) => Math.min(1, 1 / enemyDef(e).scale);
@@ -112,12 +115,35 @@ function thunderstorm(g: Game, c: NonNullable<Casting['storm']>, events: GameEve
   }
 }
 
+/** いまの時間の進み方。迅雷で身構えている間だけ遅い */
+export const paceOf = (g: Game) => (g.casting.blink ? cfg.list.blink.slow : 1);
+/** 迅雷で抜ける先 */
+export const blinkTo = (g: Game, input: Input): Vec3 => {
+  const d = heading(g.player, input);
+  return vec(g.player.pos.x + d.x * cfg.list.blink.reach, g.player.pos.y, g.player.pos.z + d.z * cfg.list.blink.reach);
+};
+/** 遅く見える間が終わったら、そのとき倒している方向へ抜ける */
+export function stepBlink(g: Game, input: Input, dt: number, events: GameEvent[]) {
+  const c = g.casting;
+  if (!c.blink) return;
+  const p = g.player;
+  if (p.down > 0) c.blink = null;
+  else if ((c.blink.left -= dt / cfg.list.blink.slow) <= 0) {
+    const { reach, speed } = cfg.list.blink;
+    c.blink = c.rush = null;
+    events.push({ type: 'blink', from: { ...p.pos }, to: blinkTo(g, input) });
+    p.dashDir = heading(p, input);
+    p.dashFast = speed;
+    p.dashTime = reach / speed;
+  }
+}
+
 /** 使えない理由。使えるなら null */
 export function whyNot(g: Game, id: ArtId): 'wait' | 'energy' | 'blade' | null {
   const p = g.player;
   if (p.down > 0 || (g.casting.wait[id] ?? 0) > 0) return 'wait';
   if (needsBlade(id) && !g.stats.fire.melee) return 'blade';
-  return p.overheated || p.energy < artDef(id).energy * 0.5 ? 'energy' : null;
+  return p.overheated || p.energy < figures(g.stats, id, Math.max(1, artLevel(g.inv.arts, id))).energy * 0.5 ? 'energy' : null;
 }
 
 /** 術を使う。エネルギーを使い切ると、自分の浮揚も止まる */
@@ -130,9 +156,10 @@ export function cast(g: Game, id: ArtId, events: GameEvent[]): boolean {
   const s = Math.sin(p.yaw);
   const z = Math.cos(p.yaw);
   const at = target ? vec(target.pos.x, 0, target.pos.z) : vec(p.pos.x + s * cfg.reach, 0, p.pos.z + z * cfg.reach);
-  const { hit, rate, time, count, radius, cooldown } = figures(g.stats, id, level);
+  const { hit, rate, time, count, radius, cooldown, energy } = figures(g.stats, id, level);
+  p.dashFast = 0;
   const ahead = (d: number) => vec(p.pos.x + s * d, p.pos.y, p.pos.z + z * d);
-  const own = ['storm', 'volley', 'brace', 'release', 'onrush', 'fissure', 'dome'].includes(id) || id === 'blaze' || id === 'cross' || id === 'wall' || id === 'fireEnchant' || id === 'iceEnchant' || id === 'drop' || id === 'ward' || id === 'feather' || id === 'shards' || id === 'rush';
+  const own = ['storm', 'blink', 'volley', 'brace', 'release', 'onrush', 'fissure', 'dome'].includes(id) || id === 'blaze' || id === 'cross' || id === 'wall' || id === 'fireEnchant' || id === 'iceEnchant' || id === 'drop' || id === 'ward' || id === 'feather' || id === 'shards' || id === 'rush';
   c.wait[id] = cooldown;
   events.push({ type: 'cast', art: id, pos: own ? { ...p.pos } : at, radius });
 
@@ -332,12 +359,14 @@ export function cast(g: Game, id: ArtId, events: GameEvent[]): boolean {
     }
   } else if (id === 'dome') {
     c.dome = { pos: { ...p.pos }, left: time(cfg.list.dome.time, true), radius };
+  } else if (id === 'blink') {
+    c.blink = { left: cfg.list.blink.hold };
   } else if (id === 'ward') {
     c.ward = time(cfg.list.ward.time);
   } else if (id === 'feather') {
     c.feather = time(cfg.list.feather.time);
   }
-  spend(p, artDef(id).energy, events);
+  spend(p, energy, events);
   return true;
 }
 
