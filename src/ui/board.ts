@@ -1,11 +1,10 @@
-import cfg from '../data/arts.json';
-import { artDef, artLevel, artShort, branchesOf, passiveOf, roadOf, rootOf, unlocked, type ArtBook, type ArtId } from '../core/arts';
+import { artDef, artLevel, artShort, branchesOf, maxOf, passiveOf, roadOf, rootOf, unlocked, type ArtBook, type ArtId } from '../core/arts';
 import { MARKS } from './marks';
 import { SCHOOL } from '../view/artView';
 
 /**
  * スキルツリーを、集積回路の基板として描く。
- * スキルは黒い石、覚えるだけで効くスキルは小さな部品、派生は銅の配線。覚えた所まで電気が流れる。
+ * 使うスキルは四角い石、覚えるだけで効くスキルは「常時」の札が付いた丸い部品、派生は銅の配線。覚えた所まで電気が流れる。
  * 位置はここですべて計算する（配線を45度で曲げるため）。
  */
 const CORE = { w: 132, h: 58, y: 16 };
@@ -13,7 +12,7 @@ const CORE = { w: 132, h: 58, y: 16 };
 const TOP = 196;
 const ROW = 142;
 const CHIP = 29;
-const PART = 19;
+const PART = 22;
 
 interface Spot { id: ArtId; x: number; y: number }
 type P = [number, number];
@@ -124,12 +123,12 @@ export function board(b: ArtBook, mine: ArtId[], picked: ArtId, free: number, sp
     const slot = b.set.indexOf(id);
     // 「+」は、まだ覚えていない石だけ。覚えた石は、次の段の印を明滅させる
     const can = act && !lv && open && free > 0;
-    const next = act && lv > 0 && free > 0 && lv < cfg.maxLevel;
+    const next = act && lv > 0 && free > 0 && lv < maxOf(id);
     const state = lv ? `レベル${lv}` : open ? '覚えられる' : '未解放';
-    return `<button class="stone ${passiveOf(id) ? 'part' : ''} ${lv ? 'on' : ''} ${open ? '' : 'shut'} ${slot >= 0 ? 'set' : ''} ${can ? 'can' : ''} ${id === spark ? 'surge' : ''}" style="left:${x}px;top:${y}px;--c:${color(id)}" data-do="artPick" data-arg="${id}" aria-pressed="${picked === id}" aria-label="${artDef(id).name}、${state}${slot >= 0 ? `、${slot + 1}番に持ち込み中` : ''}">
-      <span class="body"><q aria-hidden="true">${passiveOf(id) ? 'R' : 'U'}${mine.indexOf(id) + 1}</q><i><svg viewBox="0 0 24 24"><path pathLength="1" d="${MARKS[id]}"/></svg></i>${slot >= 0 ? `<u>${slot + 1}</u>` : ''}</span>
+    return `<button class="stone ${passiveOf(id) ? 'part' : ''} ${lv ? 'on' : ''} ${open ? '' : 'shut'} ${slot >= 0 ? 'set' : ''} ${can ? 'can' : ''} ${id === spark ? 'surge' : ''}" style="left:${x}px;top:${y}px;--c:${color(id)}" data-do="artPick" data-arg="${id}" aria-pressed="${picked === id}" aria-label="${artDef(id).name}${passiveOf(id) ? '（常時）' : ''}、${state}${slot >= 0 ? `、${slot + 1}番に持ち込み中` : ''}">
+      <span class="body"><q aria-hidden="true">${passiveOf(id) ? 'R' : 'U'}${mine.indexOf(id) + 1}</q><i><svg viewBox="0 0 24 24"><path pathLength="1" d="${MARKS[id]}"/></svg></i>${passiveOf(id) ? '<u class="ever">常時</u>' : slot >= 0 ? `<u>${slot + 1}</u>` : ''}</span>
       <b>${artShort(id)}</b>
-      <span class="leds">${Array.from({ length: cfg.maxLevel }, (_, i) => `<s class="${i < lv ? 'lit' : next && i === lv ? 'next' : ''}"></s>`).join('')}</span>
+      <span class="leds">${Array.from({ length: maxOf(id) }, (_, i) => `<s class="${i < lv ? 'lit' : next && i === lv ? 'next' : ''}"></s>`).join('')}</span>
     </button>`;
   }).join('');
 

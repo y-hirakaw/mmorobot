@@ -1,6 +1,6 @@
 import { abilityLeft, fixAbilities, noAbilities, raiseAbility } from '../src/core/abilities';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ART_IDS, artsOf, PILOT_TYPES, createBook, fixBook, freePoints, gainExp, learn, passiveOf, LEVEL_CAP, nextExp, resetArts, rootOf, toggleArt, unlocked } from '../src/core/arts';
+import { ART_IDS, artsOf, PILOT_TYPES, createBook, fixBook, freePoints, gainExp, learn, maxOf, passiveOf, worth, LEVEL_CAP, nextExp, resetArts, rootOf, toggleArt, unlocked } from '../src/core/arts';
 import { createEnemy, type Enemy, type EnemyType } from '../src/core/enemy';
 import type { GameEvent } from '../src/core/events';
 import { applyLoadout, createGame, stepGame, type Game } from '../src/core/game';
@@ -79,7 +79,7 @@ describe('術を覚える', () => {
       let at = id;
       for (let i = 0; rootOf(at); i++) {
         expect(i, id).toBeLessThan(ART_IDS.length);
-        expect(rootOf(at)!.need).toBeLessThanOrEqual(cfg.maxLevel);
+        expect(rootOf(at)!.need).toBeLessThanOrEqual(maxOf(rootOf(at)!.from));
         at = rootOf(at)!.from;
       }
     }
@@ -504,12 +504,26 @@ describe('覚えているだけで効くスキル', () => {
     // 元のデータを書き換えていない
     expect(deriveStats(createInventory()).tune).toEqual({});
   });
+  it('10まで伸びるスキルがあり、5を過ぎると伸びがゆるくなる', () => {
+    const ten = ART_IDS.filter((id) => maxOf(id) === 10);
+    expect(ten.some((id) => passiveOf(id)) && ten.some((id) => !passiveOf(id))).toBe(true);
+    expect([1, 5, 10].map(worth)).toEqual([1, 5, 8]);
+    const b = createBook();
+    b.level = LEVEL_CAP;
+    while (learn(b, 'press'));
+    expect(b.learned.press).toBe(10);
+    while (learn(b, 'pull'));
+    expect(b.learned.pull).toBe(5);
+  });
   it('どのタイプにもあり、上限まで育てても全部は取れない', () => {
     for (const t of PILOT_TYPES.filter((k) => cfg.types[k].ready)) {
       const mine = artsOf(t);
       expect(mine.filter(passiveOf).length, t).toBeGreaterThan(0);
       const points = cfg.startPoints + LEVEL_CAP - 1;
-      expect(points / (mine.length * cfg.maxLevel), t).toBeLessThan(0.9);
+      // 3つの系統のうち、1.5くらいを取り切れる量にする
+      const share = points / mine.reduce((n, id) => n + maxOf(id), 0);
+      expect(share, t).toBeGreaterThan(0.45);
+      expect(share, t).toBeLessThan(0.56);
     }
   });
 });

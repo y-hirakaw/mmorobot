@@ -1,6 +1,6 @@
 import artCfg from '../data/arts.json';
 import dmg from '../data/damage.json';
-import { artDef, passiveOf, type ArtId, type Passive } from './arts';
+import { artDef, passiveOf, worth, type ArtId, type Passive } from './arts';
 import { figures, PLAIN, tuneOf, type Skilled } from './tune';
 import { attrName, stateDef, STATES, type Bonus, type BonusKey, type State } from './damage';
 import { chipDef, itemDef, type ChipId, type ItemId, type Tune } from './inventory';
@@ -39,13 +39,13 @@ const tuneName = (id: string) => (id === 'all' ? 'すべてのスキル' : id ==
 /** 覚えているだけで効くスキル */
 const passiveFacts = (p: Passive): ArtFacts => ({
   rows: [
-    ...(Object.entries(p.bonus ?? {}) as [BonusKey, number][]).map(([k, v]) => ({ name: bonusName(k), at: (lv: number) => pct(v * lv) })),
-    ...Object.entries(p.tune ?? {}).flatMap(([id, t]) => (Object.entries(t) as [keyof Tune, number][]).map(([k, v]) => ({ name: `${tuneName(id)}の${TUNE_WORD[k]}`, at: (lv: number) => pct(v * lv) }))),
-    ...(p.hp ? [{ name: '耐久', at: (lv: number) => `+${p.hp! * lv}` }] : []),
-    ...(p.haste ? [{ name: 'すべてのスキルの待ち時間', at: (lv: number) => pct(p.haste! * lv) }] : []),
-    ...(p.ease ? [{ name: '受けるダメージ', at: (lv: number) => `-${n(p.ease! * lv * 100)}%` }] : []),
-    ...(p.keep ? [{ name: '溜まる力', at: (lv: number) => pct(p.keep! * lv) }] : []),
-    ...(p.energy ? [{ name: '最大エネルギー', at: (lv: number) => `+${p.energy! * lv}` }] : []),
+    ...(Object.entries(p.bonus ?? {}) as [BonusKey, number][]).map(([k, v]) => ({ name: bonusName(k), at: (lv: number) => pct(v * worth(lv)) })),
+    ...Object.entries(p.tune ?? {}).flatMap(([id, t]) => (Object.entries(t) as [keyof Tune, number][]).map(([k, v]) => ({ name: `${tuneName(id)}の${TUNE_WORD[k]}`, at: (lv: number) => pct(v * worth(lv)) }))),
+    ...(p.hp ? [{ name: '耐久', at: (lv: number) => `+${Math.round(p.hp! * worth(lv))}` }] : []),
+    ...(p.haste ? [{ name: 'すべてのスキルの待ち時間', at: (lv: number) => pct(p.haste! * worth(lv)) }] : []),
+    ...(p.ease ? [{ name: '受けるダメージ', at: (lv: number) => `-${n(p.ease! * worth(lv) * 100)}%` }] : []),
+    ...(p.keep ? [{ name: '溜まる力', at: (lv: number) => pct(p.keep! * worth(lv)) }] : []),
+    ...(p.energy ? [{ name: '最大エネルギー', at: (lv: number) => `+${Math.round(p.energy! * worth(lv))}` }] : []),
   ],
   notes: ['覚えているだけで効く。持ち込む枠は使わない'],
 });

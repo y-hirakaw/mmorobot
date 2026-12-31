@@ -55,8 +55,12 @@ export function createBook(type: PilotType = 'gravity'): ArtBook {
 export const artLevel = (b: ArtBook, id: ArtId) => b.learned[id] ?? 0;
 /** まだ振っていない点 */
 export const freePoints = (b: ArtBook) => cfg.startPoints + b.level - 1 - ART_IDS.reduce((n, a) => n + artLevel(b, a), 0);
-export const artPower = (level: number) => 1 + cfg.perLevel * (level - 1);
-export const artRadius = (id: ArtId, level: number) => artDef(id).radius * (1 + cfg.radiusPerLevel * (level - 1));
+/** そのスキルの最大レベル。書いていなければ5 */
+export const maxOf = (id: ArtId) => (cfg.list[id] as { max?: number }).max ?? cfg.maxLevel;
+/** 効き目を数えるときのレベル。5を過ぎると、1段の伸びがゆるくなる（10で8段分） */
+export const worth = (level: number) => Math.min(level, cfg.easeAt) + Math.max(0, level - cfg.easeAt) * cfg.easeRate;
+export const artPower = (level: number) => 1 + cfg.perLevel * (worth(level) - 1);
+export const artRadius = (id: ArtId, level: number) => artDef(id).radius * (1 + cfg.radiusPerLevel * (worth(level) - 1));
 export const nextExp = (level: number) => Math.round(cfg.exp.first * cfg.exp.growth ** (level - 1));
 
 /** 乗り手のレベルの上限 */
@@ -71,7 +75,7 @@ export function gainExp(b: ArtBook, amount: number): number {
 }
 
 export function learn(b: ArtBook, id: ArtId): boolean {
-  if (!unlocked(b, id) || freePoints(b) <= 0 || artLevel(b, id) >= cfg.maxLevel) return false;
+  if (!unlocked(b, id) || freePoints(b) <= 0 || artLevel(b, id) >= maxOf(id)) return false;
   b.learned[id] = artLevel(b, id) + 1;
   // 初めて覚えたら、空いている枠へ入れる
   const open = b.set.indexOf(null);
@@ -102,7 +106,7 @@ export function fixBook(b: ArtBook | undefined, type: PilotType = 'gravity'): Ar
   if (!b || !Number.isFinite(b.level) || !Number.isFinite(b.exp) || !b.learned || !Array.isArray(b.set)) return createBook(type);
   const level = Math.max(1, Math.min(LEVEL_CAP, Math.floor(b.level)));
   const out: ArtBook = { level, exp: b.exp, learned: {}, set: [], abilities: fixAbilities(b.abilities, level) };
-  for (const a of artsOf(type)) if (artLevel(b, a) > 0) out.learned[a] = Math.min(cfg.maxLevel, artLevel(b, a));
+  for (const a of artsOf(type)) if (artLevel(b, a) > 0) out.learned[a] = Math.min(maxOf(a), artLevel(b, a));
   if (freePoints(out) < 0) return { ...createBook(type), level, exp: b.exp, abilities: out.abilities };
   out.set = Array.from({ length: cfg.slots }, (_, i) => (b.set[i] && artLevel(out, b.set[i]) > 0 && !passiveOf(b.set[i]) && b.set.indexOf(b.set[i]) === i ? b.set[i] : null));
   return out;
@@ -115,7 +119,7 @@ export function passives(b: ArtBook) {
   const sum = { energy: 0, hp: 0, haste: 0, ease: 0, keep: 0 };
   for (const id of ART_IDS) {
     const p = passiveOf(id);
-    const lv = artLevel(b, id);
+    const lv = worth(artLevel(b, id));
     if (!p || !lv) continue;
     for (const k of ['energy', 'hp', 'haste', 'ease', 'keep'] as const) sum[k] += (p[k] ?? 0) * lv;
     addTo(bonus, p.bonus, lv);

@@ -814,17 +814,17 @@ body.in-garage .supply-bar { visibility: hidden; }
 .stone.on i { border-color: var(--c); background: radial-gradient(circle, color-mix(in srgb, var(--c) 58%, #000), color-mix(in srgb, var(--c) 20%, #000)); box-shadow: 0 0 12px color-mix(in srgb, var(--c) 55%, transparent); }
 .stone.on i svg { stroke: #fff; filter: drop-shadow(0 0 2px var(--c)) drop-shadow(0 0 4px var(--c)); }
 .stone b { margin-top: 11px; font-size: 13px; line-height: 1.1; white-space: nowrap; padding: 0 3px; background: #0a1613; }
-.leds { display: inline-flex; gap: 3px; margin-top: 3px; padding: 1px 3px; }
+.leds { display: inline-grid; grid-template-columns: repeat(5, auto); gap: 3px; margin-top: 3px; padding: 1px 3px; }
 .stone .leds { background: #0a1613; }
 .leds s { width: 8px; height: 5px; border-radius: 1px; background: #33403b; }
 .leds .lit { background: var(--c); box-shadow: 0 0 5px var(--c); }
-.garage .skill h3 .leds s { width: 12px; height: 7px; }
 /* 覚えているだけで効くスキルは、両端に銀の端子が付いた小さな部品 */
-.stone.part .body { width: 50px; height: 38px; margin: 10px 0; border-radius: 2px; }
-.stone.part .body::before { inset: 0 -3px; border: solid #b4bdb9; border-width: 0 8px; border-radius: 2px; background: none; }
-.stone.part i { width: 32px; height: 32px; }
-.stone.part i svg { width: 26px; height: 26px; }
-.stone.part q { top: -13px; }
+.stone.part .body { width: 46px; height: 46px; margin: 6px 0; border-radius: 50%; }
+.stone.part .body::before { inset: -3px; border: 3px solid #b4bdb9; border-radius: 50%; background: none; }
+.stone.part i { width: 38px; height: 38px; border-radius: 50%; }
+.stone.part i svg { width: 26px; height: 26px; margin: auto; }
+.stone.part q { top: -9px; right: -14px; }
+.stone u.ever { left: -27px; top: -10px; width: auto; height: 17px; padding: 0 4px; border-radius: 9px; background: #dfe6e2; font-size: 11px; line-height: 17px; }
 .stone.part b { margin-top: 0; }
 .stone.shut b { color: #93a19a; }
 .leds .next { background: #fff; animation: ready 1.4s ease-in-out infinite; }
@@ -1104,3 +1104,11 @@ body.in-mirror .menu-screen { visibility: hidden; }
   .mirror .sub { margin-top: 10px; }
   .mirror footer .go { padding: 8px 4px; font-size: 14px; }
 }
+.garage .kinds { display: flex; flex-direction: row; flex-wrap: wrap; gap: 4px 20px; margin: 0 0 10px; padding: 0; list-style: none; font-size: 14px; font-weight: 700; }
+.garage .kinds li { display: flex; align-items: center; gap: 7px; }
+.kinds i { width: 16px; height: 16px; border: 2px solid #a78c50; border-radius: 2px; background: #121716; }
+.kinds i.round { border-color: #dfe6e2; border-radius: 50%; }
+.kinds small { font-size: 12px; font-weight: 500; opacity: 0.75; }
+.garage .skill h3 .kind { margin-left: 8px; padding: 1px 7px; border: 1px solid currentColor; border-radius: 9px; font-size: 12px; font-weight: 700; opacity: 0.85; white-space: nowrap; }
+.garage .skill h3 em { font-size: 13px; letter-spacing: 0; white-space: nowrap; }
+.garage .skill h3 em b { font-size: 18px; color: inherit; }

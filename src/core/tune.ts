@@ -1,4 +1,3 @@
-import cfg from '../data/arts.json';
 import { artDef, artPower, artRadius, type ArtId } from './arts';
 import type { Stats, Tune } from './inventory';
 
@@ -26,4 +25,3 @@ export function figures(s: Skilled, id: ArtId, level: number) {
     cooldown: artDef(id).cooldown * (1 + tuneOf(s, id, 'cooldown')) * s.haste,
   };
 }
-export const MAX_LEVEL = cfg.maxLevel;

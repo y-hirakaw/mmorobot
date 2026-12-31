@@ -101,12 +101,12 @@ if (mode === 'enemy') {
   for (const [w, h] of [[1280, 860], [390, 844]]) {
     const page = await open(w, h);
     for (const [level, lv] of [[1, 0], [35, 3]]) {
-      await page.evaluate(([t, level, mine, lv, start, passive]) => {
-        const learned = lv ? Object.fromEntries(mine.slice(0, 11).map((id) => [id, lv])) : { ...start };
+      await page.evaluate(([t, level, mine, lv, start, passive, ten]) => {
+        const learned = lv ? { ...Object.fromEntries(mine.slice(0, 11).map((id) => [id, lv > 1 ? 2 : lv])), [ten]: 10 } : { ...start };
         Object.assign(game.inv, { type: t });
         Object.assign(game.inv.arts, { level, learned, set: Object.keys(learned).filter((id) => !passive.includes(id)).slice(0, 4) });
         while (game.inv.arts.set.length < 4) game.inv.arts.set.push(null);
-      }, [name, level, mine, lv, arts.types[name].start, mine.filter((id) => arts.list[id].passive)]);
+      }, [name, level, mine, lv, arts.types[name].start, mine.filter((id) => arts.list[id].passive), mine.find((id) => arts.list[id].max === 10)]);
       await page.keyboard.press('Tab');
       await page.keyboard.press('k');
       await page.waitForTimeout(400);
