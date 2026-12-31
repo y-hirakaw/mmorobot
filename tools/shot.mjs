@@ -11,7 +11,7 @@
  *   npm run shot -- town all         コロニーを、門、通り、施設の前などから
  *   npm run shot -- dungeon all      屋内のダンジョンを、入口から奥まで。fight は主の攻撃を順に
  *   npm run shot -- story tower      話を1言ずつ進めて撮る（tower rest1 rest2 valley valleyEnd）。後ろに tate か yoko でスマホの大きさ
- *   npm run shot -- human all        乗り手のお手本を、顔と、前と後ろの全身で。hair は髪型、wear は服をひととおり、turn は顔を水平に1周
+ *   npm run shot -- human all        乗り手のお手本を、顔と、前と後ろの全身で。hair は髪型、wear は服をひととおり、turn は顔を水平に、eyes は目と身長をひととおり
  * dev サーバーは自分で立てて、終わると止める
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -28,7 +28,7 @@ const SHOPS = Object.keys(read('shops.json'));
 /** 立つ所 [x, z, 向き, 見上げる角度, 高さ] */
 const SPOTS = { gate: [0, 40, 3.14, 0.12, 0], plaza: [0, 14, 3.14, 0.3, 0], trade: [10, 28, 1.57, 0.12, 0], forge: [-10, 28, -1.57, 0.12, 0], depot: [14, -7, 1.57, 0.16, 0], hangar: [-13, -7, -1.57, 0.16, 0], back: [0, -20, 0, 0.2, 0], sky: [0, 50, 3.14, -0.35, 42] };
 const ROOMS = { hatch: ['waste', 216, -10, 1.57, 0.05, 0], hall: ['works', 0, -48, 0, 0.1, 0], press: ['works', -13, -22, 0, 0.1, 0], deep: ['works', 17, 10, 0, 0.1, 0], gate: ['works', -7, 30, 0.28, 0.1, 0], top: ['works', 0, -5, 0, -0.5, 14], core: ['foundry', 0, -36, 0, 0.18, 0], side: ['foundry', 38, 6, -1.57, 0.15, 0] };
-const names = { enemy: Object.values(read('maps.json')).flatMap((m) => m.groups.map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)), town: ['all', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], dungeon: ['all', 'fight', 'boss', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn'], story: [...Object.keys(read('story.json').tales), 'fight'] }[mode];
+const names = { enemy: Object.values(read('maps.json')).flatMap((m) => m.groups.map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)), town: ['all', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], dungeon: ['all', 'fight', 'boss', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight'] }[mode];
 if (!names?.includes(name)) {
   console.error(names ? `${mode} に使える名前：${[...new Set(names)].join(' ')}` : '使い方：npm run shot -- enemy|tree|art|focus|page|town|dungeon|loot|nums 名前');
   process.exit(1);
@@ -153,12 +153,14 @@ if (mode === 'enemy') {
   const list = name === 'all' ? start : name === 'hair' ? keys(back).map((b, i) => ({ ...start[i % 2], tint: ['brown', 'gold', 'navy', 'pink'][i % 4], back: b, front: keys(front)[i % 6], extra: 'none' })) : keys(wear).flatMap((w, i) => [0, 1].map((k) => ({ ...start[k], wear: w, cloth: ['rust', 'slate', 'moss', 'mustard', 'navy'][i], accent: ['white', 'orange', 'yellow', 'mint', 'red'][i], eyes: keys(eyes)[i] })));
   await page.evaluate(() => reflect(0));
   const views = name === 'turn' ? [0, 0.4, 0.8, 1.2, 1.57].flatMap((a) => [[true, a]]) : [[true, 0.35], [false, 0.35], [false, 2.7]];
+  const faces = keys(eyes).flatMap((e) => [1, 0].map((k) => ({ ...start[k], eyes: e, extra: 'none' }))).sort((a, b) => a.shape.localeCompare(b.shape));
+  const sizes = [1, 0].flatMap((k) => ['low', 'mid', 'high'].map((tall) => ({ ...start[k], tall })));
   const who = name === 'turn' ? [start[0], start[1], start[2]] : list;
-  const each = name === 'turn' ? who.flatMap((h) => views.map((v) => [v, h])) : views.flatMap((v) => who.map((h) => [v, h]));
+  const each = name === 'eyes' ? [...faces.map((h) => [[true, 0.35], h]), ...sizes.map((h) => [[false, 0.35], h]), ...sizes.map((h) => [[true, 0.35], h])] : name === 'turn' ? who.flatMap((h) => views.map((v) => [v, h])) : views.flatMap((v) => who.map((h) => [v, h]));
   for (const [[near, angle], h] of each) {
     await page.evaluate(([h, near, angle]) => {
       Object.assign(booth, { near, angle });
-      booth.showPerson(new HumanView(h).root);
+      booth.showPerson(new HumanView(h).root, { low: -0.1, high: 0.1 }[h.tall] ?? 0);
     }, [h, near, angle]);
     await page.waitForTimeout(700);
     await snap(page, { x: 30, y: 10, width: 330, height: 600 });

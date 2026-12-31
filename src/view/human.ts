@@ -272,10 +272,16 @@ export function buildHead(h: Human): Head {
 /** 一覧に出す顔 */
 export const buildBust = (h: Human) => buildHead(h).root;
 
-/** 体の寸法（m） */
+/** 体の寸法（m）。中くらいの身長のとき */
 const BODY = {
   woman: { thigh: 0.4, shin: 0.385, neck: 0.44, shoulder: 0.138, upper: 0.225, arm: 0.86, leg: 1, throat: [0.036, 0.04] },
   man: { thigh: 0.42, shin: 0.4, neck: 0.48, shoulder: 0.178, upper: 0.245, arm: 1.06, leg: 1.06, throat: [0.05, 0.056] },
+};
+/** 身長の差は、7割を脚、3割を胴で付ける。頭の大きさは変えないので、高いほど大人びて見える */
+const sizeOf = (h: Human) => {
+  const b = BODY[h.shape];
+  const add = cfg.tall[h.tall].add / 100;
+  return { ...b, thigh: b.thigh + add * 0.36, shin: b.shin + add * 0.34, neck: b.neck + add * 0.3, upper: b.upper + add * 0.12 };
 };
 const SOLE = 0.07;
 const FORE = 0.2;
@@ -305,6 +311,7 @@ export class HumanView {
   private readonly legs: Limb[];
   private readonly arms: Limb[];
   private readonly head: Head;
+  private readonly size: ReturnType<typeof sizeOf>;
   private phase = 0;
   private pace = 0;
   private sway = 0;
@@ -314,7 +321,8 @@ export class HumanView {
 
   constructor(private readonly h: Human, phones = false) {
     const { shape, wear } = h;
-    const B = BODY[shape];
+    const B = (this.size = sizeOf(h));
+    const stretch = B.neck / BODY[shape].neck;
     const girl = shape === 'woman';
     const main = cfg.cloth[h.cloth].color;
     const accent = cfg.accent[h.accent].color;
@@ -328,7 +336,7 @@ export class HumanView {
     const pants = suit ? main : over ? '#2f3340' : h.cloth === 'ink' || h.cloth === 'navy' ? '#5b6278' : '#383f54';
     const mat = calm(150, { vertexColors: true, side: THREE.DoubleSide });
     const N = B.neck;
-    const chest = CHEST[shape];
+    const chest = CHEST[shape].map(([y, ...r]) => [y * stretch, ...r] as Row);
     const fat = (d: number, lo: number, hi: number): Row[] => chest.filter(([y]) => y >= lo && y <= hi).map(([y, w, f, b, z]) => [y, w + d, f + d, b + d, z]);
     const waist = chest[1][1];
 
@@ -364,6 +372,7 @@ export class HumanView {
       // 膝下まで届くすそ。歩くと後ろへなびく
       this.tails.add(solid([cloth(skinOf([[-0.52, girl ? 0.235 : 0.23, 0.17, 0.215, -0.02], [-0.26, 0.196, 0.142, 0.17, -0.008], [0, waist + 0.05, 0.118, 0.12]], 18, 0.42), main), cloth(skinOf([[-0.535, girl ? 0.238 : 0.233, 0.172, 0.218, -0.021], [-0.5, girl ? 0.234 : 0.23, 0.169, 0.214, -0.019]], 18, 0.42), accent, 0)], mat));
       this.tails.position.y = 0.045;
+      this.tails.scale.y = (B.thigh + B.shin) / (BODY[shape].thigh + BODY[shape].shin);
     } else {
       // 操縦服。体に沿う一枚に、濃い当て布と固定帯
       up.push(cloth(skinOf(fat(0.008, 0, N - 0.05), 18), main), cloth(skinOf([[0.055, waist + 0.02, 0.09, 0.09], [0.095, waist + 0.012, 0.085, 0.084]], 18), '#262932', 0));
@@ -452,7 +461,7 @@ export class HumanView {
   /** speed は地面を進む速さ（m/秒）。足が地面に着いたら true */
   update(dt: number, time: number, speed = 0): boolean {
     const { pose, legs, arms, torso, neck, tails, hips, stance, h } = this;
-    const { thigh: TH, shin: SH } = BODY[h.shape];
+    const { thigh: TH, shin: SH } = this.size;
     this.pace += (speed - this.pace) * damp(12, dt);
     const go = pose === 'stand' ? clamp(this.pace / 4, 0, 1) : 0;
     const rest = pose === 'stand' ? 1 - go : 0;

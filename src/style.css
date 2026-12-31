@@ -1104,3 +1104,4 @@ body.in-mirror .menu-screen { visibility: hidden; }
   .mirror .sub { margin-top: 10px; }
   .mirror footer .go { padding: 8px 4px; font-size: 14px; }
 }
+.mirror .picks small { display: block; font-size: 12px; font-weight: 500; opacity: 0.8; }

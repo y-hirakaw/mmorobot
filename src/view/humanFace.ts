@@ -5,14 +5,18 @@ import type { Human } from '../core/human';
 const mix = (c: string, d: string, k: number) => `#${new THREE.Color(c).lerp(new THREE.Color(d), k).getHexString()}`;
 const LINE = '#2a1c22';
 
-/** 目の形。64マスの絵での、枠の上端、高さ、内側の端（中央線から）、幅。slant は目尻の上がり、cut は上まぶたの切れ込み */
-interface Eye { top: number; high: number; from: number; wide: number; slant: number; cut: number; brow: 'soft' | 'keen' | 'mild' | 'flat' }
+/** 目の形。64マスの絵での、枠の上端、高さ、内側の端（中央線から）、幅。slant は目尻の上がり、cut は上まぶたの切れ込み、iris は瞳の幅、gap は瞳の下に残す白目 */
+interface Eye { top: number; high: number; from: number; wide: number; slant: number; cut: number; brow: 'soft' | 'keen' | 'mild' | 'flat' | 'bold' | 'fierce'; iris?: number; gap?: number }
 const EYES: Record<Human['eyes'], Eye> = {
-  round: { top: 25, high: 20, from: 4, wide: 15, slant: 0, cut: 0, brow: 'soft' },
+  round: { top: 27, high: 17, from: 4, wide: 14, slant: 0, cut: 0, brow: 'soft' },
   cat: { top: 27, high: 17, from: 4, wide: 15, slant: 2, cut: 0, brow: 'keen' },
   calm: { top: 28, high: 16, from: 4, wide: 15, slant: -1, cut: 0, brow: 'mild' },
   sharp: { top: 30, high: 13, from: 5, wide: 14, slant: 3, cut: 1, brow: 'keen' },
   half: { top: 31, high: 12, from: 4, wide: 15, slant: 0, cut: 2, brow: 'flat' },
+  // ここから3つは、太いまゆと小さめの瞳で、男っぽく見せる目。だれでも選べる
+  noble: { top: 30, high: 13, from: 5, wide: 14, slant: 1, cut: 1, brow: 'bold', iris: 9 },
+  hawk: { top: 32, high: 10, from: 5, wide: 14, slant: 3, cut: 1, brow: 'fierce', iris: 8 },
+  wild: { top: 30, high: 13, from: 5, wide: 14, slant: 2, cut: 1, brow: 'fierce', iris: 7, gap: 3 },
 };
 
 /** 顔の絵。64、32、16マスを別々に描き、遠くでも目が潰れないようにする。x は中央から外へ、y は上から */
@@ -23,6 +27,7 @@ function draw(N: number, h: Human, shut: boolean): HTMLCanvasElement {
   const skin = cfg.skin[h.skin].color;
   const girl = h.shape === 'woman';
   const e = EYES[h.eyes];
+  const manly = e.brow === 'bold' || e.brow === 'fierce';
   const iris = cfg.iris[h.iris].color;
   const [light, dark] = [mix(iris, '#ffffff', 0.22), mix(iris, '#140f22', 0.68)];
   const shade = mix(skin, '#a8443c', 0.3);
@@ -65,21 +70,24 @@ function draw(N: number, h: Human, shut: boolean): HTMLCanvasElement {
       blob('#fffaf5', from + 1, top + 1, wide - 2, high - 1, 3);
       m('#d3cbd8', from + 2, top + 2, wide - 4, 2);
       // 瞳は縦長の丸。濃い縁、色、下ほど明るい所、瞳孔
-      const ix = from + 1;
-      const iw = 11;
-      const deep = high - 1;
+      const iw = e.iris ?? Math.min(11, wide - 4);
+      const ix = from + (e.iris ? Math.round((wide - iw) / 2) - 1 : 1);
+      const deep = high - 1 - (e.gap ?? 0);
       // きつい目は角を残し、丸い目は大きく落とす
       const soft = high > 14 ? 3 : 2;
       blob(dark, ix, top + 1, iw, deep, soft);
       blob(iris, ix + 1, top + 4, iw - 2, deep - 4, soft);
-      blob(light, ix + 2, top + deep - 5, iw - 4, 4, 2);
-      blob('#120d18', ix + 3, top + 4, iw - 6, Math.max(5, high - 10), 1);
+      blob(light, ix + 2, top + deep - (deep > 9 ? 5 : 3), iw - 4, deep > 9 ? 4 : 2, 2);
+      blob('#120d18', ix + 3, top + 4, Math.max(2, iw - 6), Math.max(deep > 9 ? 5 : 3, high - 10), 1);
       // 光は、左右とも同じ側に。大きい1つと、斜め下の小さい1つ
-      const big = high > 15 ? 4 : 3;
+      const big = high > 15 ? 4 : e.iris ? 2 : 3;
       for (const x of [N / 2 + ix, N / 2 - ix - iw]) {
-        r('#ffffff', x + 3, top + 2 + cut, big - 1, big + 1);
-        r('#ffffff', x + 2, top + 3 + cut, big + 1, big - 1);
-        r(mix(iris, '#ffffff', 0.7), x + iw - 4, top + deep - 5, 2, 2);
+        if (e.iris) r('#ffffff', x + 2, top + 2 + cut, 2, 3);
+        else {
+          r('#ffffff', x + 3, top + 2 + cut, big - 1, big + 1);
+          r('#ffffff', x + 2, top + 3 + cut, big + 1, big - 1);
+        }
+        if (!e.iris) r(mix(iris, '#ffffff', 0.7), x + iw - 4, top + deep - 5, 2, 2);
       }
       // 上まぶた。真ん中を高く、両端を下げた弧
       m(LINE, from + 3, top - 1, wide - 6, 1);
@@ -93,7 +101,7 @@ function draw(N: number, h: Human, shut: boolean): HTMLCanvasElement {
         m(LINE, end - 1, top + 2, 2, 3);
         if (slant < 0) m(LINE, end, top + 4, 2, 2);
       }
-      if (girl) {
+      if (girl && !manly) {
         // 目尻のまつげ
         m(LINE, end + 1, top + (slant > 0 ? -2 : 1), 1, 2);
         m(LINE, end + (slant > 0 ? 0 : 1), top + 5, 1, 1);
@@ -103,9 +111,19 @@ function draw(N: number, h: Human, shut: boolean): HTMLCanvasElement {
       m(mix(shade, LINE, 0.35), from + 4, top + high, wide - 8, 1);
     }
     // まゆは細く短く、目から離す
-    const b = Math.min(top - 7, 21);
+    const b = manly ? top - 8 : Math.min(top - 7, 21);
     const t = girl ? 1 : 2;
-    if (e.brow === 'keen') {
+    if (e.brow === 'bold') {
+      // まっすぐで太い
+      m(brow, from - 1, b + 2, 5, 3);
+      m(brow, from + 4, b + 1, 6, 3);
+      m(brow, from + 10, b + 2, 4, 2);
+    } else if (e.brow === 'fierce') {
+      // 眉間へ下がる
+      m(brow, from - 1, b + 4, 4, 3);
+      m(brow, from + 3, b + 2, 5, 3);
+      m(brow, from + 8, b + 1, 6, 2);
+    } else if (e.brow === 'keen') {
       m(brow, from, b + 2, 4, t + 1);
       m(brow, from + 4, b + 1, 5, t);
       m(brow, from + 9, b, 4, t);
@@ -127,7 +145,7 @@ function draw(N: number, h: Human, shut: boolean): HTMLCanvasElement {
       m(mouth, 2, 49, 1, 1);
       r(mouth, 30, 50, 4, 1);
       r('#e8837a', 31, 51, 2, 1);
-    } else if (h.eyes === 'sharp' || h.eyes === 'half') {
+    } else if (h.eyes === 'sharp' || h.eyes === 'half' || manly) {
       // 片方だけ口角を上げる
       r(mouth, 30, 51, 4, 1);
       r(mouth, 33, 50, 3, 1);
@@ -135,7 +153,7 @@ function draw(N: number, h: Human, shut: boolean): HTMLCanvasElement {
       r(mouth, 30, 51, 4, 1);
       m(mouth, 2, 50, 1, 1);
     }
-    if (girl || h.eyes === 'round') {
+    if ((girl && !manly) || h.eyes === 'round') {
       blob(blush, 16, 45, 8, 4, 1);
     }
     if (h.extra === 'glasses') {
@@ -163,10 +181,11 @@ function draw(N: number, h: Human, shut: boolean): HTMLCanvasElement {
       m(LINE, 3, top, 6, 1);
       m(LINE, 8, top - (e.slant > 0 ? 1 : 0), 2, 2);
     }
-    m(brow, e.brow === 'keen' ? 4 : 3, top - 3, 5, 1);
+    m(brow, e.brow === 'keen' ? 4 : 3, top - 3, manly ? 6 : 5, 1);
+    if (manly) m(brow, 2, top - 2, 4, 1);
     if (e.brow === 'keen') m(brow, 3, top - 2, 2, 1);
     r(mix(skin, '#7c2a30', 0.6), 15, 25, 2, 1);
-    if (girl || h.eyes === 'round') m(blush, 8, 22, 3, 1);
+    if ((girl && !manly) || h.eyes === 'round') m(blush, 8, 22, 3, 1);
     if (h.extra === 'glasses') {
       m('#4a4450', 2, top + high + 1, 8, 1);
       m('#4a4450', 0, top + 2, 2, 1);

@@ -1,4 +1,4 @@
-import { HUMAN_KEYS, HUMAN_OPTIONS, PRESETS, randomHuman, type Human } from '../core/human';
+import { HUMAN_KEYS, HUMAN_OPTIONS, PRESETS, randomHuman, statureOf, type Human } from '../core/human';
 import { cleanName, freshName, NAME_MAX } from '../core/names';
 import type { Icons } from '../view/icons';
 import { esc } from './escape';
@@ -8,10 +8,10 @@ type Tab = 'preset' | 'hair' | 'face' | 'wear';
 const TABS: { id: Tab; name: string; keys: Key[] }[] = [
   { id: 'preset', name: 'お手本', keys: [] },
   { id: 'hair', name: '髪', keys: ['front', 'back', 'tint'] },
-  { id: 'face', name: '顔', keys: ['shape', 'eyes', 'iris', 'skin'] },
+  { id: 'face', name: '顔と体', keys: ['shape', 'tall', 'eyes', 'iris', 'skin'] },
   { id: 'wear', name: '服', keys: ['wear', 'cloth', 'accent', 'extra'] },
 ];
-const LABEL: Record<Key, string> = { shape: '体つき', front: '前髪', back: '後ろ髪', tint: '髪の色', eyes: '目', iris: '目の色', skin: '肌の色', wear: '服', cloth: '服の色', accent: '差し色', extra: '小物' };
+const LABEL: Record<Key, string> = { shape: '体つき', tall: '身長', front: '前髪', back: '後ろ髪', tint: '髪の色', eyes: '目', iris: '目の色', skin: '肌の色', wear: '服', cloth: '服の色', accent: '差し色', extra: '小物' };
 /** 絵で選ぶ項目。色は丸い見本、ほかは文字だけ */
 const DRAWN: Key[] = ['front', 'back', 'eyes', 'wear', 'extra'];
 
@@ -96,7 +96,7 @@ export class Mirror {
     if (what === 'set') {
       turn({ ...this.human, [key]: arg });
       // 服を選ぶときは全身、顔まわりを選ぶときは顔を見せる
-      this.close = !['wear', 'cloth', 'accent', 'shape'].includes(key);
+      this.close = !['wear', 'cloth', 'accent', 'shape', 'tall'].includes(key);
     }
     this.draw();
     this.panel.querySelector<HTMLElement>(what === 'set' ? `[data-key="${key}"][data-arg="${arg}"]` : `[data-do="${what}"][data-arg="${arg}"], [data-do="${what}"]`)?.focus({ preventScroll: true });
@@ -113,7 +113,7 @@ export class Mirror {
       if (tone) return `<button ${attr} aria-label="${LABEL[k]} ${o.name}" title="${o.name}"><i style="background:${o.color}"></i>${k === 'skin' ? o.name : ''}</button>`;
       // 髪は、小物に隠れないように外して見せる
       const h = { ...human, ...(k === 'front' || k === 'back' ? { extra: 'none' } : {}), [k]: v } as Human;
-      return `<button ${attr}>${drawn ? `<img src="${k === 'wear' ? icons.person(h) : icons.face(h, k === 'back')}" alt="">` : ''}${o.name}</button>`;
+      return `<button ${attr}>${drawn ? `<img src="${k === 'wear' ? icons.person(h) : icons.face(h, k === 'back')}" alt="">` : ''}${o.name}${k === 'tall' ? `<small>${statureOf(h)}cm</small>` : ''}</button>`;
     }).join('');
     return `<h3 class="sub">${LABEL[k]}</h3><div class="${tone ? 'tones' : drawn ? 'looks' : 'picks'}">${tiles}</div>`;
   }

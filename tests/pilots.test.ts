@@ -257,7 +257,7 @@ describe('街で機体を降りる', () => {
     const old = { shape: 'man', hair: 'long', eyes: 'sharp', tint: 'gold', skin: 'tan', wear: 'coat', cloth: 'moss' };
     const raw = JSON.parse(serialize(inv));
     const back = deserialize(JSON.stringify({ v: 2, inv: { ...raw.inv, human: old } }))!;
-    expect(humanOf(back, 0)).toMatchObject({ shape: 'man', front: 'mid', back: 'long', skin: 's4', tint: 'gold', wear: 'coat' });
+    expect(humanOf(back, 0)).toMatchObject({ shape: 'man', front: 'mid', back: 'long', skin: 's4', tint: 'gold', wear: 'coat', tall: 'mid' });
   });
 
   it('お手本とおまかせは、どれも選べる物だけでできている', () => {

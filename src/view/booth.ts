@@ -17,6 +17,9 @@ export class Booth {
   near = false;
   private zoom = 0;
   private person = false;
+  /** 背の高さの差。顔に寄るとき、その分だけ上を見る */
+  private lift = 0;
+  private rise = 0;
   private readonly wall = new THREE.Color('#87928a');
 
   constructor() {
@@ -40,7 +43,8 @@ export class Booth {
   }
 
   /** 人を立たせる。機体と同じ台で見られるよう、大きくして置く */
-  showPerson(model: THREE.Object3D) {
+  showPerson(model: THREE.Object3D, add = 0) {
+    this.lift = add * 3.9;
     if (!this.person) this.zoom = this.near ? 1 : 0;
     this.show(new THREE.Group().add(model));
     model.scale.multiplyScalar(3.9);
@@ -68,6 +72,8 @@ export class Booth {
     const half = Math.tan((camera.fov * Math.PI) / 360);
     this.zoom += ((this.person && this.near ? 1 : 0) - this.zoom) * 0.16;
     const z = this.zoom;
+    this.rise += ((this.person ? this.lift : 0) - this.rise) * 0.3;
+    const up = this.rise * z;
     const far = Math.max((this.see * 0.6) / half, (this.see * 0.5) / (half * (rect.width / rect.height))) * (1 - 0.62 * z);
     camera.aspect = rect.width / rect.height;
     camera.setViewOffset(rect.width, rect.height, -rect.left, -rect.top, W, H);
@@ -75,8 +81,8 @@ export class Booth {
     const fog = this.scene.fog as THREE.Fog;
     fog.near = far * 1.1;
     fog.far = far * 3;
-    camera.position.set(Math.sin(this.angle) * far, this.see * (0.62 + 0.24 * z), Math.cos(this.angle) * far);
-    camera.lookAt(0, this.see * (0.47 + 0.36 * z), 0);
+    camera.position.set(Math.sin(this.angle) * far, this.see * (0.62 + 0.24 * z) + up, Math.cos(this.angle) * far);
+    camera.lookAt(0, this.see * (0.47 + 0.36 * z) + up, 0);
     camera.updateProjectionMatrix();
     sun.position.set(Math.sin(this.angle + 0.8) * 14, 20, Math.cos(this.angle + 0.8) * 14);
     const { cellScale } = painter;

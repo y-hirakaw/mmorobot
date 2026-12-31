@@ -3,6 +3,12 @@
     "woman": {"name": "女"},
     "man": {"name": "男"}
   },
+  "tall": {
+    "low": {"name": "低め", "add": -10},
+    "mid": {"name": "中くらい", "add": 0},
+    "high": {"name": "高め", "add": 10}
+  },
+  "stature": {"woman": 165, "man": 180},
   "front": {
     "even": {"name": "ぱっつん"},
     "side": {"name": "ななめ"},
@@ -36,7 +42,10 @@
     "cat": {"name": "つり目"},
     "calm": {"name": "おだやか"},
     "sharp": {"name": "きりっと"},
-    "half": {"name": "クール"}
+    "half": {"name": "クール"},
+    "noble": {"name": "りりしい"},
+    "hawk": {"name": "するどい"},
+    "wild": {"name": "三白眼"}
   },
   "iris": {
     "blue": {"name": "青", "color": "#3f86b8"},
@@ -88,14 +97,14 @@
     "glasses": {"name": "眼鏡"}
   },
   "start": [
-    {"shape": "woman", "front": "even", "back": "bob", "tint": "brown", "eyes": "round", "iris": "amber", "skin": "s2", "wear": "over", "cloth": "cream", "accent": "red", "extra": "pin"},
-    {"shape": "man", "front": "side", "back": "short", "tint": "black", "eyes": "sharp", "iris": "blue", "skin": "s3", "wear": "suit", "cloth": "navy", "accent": "yellow", "extra": "none"},
-    {"shape": "woman", "front": "mid", "back": "long", "tint": "silver", "eyes": "half", "iris": "violet", "skin": "s1", "wear": "coat", "cloth": "ink", "accent": "mint", "extra": "none"},
-    {"shape": "man", "front": "messy", "back": "curl", "tint": "gold", "eyes": "calm", "iris": "green", "skin": "s4", "wear": "hoodie", "cloth": "mustard", "accent": "mint", "extra": "phones"},
-    {"shape": "woman", "front": "up", "back": "tail", "tint": "black", "eyes": "cat", "iris": "amber", "skin": "s6", "wear": "jacket", "cloth": "rust", "accent": "white", "extra": "goggles"},
-    {"shape": "man", "front": "veil", "back": "wolf", "tint": "navy", "eyes": "half", "iris": "blue", "skin": "s5", "wear": "coat", "cloth": "moss", "accent": "orange", "extra": "none"},
-    {"shape": "woman", "front": "even", "back": "twin", "tint": "pink", "eyes": "round", "iris": "brown", "skin": "s3", "wear": "hoodie", "cloth": "slate", "accent": "white", "extra": "glasses"},
-    {"shape": "man", "front": "side", "back": "crop", "tint": "red", "eyes": "cat", "iris": "green", "skin": "s1", "wear": "jacket", "cloth": "ink", "accent": "orange", "extra": "none"}
+    {"shape": "woman", "tall": "mid", "front": "even", "back": "bob", "tint": "brown", "eyes": "round", "iris": "amber", "skin": "s2", "wear": "over", "cloth": "cream", "accent": "red", "extra": "pin"},
+    {"shape": "man", "tall": "high", "front": "side", "back": "short", "tint": "black", "eyes": "sharp", "iris": "blue", "skin": "s3", "wear": "suit", "cloth": "navy", "accent": "yellow", "extra": "none"},
+    {"shape": "woman", "tall": "high", "front": "mid", "back": "long", "tint": "silver", "eyes": "half", "iris": "violet", "skin": "s1", "wear": "coat", "cloth": "ink", "accent": "mint", "extra": "none"},
+    {"shape": "man", "tall": "mid", "front": "messy", "back": "curl", "tint": "gold", "eyes": "calm", "iris": "green", "skin": "s4", "wear": "hoodie", "cloth": "mustard", "accent": "mint", "extra": "phones"},
+    {"shape": "woman", "tall": "mid", "front": "up", "back": "tail", "tint": "black", "eyes": "cat", "iris": "amber", "skin": "s6", "wear": "jacket", "cloth": "rust", "accent": "white", "extra": "goggles"},
+    {"shape": "man", "tall": "high", "front": "veil", "back": "wolf", "tint": "navy", "eyes": "half", "iris": "blue", "skin": "s5", "wear": "coat", "cloth": "moss", "accent": "orange", "extra": "none"},
+    {"shape": "woman", "tall": "low", "front": "even", "back": "twin", "tint": "pink", "eyes": "round", "iris": "brown", "skin": "s3", "wear": "hoodie", "cloth": "slate", "accent": "white", "extra": "glasses"},
+    {"shape": "man", "tall": "mid", "front": "side", "back": "crop", "tint": "red", "eyes": "noble", "iris": "green", "skin": "s1", "wear": "jacket", "cloth": "ink", "accent": "orange", "extra": "none"}
   ],
   "sets": [
     {"tint": "brown", "iris": "amber", "cloth": "cream", "accent": "red"},

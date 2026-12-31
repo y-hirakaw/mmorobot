@@ -8,6 +8,7 @@ import { collide, type World } from './world';
 /** 乗り手の見た目。性能には関わらない */
 export interface Human {
   shape: keyof typeof cfg.shape;
+  tall: keyof typeof cfg.tall;
   front: keyof typeof cfg.front;
   back: keyof typeof cfg.back;
   tint: keyof typeof cfg.tint;
@@ -20,13 +21,16 @@ export interface Human {
   accent: keyof typeof cfg.accent;
   extra: keyof typeof cfg.extra;
 }
-export const HUMAN_KEYS = ['shape', 'front', 'back', 'tint', 'eyes', 'iris', 'skin', 'wear', 'cloth', 'accent', 'extra'] as const;
+export const HUMAN_KEYS = ['shape', 'tall', 'front', 'back', 'tint', 'eyes', 'iris', 'skin', 'wear', 'cloth', 'accent', 'extra'] as const;
 export const HUMAN_OPTIONS: Record<keyof Human, Record<string, { name: string; color?: string }>> = cfg;
+/** 身長（cm） */
+export const statureOf = (h: Human) => cfg.stature[h.shape] + cfg.tall[h.tall].add;
 /** お手本。すぐ始めた人と、まだ選んでいない人には、この中から当てる */
 export const PRESETS = cfg.start as Human[];
 /** 足りない所や、無くなった選択肢は、置き場ごとのお手本で補う */
 export const humanOf = (p: { human?: Human }, slot: number): Human => {
-  const base = PRESETS[slot % PRESETS.length];
+  // 身長を選べる前に作った人は、中くらいのまま引き継ぐ
+  const base = { ...PRESETS[slot % PRESETS.length], ...(p.human ? { tall: 'mid' as const } : {}) };
   const has = (k: keyof Human) => p.human && p.human[k] in HUMAN_OPTIONS[k];
   return Object.fromEntries(HUMAN_KEYS.map((k) => [k, has(k) ? p.human![k] : base[k]])) as unknown as Human;
 };

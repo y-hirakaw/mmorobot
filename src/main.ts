@@ -17,7 +17,7 @@ import { SupplyButtons } from './ui/supplyButtons';
 import { Hud } from './ui/hud';
 import { createBook, pilotType, PILOT_TYPES } from './core/arts';
 import { freshName } from './core/names';
-import { humanOf, PRESETS, randomHuman, type Human } from './core/human';
+import { humanOf, PRESETS, randomHuman, statureOf, type Human } from './core/human';
 import { addPilot, namesOf, pilotAt, PILOT_SLOTS, setHuman } from './core/pilots';
 import { DONE, guidePlace, stepOf, STEPS } from './core/guide';
 import { GuideView } from './ui/guideView';
@@ -296,7 +296,7 @@ function portray(opt: MirrorOptions, human: Human, done: (h: Human, name: string
   document.body.classList.add('in-garage', 'in-mirror');
   ui.onDress = () => {
     booth.near = ui.close;
-    booth.showPerson(new HumanView(ui.human).root);
+    booth.showPerson(new HumanView(ui.human).root, (statureOf(ui.human) - statureOf({ ...ui.human, tall: 'mid' })) / 100);
   };
   booth.angle = 0.35;
   spin(ui.window, booth);
@@ -321,7 +321,7 @@ function portray(opt: MirrorOptions, human: Human, done: (h: Human, name: string
 function reflect(slot: number, then = () => {}) {
   const p = pilotAt(game.inv, slot);
   if (!p || mirror) return;
-  portray({ title: p.name, lead: '乗り手の見た目です。性能は変わりません。', done: 'この見た目にする' }, humanOf(p, slot), (h) => {
+  portray({ title: p.name, lead: '乗り手の見た目です。性能は変わりません。', done: 'これにする' }, humanOf(p, slot), (h) => {
     setHuman(game.inv, slot, h);
     if (garage.isOpen) garage.refresh();
     else {

@@ -18,8 +18,8 @@ const NIGHT = '#1d2b2e';
 const MINT = '#9ff3e2';
 const WARM = '#ffd58a';
 
-export const KEEPER: Look = { robe: '#e4dfcd', trim: '#3f6f6c', skin: '#d9a985', hair: '#b9b4a8', head: 'bun', wear: 'robe', tall: 0.97, face: { shape: 'woman', front: 'mid', back: 'bob', eyes: 'calm', iris: 'gray', tint: 'silver', skin: 's3', wear: 'coat', cloth: 'cream', accent: 'mint', extra: 'none' } };
-export const TESTER: Look = { robe: '#4f6a72', trim: '#d09a48', skin: '#c98f68', hair: '#3a2c26', head: 'short', wear: 'coat', tall: 1.02, face: { shape: 'man', front: 'messy', back: 'short', eyes: 'round', iris: 'green', tint: 'cocoa', skin: 's4', wear: 'coat', cloth: 'slate', accent: 'yellow', extra: 'none' } };
+export const KEEPER: Look = { robe: '#e4dfcd', trim: '#3f6f6c', skin: '#d9a985', hair: '#b9b4a8', head: 'bun', wear: 'robe', tall: 0.97, face: { shape: 'woman', tall: 'mid', front: 'mid', back: 'bob', eyes: 'calm', iris: 'gray', tint: 'silver', skin: 's3', wear: 'coat', cloth: 'cream', accent: 'mint', extra: 'none' } };
+export const TESTER: Look = { robe: '#4f6a72', trim: '#d09a48', skin: '#c98f68', hair: '#3a2c26', head: 'short', wear: 'coat', tall: 1.02, face: { shape: 'man', tall: 'mid', front: 'messy', back: 'short', eyes: 'round', iris: 'green', tint: 'cocoa', skin: 's4', wear: 'coat', cloth: 'slate', accent: 'yellow', extra: 'none' } };
 const CROWD = ['#8c8a72', '#6f7f78', '#a08a68', '#7a6f66', '#93a08e', '#b0a68c'];
 
 const ringOf = (c: string, r: number, t: number, y: number, n = 40) => paint(new THREE.TorusGeometry(r, t, 5, n).rotateX(Math.PI / 2).translate(0, y, 0), c);
