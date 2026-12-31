@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ACTOR } from './layers';
+import { ACTOR, MAIN_ONLY, PARTICLE_DEPTH_HEAD, PARTICLE_DEPTH_TEST, particleDepth } from './layers';
 import { JETS, JET_ROOT } from './gear';
 import { blendArm, bothHands } from './hold';
 import type { Mech } from './mechModel';
@@ -16,6 +16,61 @@ const BACK = 0.34;
 const TRAIL = 0.2;
 const MAX = 40;
 const DOWN = new THREE.Vector3(0, -1, 0);
+/** 大剣の炎。長さと太さ（m）、根元の濃さ */
+const FLAME = { long: 4.2, wide: 0.46, opacity: 0.8 };
+
+/**
+ * 噴き出す炎1本。core が 1 なら中の白い芯、0 なら外の炎。
+ * 根元は丸く膨らみ、先へいくほど細かくちぎれて揺れる。色は段で分けて、ドットの絵柄に合わせる。
+ * 機体と同じ層では半透明にならないので、粒の層に描く。手前の物に隠れるかは自分で調べる
+ */
+function flame(size: typeof FLAME, clock: { value: number }, seed: number, core: 0 | 1) {
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { sceneDepth: particleDepth.map, useDepth: particleDepth.on, time: clock, seed: { value: seed }, opacity: { value: size.opacity }, size: { value: new THREE.Vector2(size.wide * (core ? 0.5 : 1), size.long * (core ? 0.5 : 1)) } },
+    vertexShader: `
+      uniform float time, seed; uniform vec2 size; varying vec3 at;
+      void main(){
+        float k = position.y;
+        at = vec3(position.x, k, position.z);
+        // 口のすぐ外で膨らんでから、先へ細る
+        float r = size.x * (0.62 + 0.9 * k) * pow(1.0 - k, 0.6) * 1.35;
+        vec3 p = vec3(position.x * r, k * size.y, position.z * r);
+        p.x += sin(time * 31.0 + seed * 5.0 - k * 7.0) * 0.2 * k * k;
+        p.z += sin(time * 23.0 + seed * 3.0 - k * 6.0) * 0.34 * k * k;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+      }`,
+    fragmentShader: `
+      ${PARTICLE_DEPTH_HEAD}
+      uniform float time, seed, opacity; varying vec3 at;
+      float rand(vec3 p){ return fract(sin(dot(p, vec3(12.98, 78.23, 37.72))) * 43758.5); }
+      float noise(vec3 p){
+        vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        vec4 a = vec4(rand(i), rand(i + vec3(1, 0, 0)), rand(i + vec3(0, 1, 0)), rand(i + vec3(1, 1, 0)));
+        vec4 b = vec4(rand(i + vec3(0, 0, 1)), rand(i + vec3(1, 0, 1)), rand(i + vec3(0, 1, 1)), rand(i + vec3(1, 1, 1)));
+        vec4 m = mix(a, b, f.z); vec2 n = mix(m.xz, m.yw, f.x);
+        return mix(n.x, n.y, f.y);
+      }
+      void main(){
+        ${PARTICLE_DEPTH_TEST}
+        float k = at.y;
+        // 縦に伸びた模様が、口から先へ流れる
+        float n = noise(vec3(at.x * 1.7, k * 4.5 - time * 13.0, at.z * 1.7) + seed * 7.0);
+        float heat = 1.0 - k * 1.05 + (n - 0.5) * (0.25 + k * 1.3);
+        if (heat < 0.16) discard;
+        ${core
+    ? 'vec3 c = heat > 0.45 ? vec3(1.0, 0.97, 0.84) : vec3(1.0, 0.82, 0.38); float a = 0.9;'
+    : 'vec3 c = heat > 0.72 ? vec3(1.0, 0.7, 0.2) : heat > 0.42 ? vec3(1.0, 0.36, 0.06) : vec3(0.72, 0.12, 0.03); float a = opacity * (heat > 0.42 ? 1.0 : heat > 0.27 ? 0.75 : 0.5);'}
+        gl_FragColor = vec4(c, a);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 12, 10, true).translate(0, 0.5, 0), mat);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 3 + core;
+  return mesh;
+}
 /** 残像の色。根元側と、刃先側 */
 const TRAIL_COLOR = { art: [[0.12, 0.4, 0.95], [0.35, 0.68, 1]], steel: [[0.62, 0.6, 0.56], [0.96, 0.93, 0.84]], burner: [[1, 0.36, 0.06], [1, 0.8, 0.42]], heavy: [[0.75, 0.26, 0.07], [1, 0.72, 0.34]], fire: [[1, 0.3, 0.05], [1, 0.8, 0.3]], ice: [[0.3, 0.72, 0.95], [0.85, 0.98, 1]] };
 
@@ -50,6 +105,7 @@ export class Fencer {
   private trail: { a: THREE.Vector3; b: THREE.Vector3; age: number }[] = [];
   /** 大剣の峰から噴く炎と、その強さ */
   private readonly jets = new THREE.Group();
+  private readonly clock = { value: 0 };
   power = 0;
   private readonly sweep: THREE.Mesh;
   private readonly pos = new Float32Array(MAX * 6);
@@ -65,18 +121,11 @@ export class Fencer {
     };
     this.blade.add(leaf(0.46, 0.12, '#7fc4ff', LENGTH), leaf(0.24, 0.17, '#ffffff', LENGTH * 0.93));
     this.blade.traverse((o) => o.layers.set(ACTOR));
-    const flame = new THREE.CylinderGeometry(0.02, 0.38, 3.4, 8, 6).translate(0, 1.7, 0);
-    // 根元は白く、先へいくほど赤くする
-    const at = flame.getAttribute('position');
-    const [hot, mid, end] = ['#ffffff', '#ffc65a', '#ff5a1c'].map((c) => new THREE.Color(c));
-    flame.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: at.count }, (_, i) => {
-      const k = at.getY(i) / 3.4;
-      return (k < 0.35 ? hot.clone().lerp(mid, k / 0.35) : mid.clone().lerp(end, (k - 0.35) / 0.65)).toArray();
-    }).flat(), 3));
     for (const y of JETS) {
-      const f = new THREE.Mesh(flame, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false }));
+      const f = new THREE.Group();
       f.position.set(0, 0.28 - JET_ROOT, y + 0.6);
-      f.layers.set(ACTOR);
+      f.add(flame(FLAME, this.clock, y, 0), flame(FLAME, this.clock, y, 1));
+      f.traverse((o) => o.layers.set(MAIN_ONLY));
       this.jets.add(f);
     }
     this.jets.visible = false;
@@ -264,6 +313,7 @@ export class Fencer {
   private burn(mech: Mech, dt: number, time: number) {
     const { jets, wind = 0.3 } = this.stroke;
     const want = !jets || this.state === 'off' ? 0 : this.state === 'ready' ? (this.t > wind * 0.45 ? 0.75 : 0.12) : this.t < time * 1.1 ? 1 : 0;
+    this.clock.value += dt;
     this.power += (want - this.power) * (1 - Math.exp(-dt * (want > this.power ? 26 : 14)));
     this.jets.visible = this.power > 0.04 && mech.arms!.R.hold === 'great';
     if (!this.jets.visible) return;
