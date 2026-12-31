@@ -1269,3 +1269,32 @@ body.in-mirror .menu-screen { visibility: hidden; }
   .menu-screen[data-page='forge'] .fit article > .acts:not(.pick) { grid-column: 1 / -1; grid-row: auto; justify-self: stretch; }
   .menu-screen[data-page='forge'] .fit article > .acts:not(.pick) button { flex: 1; }
 }
+
+/* ほしい物を落とす敵の比べ方。広い画面では、全体の地図の右に並べる */
+.plan.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 380px); gap: 16px; align-items: start; }
+.plan.two > .hunt { grid-area: 1 / 2; }
+.garage .hunt h4 { margin: 12px 0 6px; font-size: 15px; }
+.hunt ul { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.hunt li { display: grid; grid-template-columns: 50px minmax(0, 1fr) auto; gap: 0 10px; align-items: center; padding: 6px 12px 8px 6px; background: #323a35; border-radius: 4px; }
+.hunt li > img { width: 50px; height: 50px; }
+.hunt b, .hunt li div small, .hunt em small, .drops em small { display: block; }
+.hunt li small { font-size: 12px; opacity: 0.9; }
+.hunt em, .drops em { text-align: right; }
+.hunt em { font-style: normal; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.hunt em small { font-weight: 500; }
+.hunt em i { font-style: normal; font-weight: 800; color: #ffcf9f; font-size: 14px; }
+.drops em small { font-size: 12px; color: #ffcf9f; }
+.garage .hunt li p { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 0; }
+.garage .hunt li button { min-height: 36px; padding: 4px 11px; font-size: 13px; font-weight: 700; }
+.garage .hunt li button small { display: inline; margin: 0 0 0 5px; }
+@media (max-width: 760px) {
+  .plan.two { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .plan.two > .hunt { grid-area: auto; }
+  .garage .goal p small { display: none; }
+  .garage .hunt li p { grid-column: 1 / -1; padding-left: 4px; }
+  .garage .hunt li button { min-height: 40px; padding: 4px 9px; }
+}
+@media (max-height: 460px) and (min-width: 761px) {
+  .plan.two { grid-template-columns: minmax(0, 1fr) minmax(0, 310px); gap: 10px; }
+  .garage .hunt h4 { margin: 6px 0 4px; }
+}

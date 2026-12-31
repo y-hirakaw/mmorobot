@@ -98,7 +98,10 @@ export class Icons {
 
   /** 敵の姿。地図の手帳で使う */
   foe(type: EnemyType): string {
-    return this.get(`foe:${type}`, () => buildMech(enemyDef({ type }).look).root, 0.18, 0.55);
+    const { hang, parts } = enemyDef({ type });
+    // 吊られている敵は、長い索を枠から切って本体を見せる
+    const roof = hang ? parts.core.offset[1] * 1.55 : Infinity;
+    return this.get(`foe:${type}`, () => buildMech(enemyDef({ type }).look).root, 0.18, 0.55, false, -Infinity, roof);
   }
 
   face(h: Human, behind = false): string {
@@ -108,13 +111,13 @@ export class Icons {
     return this.get(`person:${Object.values(h).join()}`, () => new HumanView(h).root, 0.06, 0.4);
   }
 
-  private get(key: string, make: () => THREE.Object3D, high: number, turn = 0.6, tilt = false, floor = -Infinity): string {
+  private get(key: string, make: () => THREE.Object3D, high: number, turn = 0.6, tilt = false, floor = -Infinity, roof = Infinity): string {
     let url = this.made.get(key);
-    if (!url) this.made.set(key, (url = this.draw(make(), high, turn, tilt, floor)));
+    if (!url) this.made.set(key, (url = this.draw(make(), high, turn, tilt, floor, roof)));
     return url;
   }
 
-  private draw(o: THREE.Object3D, high: number, turn: number, tilt: boolean, floor: number): string {
+  private draw(o: THREE.Object3D, high: number, turn: number, tilt: boolean, floor: number, roof: number): string {
     const { renderer, scene, camera, target } = this;
     const hold = new THREE.Group().add(o);
     scene.add(hold);
@@ -123,14 +126,14 @@ export class Icons {
     camera.lookAt(0, 0, 0);
     camera.updateMatrixWorld(true);
     hold.updateMatrixWorld(true);
-    // 見えている形の端を測り、枠いっぱいに収める。floor より下は、はみ出してよい
+    // 見えている形の端を測り、枠いっぱいに収める。floor より下と roof より上は、はみ出してよい
     const b = new THREE.Box3();
     const v = new THREE.Vector3();
     hold.traverse((m) => {
       const p = (m as THREE.Mesh).geometry?.getAttribute('position');
       if (p) for (let i = 0; i < p.count; i += 2) {
         v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
-        if (v.y >= floor) b.expandByPoint(v.applyMatrix4(camera.matrixWorldInverse));
+        if (v.y >= floor && v.y <= roof) b.expandByPoint(v.applyMatrix4(camera.matrixWorldInverse));
       }
     });
     const c = b.getCenter(new THREE.Vector3());

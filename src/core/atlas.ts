@@ -2,6 +2,7 @@ import { ENEMY_TYPES, enemyDef, type Enemy, type EnemyType, type PartId } from '
 import type { ChipId, Inventory, ItemId } from './inventory';
 import maps from '../data/maps.json';
 import drops from '../data/drops.json';
+import { tornBonus } from './loot';
 import { mapDef, type MapId } from './world';
 
 /** 地図の手帳。どの土地に何がいて、何を落とすか。落とす物は、その敵を1回倒すと分かる */
@@ -37,13 +38,23 @@ export function foesIn(map: MapId): Foe[] {
   return [...out.values()].sort((a, b) => enemyDef(a).exp - enemyDef(b).exp);
 }
 
-export interface Drop { item: ItemId; rate: number; /** もぐと落ちる部位。無ければ、倒したときに落ちる */ part?: PartId }
+/** 胴のほかに、もげる部位の数 */
+const tearable = (type: EnemyType) => Object.keys(enemyDef({ type }).parts).length - 1;
+/** 部位を torn か所もいでから倒したとき、決まった1つの装備が落ちる確率。loot.ts の引き方と同じで、100%を超えた分は、もう1回引く */
+function rareChance(type: EnemyType, torn: number): number {
+  const { rare, rareRate } = enemyDef({ type }).drops;
+  const all = rareRate * tornBonus(torn);
+  const whole = Math.floor(all + 1e-9);
+  return 1 - (1 - 1 / rare.length) ** whole * (1 - (all - whole) / rare.length);
+}
+
+export interface Drop { item: ItemId; rate: number; /** 部位を全部もいでから倒したときの確率 */ top: number; /** もぐと落ちる部位。無ければ、倒したときに落ちる */ part?: PartId }
 /** 落とす装備と、その確率。倒したときの分は、何ももがずに倒したときの値 */
 export function dropsOf(type: EnemyType): Drop[] {
   const d = enemyDef({ type }).drops;
   return [
-    ...(d.partRate > 0 ? (Object.entries(d.parts) as [PartId, ItemId][]).map(([part, item]) => ({ item, rate: d.partRate, part })) : []),
-    ...d.rare.map((item) => ({ item, rate: d.rareRate / d.rare.length })),
+    ...(d.partRate > 0 ? (Object.entries(d.parts) as [PartId, ItemId][]).map(([part, item]) => ({ item, rate: d.partRate, top: d.partRate, part })) : []),
+    ...d.rare.map((item) => ({ item, rate: rareChance(type, 0), top: rareChance(type, tearable(type)) })),
   ];
 }
 export const chipsOf = (type: EnemyType): { chip: ChipId; rate: number }[] => {
@@ -61,6 +72,14 @@ export function recordFoe(inv: Pick<Inventory, 'beaten'>, type: EnemyType): bool
 
 /** ほしい物を落とすと分かっている敵 */
 export const holders = (inv: Pick<Inventory, 'beaten' | 'want'>): EnemyType[] => (inv.want ? ENEMY_TYPES.filter((t) => isBeaten(inv, t) && dropsOf(t).some((d) => d.item === inv.want)) : []);
+/** ほしい物の狙い先。どの敵を、どこで倒すと、どれだけ出るか。出やすい順 */
+export interface Chance extends Drop { type: EnemyType; lands: { id: MapId; count: number }[]; /** ダンジョンの主 */ once: boolean; /** 倒してから、代わりが来るまでの秒数 */ respawn: number }
+export function chances(inv: Pick<Inventory, 'beaten' | 'want'>): Chance[] {
+  return holders(inv).flatMap((type) => {
+    const spots = LANDS.flatMap((id) => foesIn(id).filter((f) => f.type === type).map((f) => ({ id, count: f.count, once: f.once })));
+    return dropsOf(type).filter((d) => d.item === inv.want).map((d) => ({ ...d, type, lands: spots, once: spots.some((s) => s.once), respawn: enemyDef({ type }).respawn }));
+  }).sort((a, b) => b.top - a.top || b.rate - a.rate);
+}
 /** ほしい物を持っている敵なら、印を付ける部位。もう壊れた部位には付けない。倒したときに落ちる物は胴に付ける */
 export function wantedPart(inv: Pick<Inventory, 'beaten' | 'want'>, e: Enemy): PartId | null {
   if (!inv.want || e.mode === 'dead' || e.arrive > 0 || !isBeaten(inv, e.type)) return null;

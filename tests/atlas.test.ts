@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { AREAS, areaOf, dropsOf, foesIn, holders, LANDS, recordFoe, setWant, wantedPart } from '../src/core/atlas';
+import { AREAS, areaOf, chances, dropsOf, foesIn, holders, LANDS, recordFoe, setWant, wantedPart } from '../src/core/atlas';
 import { createEnemy, enemyDef } from '../src/core/enemy';
 import { createGame, stepGame } from '../src/core/game';
+import { dropFromKill } from '../src/core/loot';
+import { makeRng } from '../src/core/math';
 import { emptyInput } from '../src/core/input';
 import { buyItem, createInventory, deriveStats, deserialize, equip, itemDef, serialize, SHOP_ITEMS, upgrade, upgradeRate, type Part } from '../src/core/inventory';
 
@@ -46,6 +48,29 @@ describe('地図の手帳', () => {
     const back = deserialize(JSON.stringify({ v: 3, inv: old }))!;
     expect([...back.beaten].sort()).toEqual(['hound', 'warden']);
     expect(back.want).toBeNull();
+  });
+  it('載せる確率は、実際に落ちる割合と合う', () => {
+    const inv = createInventory();
+    const rng = makeRng(5);
+    for (const type of ['kiln', 'strider', 'mortar'] as const) for (const torn of [false, true]) {
+      const e = createEnemy(0, type, 0, 0);
+      if (torn) for (const k of Object.keys(e.parts) as (keyof typeof e.parts)[]) if (k !== 'core') e.parts[k] = 0;
+      const n = 20000;
+      let got = 0;
+      for (let i = 0; i < n; i++) if (dropFromKill(e, inv, rng).some((l) => l.kind === 'part' && l.part.item === 'cooler')) got++;
+      const d = dropsOf(type).find((k) => k.item === 'cooler')!;
+      expect(Math.abs(got / n - (torn ? d.top : d.rate)), `${type} ${torn}`).toBeLessThan(0.012);
+    }
+  });
+  it('ほしい物の狙い先は、倒した敵だけが、出やすい順に並ぶ', () => {
+    const inv = createInventory();
+    setWant(inv, 'cooler');
+    expect(chances(inv)).toEqual([]);
+    for (const t of ['mortar', 'kiln', 'watcher', 'strider'] as const) recordFoe(inv, t);
+    const list = chances(inv);
+    expect(list.map((c) => c.type)).toEqual(['kiln', 'strider', 'mortar']);
+    expect(list[0].once).toBe(true);
+    expect(list[1].lands.map((l) => l.id)).toEqual(['valley', 'graveyard']);
   });
   it('ほしい物の印は、倒したことのある敵の、残っている部位にだけ付く', () => {
     const inv = createInventory();

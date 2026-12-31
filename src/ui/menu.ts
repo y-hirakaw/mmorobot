@@ -271,7 +271,7 @@ export class Menu {
       const did = atlasAct(inv, what, arg);
       if (did === 'want') this.onWant();
       if (did) this.draw(did === 'turn');
-      if (what === 'foe' && innerWidth <= 760) this.panel.querySelector('.foe-page')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      if ((what === 'foe' || what === 'jump') && innerWidth <= 760) this.panel.querySelector('.foe-page')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
       return;
     }
     if (what === 'abUp' || what === 'abUp5') {
