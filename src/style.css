@@ -463,17 +463,18 @@ body.in-garage .art-bar { visibility: hidden; }
   .uses-touch .art-bar { display: grid; grid-template-columns: repeat(2, 58px); }
 }
 
-.nums { z-index: 1; overflow: hidden; }
+/* 縁は黒でなく、荒野の影に近い焦げ茶を透かす。細くした分は、ぼかした影で読みやすさを補う */
+.nums { --rim: #2e2418b8; text-shadow: 0 0 3px #2e241899; z-index: 1; overflow: hidden; }
 .nums > div { position: absolute; left: 0; top: 0; width: 0; display: grid; justify-items: center; line-height: 1; white-space: nowrap; }
-.nums b { font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; -webkit-text-stroke: 0.16em #15120e; paint-order: stroke fill; }
-.nums small { margin-top: 1px; font-size: 11px; font-weight: 700; color: #ffe9b0; -webkit-text-stroke: 3px #15120e; paint-order: stroke fill; }
-.nums > div:not(.loud) b { font-weight: 700; -webkit-text-stroke-width: 2.5px; }
+.nums b { font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; -webkit-text-stroke: 0.12em var(--rim); paint-order: stroke fill; }
+.nums small { margin-top: 1px; font-size: 11px; font-weight: 700; color: #ffe9b0; -webkit-text-stroke: 2.4px var(--rim); paint-order: stroke fill; }
+.nums > div:not(.loud) b { font-weight: 700; -webkit-text-stroke-width: 2px; }
 .nums .loud b { font-style: italic; letter-spacing: -0.04em; }
 .nums .pop b { animation: num 0.2s ease-out; }
 /* クリティカル。数字が斜めに断ち切られ、一瞬ずれてから、ほぼ元の形に戻る。上は白、下は属性の色 */
 .nums .crit { grid-template-columns: 0; }
 .nums .crit b { position: relative; font-style: normal; font-weight: 900; letter-spacing: -0.01em; color: transparent; -webkit-text-stroke: 0; }
-.nums .crit b::before, .nums .crit b::after { content: attr(data-n); position: absolute; inset: 0; -webkit-text-stroke: 0.16em #15120e; paint-order: stroke fill; }
+.nums .crit b::before, .nums .crit b::after { content: attr(data-n); position: absolute; inset: 0; -webkit-text-stroke: 0.12em var(--rim); paint-order: stroke fill; }
 .nums .crit b::before { color: #fff; clip-path: polygon(-30% -30%, 130% -30%, 130% 31%, 0 60%, -30% 67%); translate: 0.025em 0; }
 .nums .crit b::after { color: color-mix(in srgb, var(--c) 82%, #fff); clip-path: polygon(-30% 67%, 0 60%, 130% 31%, 130% 130%, -30% 130%); translate: -0.025em 0; }
 .nums .crit::before { content: ''; position: absolute; z-index: 1; left: 0; top: 0.5em; width: calc(var(--w) + 2.4em); height: 0.13em; margin: -0.065em 0 0 calc((var(--w) + 2.4em) / -2); rotate: var(--tilt); background: linear-gradient(90deg, transparent, var(--c) 18%, #fff 42% 58%, var(--c) 82%, transparent); opacity: 0; }
