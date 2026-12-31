@@ -20,6 +20,13 @@ export function onMove(s: Scene) {
       sound.dash();
       if (player.grounded) fx.ring(player.pos, 12, 13, 2.2);
     },
+    about() {
+      sound.play('servo', { gain: 0.8, rate: 1.25 });
+      rig.kickFov(7);
+      rig.shake(0.12);
+      s.mech.crouchVel += 5;
+      if (player.grounded) fx.ring(player.pos, 12, 9, 2);
+    },
     blink(e) {
       artView.blink(e.from, e.to);
       sound.blink();

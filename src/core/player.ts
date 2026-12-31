@@ -40,6 +40,8 @@ export interface Player {
   dashDir: { x: number; z: number };
   /** 0 より大きいと、いつものダッシュの代わりにこの速さで抜ける（迅雷） */
   dashFast: number;
+  /** 振り向いている途中なら、残り秒数と向かう先 */
+  about: { left: number; yaw: number } | null;
 }
 
 export const createPlayer = (maxHp = cfg.hp, speed = 1, maxEnergy = cfg.energy.max): Player => ({
@@ -67,6 +69,7 @@ export const createPlayer = (maxHp = cfg.hp, speed = 1, maxEnergy = cfg.energy.m
   dashCooldown: 0,
   dashDir: { x: 0, z: 1 },
   dashFast: 0,
+  about: null,
 });
 
 /** 重さ ÷ 浮揚力。オーバーヒート中は浮揚が弱まり、本来の重さが戻ってくる */
@@ -89,7 +92,12 @@ export function stepPlayer(
   events: GameEvent[],
   aim: { yaw: number; pitch: number } | null = null,
 ): void {
-  if (aim) {
+  // 振り向く間は、決まった速さで回りきる。狙う敵がいれば、その敵へ向ける
+  if (p.about && ((p.about.left -= dt) <= 0 || Math.abs(wrapAngle((aim?.yaw ?? p.about.yaw) - p.yaw)) < 0.02)) p.about = null;
+  if (p.about) {
+    p.yaw = turnToward(p.yaw, aim?.yaw ?? p.about.yaw, (Math.PI / cfg.about.time) * dt);
+    p.pitch += ((aim?.pitch ?? 0) - p.pitch) * damp(9, dt);
+  } else if (aim) {
     p.yaw = turnToward(p.yaw, aim.yaw, Math.abs(wrapAngle(aim.yaw - p.yaw)) * damp(9, dt));
     p.pitch += (aim.pitch - p.pitch) * damp(9, dt);
   } else {

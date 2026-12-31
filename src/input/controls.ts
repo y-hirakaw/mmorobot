@@ -5,6 +5,8 @@ import { emptyInput, type Input } from '../core/input';
 const LOOK = 0.0042;
 /** 部位を切り替えるフリックの長さ（px） */
 const FLICK = 34;
+/** スティックをこれだけ下へ倒していると、後ろへ下がっているとみなす */
+const BACK = 0.4;
 
 /** キーボード、マウス、タッチを1つの Input にまとめる */
 export class Controls {
@@ -175,7 +177,7 @@ export class Controls {
       if (e.code === 'KeyC') this.onDrone();
       if (e.code === 'KeyB') this.onStyle();
       if (e.code === 'KeyR') this.onAction();
-      if (e.code === 'KeyF') this.input.lock = true;
+      if (e.code === 'KeyF') this.pressLock();
       const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
       if (n >= 0) this.input.art = n;
       const m = ['Digit5', 'Digit6'].indexOf(e.code);
@@ -186,9 +188,10 @@ export class Controls {
     addEventListener('keyup', (e) => this.keys.delete(e.code));
   }
 
-  /** 画面のボタンからロックを入切する */
+  /** ロックの入切。後ろへ下がりながら押すと、代わりに後ろへ振り向いて、そこの敵を狙う */
   pressLock() {
-    this.input.lock = true;
+    if (this.stickY < -BACK || (this.keys.has('KeyS') && !this.keys.has('KeyW'))) this.input.about = true;
+    else this.input.lock = true;
   }
 
   pressSupply(i: number) {
@@ -214,7 +217,7 @@ export class Controls {
     const out = { ...i };
     i.lookX = i.lookY = 0;
     i.partX = i.partY = 0;
-    i.dash = i.lock = false;
+    i.dash = i.lock = i.about = false;
     i.art = i.supply = -1;
     return out;
   }

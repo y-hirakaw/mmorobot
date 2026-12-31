@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { hipAt, legAt, strideOf, type Leg } from './gait';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import cfg from '../data/people.json';
 import type { Human } from '../core/human';
@@ -296,7 +297,7 @@ const round = (y: number, r: number, z = 0): Row => [y, r, r * 1.04, r * 1.04, z
 
 /** 体の動かし方。sit は椅子、desk は机に両手、hang は片手で綱につかまる */
 export type HumanPose = 'stand' | 'sit' | 'desk' | 'hang';
-interface Limb { a: THREE.Group; b: THREE.Group }
+interface Limb { a: THREE.Group; b: THREE.Group; /** 足首から先 */ c?: THREE.Group }
 
 /** 乗り手1人。正面は +Z、単位はメートル。歩きは速さから足の運びを決める */
 export class HumanView {
@@ -433,7 +434,8 @@ export class HumanView {
       const upper: Geo[] = [tube([[-TH, 0.05 * k, 0.052 * k, 0.05 * k], [-TH * 0.6, 0.063 * k, 0.066 * k, 0.062 * k], [-0.08, 0.075 * k, 0.078 * k, 0.086 * k], [0.02, 0.066 * k, 0.07 * k, 0.082 * k]], pants)];
       if (suit) upper.push(tube([[-TH - 0.03, 0.053 * k, 0.058 * k, 0.045 * k], [-TH + 0.06, 0.058 * k, 0.066 * k, 0.05 * k]], '#2f3340'), tube([round(-0.2, 0.074 * k), round(-0.165, 0.078 * k)], accent, 14, 0));
       const lower: Geo[] = [tube([[-SH + 0.02, 0.036 * k, 0.04 * k, 0.042 * k], [-SH * 0.62, 0.042 * k, 0.045 * k, 0.05 * k], [-SH * 0.25, 0.05 * k, 0.046 * k, 0.062 * k, -0.004], [0, 0.049 * k, 0.052 * k, 0.05 * k], [0.03, 0.04 * k, 0.045 * k, 0.04 * k]], pants)];
-      const foot = (rows: Row[], c: string) => lower.push(cloth(skinOf(rows.map(([y, w, f, b, z, e]) => [y, w * big, f * big, b * big, z, e]), 16), c, 0));
+      const shoes: Geo[] = [];
+      const foot = (rows: Row[], c: string) => shoes.push(cloth(skinOf(rows.map(([y, w, f, b, z, e]) => [y, w * big, f * big, b * big, z, e]), 16), c, 0));
       if (loose) {
         // 大きなスニーカー。足首に差し色の靴下
         lower.push(tube([round(sole + 0.075, 0.045), round(sole + 0.15, 0.045 * k)], accent, 14, 0));
@@ -445,7 +447,12 @@ export class HumanView {
         foot([[sole, 0.05, 0.135, 0.062, 0.01, 2.6], [sole + 0.025, 0.051, 0.14, 0.062, 0.01, 2.6], [sole + 0.05, 0.046, 0.1, 0.058, 0.008, 2.4], [sole + 0.1, 0.042, 0.052, 0.05]], shoe);
         foot([[sole - 0.002, 0.053, 0.14, 0.066, 0.01, 2.6], [sole + 0.018, 0.053, 0.143, 0.066, 0.01, 2.6]], '#efe9da');
       }
-      return joint(this.root, s * 0.074, 0, TH, upper, lower);
+      const limb = joint(this.root, s * 0.074, 0, TH, upper, lower);
+      const c = new THREE.Group();
+      c.position.y = -SH;
+      c.add(solid(shoes.map((g) => g.translate(0, SH, 0)), mat));
+      limb.b.add(c);
+      return { ...limb, c };
     });
     this.root.add(this.hips);
     asActor(this.root);
@@ -462,29 +469,34 @@ export class HumanView {
   update(dt: number, time: number, speed = 0): boolean {
     const { pose, legs, arms, torso, neck, tails, hips, stance, h } = this;
     const { thigh: TH, shin: SH } = this.size;
-    this.pace += (speed - this.pace) * damp(12, dt);
-    const go = pose === 'stand' ? clamp(this.pace / 4, 0, 1) : 0;
+    const LEG = TH + SH;
+    this.pace += (speed - this.pace) * damp(9, dt);
+    const go = pose === 'stand' ? clamp(this.pace / 0.9, 0, 1) : 0;
     const rest = pose === 'stand' ? 1 - go : 0;
-    const run = clamp((this.pace - 5) / 4, 0, 1);
+    const step = strideOf(this.pace, LEG);
+    const { run } = step;
+    /** 全力に近いほど1。腕の振りと前への傾きを大きくする */
+    const hard = clamp((this.pace - 3) / 5, 0, 1) * run;
     const was = this.phase;
-    // 速いほど1歩を大きくし、足が滑って見えないようにする
-    this.phase += (this.pace * dt * Math.PI) / (0.95 + run * 0.75 + rest * 0.3);
+    this.phase += step.rate * dt * (go > 0 ? 1 : 0);
+    const swing = Math.cos(this.phase * Math.PI * 2);
     const breath = Math.sin(time * 1.8 + this.beat);
     // 体重を片足に乗せ、腰と肩を逆へ傾ける。ときどき、ゆっくり乗せ替える
     const girl = h.shape === 'woman';
     const shift = 1 - 0.35 * (0.5 + 0.5 * Math.sin(time * 0.5 + this.beat));
     const lead = girl ? 1 : -1;
+    const tall = hipAt(this.phase, step, LEG, SOLE);
     let low = 0;
     [-1, 1].forEach((s, i) => {
-      const w = Math.sin(this.phase + (i ? Math.PI : 0));
-      const lift = Math.max(0, Math.cos(this.phase + (i ? Math.PI : 0)));
-      const { a, b } = legs[i];
+      const { a, b, c } = legs[i];
       const free = s !== lead;
-      let thigh = -w * (0.52 + run * 0.4) * go - run * 0.12 - (free ? 0.16 * rest : 0);
-      let knee = lift * (0.75 + run * 1.05) * go + 0.08 * go + (free ? 0.24 * rest : 0);
+      let still: Leg = { thigh: free ? -0.16 : 0, knee: free ? 0.24 : 0, foot: free ? -0.08 : 0 };
       let turn = (free ? 0.3 : 0.08) * s * rest * (stance === 'front' ? -0.3 : 1);
       let out = (free ? s * 0.07 : -s * 0.012) * rest;
-      let [up, side, bend, roll] = [w * (0.45 + run * 0.5) * go, s * (0.1 + 0.05 * run) * go, -(0.14 + go * 0.22 + run * 1.15) * go, 0];
+      // 腕は、同じ側の脚と逆に振る。後ろへ引くとひじが開き、前では胸の前へ寄る
+      const back = i ? -swing : swing;
+      const wide = 0.36 + run * 0.18 + hard * 0.26;
+      let [up, side, bend, roll] = [(0.04 + run * 0.16 + back * wide) * go, s * (0.09 + run * 0.09) * go, -(0.24 - back * 0.14 + run * (1.28 - back * 0.16)) * go, -s * run * (0.24 - back * 0.2) * go];
       const add = (x: number, z: number, e: number, r: number) => {
         up += x * rest;
         side += z * rest;
@@ -496,32 +508,39 @@ export class HumanView {
       else if (stance === 'front') add(-0.32, s * 0.16, -1.02, -s * 0.5);
       else add(0.08, s * 0.2, -0.3, -s * 0.08);
       if (pose === 'sit' || pose === 'desk') {
-        [thigh, knee, out, turn] = [-Math.PI / 2 + 0.04, Math.PI / 2 - 0.04, s * 0.09, 0];
+        still = { thigh: -Math.PI / 2 + 0.04, knee: Math.PI / 2 - 0.04, foot: 0 };
+        [out, turn] = [s * 0.09, 0];
         [up, side, bend, roll] = pose === 'desk' ? [-0.62, s * 0.1, -1.0, -s * 0.12] : [-0.42, s * 0.04, -0.85, -s * 0.5];
       } else if (pose === 'hang') {
-        [thigh, knee, out, turn] = i ? [-0.55, 1.0, 0.04, 0] : [0.06, 0.22, -0.04, 0];
+        still = i ? { thigh: -0.55, knee: 1.0, foot: 0.3 } : { thigh: 0.06, knee: 0.22, foot: 0.35 };
+        [out, turn] = [i ? 0.04 : -0.04, 0];
         [up, side, bend, roll] = i ? [0.1, 0.34, -0.35, 0] : [-2.95, 0.02, -0.18, 0];
       }
+      const move = go ? legAt(this.phase + (i ? 0.5 : 0), step, tall, TH, SH, SOLE) : still;
+      const thigh = still.thigh + (move.thigh - still.thigh) * go;
+      const knee = still.knee + (move.knee - still.knee) * go;
       a.rotation.set(thigh, turn, out);
       b.rotation.x = knee;
+      c!.rotation.x = still.foot + (move.foot - still.foot) * go;
       arms[i].a.rotation.set(up + breath * 0.012, 0, side);
       arms[i].b.rotation.set(bend, 0, roll);
-      low = Math.max(low, TH * Math.cos(thigh) + SH * Math.cos(thigh + knee) + SOLE);
+      low = Math.max(low, TH * Math.cos(still.thigh) + SH * Math.cos(still.thigh + still.knee) + SOLE);
     });
-    // 低いほうの足が地面に着く高さに、腰を置く。走ると両足が離れる一瞬がある
-    const hip = low + run * Math.abs(Math.cos(this.phase)) * 0.05;
+    const hip = low + (tall - low) * go;
     for (const l of legs) l.a.position.y = hip;
     hips.position.y = hip;
     const cock = rest * shift * lead * (stance === 'front' ? 0.4 : 1);
-    hips.rotation.z = 0.035 * cock;
-    torso.rotation.set((pose === 'desk' ? 0.1 : 0) + go * 0.05 + run * 0.17 - rest * 0.03 + breath * 0.01, Math.sin(this.phase) * 0.1 * go - 0.055 * rest * lead, -0.065 * cock);
-    neck.rotation.set(-torso.rotation.x * 0.7 + breath * 0.012 + this.look.x, -torso.rotation.y * 0.8 + Math.sin(time * 0.37 + this.beat) * 0.09 * (1 - go) + this.look.y, rest * lead * (girl ? 0.075 : 0.03));
+    // 腰は前に出す脚に付いて回り、着いていない側へわずかに落ちる。肩は逆へひねる
+    const side = Math.sin(this.phase * Math.PI * 2);
+    hips.rotation.set(0, swing * (0.09 + run * 0.05) * go, 0.035 * cock - side * (0.03 + run * 0.02) * go);
+    torso.rotation.set((pose === 'desk' ? 0.1 : 0) + (0.03 + run * 0.1 + hard * 0.13) * go - rest * 0.03 + breath * 0.01, -swing * (0.17 + run * 0.13 + hard * 0.06) * go - 0.055 * rest * lead, -0.065 * cock + side * (0.03 + run * 0.02) * go);
+    neck.rotation.set(-torso.rotation.x * 0.75 + breath * 0.012 + this.look.x, -(torso.rotation.y + hips.rotation.y) * 0.92 + Math.sin(time * 0.37 + this.beat) * 0.09 * (1 - go) + this.look.y, rest * lead * (girl ? 0.075 : 0.03));
     // 長い髪とすそは、体より少し遅れて付いてくる
     this.sway += (go * 0.16 + run * 0.4 + breath * 0.015 - this.sway) * damp(6, dt);
-    this.head.swing.rotation.set(this.sway + Math.sin(this.phase * 2) * 0.05 * go, 0, Math.sin(this.phase - 0.8) * 0.07 * go - neck.rotation.z * 0.8);
-    tails.rotation.x = 0.03 + this.sway * 0.9 + Math.sin(this.phase * 2) * 0.05 * go;
+    this.head.swing.rotation.set(this.sway + Math.sin(this.phase * Math.PI * 4 - 0.9) * (0.04 + run * 0.06) * go, 0, Math.sin(this.phase * Math.PI * 2 - 0.8) * 0.08 * go - neck.rotation.z * 0.8);
+    tails.rotation.x = 0.03 + this.sway * 0.9 + Math.sin(this.phase * Math.PI * 4 - 0.6) * (0.04 + run * 0.05) * go;
     tails.visible = pose !== 'sit' && pose !== 'desk';
     this.head.blink((time + this.beat) % 4.1 < 0.13);
-    return go > 0.4 && Math.floor(was / Math.PI) !== Math.floor(this.phase / Math.PI);
+    return go > 0.4 && Math.floor(was * 2) !== Math.floor(this.phase * 2);
   }
 }

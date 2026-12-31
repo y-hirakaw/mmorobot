@@ -28,6 +28,7 @@
     "regenDelay": 0.35,
     "overheatRecoverAt": 90
   },
+  "about": { "time": 0.3, "wait": 0.5 },
   "stickTurnRate": 1.1,
   "keyTurnRate": 2.3,
   "pitchMin": -0.6,

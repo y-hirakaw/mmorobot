@@ -17,6 +17,7 @@ export interface Crush { dir: Vec3; flat: boolean; clean: boolean }
 
 /** ルール側で起きたこと。描画、音、HUDはこれを受けて演出する */
 export type GameEvent =
+  | { type: 'about' }
   | { type: 'blink'; from: Vec3; to: Vec3 }
   | { type: 'dash'; dirX: number; dirZ: number }
   | { type: 'land'; impact: number; slam: boolean }

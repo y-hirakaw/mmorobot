@@ -20,7 +20,7 @@ import { dropFromKill, dropFromPart, stepLoot, type Loot, type LootContent } fro
 import { clamp, dist, distXZ, lerp, makeRng, toWorld, vec, type Vec3 } from './math';
 import { createPlayer, spend, stepPlayer, type Player } from './player';
 import { leadPoint, sweepSphere, velocityTo, type Shot } from './shots';
-import { createLock, defaultPart, enemyInDirection, partInDirection, updateLock, type Lock } from './targeting';
+import { createLock, defaultPart, enemyInDirection, partInDirection, turnAbout, updateLock, type Lock } from './targeting';
 import { SUPPLY_IDS, useSupply, type SupplyId } from './supplies';
 import { setDuel, stepDuel, taleAt, tower, type Duel, type TaleId } from './story';
 import { blocked, createWorld, isLair, doorOf, towerDoor, roofAt, SHOP_IDS, type ShopId, floorAt, mapDef, PORTAL_HOLD, PORTAL_RADIUS, SITE_RADIUS, type MapId, type World, hitBlock, wallBetween } from './world';
@@ -316,6 +316,10 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   const down = p.down > 0;
   const input = down ? emptyInput() : g.foot ? { ...raw, fire: false, art: -1, supply: -1 } : g.world.safe ? { ...raw, fire: false } : raw;
 
+  if (input.about && !g.foot) {
+    turnAbout(g.lock, p, g.enemies, g.world);
+    events.push({ type: 'about' });
+  }
   // 照準
   let target = updateLock(g.lock, p, g.enemies, g.world, input.lock, dt);
   if (target && (input.partX || input.partY)) {

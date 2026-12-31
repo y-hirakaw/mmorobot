@@ -225,3 +225,34 @@ describe('ジャミング', () => {
     for (const e of all) if (e.type === 'crawler') expect(jamAt(all, e.pos)).toBe(0);
   });
 });
+
+describe('後ろへ振り向く', () => {
+  const facing = (g: Game, x: number, z: number) => Math.cos(g.player.yaw - Math.atan2(x - g.player.pos.x, z - g.player.pos.z));
+  it('後ろの敵をロックし直して、すぐにそちらを向く', () => {
+    const g = duel(30);
+    g.enemies.push(createEnemy(1, 'howitzer', 4, -40));
+    for (const e of g.enemies) e.stun = 99;
+    run(g, 0.5);
+    expect(g.lock.enemy).toBe(0);
+    const ev = stepGame(g, { ...emptyInput(), moveY: -1, about: true }, 1 / 60);
+    expect(ev.some((e) => e.type === 'about')).toBe(true);
+    expect(g.lock.enemy).toBe(1);
+    run(g, playerCfg.about.time + 0.1, { moveY: -1 });
+    expect(facing(g, g.enemies[1].pos.x, g.enemies[1].pos.z)).toBeGreaterThan(0.99);
+    run(g, 1);
+    expect(g.lock.enemy).toBe(1);
+  });
+  it('敵がいなくても、ちょうど真後ろを向く。ロックを切っていても使える', () => {
+    for (const enabled of [true, false]) {
+      const g = duel();
+      g.enemies = [];
+      g.lock.enabled = enabled;
+      run(g, 0.2);
+      const yaw = g.player.yaw;
+      stepGame(g, { ...emptyInput(), about: true }, 1 / 60);
+      run(g, 0.6);
+      expect(Math.cos(g.player.yaw - yaw)).toBeLessThan(-0.99);
+      expect(g.lock.enabled).toBe(enabled);
+    }
+  });
+});

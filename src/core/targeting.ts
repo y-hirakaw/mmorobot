@@ -44,6 +44,19 @@ export function pickEnemy(p: Player, enemies: Enemy[], world: World, range: numb
   return best;
 }
 
+/** 後ろへ振り向く。後ろに敵がいれば、いちばん狙いやすい敵をロックし直す */
+export function turnAbout(lock: Lock, p: Player, enemies: Enemy[], world: World): void {
+  const yaw = wrapAngle(p.yaw + Math.PI);
+  p.about = { left: playerCfg.about.time * 1.4, yaw };
+  if (!lock.enabled) return;
+  const back = enemies.filter((e) => (e.pos.x - p.pos.x) * Math.sin(yaw) + (e.pos.z - p.pos.z) * Math.cos(yaw) > 0);
+  const e = pickEnemy({ ...p, yaw }, back, world, lock.range);
+  lock.enemy = e?.id ?? null;
+  if (e) lock.part = defaultPart(e);
+  // 敵がいなくても、振り向き終わるまでは前の敵へ戻らない
+  else lock.wait = playerCfg.about.wait;
+}
+
 export function updateLock(lock: Lock, p: Player, enemies: Enemy[], world: World, toggle: boolean, dt: number): Enemy | null {
   if (toggle) {
     lock.enabled = !lock.enabled;

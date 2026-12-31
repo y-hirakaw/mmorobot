@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Game } from '../core/game';
 import type { Human } from '../core/human';
+import { clamp, damp, wrapAngle } from '../core/math';
 import { dispose } from './debris';
 import { HumanView } from './human';
 import { asActor } from './layers';
@@ -13,6 +14,8 @@ export class Walker {
   readonly root = new THREE.Group();
   private view: HumanView | null = null;
   private key = '';
+  private face = 0;
+  private bank = 0;
   private readonly rope = asActor(new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1, 5).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: '#1f2426' })));
 
   constructor(scene: THREE.Scene) {
@@ -40,7 +43,12 @@ export class Walker {
     if (!foot || !this.view) return false;
     const { x, y, z } = player.pos;
     this.root.position.set(x, y, z);
-    this.root.rotation.y = foot.face;
+    // 曲がるときは、内側へ体を傾ける
+    const speed = foot.hang ? 0 : Math.hypot(player.vel.x, player.vel.z);
+    const turn = dt > 0 ? wrapAngle(foot.face - this.face) / dt : 0;
+    this.face = foot.face;
+    this.bank += (clamp(-turn * speed * 0.011, -0.24, 0.24) - this.bank) * damp(9, dt);
+    this.root.rotation.set(0, foot.face, this.bank, 'YXZ');
     this.view.pose = foot.hang ? 'hang' : 'stand';
     if (foot.hang) {
       // 右手でつかんだ所から、胸の出口まで
@@ -52,6 +60,6 @@ export class Walker {
       this.rope.scale.y = hand.distanceTo(top);
       this.rope.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), top.sub(hand).normalize());
     }
-    return this.view.update(dt, time, foot.hang ? 0 : Math.hypot(player.vel.x, player.vel.z));
+    return this.view.update(dt, time, speed);
   }
 }

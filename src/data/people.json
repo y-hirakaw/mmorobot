@@ -122,5 +122,5 @@
     {"tint": "brown", "iris": "blue", "cloth": "moss", "accent": "yellow"},
     {"tint": "red", "iris": "amber", "cloth": "ink", "accent": "orange"}
   ],
-  "walk": {"speed": 5, "run": 10, "response": 10, "turn": 11, "radius": 0.45, "hatch": 5.4, "sink": 5.5, "swing": 3.4, "aside": [1.6, 3.4], "mech": 1.7, "reach": 5.5}
+  "walk": {"speed": 4.6, "run": 8.6, "response": 8, "turn": 11, "radius": 0.45, "hatch": 5.4, "sink": 5.5, "swing": 3.4, "aside": [1.6, 3.4], "mech": 1.7, "reach": 5.5}
 }
