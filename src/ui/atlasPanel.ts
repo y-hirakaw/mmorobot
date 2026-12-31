@@ -4,8 +4,10 @@ import { enemyDef, type EnemyType } from '../core/enemy';
 import { chipDef, itemDef, type Inventory, type ItemId } from '../core/inventory';
 import { matName, matOf, matPrice, money } from '../core/materials';
 import { allParts } from '../core/storage';
+import drops from '../data/drops.json';
 import { createWorld, mapDef, type MapId } from '../core/world';
 import { chart } from '../view/chart';
+import { focusText, plain, sheet, SLOT_NAME } from './itemSheet';
 import type { Icons } from '../view/icons';
 
 /** 見ている土地（null なら全体の地図）、敵、説明を開いている装備 */
@@ -96,12 +98,16 @@ function page(inv: Inventory, icons: Icons, type: EnemyType, map: MapId): string
   const count = !f ? '' : f.once ? 'この場所の主' : f.count ? `この土地に ${f.count}体` : '母工廠などが送り出す';
   const head = `<div class="what ${known ? '' : 'dark'}"><img alt="" src="${icons.foe(type)}"><h3>${d.name}<small>${count}</small></h3></div>`;
   if (!known) return `<aside class="foe-page">${head}<p>まだ倒していません。1回倒すと、落とす物がここに載ります。</p></aside>`;
-  const have = new Set(allParts(inv).map((k) => k.part.item));
+  const own = (item: ItemId) => allParts(inv).filter((k) => k.part.item === item).map((k) => k.part);
   const row = (k: Drop) => {
     const i = itemDef(k.item);
     const on = open === k.item;
-    return `<li class="${on ? 'on' : ''}"><button data-do="drop" data-arg="${k.item}" aria-expanded="${on}"><img alt="" src="${icons.item(k.item)}"><span><b>${inv.want === k.item ? star : ''}${i.name}</b><small>${k.part ? `${d.parts[k.part]!.label}をもぐ` : '倒したとき'}${have.has(k.item) ? '・持っている' : ''}</small></span><em>${rateText(k.rate)}</em></button>
-      ${on ? `<div><p>${i.desc}</p><div class="acts"><button class="${inv.want === k.item ? '' : 'go'}" data-do="want" data-arg="${k.item}">${inv.want === k.item ? '印を外す' : 'ほしい物にする'}</button></div></div>` : ''}</li>`;
+    const have = own(k.item);
+    const roll = Math.max(0, ...have.map((p) => p.roll));
+    // もいだ部位の部品は、等級の高い土地ほど個体差が底上げされる
+    const best = drops.rollMax + (k.part ? mapDef(map).power.roll : 0);
+    return `<li class="${on ? 'on' : ''}"><button data-do="drop" data-arg="${k.item}" aria-expanded="${on}"><img alt="" src="${icons.item(k.item)}"><span><b>${inv.want === k.item ? star : ''}${i.name}</b><small>${k.part ? `${d.parts[k.part]!.label}をもぐ` : '倒したとき'}${have.length ? `・持っている${roll ? `（最高 +${Math.round(roll * 100)}%）` : ''}` : ''}</small></span><em>${rateText(k.rate)}</em></button>
+      ${on ? `<div><p>${SLOT_NAME[i.slot]}に付ける。${i.desc}</p>${sheet(inv, plain(k.item), best)}${focusText(plain(k.item))}<div class="acts"><button class="${inv.want === k.item ? '' : 'go'}" data-do="want" data-arg="${k.item}">${inv.want === k.item ? '印を外す' : 'ほしい物にする'}</button></div></div>` : ''}</li>`;
   };
   const list = dropsOf(type);
   const torn = list.filter((k) => k.part);

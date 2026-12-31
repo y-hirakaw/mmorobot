@@ -7,7 +7,7 @@ import { TAB_NAME, tabs, type Tab } from './artsPanel';
 import { bodyPicker } from './bodyPicker';
 import { loadEffect } from '../core/weight';
 import { loadMeter } from './loadMeter';
-import { roomText, SLOT_NAME } from './menu';
+import { roomText, SLOT_NAME } from './itemSheet';
 
 interface Options {
   title: string;

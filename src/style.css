@@ -1249,3 +1249,23 @@ body.in-mirror .menu-screen { visibility: hidden; }
   .area b { font-size: 13px; margin-top: 1px; }
   .where { margin-top: 6px; }
 }
+
+/* 装備の性能。どの画面でも同じ並べ方にする */
+.sheet-of i, .grown i { font-style: normal; font-weight: 800; color: #ffcf9f; }
+.sheet-of dd i { margin-left: 5px; font-size: 0.72em; }
+.garage .grown { margin: 0 0 8px; font-size: 13px; opacity: 0.95; }
+.fit article > .grown { grid-column: 1 / -1; margin: 0 0 6px; }
+.drops .sheet-of dd { font-size: 18px; }
+@media (max-width: 760px) {
+  .garage .sheet-of { gap: 2px 13px; }
+  .garage .sheet-of dd { font-size: 18px; }
+  .garage .sheet-of dt { font-size: 12px; }
+  .menu-screen[data-page='forge'] .fit .say { display: none; }
+}
+@media (max-width: 760px) and (min-height: 461px) {
+  /* 工房は欄が高く、上のマス目を隠すので、性能を1段に並べて詰める */
+  .menu-screen[data-page='forge'] .lead { display: none; }
+  .menu-screen[data-page='forge'] .fit article > dl { grid-column: 1 / -1; }
+  .menu-screen[data-page='forge'] .fit article > .acts:not(.pick) { grid-column: 1 / -1; grid-row: auto; justify-self: stretch; }
+  .menu-screen[data-page='forge'] .fit article > .acts:not(.pick) button { flex: 1; }
+}

@@ -10,8 +10,8 @@ import { abilityAct, abilityPanel } from './abilityPanel';
 import { allParts, buySupply, cells, countOf, holder, leftoverPrice, leftovers, other, sellLeftovers, tidy, sellSupply, transfer, transferAll, wear, type Cell, type Kind, type Place } from '../core/storage';
 import { SUPPLY_IDS, supplyDef, supplyLine, type SupplyId } from '../core/supplies';
 import { loadEffect } from '../core/weight';
-import { attrName, ATTRS, shotAttr, STATES, stateDef } from '../core/damage';
-import { bonusLines, chipLines, focusLines } from '../core/describe';
+import { attrName, ATTRS, STATES, stateDef } from '../core/damage';
+import { bonusLines, chipLines } from '../core/describe';
 import { NAME_MAX } from '../core/names';
 import { esc } from './escape';
 import { shopDef, type ShopId } from '../core/world';
@@ -19,6 +19,7 @@ import type { Icons } from '../view/icons';
 import { attrIcon } from './attrIcons';
 import { loadMeter } from './loadMeter';
 import { artsAct, artsPanel, pickArt } from './artsPanel';
+import { ability, focusText, plain, roomText, sheet, SLOT_NAME, title } from './itemSheet';
 import { humanOf } from '../core/human';
 import { atlasAct, atlasPanel, openAtlas } from './atlasPanel';
 import { bodyPicker } from './bodyPicker';
@@ -44,64 +45,6 @@ const FEWEST = 12;
 const MOST = 30;
 /** 強化で、1回打つ間（ミリ秒） */
 const BLOW = 260;
-export const SLOT_NAME: Record<Slot, string> = { armR: '右腕', armL: '左腕', head: '頭', shoulder: '肩', chest: '胴', waist: '腰', back: '背中', legs: 'すね', focus: '触媒' };
-
-/** 積める量を、部品の数に直す。素材は小さいので、部品1個ぶんの場所にたくさん入る */
-export const roomText = (capacity: number) => `${Math.floor(capacity / drops.partWeight)}個`;
-
-/** その部品の性能を、比べやすい短い項目にする */
-function facts(p: Part): [string, string][] {
-  return [...ability(p), ['重さ', `${itemDef(p.item).weight} t`]];
-}
-function ability(p: Part): [string, string][] {
-  const d = itemDef(p.item);
-  const k = power(p);
-  if (d.guard && !d.weapon?.melee?.great) {
-    const list: [string, string][] = [['砲弾・体当たり', `-${Math.round(d.guard.hit * 100)}%`], ['爆発', `-${Math.round(d.guard.blast * 100)}%`], ['威力', String(Math.round(d.weapon!.damage * k))]];
-    if (d.guard.energy) list.push(['最大エネルギー', `-${d.guard.energy}`]);
-    return list;
-  }
-  if (d.weapon) {
-    const w = d.weapon;
-    const list: [string, string][] = [['属性', attrName(shotAttr(w))], ['威力', `${Math.round(w.damage * k)}${w.pellets ? ` ×${w.pellets}` : ''}`], ['毎秒', String(Math.round((w.damage * k * (w.pellets ?? 1)) / w.interval))]];
-    if (w.melee) {
-      const { combo, reach, lunge } = w.melee;
-      const mean = combo.reduce((v, c) => v + c.rate, 0) / combo.length;
-      list[2][1] = String(Math.round((w.damage * k * mean) / w.interval));
-      list.push(['間合い', `${reach} m`], ['踏み込み', `${lunge} m`]);
-      if (w.melee.great) list.push(['両手持ち', '左腕は使えない'], ['1振り', `エネルギー ${w.melee.great.energy}`], ['正面の守り', `-${Math.round(d.guard!.hit * 100)}%`]);
-    }
-    if (w.blast) list.push(['爆発', `${w.blast} m`]);
-    if (w.magic) {
-      list[0][1] = '乗り手しだい';
-      list[1][1] = `${Math.round(w.damage * k)}＋魔導力の${Math.round(w.magic * 100)}%`;
-      list.splice(2, 1);
-    }
-    if (d.staff) list.push(['魔導力', `+${Math.round(d.staff.magic * k)}`], ['スキルの待ち', `${Math.round((d.staff.haste - 1) * 100)}%`]);
-    return list;
-  }
-  if (d.legs) return [['耐久', String(Math.round((1000 + d.legs.hp) * k))], ['速さ', `${Math.round(d.legs.speed * 100)}%`], ['積載', roomText(d.legs.capacity)], ['浮揚力', `${d.legs.lift} t`]];
-  const a = d.armor;
-  const extra: [string, string][] = [];
-  if (a?.energy) extra.push(['最大エネルギー', `+${a.energy}`]);
-  if (a?.hp) extra.push(['耐久', `+${Math.round(a.hp * k)}`]);
-  if (a?.speed) extra.push(['速さ', `${a.speed > 0 ? '+' : ''}${Math.round(a.speed * 100)}%`]);
-  if (a?.capacity) extra.push(['積載', `+${roomText(a.capacity)}`]);
-  if (a?.interval) extra.push(['撃つ間隔', `${Math.round((a.interval - 1) * 100)}%`]);
-  if (a?.cannon) extra.push(['左腕の威力', `+${Math.round((a.cannon - 1) * 100)}%`]);
-  if (a?.haste) extra.push(['スキルの待ち', `${Math.round((a.haste - 1) * 100)}%`]);
-  if (a?.magic) extra.push(['魔導力', `+${Math.round(a.magic * k)}`]);
-  if (d.focus) extra.push(['魔導力', `+${Math.round(d.focus.magic * k)}`]);
-  const h = d.head;
-  if (!h) return extra;
-  return [['ロック', `${Math.round(h.lock * (1 + (k - 1) * 0.4))} m`], ['ドローン', h.wired ? '有線' : '無線'], ...(h.energy ? [['エネルギー', `${h.energy}`] as [string, string]] : []), ...extra];
-}
-
-/** 触媒の効き目と、付けられるタイプ */
-const focusText = (p: Part) => {
-  const f = itemDef(p.item).focus;
-  return f ? `<p class="only" style="--c:${pilotType(f.pilot).color}">${pilotType(f.pilot).name}専用</p><ul class="lines">${focusLines(p.item).map((t) => `<li>${t}</li>`).join('')}</ul>` : '';
-};
 /** 強化すると何がどれだけ変わるか */
 function raise(p: Part): string {
   const now = ability(p);
@@ -109,9 +52,6 @@ function raise(p: Part): string {
   const list = next.flatMap(([k, v], i) => (v !== now[i][1] ? [`${k} ${now[i][1]}→${v}`] : []));
   return list.slice(0, 2).join('、');
 }
-
-const title = (p: Part) =>
-  `${itemDef(p.item).name}${p.roll > 0 ? ` <em>+${Math.round(p.roll * 100)}%</em>` : ''}${p.level > 0 ? ` <em>強化${p.level}</em>` : ''}`;
 
 /** 画面いっぱいのメニュー。所持品と倉庫、装備、スキル、素体 */
 export class Menu {
@@ -435,14 +375,6 @@ export class Menu {
     const forge = this.page === 'forge';
     const chips = [...inv.cargo.chips, ...inv.chips];
     const cost = upgradeCost(p);
-    const worn = equipped(inv, d.slot);
-    const now = worn ? facts(worn) : [];
-    const stat = facts(p).map(([k, v]) => {
-      const old = now.find(([n]) => n === k)?.[1] ?? '';
-      // 撃つ間隔と重さは小さいほどよい
-      const diff = (parseFloat(v) - (parseFloat(old) || 0)) * (k === '撃つ間隔' || k === '重さ' || k === 'スキルの待ち' ? -1 : 1);
-      return `<div><dt>${k}</dt><dd class="${on || !diff ? '' : diff > 0 ? 'up' : 'down'}">${v}</dd></div>`;
-    }).join('');
     const sockets = Array.from({ length: p.sockets }, (_, i) =>
       p.chips[i]
         ? `<button class="socket full" data-do="unchip" data-uid="${p.uid}" data-arg="${i}" ${lock}>${chipDef(p.chips[i]).name}<small>${chipLines(p.chips[i]).join('、')}</small><small>押すと外す</small></button>`
@@ -453,7 +385,7 @@ export class Menu {
       : '';
     return `<article class="${on ? 'on' : ''}">
       <img alt="" src="${this.icons.item(p.item)}"><h3>${title(p)}${on ? '<b>装備中</b>' : `<b class="at">${PLACE_NAME[where.get(p)!]}</b>`}</h3>
-      <dl>${stat}</dl>
+      ${sheet(inv, p)}
       <div class="say"><p>${d.desc}</p>${focusText(p)}</div>
       ${sockets && !forge ? `<div class="sockets">${sockets}</div>` : ''}
       ${forge ? this.raising(p, cost) : `<div class="acts">
@@ -571,7 +503,7 @@ export class Menu {
       const n = allParts(inv).filter((k) => k.part.item === id).length;
       const short = price - inv.money;
       return `<article><img alt="" src="${this.icons.item(id)}"><h3>${d.name}</h3><p>${d.desc}</p>
-        <dl>${facts({ uid: 0, item: id, roll: 0, level: 0, sockets: 1, chips: [] }).map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+        ${sheet(inv, plain(id))}${focusText(plain(id))}
         <p class="fig">${SLOT_NAME[d.slot]}（いま ${worn(d.slot)}）・チップの枠 1${n ? `・${n}個持っている` : ''}</p>
         ${short > 0 ? `<div class="saving" aria-hidden="true"><i style="scale:${Math.max(0, inv.money / price).toFixed(3)} 1"></i></div>` : ''}
         <div class="acts"><button class="go" data-do="buyItem" data-arg="${id}" ${short > 0 ? 'disabled' : ''}>買う　${money(price)}</button></div>${short > 0 ? `<p class="why">あと ${money(short)}</p>` : ''}</article>`;
@@ -630,9 +562,7 @@ export class Menu {
     let acts = '';
     if (c.kind === 'part') {
       const d = itemDef(c.part.item);
-      const worn = equipped(inv, d.slot);
-      const now = worn ? facts(worn) : [];
-      body = `<p>${SLOT_NAME[d.slot]}に付ける。${d.desc}</p>${focusText(c.part)}<table><tr><th></th><th>これ</th><th>いま</th></tr>${facts(c.part).map(([k, v]) => `<tr><th>${k}</th><td>${v}</td><td>${now.find(([n]) => n === k)?.[1] ?? '-'}</td></tr>`).join('')}</table>
+      body = `<p>${SLOT_NAME[d.slot]}に付ける。${d.desc}</p>${sheet(inv, c.part)}${focusText(c.part)}
         ${c.part.sockets ? `<p>チップの枠 ${c.part.chips.length} / ${c.part.sockets}</p>` : ''}`;
       const big = at === 'store' && (d.weight >= drops.bulky || room(inv.cargo, cap) < drops.partWeight);
       acts = `${trade ? '' : `<button class="go" data-do="equip" data-uid="${c.part.uid}" ${canWear(inv.type, c.part.item) ? '' : 'disabled'}>装備する</button>`}
