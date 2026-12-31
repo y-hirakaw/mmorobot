@@ -114,6 +114,8 @@ export class Menu {
   /** 能力値に点を振った。街の外でも起きる */
   onGrow = () => {};
   onToggle = (_open: boolean) => {};
+  /** 前に開いていたページ。Tab はここを開く */
+  last: Page = 'bag';
   onSettings = () => {};
   /** 乗り手を替えた、空きに新しく作る、機体の窓に見せる人を選んだ */
   onSwap = () => {};
@@ -190,6 +192,10 @@ export class Menu {
     }
     this.open(ROOMS[room][0].id, true, undefined, room);
   }
+  /** メニューの中で、キーでページを替える。施設の中では替えない */
+  turn(page: Page) {
+    if (!this.room && page !== this.page) this.open(page, this.inTown);
+  }
   /** そのページを開く。もう開いていれば閉じる */
   open(page: Page, inTown: boolean, slot?: Slot, room: ShopId | null = null) {
     if (this.isOpen && this.page === page) return this.close();
@@ -198,6 +204,7 @@ export class Menu {
     this.isOpen = true;
     this.inTown = inTown;
     this.page = page;
+    if (!room) this.last = page;
     if (slot) this.slot = slot;
     this.pick = this.clearing = null;
     this.sure = -1;

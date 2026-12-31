@@ -13,6 +13,8 @@ export class Controls {
   onMenu = (_page: 'bag' | 'gear' | 'arts' | 'body' | 'pilots') => {};
   /** 開いている画面を閉じる */
   onEscape = () => {};
+  /** Tab。メニューを開け閉めしたら true。それ以外の画面では、ふつうの Tab として働かせる */
+  onTab = () => false;
   onAction = () => {};
   onStyle = () => {};
   onSettings = () => {};
@@ -158,6 +160,8 @@ export class Controls {
       if (e.code === 'KeyO') return this.onSettings();
       if (e.code === 'KeyH') return this.onHelp();
       if (this.paused && e.code === 'Escape') return this.onEscape();
+      // Shift+Tab は、画面の中のボタンを順に選ぶために残す
+      if (e.code === 'Tab' && !e.shiftKey && (e.repeat || this.onTab())) return e.preventDefault();
       const page = ({ KeyI: 'bag', KeyG: 'gear', KeyK: 'arts' } as const)[e.code as 'KeyI'];
       if (page) return e.repeat ? undefined : this.onMenu(page);
       if (this.paused) return;

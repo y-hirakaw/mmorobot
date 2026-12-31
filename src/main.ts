@@ -258,11 +258,28 @@ garage.onCreate = (slot) => {
   recruit(slot);
 };
 const settings = new Settings(app, () => ({ style: painter.style, sound: !sound.muted, view: rig.mode }));
-controls.onMenu = (page: Page) => {
-  if (!settings.isOpen && !maker && !title) garage.open(page, !!game.world.safe);
+const free = () => !settings.isOpen && !maker && !title;
+const openMenu = (page: Page) => {
+  if (!free()) return;
+  // 案内で腕を付ける段では、迷わないよう左腕の装備を開く
+  if (stepOf(game.inv) === 'equip') garage.open('gear', true, 'armL');
+  else garage.open(page, !!game.world.safe);
 };
-// 案内で腕を付ける段では、迷わないよう左腕の装備を開く
-hud.onMenu = () => (stepOf(game.inv) === 'equip' ? garage.open('gear', true, 'armL') : controls.onMenu('bag'));
+hud.onMenu = () => openMenu('bag');
+controls.onTab = () => {
+  if (!free()) return false;
+  if (garage.isOpen) garage.close();
+  else openMenu(garage.last);
+  return true;
+};
+// 前は I、G、K で開いていた。しばらくの間、押した人に新しいキーを知らせる（慣れたころに消す）
+let told = 0;
+controls.onMenu = (page: Page) => {
+  if (garage.isOpen) return garage.turn(page);
+  if (!free() || performance.now() - told < 2600) return;
+  told = performance.now();
+  hud.note('メニューは Tab キーで開きます');
+};
 garage.onSettings = () => settings.toggle();
 controls.onSettings = hud.onSettings = () => {
   if (!garage.isOpen && !maker && !title) settings.toggle();

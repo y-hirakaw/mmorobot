@@ -104,6 +104,7 @@ if (mode === 'enemy') {
         Object.assign(game.inv.arts, { level, learned, set: Object.keys(learned).filter((id) => !passive.includes(id)).slice(0, 4) });
         while (game.inv.arts.set.length < 4) game.inv.arts.set.push(null);
       }, [name, level, mine, lv, arts.types[name].start, mine.filter((id) => arts.list[id].passive)]);
+      await page.keyboard.press('Tab');
       await page.keyboard.press('k');
       await page.waitForTimeout(400);
       await snap(page);
@@ -113,7 +114,7 @@ if (mode === 'enemy') {
         await page.waitForTimeout(300);
         await snap(page);
       }
-      await page.keyboard.press('k');
+      await page.keyboard.press('Tab');
     }
     await page.close();
   }
@@ -253,7 +254,10 @@ if (mode === 'enemy') {
 } else {
   for (const [w, h] of [[1280, 800], [390, 844], [844, 390]]) {
     const page = await open(w, h);
-    if (KEYS[name]) await page.keyboard.press(KEYS[name]);
+    if (KEYS[name]) {
+      await page.keyboard.press('Tab');
+      await page.keyboard.press(KEYS[name]);
+    }
     else await page.evaluate((id) => garage.visit(id), name);
     await page.waitForTimeout(900);
     await snap(page);
