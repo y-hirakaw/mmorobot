@@ -323,7 +323,7 @@ export class Sound {
   guard(beam: boolean, damage: number) {
     const gain = Math.min(1, 0.45 + damage / 500);
     if (beam) this.play('zap', { gain: gain * 0.8, rate: 0.75 });
-    else this.play('chopHit', { gain, rate: 1.2 });
+    else this.play('parry', { gain, rate: 1.2 });
   }
   reflect() { this.play('crushHit', { gain: 0.4, rate: 1.35 }); }
   levelUp() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => this.tone(0.24, 0.5, f, f, 'triangle'), i * 90)); }

@@ -23,7 +23,7 @@ export function cue(s: Scene, e: Extract<GameEvent, { type: 'foe' }>) {
     fx.ring(e.pos, 14, 10, 2.4);
     rig.shake(0.2 * s.near(e.pos));
   } else if (e.cue === 'bite') {
-    sound.play('chopHit', { gain: 0.8, rate: 1.2, at: e.pos });
+    sound.play('parry', { gain: 0.8, rate: 1.2, at: e.pos });
     rig.shake(0.4);
   } else if (e.cue === 'lame') {
     strike(mech, 'run', 1);

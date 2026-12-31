@@ -1,5 +1,5 @@
 import { FOE_SOUNDS } from './foes';
-import { add, clang, arcing, blast, boom, brown, comb, crack, crackle, creak, decay, drive, filter, fracture, gale, growl, howl, iron, level, loop, lower, noise, plate, RATE, ring, rubble, scatter, shape, sizzle, swell, thunderclap, turbine, wave, weigh, type Rng, type Wave } from './dsp';
+import { add, clang, arcing, blast, boom, brown, comb, crack, crackle, creak, decay, drive, filter, fracture, gale, growl, howl, iron, level, loop, lower, noise, plate, RATE, ring, rubble, scatter, slice, shape, sizzle, swell, thunderclap, turbine, wave, weigh, type Rng, type Wave } from './dsp';
 
 /** 音の作り方。r を変えると、同じ音でも毎回わずかに違う1つができる */
 export interface Recipe {
@@ -168,6 +168,12 @@ export function rotors(r: Rng, sec: number, speed: (t: number) => number): Wave 
   }
   return out;
 }
+
+type Cut = Parameters<typeof slice>[1];
+const SWORD: Cut = { sec: 0.085, low: 1500, high: 4400, rip: 1, shine: 0.55, tau: 0.13, weight: 0.4 };
+const AXE: Cut = { sec: 0.13, low: 620, high: 2700, rip: 1.1, shine: 0.42, tau: 0.17, weight: 0.85 };
+/** 刃が通り抜ける1回分。高さと速さを少しずつ変える */
+const cut = (r: Rng, o: Cut) => level(drive(weigh(slice(r, { ...o, sec: o.sec * vary(r, 0.12), low: o.low * vary(r, 0.12), high: o.high * vary(r, 0.08) }), 0.9, 0.35), 1.25), 0.9);
 
 const BASE = {
   rifle: { label: '機関砲（標準ライフル）', group: '撃つ', takes: 6, echo: 0.75, make: (r) => level(lower(gun(r, 1.7, { sec: 0.8, snap: 0.8, action: 0.8, body: 1, tail: 0.15 }), 0.92), 0.95) },
@@ -405,27 +411,12 @@ const BASE = {
     add(w, shape(filter(brown(0.6, r), 'lp', 320), (t) => Math.exp(-(((t - peak) / 0.09) ** 2))), 0, 1);
     return level(weigh(w), 0.6);
   } },
-  clash: { label: '剣が当たる（カキーン）', group: '当たる', takes: 5, echo: 0.3, make: (r) => {
-    const w = wave(1);
-    // 「ガ」。分厚い装甲に刃が食い込む。音の重心はここに置く
-    add(w, blast(0.0045), 0, 1.3);
-    add(w, filter(crack(0.0006), 'hp', 450), 0, 1);
-    add(w, iron(r, { base: 98 * vary(r, 0.12), top: 2700, tau: 0.12, sec: 0.7, n: 100, rough: 0.006 }), 0, 1.9);
-    add(w, boom(140, 48, 0.075), 0, 1.7);
-    add(w, filter(decay(noise(0.16, r), 0.028), 'bp', 620, 0.6), 0, 1.8);
-    // 「キン」。澄んだ響きにせず、詰まった鋼の鳴りを短く添える
-    const at = 0.022 * vary(r, 0.2);
-    add(w, iron(r, { base: 330 * vary(r, 0.12), top: 4600, tau: 0.075, sec: 0.4, n: 100, rough: 0.005 }), at, 0.75);
-    // 刃が装甲を削って離れる
-    add(w, crush(r, 0.24, 130), at, 0.5);
-    add(w, shape(comb(filter(noise(0.2, r), 'bp', (t) => 2600 - 6000 * t, 0.9), (t) => 0.0009 + 0.003 * t, 0.7), (t) => Math.min(1, t / 0.01) * Math.exp(-t / 0.04)), at + 0.006, 0.4);
-    const out = shape(level(drive(weigh(w, 0.7, 0.6), 1.7), 0.62), (t) => 0.35 + 0.65 * Math.exp(-t / 0.05));
-    // 「カキーン」。硬く弾いたあと、濁った鋼の響きが残る。詰めると音割れで潰れるので、最後に重ねる
-    add(out, clang(r, 1050 * vary(r, 0.07), 0.05, 0.3), 0, 0.45);
-    add(out, clang(r, 760 * vary(r, 0.07), 0.26, 0.95), 0.026, 0.8);
-    return level(drive(out, 1.35), 0.9);
-  } },
-  chopHit: { label: '斧が当たる（ガカーン）', group: '当たる', takes: 4, echo: 0.5, make: (r) => {
+  clash: { label: '剣で切り裂く（ズシャッ）', group: '当たる', takes: 5, echo: 0.3, make: (r) => cut(r, SWORD) },
+  chopHit: { label: '斧で断つ（ズガシャッ）', group: '当たる', takes: 4, echo: 0.45, make: (r) => cut(r, AXE) },
+  // 選ぶまでの候補。決まったら消す
+  cutLight: { label: '剣B：軽く鋭い（シャキーン）', group: '斬る音の候補', takes: 3, echo: 0.3, make: (r) => cut(r, { sec: 0.055, low: 2600, high: 5200, rip: 0.6, shine: 0.95, tau: 0.2, weight: 0.22 }) },
+  cutTear: { label: '剣C：引き裂く（ズバァッ）', group: '斬る音の候補', takes: 3, echo: 0.3, make: (r) => cut(r, { sec: 0.15, low: 700, high: 3400, rip: 1.2, shine: 0.22, tau: 0.09, weight: 0.55 }) },
+  parry: { label: '刃や盾で受け止める（ガカーン）', group: '当たる', takes: 4, echo: 0.5, make: (r) => {
     const w = wave(1.6);
     // 分厚い刃が、装甲ごと叩き潰す
     add(w, blast(0.009), 0, 1.8);

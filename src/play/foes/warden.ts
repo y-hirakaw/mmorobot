@@ -12,7 +12,7 @@ export function cue(s: Scene, e: Cue) {
   const arm = mech.root.userData;
   if (e.cue === 'block') {
     v.hit('armL', false);
-    sound.play('chopHit', { gain: 0.45, rate: 1.35, at: e.pos });
+    sound.play('parry', { gain: 0.45, rate: 1.35, at: e.pos });
     for (let i = 0; i < 7; i++) fx.sparks.emit({ ...e.pos, vx: Math.sin(enemy.yaw) * 9 + rnd(16), vy: rnd(12) + 5, vz: Math.cos(enemy.yaw) * 9 + rnd(16), size: 0.45, grow: 0.2, life: 0.12 + Math.random() * 0.2, color: i % 3 ? '#ffd23d' : '#ffffff', gravity: 34 });
   } else if (e.cue === 'brace') {
     arm.pull = 1;

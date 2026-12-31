@@ -176,6 +176,32 @@ export function clang(r: Rng, base: number, tau: number, sec = tau * 5): Wave {
   return add(w, level(filter(decay(noise(0.02, r), 0.003), 'bp', base * 3.4, 0.6), 0.5));
 }
 
+/**
+ * 刃が鋼を切り裂いて抜ける音。打つ音ではないので、当たった瞬間の塊を作らず、裂け目が走るように高さを駆け上がらせる。
+ * sec は裂ける長さ、low から high へ駆け上がる。rip は裂けるざらつき、shine は刃に残る「シャキーン」、tau はその余韻、weight は手応えの低音
+ */
+export function slice(r: Rng, o: { sec: number; low: number; high: number; rip: number; shine: number; tau: number; weight: number }): Wave {
+  const { sec, low, high, rip, shine, tau, weight } = o;
+  const out = wave(sec + tau * 5 + 0.15);
+  const run = (t: number) => low * (high / low) ** Math.min(1, t / sec) ** 0.7;
+  const pass = (t: number) => Math.min(1, t / 0.003) * (t < sec * 0.6 ? 1 : Math.exp(-(t - sec * 0.6) / (sec * 0.3)));
+  // 繊維のように細かくちぎれる。ざらつきは、裂ける速さに合わせて細かくなる
+  const teeth = filter(noise(sec * 2.6, r), 'lp', 190);
+  const torn = comb(filter(filter(noise(sec * 2.6, r), 'bp', run, 1.1), 'hp', low * 0.6), (t) => 0.0021 - 0.0014 * Math.min(1, t / sec), 0.82);
+  add(out, level(shape(torn.map((v, i) => v * (0.3 + 7 * Math.abs(teeth[i]))), pass), 1), 0, rip);
+  // 切り口が離れる、鋭い縁
+  add(out, level(shape(filter(noise(sec * 2, r), 'hp', (t) => 1800 + 3200 * Math.min(1, t / sec)), (t) => Math.min(1, t / 0.002) * Math.exp(-t / (sec * 0.45))), 1), 0, rip * 0.4);
+  // 刃の鳴り。叩かずに擦って鳴らすので、ふくらんでから消える。高い響きを何十も詰め、鈴の音にしない
+  const hum = iron(r, { base: high * 0.42, top: high * 2.1, tau, sec: tau * 4.5, n: 80, rough: 0.02 });
+  add(out, level(shape(filter(hum, 'hp', high * 0.35), (t) => Math.min(1, t / 0.018)), 1), sec * 0.3, shine);
+  // 飛び散る火花
+  add(out, level(scatter(sec * 3, r, (t) => 420 * Math.exp(-t / sec), () => filter(decay(noise(0.006, r), 0.0012), 'hp', 4200), (t) => Math.exp(-t / sec)), 1), sec * 0.25, 0.28 * rip);
+  // 手応え。短く沈めて、止まった感じを出さない
+  add(out, boom(150, 52, 0.05 + sec * 0.2), 0, 1.1 * weight);
+  add(out, filter(decay(noise(0.12, r), 0.02, 0.001), 'bp', 420, 0.6), 0, 1.6 * weight);
+  return out;
+}
+
 /** 岩やコンクリートが砕けて崩れる音。響かず、低くこもった大小の粒が重なる */
 export function rubble(r: Rng, sec: number, tau: number, big: number): Wave {
   const out = scatter(sec, r, (t) => 150 * Math.exp(-t / tau) + 3, () => {
