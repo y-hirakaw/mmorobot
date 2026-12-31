@@ -4,8 +4,6 @@ import {
 } from '../core/inventory';
 import { artsOf, passiveOf, artDef, createBook, PILOT_TYPES, pilotType, type ArtBook, type PilotType } from '../core/arts';
 import { TAB_NAME, tabs, type Tab } from './artsPanel';
-import { cleanName, freshName, NAME_MAX } from '../core/names';
-import { esc } from './escape';
 import { bodyPicker } from './bodyPicker';
 import { loadEffect } from '../core/weight';
 import { loadMeter } from './loadMeter';
@@ -22,7 +20,7 @@ interface Options {
 const pick = <T>(list: T[]) => list[Math.floor(Math.random() * list.length)];
 
 /** 作る順番。「次へ」でこの順に進む */
-const STEPS: Tab[] = ['type', 'body', 'gear', 'name'];
+const STEPS: Tab[] = ['type', 'body', 'gear'];
 
 /** 素体と装備を選んで1体を作る画面。ゲームの最初と、試着ページで使う */
 export class Outfitter {
@@ -35,7 +33,6 @@ export class Outfitter {
   private readonly panel = document.createElement('div');
   arts: ArtBook = createBook();
   type: PilotType = 'gravity';
-  name = freshName([]);
   /** 作るのをやめて戻る。無ければボタンを出さない */
   onCancel: (() => void) | null = null;
   private tab: Tab = 'body';
@@ -56,31 +53,14 @@ export class Outfitter {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-do]');
       if (b) this.act(b.dataset.do!, b.dataset.arg ?? '', b.dataset.body as keyof Body);
     });
-    // 打っている途中で描き直すと入力が途切れるので、値だけ受け取る
-    this.root.addEventListener('input', (e) => {
-      const t = e.target as HTMLInputElement;
-      if (t.name === 'pilot') this.name = t.value;
-    });
-    this.root.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' && !e.isComposing && (e.target as HTMLInputElement).name === 'pilot') (e.target as HTMLInputElement).blur();
-    });
     this.draw();
   }
-  /** 決まった名前。空のままなら候補から付ける */
-  get called() {
-    return cleanName(this.name) ?? freshName([]);
-  }
-
   private act(what: string, arg: string, key: keyof Body) {
     this.note = '';
     if (what === 'start') return this.onStart();
     if (what === 'next') {
-      this.tab = STEPS[STEPS.indexOf(this.tab) + 1] ?? 'name';
+      this.tab = STEPS[STEPS.indexOf(this.tab) + 1] ?? 'gear';
       this.panel.scrollTop = 0;
-      return this.draw();
-    }
-    if (what === 'reroll') {
-      this.name = freshName([this.name]);
       return this.draw();
     }
     if (what === 'cancel') return this.onCancel?.();
@@ -124,10 +104,6 @@ export class Outfitter {
     this.draw();
   }
 
-  private naming() {
-    return `<p>この機体に乗る人の名前です。あとから変えられます。${NAME_MAX}文字まで。</p><div class="naming"><input name="pilot" type="text" value="${esc(this.name)}" maxlength="${NAME_MAX}" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="乗り手の名前"><button data-do="reroll">別の名前</button></div>`;
-  }
-
   private types() {
     return `<p>使えるスキルと、機体に付く器官が変わります。あとから街で、別のタイプの乗り手を足せます。スキルは街でいつでも振り直せます。</p><div class="pilots">${PILOT_TYPES.map((t) => {
       const d = pilotType(t);
@@ -143,14 +119,14 @@ export class Outfitter {
       return `<button data-do="wear" data-arg="${id ?? ''}" aria-pressed="${on}"><b>${id ? itemDef(id).name : 'なし'}</b><small>${id ? itemDef(id).desc : '素体のまま'}</small>${id ? `<small class="t">${itemDef(id).weight} t${itemDef(id).legs ? `・浮揚力 ${itemDef(id).legs!.lift} t` : ''}</small>` : ''}</button>`;
     };
     const last = opt.finish === 'start'
-      ? tab === 'name' ? '<button class="go" data-do="start">この機体で始める</button>' : `<button class="go" data-do="next">次へ：${TAB_NAME[STEPS[STEPS.indexOf(tab) + 1]]}を決める</button>`
+      ? tab === STEPS[STEPS.length - 1] ? '<button class="go" data-do="start">次へ：乗り手をつくる</button>' : `<button class="go" data-do="next">次へ：${TAB_NAME[STEPS[STEPS.indexOf(tab) + 1]]}を決める</button>`
       : `<button data-do="copy">${this.note || 'この組み合わせをコピー'}</button>`;
     panel.innerHTML = `
       <header><h2>${opt.title}</h2>${this.onCancel ? '<button data-do="cancel">やめる</button>' : ''}<button data-do="aim" aria-pressed="${this.aim}">${this.aim ? '下ろす' : '構える'}</button><button data-do="random">おまかせ</button></header>
       ${opt.lead ? `<p>${opt.lead}</p>` : ''}
       ${tabs(tab, opt.finish === 'start' ? STEPS : ['body', 'gear'])}
       ${tab !== 'gear' ? '' : `<nav>${SLOTS.filter((k) => opt.pool(k).length).map((k) => `<button data-do="slot" data-arg="${k}" aria-pressed="${k === slot}">${SLOT_NAME[k]}<small>${this.nameOf(k)}</small></button>`).join('')}</nav>`}
-      ${tab === 'name' ? this.naming() : tab === 'type' ? this.types() : tab === 'body' ? bodyPicker(this.body) : `<div class="wear">${this.choices(slot).map(card).join('')}</div>`}
-      <footer>${tab === 'type' || tab === 'name' ? '' : `${loadMeter(s.mass, s.lift)}<span>火力 <b>${Math.round(s.fire.any)}</b></span><span>魔導力 <b>${s.magic}</b></span><span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * loadEffect('speed', s.mass / s.lift) * 100)}%</b></span><span>積載 部品 <b>${roomText(s.capacity)}</b></span>`}${last}</footer>`;
+      ${tab === 'type' ? this.types() : tab === 'body' ? bodyPicker(this.body) : `<div class="wear">${this.choices(slot).map(card).join('')}</div>`}
+      <footer>${tab === 'type' ? '' : `${loadMeter(s.mass, s.lift)}<span>火力 <b>${Math.round(s.fire.any)}</b></span><span>魔導力 <b>${s.magic}</b></span><span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * loadEffect('speed', s.mass / s.lift) * 100)}%</b></span><span>積載 部品 <b>${roomText(s.capacity)}</b></span>`}${last}</footer>`;
   }
 }

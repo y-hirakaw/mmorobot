@@ -17,12 +17,12 @@ import { SupplyButtons } from './ui/supplyButtons';
 import { Hud } from './ui/hud';
 import { createBook, pilotType, PILOT_TYPES } from './core/arts';
 import { freshName } from './core/names';
-import { humanOf } from './core/human';
+import { humanOf, PRESETS, randomHuman, type Human } from './core/human';
 import { addPilot, namesOf, pilotAt, PILOT_SLOTS, setHuman } from './core/pilots';
 import { DONE, guidePlace, stepOf, STEPS } from './core/guide';
 import { GuideView } from './ui/guideView';
 import { Title } from './ui/title';
-import { Mirror } from './ui/mirror';
+import { Mirror, type MirrorOptions } from './ui/mirror';
 import { Outfitter } from './ui/outfitter';
 import { Ask } from './ui/ask';
 import { StoryView } from './ui/storyView';
@@ -182,7 +182,7 @@ const scene: Scene = {
   near: (p) => Math.max(0, 1 - Math.hypot(p.x - player.pos.x, p.z - player.pos.z) / 150),
   mote, save, refit, showCarry,
   board: () => relieve(),
-  // 主人公が映るので、第1話の前に見た目を決めてもらう
+  // 見た目を選べなかったころの保存では、主人公が映る第1話の前に決めてもらう
   tell: (id, tags) => (id === 'tower' && !game.inv.human ? reflect(game.inv.slot, () => director.start(id, tags)) : director.start(id, tags)),
   meetSelf: () => void (game.inv.human ? undefined : reflect(game.inv.slot)),
   walker,
@@ -252,7 +252,8 @@ hud.onPart = (part) => {
     sound.tick();
   }
 };
-const garage = new Menu(app, game.inv, new Icons(renderer));
+const icons = new Icons(renderer);
+const garage = new Menu(app, game.inv, icons);
 const booth = new Booth();
 spin(garage.window, booth);
 const dress = () => booth.show(buildStatue(game.inv.body, outfitOf(game.inv), false, game.inv.type));
@@ -287,28 +288,41 @@ const rateCard = new RateCard(app);
 director.onEnd = (id, next) => (id === 'valleyEnd' ? rateCard.open('第2話', 'story2', next) : next());
 const settings = new Settings(app, () => ({ style: painter.style, view: rig.mode }));
 let mirror: Mirror | null = null;
-/** 乗り手の見た目を選ぶ画面を開く */
-function reflect(slot: number, then = () => {}) {
-  const p = pilotAt(game.inv, slot);
-  if (!p || mirror) return;
-  const ui = new Mirror(app, humanOf(p, slot), p.name, 'マガネに乗る人の見た目です。性能は変わりません。あとから格納庫で変えられます。');
+/** 乗り手を作る画面。name を渡すと、名前も決めてもらう。back を渡すと、機体作りへ戻れる */
+function portray(opt: MirrorOptions, human: Human, done: (h: Human, name: string) => void, back?: (h: Human) => void) {
+  const ui = new Mirror(app, human, opt, icons);
   mirror = ui;
   pause(true);
   document.body.classList.add('in-garage', 'in-mirror');
-  const dressUi = () => {
+  ui.onDress = () => {
     booth.near = ui.close;
     booth.showPerson(new HumanView(ui.human).root);
   };
-  ui.onDress = dressUi;
   booth.angle = 0.35;
   spin(ui.window, booth);
-  dressUi();
-  ui.onDone = () => {
-    setHuman(game.inv, slot, ui.human);
+  ui.onDress();
+  const shut = () => {
     ui.remove();
     mirror = null;
-    document.body.classList.remove('in-mirror');
     booth.near = false;
+    document.body.classList.remove('in-mirror');
+  };
+  ui.onDone = () => {
+    shut();
+    done(ui.human, ui.called);
+  };
+  if (back) ui.onBack = () => {
+    shut();
+    back(ui.human);
+  };
+  ui.refresh();
+}
+/** いまいる乗り手の見た目を選び直す */
+function reflect(slot: number, then = () => {}) {
+  const p = pilotAt(game.inv, slot);
+  if (!p || mirror) return;
+  portray({ title: p.name, lead: '乗り手の見た目です。性能は変わりません。', done: 'この見た目にする' }, humanOf(p, slot), (h) => {
+    setHuman(game.inv, slot, h);
     if (garage.isOpen) garage.refresh();
     else {
       pause(false);
@@ -318,7 +332,7 @@ function reflect(slot: number, then = () => {}) {
     berthView.load(game);
     save();
     then();
-  };
+  });
 }
 garage.onMirror = (slot) => reflect(slot);
 const free = () => !director.active && !ask.isOpen && !rateCard.isOpen && !settings.isOpen && !maker && !mirror && !title;
@@ -465,6 +479,7 @@ if (!game.inv.created) {
       close();
       game.inv.created = true;
       game.inv.name = freshName([]);
+      game.inv.human = { ...PRESETS[Math.floor(Math.random() * PRESETS.length)] };
       sortie();
     };
   }
@@ -479,21 +494,25 @@ function make() {
   });
   maker = ui;
   ui.type = game.inv.type;
-  if (saved) ui.name = game.inv.name;
   ui.arts = structuredClone(game.inv.arts);
   ui.refresh();
   ui.onDress = () => booth.show(buildStatue(ui.body, outfitOfPicks(ui.picks), ui.aim, ui.type));
   spin(ui.window, booth);
   ui.onDress();
-  ui.onStart = () => {
+  // 機体のあと、続けて乗る人を作る
+  let who = humanOf(game.inv, game.inv.slot);
+  ui.onStart = () => portray({ title: '乗り手をつくる', lead: 'この機体に乗る人です。見た目も名前も、あとから格納庫で変えられます。', done: 'この人で始める', name: saved ? game.inv.name : freshName([]) }, who, (human, name) => {
     // 新しく始めるときは、選んだ装備だけを持たせる
     if (!saved) Object.assign(game.inv, createInventory(ui.body, ui.picks, ui.type));
     dressUp(game.inv, ui.body, ui.picks);
-    Object.assign(game.inv, { type: ui.type, arts: ui.arts, name: ui.called });
+    Object.assign(game.inv, { type: ui.type, arts: ui.arts, name, human });
     ui.root.remove();
     maker = null;
     sortie();
-  };
+  }, (h) => {
+    who = h;
+    ui.onDress();
+  });
 }
 /** 空いている所に、2人目からの乗り手を作る */
 function recruit(slot: number) {
@@ -514,19 +533,23 @@ function recruit(slot: number) {
     pause(false);
     document.body.classList.remove('in-garage');
   };
-  ui.name = freshName(namesOf(game.inv));
+  let who = randomHuman();
   ui.onCancel = close;
   ui.refresh();
   ui.onDress = () => booth.show(buildStatue(ui.body, outfitOfPicks(ui.picks), ui.aim, ui.type));
   spin(ui.window, booth);
   ui.onDress();
-  ui.onStart = () => {
-    if (!addPilot(game.inv, slot, ui.type, ui.body, ui.picks, ui.arts, ui.called)) return;
+  ui.onStart = () => portray({ title: '乗り手をつくる', lead: 'この機体に乗る人です。見た目も名前も、あとから格納庫で変えられます。', done: 'この人に決める', name: freshName(namesOf(game.inv)) }, who, (human, name) => {
+    if (!addPilot(game.inv, slot, ui.type, ui.body, ui.picks, ui.arts, name)) return;
+    setHuman(game.inv, slot, human);
     track('pilot_new', { type: ui.type });
     close();
     board();
     hud.call(game.inv.name, `${pilotType(ui.type).name}の乗り手`);
-  };
+  }, (h) => {
+    who = h;
+    ui.onDress();
+  });
 }
 showCarry();
 showGuide();

@@ -1,4 +1,4 @@
-import { humanOf, HUMAN_KEYS, HUMAN_OPTIONS, randomHuman } from '../src/core/human';
+import { humanOf, HUMAN_KEYS, HUMAN_OPTIONS, PRESETS, randomHuman } from '../src/core/human';
 import { describe, expect, it } from 'vitest';
 import { artLevel } from '../src/core/arts';
 import { createInventory, deriveStats, deserialize, equip, equipped, giveTrial, rollPart, serialize, startBody, startPicks, type ItemId } from '../src/core/inventory';
@@ -248,7 +248,21 @@ describe('街で機体を降りる', () => {
     expect([back.human, back.bench[1]!.human]).toEqual([a, b]);
     // 選んでいない人は、置き場ごとに違う。知らない値は、はじめの見た目で補う
     expect(new Set([0, 1, 2, 3, 4].map((i) => JSON.stringify(humanOf({}, i)))).size).toBe(5);
-    const odd = humanOf({ human: { ...a, hair: 'gone' as never } }, 0);
+    const odd = humanOf({ human: { ...a, back: 'gone' as never } }, 0);
     for (const k of HUMAN_KEYS) expect(HUMAN_OPTIONS[k]).toHaveProperty(odd[k]);
+  });
+
+  it('髪型が1つだったころの保存は、前髪と後ろ髪に分けて引き継ぐ', () => {
+    const inv = createInventory();
+    const old = { shape: 'man', hair: 'long', eyes: 'sharp', tint: 'gold', skin: 'tan', wear: 'coat', cloth: 'moss' };
+    const raw = JSON.parse(serialize(inv));
+    const back = deserialize(JSON.stringify({ v: 2, inv: { ...raw.inv, human: old } }))!;
+    expect(humanOf(back, 0)).toMatchObject({ shape: 'man', front: 'mid', back: 'long', skin: 's4', tint: 'gold', wear: 'coat' });
+  });
+
+  it('お手本とおまかせは、どれも選べる物だけでできている', () => {
+    const rng = makeRng(5);
+    for (const h of [...PRESETS, ...Array.from({ length: 200 }, () => randomHuman(rng))]) for (const k of HUMAN_KEYS) expect(HUMAN_OPTIONS[k]).toHaveProperty(h[k]);
+    expect(PRESETS).toHaveLength(8);
   });
 });

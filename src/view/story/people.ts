@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { damp } from '../../core/math';
 import type { Human } from '../../core/human';
-import { HEAD, headOf } from '../human';
+import { buildHead, HEAD } from '../human';
 import { asActor } from '../layers';
 import { box, paint, solid, toon } from '../shapes';
 
@@ -87,11 +87,10 @@ export class Person {
     this.torso.position.y = hip;
     this.torso.add(solid(up, mat), this.neck);
     this.neck.position.set(0, 0.6, 0);
-    const head = solid(look.face ? headOf(look.face) : face, mat);
+    const head = look.face ? buildHead(look.face).root : solid(face, mat);
     if (look.face) {
       head.scale.setScalar(HEAD);
-      head.position.y = -0.03;
-      head.receiveShadow = false;
+      head.position.y = -0.02;
     }
     this.neck.add(head);
     this.lean = pose === 'kneel' ? 0.5 : 0;

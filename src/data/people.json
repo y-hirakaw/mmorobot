@@ -1,54 +1,117 @@
 {
-  "shape": { "man": { "name": "男" }, "woman": { "name": "女" } },
-  "hair": {
-    "short": { "name": "短め" },
-    "crop": { "name": "刈り上げ" },
-    "curl": { "name": "くせ毛" },
-    "bob": { "name": "ボブ" },
-    "long": { "name": "長い" },
-    "tail": { "name": "ひとつ結び" }
+  "shape": {
+    "woman": {"name": "女"},
+    "man": {"name": "男"}
   },
-  "eyes": { "round": { "name": "ぱっちり" }, "sharp": { "name": "きりっと" }, "calm": { "name": "おだやか" } },
+  "front": {
+    "even": {"name": "ぱっつん"},
+    "side": {"name": "ななめ"},
+    "mid": {"name": "まんなか分け"},
+    "messy": {"name": "ラフ"},
+    "veil": {"name": "片目かくし"},
+    "up": {"name": "上げる"}
+  },
+  "back": {
+    "bob": {"name": "ボブ"},
+    "long": {"name": "長い"},
+    "tail": {"name": "ひとつ結び"},
+    "twin": {"name": "ふたつ結び"},
+    "curl": {"name": "くせ毛"},
+    "wolf": {"name": "襟足長め"},
+    "short": {"name": "短い"},
+    "crop": {"name": "刈り上げ"}
+  },
   "tint": {
-    "black": { "name": "黒", "color": "#2b2422" },
-    "brown": { "name": "茶", "color": "#6a4630" },
-    "gold": { "name": "金", "color": "#d3a653" },
-    "silver": { "name": "銀", "color": "#c3c5c8" },
-    "red": { "name": "赤", "color": "#a83a2c" },
-    "blue": { "name": "青", "color": "#3f62a0" }
+    "black": {"name": "黒", "color": "#332d38"},
+    "cocoa": {"name": "焦げ茶", "color": "#54382c"},
+    "brown": {"name": "茶", "color": "#8a5a3a"},
+    "gold": {"name": "金", "color": "#dcae58"},
+    "silver": {"name": "銀", "color": "#c9ccd6"},
+    "red": {"name": "赤", "color": "#a83d30"},
+    "navy": {"name": "藍", "color": "#3c4f8a"},
+    "pink": {"name": "桃", "color": "#d98c96"}
+  },
+  "eyes": {
+    "round": {"name": "ぱっちり"},
+    "cat": {"name": "つり目"},
+    "calm": {"name": "おだやか"},
+    "sharp": {"name": "きりっと"},
+    "half": {"name": "クール"}
+  },
+  "iris": {
+    "blue": {"name": "青", "color": "#3f86b8"},
+    "green": {"name": "緑", "color": "#3f9468"},
+    "amber": {"name": "琥珀", "color": "#d08a2c"},
+    "brown": {"name": "茶", "color": "#8a5636"},
+    "violet": {"name": "紫", "color": "#7a5ac0"},
+    "red": {"name": "赤", "color": "#c0403c"},
+    "gray": {"name": "灰", "color": "#74808e"}
   },
   "skin": {
-    "light": { "name": "明るい", "color": "#f0c9a6" },
-    "fair": { "name": "ふつう", "color": "#e2b48e" },
-    "tan": { "name": "日焼け", "color": "#c98f68" },
-    "deep": { "name": "濃い", "color": "#8f5f42" }
+    "s1": {"name": "1", "color": "#fbdcc2"},
+    "s2": {"name": "2", "color": "#f3c9a4"},
+    "s3": {"name": "3", "color": "#e2b088"},
+    "s4": {"name": "4", "color": "#c98d63"},
+    "s5": {"name": "5", "color": "#a06b48"},
+    "s6": {"name": "6", "color": "#74492f"}
   },
-  "wear": { "hoodie": { "name": "パーカー" }, "jacket": { "name": "ジャケット" }, "coat": { "name": "長いコート" } },
+  "wear": {
+    "jacket": {"name": "短いジャケット"},
+    "over": {"name": "大きめの上着"},
+    "hoodie": {"name": "パーカー"},
+    "coat": {"name": "長いコート"},
+    "suit": {"name": "操縦服"}
+  },
   "cloth": {
-    "slate": { "name": "青灰", "color": "#7d8aa8" },
-    "rust": { "name": "朱", "color": "#c8573a" },
-    "moss": { "name": "緑", "color": "#6d8a58" },
-    "mustard": { "name": "黄", "color": "#d9a441" },
-    "ink": { "name": "黒", "color": "#3b4048" }
+    "rust": {"name": "朱", "color": "#cf5638"},
+    "slate": {"name": "青灰", "color": "#7485ab"},
+    "moss": {"name": "緑", "color": "#668a56"},
+    "mustard": {"name": "芥子", "color": "#dba43c"},
+    "cream": {"name": "生成り", "color": "#e8dfc8"},
+    "navy": {"name": "紺", "color": "#38476e"},
+    "ink": {"name": "黒", "color": "#3d4049"}
+  },
+  "accent": {
+    "white": {"name": "白", "color": "#f4efe2"},
+    "red": {"name": "赤", "color": "#e0483a"},
+    "orange": {"name": "橙", "color": "#f08a34"},
+    "yellow": {"name": "黄", "color": "#f2cc4a"},
+    "mint": {"name": "青緑", "color": "#4fc4b0"},
+    "violet": {"name": "紫", "color": "#9a78e0"},
+    "black": {"name": "黒", "color": "#2b2d35"}
+  },
+  "extra": {
+    "none": {"name": "なし"},
+    "goggles": {"name": "ゴーグル"},
+    "phones": {"name": "ヘッドホン"},
+    "pin": {"name": "髪飾り"},
+    "glasses": {"name": "眼鏡"}
   },
   "start": [
-    { "shape": "man", "hair": "short", "eyes": "sharp", "tint": "black", "skin": "fair", "wear": "jacket", "cloth": "slate" },
-    { "shape": "woman", "hair": "tail", "eyes": "round", "tint": "brown", "skin": "light", "wear": "hoodie", "cloth": "rust" },
-    { "shape": "man", "hair": "crop", "eyes": "calm", "tint": "gold", "skin": "tan", "wear": "coat", "cloth": "moss" },
-    { "shape": "woman", "hair": "bob", "eyes": "sharp", "tint": "black", "skin": "fair", "wear": "coat", "cloth": "mustard" },
-    { "shape": "man", "hair": "curl", "eyes": "round", "tint": "red", "skin": "deep", "wear": "hoodie", "cloth": "ink" }
+    {"shape": "woman", "front": "even", "back": "bob", "tint": "brown", "eyes": "round", "iris": "amber", "skin": "s2", "wear": "over", "cloth": "cream", "accent": "red", "extra": "pin"},
+    {"shape": "man", "front": "side", "back": "short", "tint": "black", "eyes": "sharp", "iris": "blue", "skin": "s3", "wear": "suit", "cloth": "navy", "accent": "yellow", "extra": "none"},
+    {"shape": "woman", "front": "mid", "back": "long", "tint": "silver", "eyes": "half", "iris": "violet", "skin": "s1", "wear": "coat", "cloth": "ink", "accent": "mint", "extra": "none"},
+    {"shape": "man", "front": "messy", "back": "curl", "tint": "gold", "eyes": "calm", "iris": "green", "skin": "s4", "wear": "hoodie", "cloth": "mustard", "accent": "mint", "extra": "phones"},
+    {"shape": "woman", "front": "up", "back": "tail", "tint": "black", "eyes": "cat", "iris": "amber", "skin": "s6", "wear": "jacket", "cloth": "rust", "accent": "white", "extra": "goggles"},
+    {"shape": "man", "front": "veil", "back": "wolf", "tint": "navy", "eyes": "half", "iris": "blue", "skin": "s5", "wear": "coat", "cloth": "moss", "accent": "orange", "extra": "none"},
+    {"shape": "woman", "front": "even", "back": "twin", "tint": "pink", "eyes": "round", "iris": "brown", "skin": "s3", "wear": "hoodie", "cloth": "slate", "accent": "white", "extra": "glasses"},
+    {"shape": "man", "front": "side", "back": "crop", "tint": "red", "eyes": "cat", "iris": "green", "skin": "s1", "wear": "jacket", "cloth": "ink", "accent": "orange", "extra": "none"}
   ],
-  "walk": {
-    "speed": 5,
-    "run": 10,
-    "response": 10,
-    "turn": 11,
-    "radius": 0.45,
-    "hatch": 5.4,
-    "sink": 5.5,
-    "swing": 3.4,
-    "aside": [1.6, 3.4],
-    "mech": 1.7,
-    "reach": 5.5
-  }
+  "sets": [
+    {"tint": "brown", "iris": "amber", "cloth": "cream", "accent": "red"},
+    {"tint": "black", "iris": "gray", "cloth": "navy", "accent": "yellow"},
+    {"tint": "silver", "iris": "violet", "cloth": "ink", "accent": "mint"},
+    {"tint": "gold", "iris": "green", "cloth": "mustard", "accent": "mint"},
+    {"tint": "black", "iris": "amber", "cloth": "rust", "accent": "white"},
+    {"tint": "navy", "iris": "blue", "cloth": "moss", "accent": "orange"},
+    {"tint": "pink", "iris": "brown", "cloth": "slate", "accent": "white"},
+    {"tint": "red", "iris": "green", "cloth": "cream", "accent": "black"},
+    {"tint": "cocoa", "iris": "green", "cloth": "rust", "accent": "yellow"},
+    {"tint": "silver", "iris": "red", "cloth": "navy", "accent": "red"},
+    {"tint": "gold", "iris": "blue", "cloth": "slate", "accent": "orange"},
+    {"tint": "cocoa", "iris": "violet", "cloth": "ink", "accent": "violet"},
+    {"tint": "brown", "iris": "blue", "cloth": "moss", "accent": "yellow"},
+    {"tint": "red", "iris": "amber", "cloth": "ink", "accent": "orange"}
+  ],
+  "walk": {"speed": 5, "run": 10, "response": 10, "turn": 11, "radius": 0.45, "hatch": 5.4, "sink": 5.5, "swing": 3.4, "aside": [1.6, 3.4], "mech": 1.7, "reach": 5.5}
 }

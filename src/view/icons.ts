@@ -8,7 +8,7 @@ import { dispose } from './debris';
 import { buildFrame, link, Rig } from './frame';
 import { FOE_MATS } from './foes';
 import type { Human } from '../core/human';
-import { buildBust } from './human';
+import { buildBust, HumanView } from './human';
 import { GEAR } from './gear';
 import { LOOT } from './machine';
 import { armor, axle, box, solid, toon, tube } from './shapes';
@@ -94,17 +94,20 @@ export class Icons {
     return this.get(`item:${id}`, () => gearModel(id), 0.32, arm ? 1.05 : slot === 'back' || slot === 'focus' ? 2.6 : 0.6, arm);
   }
 
-  face(h: Human): string {
-    return this.get(`face:${Object.values(h).join()}`, () => buildBust(h), 0.06, 0.42);
+  face(h: Human, behind = false): string {
+    return this.get(`face${behind ? 'Back' : ''}:${Object.values(h).join()}`, () => buildBust(h), 0.05, behind ? 2.45 : 0.42, false, behind ? -0.3 : -0.05);
+  }
+  person(h: Human): string {
+    return this.get(`person:${Object.values(h).join()}`, () => new HumanView(h).root, 0.06, 0.4);
   }
 
-  private get(key: string, make: () => THREE.Object3D, high: number, turn = 0.6, tilt = false): string {
+  private get(key: string, make: () => THREE.Object3D, high: number, turn = 0.6, tilt = false, floor = -Infinity): string {
     let url = this.made.get(key);
-    if (!url) this.made.set(key, (url = this.draw(make(), high, turn, tilt)));
+    if (!url) this.made.set(key, (url = this.draw(make(), high, turn, tilt, floor)));
     return url;
   }
 
-  private draw(o: THREE.Object3D, high: number, turn: number, tilt: boolean): string {
+  private draw(o: THREE.Object3D, high: number, turn: number, tilt: boolean, floor: number): string {
     const { renderer, scene, camera, target } = this;
     const hold = new THREE.Group().add(o);
     scene.add(hold);
@@ -113,12 +116,15 @@ export class Icons {
     camera.lookAt(0, 0, 0);
     camera.updateMatrixWorld(true);
     hold.updateMatrixWorld(true);
-    // 見えている形の端を測り、枠いっぱいに収める
+    // 見えている形の端を測り、枠いっぱいに収める。floor より下は、はみ出してよい
     const b = new THREE.Box3();
     const v = new THREE.Vector3();
     hold.traverse((m) => {
       const p = (m as THREE.Mesh).geometry?.getAttribute('position');
-      if (p) for (let i = 0; i < p.count; i += 2) b.expandByPoint(v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).applyMatrix4(camera.matrixWorldInverse));
+      if (p) for (let i = 0; i < p.count; i += 2) {
+        v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
+        if (v.y >= floor) b.expandByPoint(v.applyMatrix4(camera.matrixWorldInverse));
+      }
     });
     const c = b.getCenter(new THREE.Vector3());
     const half = (Math.max(b.max.x - b.min.x, b.max.y - b.min.y) / 2) * 1.12 || 1;

@@ -152,11 +152,20 @@ for (const s of SIZES) {
     await press('[data-do=create]');
     await page.waitForTimeout(700);
     await shot('8-new-type');
-    for (let i = 0; i < 3; i++) await press('[data-do=next]');
+    for (let i = 0; i < 2; i++) await press('[data-do=next]');
     await page.waitForTimeout(500);
-    await shot('8-new-name');
-    if (!(await drawn(await boxOf('.outfitter .bay')))) ng('乗り手を作る画面に機体が出ない');
-    await press('[data-do=start]');
+    await shot('8-new-gear');
+    if (!(await drawn(await boxOf('.outfitter .bay')))) ng('機体を作る画面に機体が出ない');
+    await press('.outfitter [data-do=start]');
+    await page.waitForTimeout(900);
+    await shot('8-new-pilot');
+    if (!(await drawn(await boxOf('.mirror .bay')))) ng('乗り手を作る画面に人が出ない');
+    for (const tab of ['hair', 'face', 'wear']) {
+      await press(`.mirror [data-arg=${tab}]`);
+      await page.waitForTimeout(500);
+      await shot(`8-new-${tab}`);
+    }
+    await press('.mirror [data-do=done]');
     await page.waitForTimeout(1500);
     if (await page.locator('.outfitter').count()) ng('新しい乗り手で始められない');
 

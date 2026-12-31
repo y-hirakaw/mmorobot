@@ -46,7 +46,7 @@ export class Walker {
       // 右手でつかんだ所から、胸の出口まで
       const s = Math.sin(foot.face);
       const c = Math.cos(foot.face);
-      const hand = new THREE.Vector3(x + c * 0.14, y + 1.85, z - s * 0.14);
+      const hand = new THREE.Vector3(x - c * 0.16, y + 1.72, z + s * 0.16);
       const top = new THREE.Vector3(foot.mech.x + Math.sin(foot.mech.yaw) * 1.3, HATCH, foot.mech.z + Math.cos(foot.mech.yaw) * 1.3);
       this.rope.position.copy(hand);
       this.rope.scale.y = hand.distanceTo(top);

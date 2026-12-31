@@ -720,7 +720,7 @@ body.in-garage .supply-bar { visibility: hidden; }
 .garage .pilot .who { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 14px; background: none; text-align: left; border-radius: 0; }
 .pilot .who i { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 6px solid var(--c); }
 .pilot .who i:has(img) { width: 56px; height: 56px; border-width: 3px; overflow: hidden; background: #87928a; }
-.pilot .who img { display: block; width: 190%; max-width: none; margin: -6% 0 0 -45%; }
+.pilot .who img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .pilot .who span { flex: 1; }
 .pilot .who b { font-size: 18px; }
 .pilot .who em { margin-left: 10px; font-style: normal; font-variant-numeric: tabular-nums; }
@@ -1082,3 +1082,25 @@ body.in-story .hud, body.in-story .touch, body.in-story .art-bar, body.in-story 
 body.in-mirror .menu-screen { visibility: hidden; }
 .on-foot .boost::after { content: '走る'; font-size: 14px; }
 .uses-touch.on-foot .cargo { top: calc(12px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); }
+
+/* 乗り手を作る画面 */
+.mirror .looks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.mirror .looks button { padding: 4px 2px 6px; font-size: 12px; font-weight: 700; line-height: 1.25; text-align: center; }
+.mirror .looks img { display: block; width: min(100%, 84px); aspect-ratio: 1; margin: 0 auto 2px; }
+.mirror .presets img { width: min(100%, 104px); }
+.mirror .looks [aria-pressed='true'], .mirror .picks [aria-pressed='true'] { background: #e6dfca; color: #1c201b; }
+.mirror .tones { display: flex; flex-wrap: wrap; gap: 6px; }
+.mirror .tones button { display: grid; place-items: center; gap: 2px; min-width: 48px; min-height: 48px; padding: 4px; background: none; border: 2px solid transparent; font-size: 12px; font-weight: 700; }
+.mirror .tones i { width: 36px; height: 36px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.25); }
+.mirror .tones [aria-pressed='true'] { border-color: #e6dfca; background: #3c463f; }
+.mirror footer { display: grid; grid-template-columns: auto auto 1fr; gap: 8px; }
+.mirror footer .naming { grid-column: 1 / -1; margin: 0; }
+.mirror footer .naming input { flex: 1 1 0; width: 0; }
+.mirror footer .naming button { flex: none; width: auto; }
+.mirror header h2 { white-space: nowrap; }
+.mirror footer button:disabled { opacity: 0.4; }
+@media (max-height: 720px) {
+  .mirror .panel > p { display: none; }
+  .mirror .sub { margin-top: 10px; }
+  .mirror footer .go { padding: 8px 4px; font-size: 14px; }
+}

@@ -71,6 +71,8 @@ export class Painter {
         uniform int ss, reach, backReach;
         uniform bool layered;
         uniform vec2 fog;
+        // 縁のマスは半分だけ塗られる。人は不透明度を少し下げて印にしてある（view/human.ts の calm）ので、その分も拾う
+        const float HALF = 0.48;
 
         // 距離の逆数。平らな面の上では画面に沿って一直線に変わるので、曲がった所だけを輪郭として拾える
         float inv(sampler2D t, ivec2 p){
@@ -128,7 +130,7 @@ export class Painter {
             vec4 s = pick(n);
             float w = invAt(n, false);
             // 建物の陰に入った側には引かない
-            if (s.a >= 0.5 && w > front && w > behind) {
+            if (s.a >= HALF && w > front && w > behind) {
               front = w;
               best = vec4(pow(max(s.rgb / s.a, 0.0), vec3(0.4545)) * 0.16 + vec3(0.03, 0.028, 0.045), pow(clamp(1.0 - (1.0 / w - fog.x) / (fog.y - fog.x), 0.0, 1.0), 1.5));
             }
@@ -142,10 +144,10 @@ export class Painter {
           float d;
           vec3 col;
           if (layered) {
-            if (s.a >= 0.5) {
+            if (s.a >= HALF) {
               // 外周は outline が受け持つので、内側の線は部品どうしの重なりだけに薄く引く
-              bool inside = pick(c + ivec2(1, 0)).a >= 0.5 && pick(c - ivec2(1, 0)).a >= 0.5 && pick(c + ivec2(0, 1)).a >= 0.5 && pick(c - ivec2(0, 1)).a >= 0.5;
-              col = posterize(trace(toScreen(s.rgb / s.a), c, false, reach, angle, inside ? 0.6 : 0.0, d), c, 0.42);
+              bool inside = pick(c + ivec2(1, 0)).a >= HALF && pick(c - ivec2(1, 0)).a >= HALF && pick(c + ivec2(0, 1)).a >= HALF && pick(c - ivec2(0, 1)).a >= HALF;
+              col = posterize(trace(toScreen(s.rgb / s.a), c, false, reach, angle, inside ? 0.6 : 0.0, d), c, s.a > 0.9 && s.a < 0.99 ? 0.0 : 0.42);
             } else {
               ivec2 p = ivec2(gl_FragCoord.xy);
               col = trace(toScreen(texelFetch(back, p, 0).rgb), p, true, backReach, backAngle, 1.0, d);

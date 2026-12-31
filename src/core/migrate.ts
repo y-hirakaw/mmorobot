@@ -5,12 +5,24 @@ import renames from '../data/renames.json';
  * 形を変えるときは VERSION を1つ上げ、STEPS に「その版から次の版へ」の直し方を足す。古い直し方は消さない。
  * 名前だけを変えるときは、VERSION はそのままで renames.json に「前の名前: 新しい名前」を書く。
  */
-export const VERSION = 2;
+export const VERSION = 3;
 type Raw = Record<string, unknown>;
+const HAIR: Record<string, [string, string]> = { short: ['messy', 'short'], crop: ['up', 'crop'], curl: ['messy', 'curl'], bob: ['even', 'bob'], long: ['mid', 'long'], tail: ['side', 'tail'] };
 /** 番号は直す前の版。例: 1 は、版1の保存を版2の形にする */
 const STEPS: Record<number, (inv: Raw) => Raw> = {
   // 乗り手を何人も持てるようにした。それまでの人は、1人目の重力タイプになる
   1: (inv) => ({ ...inv, type: 'gravity', name: 'ナギ', slot: 0, bench: [null, null, null, null, null] }),
+  // 髪型を、前髪と後ろ髪に分けた。目の色、差し色、小物は、お手本の物で補われる
+  2: (inv) => {
+    const human = (p: Raw | null) => {
+      const h = p?.human as Raw | undefined;
+      if (!p || !h) return p;
+      const [front, back] = HAIR[h.hair as string] ?? [];
+      const skin = { light: 's2', fair: 's3', tan: 's4', deep: 's5' }[h.skin as string];
+      return { ...p, human: { ...h, front, back, skin, hair: undefined } };
+    };
+    return { ...(human(inv) as Raw), bench: ((inv.bench ?? []) as (Raw | null)[]).map(human) };
+  },
 };
 
 /** 続けて直す。いまの版より新しい保存や、直し方の分からない保存は null */

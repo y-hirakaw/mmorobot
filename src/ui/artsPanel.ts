@@ -106,8 +106,8 @@ export function artsAct(b: ArtBook, what: string, arg: string): boolean {
   return true;
 }
 
-export type Tab = 'type' | 'body' | 'gear' | 'arts' | 'name';
-export const TAB_NAME: Record<Tab, string> = { type: 'タイプ', body: '見た目', gear: '装備', arts: 'スキル', name: '名前' };
+export type Tab = 'type' | 'body' | 'gear' | 'arts';
+export const TAB_NAME: Record<Tab, string> = { type: 'タイプ', body: '見た目', gear: '装備', arts: 'スキル' };
 /** 機体を作る画面の、タイプ、素体、装備、スキルの切り替え */
 export const tabs = (now: Tab, list: Tab[] = ['body', 'gear', 'arts']) =>
   `<div class="tabs">${list.map((t) => `<button data-do="tab" data-arg="${t}" aria-pressed="${t === now}">${TAB_NAME[t]}</button>`).join('')}</div>`;

@@ -8,26 +8,35 @@ import { collide, type World } from './world';
 /** 乗り手の見た目。性能には関わらない */
 export interface Human {
   shape: keyof typeof cfg.shape;
-  hair: keyof typeof cfg.hair;
-  eyes: keyof typeof cfg.eyes;
+  front: keyof typeof cfg.front;
+  back: keyof typeof cfg.back;
   tint: keyof typeof cfg.tint;
+  eyes: keyof typeof cfg.eyes;
+  iris: keyof typeof cfg.iris;
   skin: keyof typeof cfg.skin;
   wear: keyof typeof cfg.wear;
   cloth: keyof typeof cfg.cloth;
+  /** 差し色。襟、髪留め、靴などに入る */
+  accent: keyof typeof cfg.accent;
+  extra: keyof typeof cfg.extra;
 }
-export const HUMAN_KEYS = ['shape', 'hair', 'eyes', 'tint', 'skin', 'wear', 'cloth'] as const;
+export const HUMAN_KEYS = ['shape', 'front', 'back', 'tint', 'eyes', 'iris', 'skin', 'wear', 'cloth', 'accent', 'extra'] as const;
 export const HUMAN_OPTIONS: Record<keyof Human, Record<string, { name: string; color?: string }>> = cfg;
-/** 選んでいない人は、置き場ごとに違う見た目にしておく */
+/** お手本。すぐ始めた人と、まだ選んでいない人には、この中から当てる */
+export const PRESETS = cfg.start as Human[];
+/** 足りない所や、無くなった選択肢は、置き場ごとのお手本で補う */
 export const humanOf = (p: { human?: Human }, slot: number): Human => {
-  const base = cfg.start[slot % cfg.start.length] as Human;
+  const base = PRESETS[slot % PRESETS.length];
   const has = (k: keyof Human) => p.human && p.human[k] in HUMAN_OPTIONS[k];
   return Object.fromEntries(HUMAN_KEYS.map((k) => [k, has(k) ? p.human![k] : base[k]])) as unknown as Human;
 };
-export const randomHuman = (rng = Math.random): Human =>
-  Object.fromEntries(HUMAN_KEYS.map((k) => {
-    const list = Object.keys(HUMAN_OPTIONS[k]);
-    return [k, list[Math.floor(rng() * list.length)]];
-  })) as unknown as Human;
+const pickOne = <T>(list: T[], rng: () => number) => list[Math.floor(rng() * list.length)];
+/** おまかせ。色は、合う組み合わせごと引く */
+export const randomHuman = (rng = Math.random): Human => ({
+  ...(Object.fromEntries(HUMAN_KEYS.map((k) => [k, pickOne(Object.keys(HUMAN_OPTIONS[k]), rng)])) as unknown as Human),
+  ...(pickOne(cfg.sets, rng) as Partial<Human>),
+  ...(rng() < 0.45 ? { extra: 'none' as const } : {}),
+});
 
 /** マガネを降りて歩いている間。乗り捨てた機体の場所と、体の向き。視点の向きは Player の yaw を使う */
 export interface Foot { mech: { x: number; z: number; yaw: number }; face: number; /** 綱で操縦席と行き来している途中 */ hang: 'down' | 'up' | null }
