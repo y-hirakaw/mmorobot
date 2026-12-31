@@ -41,7 +41,7 @@
 乗り手の見た目は `people.json`（選べる物、お手本、色の組、歩く速さ）と `core/human.ts`、形は `view/human.ts`、顔の絵は `view/humanFace.ts`、選ぶ画面は `ui/mirror.ts`。髪型や服を足したら `npm run shot -- human all`（`hair`、`wear`）で見る。人の材質は `calm`（陰が1段で、`painter.ts` が網点をかけない印が付く）を使う。街で降りている間は `Game` の `foot` があり、`player` は歩いている人を指す（停めた機体は `foot.mech`）。歩く姿と綱は `view/walker.ts`。
 スキルツリーは `ui/board.ts` が基板として描く（位置と配線を計算）。スキルを足したら、石に刻む絵を `ui/marks.ts` に足す（足さないと型検査に通らない）。部位をもいでから倒した得は `core/loot.ts` の `tornBonus`。
 持ち物は2か所に分かれる。`inv.cargo` が所持品、`inv` の直下（mats、parts、chips、supplies）が街の倉庫で、装備中の部品も倉庫側の `parts` にある。出し入れと装備は `core/storage.ts`。消耗品は `supplies.json` と `core/supplies.ts`。画面は `ui/menu.ts`（所持品、装備、育成と、施設の中）、マス目の絵は `view/icons.ts` が3Dの形から1回だけ描く。素材や消耗品を足したら、そこに形も足す。
-地図の手帳は `core/atlas.ts` と `ui/atlasPanel.ts`。敵の置き場所と落とし物はデータから読むので、敵や土地を足せば載る。1回倒した敵は `inv.beaten`、狙っている装備は `inv.want`。印は `hud.ts` の `showWants`。
+地図の手帳は `core/atlas.ts` と `ui/atlasPanel.ts`。敵の置き場所と落とし物はデータから読むので、敵や土地を足せば載る。1回倒した敵は `inv.beaten`、狙っている装備は `inv.want`。印は `hud.ts` の `showWants`。全体の地図の背景は `view/chart.ts`（仮の地形）、印の位置は `maps.json` の `chart`、印の絵は `atlasPanel.ts` の EMBLEM。
 店で売る装備は `items.json` に `price`（値段）を書く。敵の落とし物には入れない。強化の成功率は `drops.json` の `level`（`safe` までは必ず成功、`rates` がその先、`slip` は失敗したときに下がる割合）。
 重さは `core/weight.ts` と `weight.json`。重さ ÷ 浮揚力を負荷と呼び、負荷ごとの倍率を表で決める。装備を足すときは `weight`（トン）も書く。
 初めての人への案内は `core/guide.ts`（段の進み方）と `ui/guideView.ts`（文）。練習相手は `guide.json`。感想の送り先は `ui/feedback.ts`。

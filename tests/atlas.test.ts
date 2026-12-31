@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dropsOf, foesIn, holders, LANDS, recordFoe, setWant, wantedPart } from '../src/core/atlas';
+import { AREAS, areaOf, dropsOf, foesIn, holders, LANDS, recordFoe, setWant, wantedPart } from '../src/core/atlas';
 import { createEnemy, enemyDef } from '../src/core/enemy';
 import { createGame, stepGame } from '../src/core/game';
 import { emptyInput } from '../src/core/input';
@@ -13,6 +13,11 @@ describe('地図の手帳', () => {
       for (const d of dropsOf(f.type)) expect(d.rate > 0 && d.rate <= 1, f.type).toBe(true);
     }
     expect(foesIn('valley').map((f) => f.type)).toContain('carrier');
+  });
+  it('どの土地も、全体の地図の印のどれか1つから開ける', () => {
+    for (const m of LANDS) expect(AREAS.filter((a) => a.lands.includes(m)), m).toHaveLength(1);
+    expect(areaOf('foundry')!.id).toBe('works');
+    for (const a of AREAS) expect(a.x > 5 && a.x < 95 && a.y > 5 && a.y < 90, a.id).toBe(true);
   });
   it('1回倒すと載り、2回目は知らせない。保存しても残る', () => {
     const g = createGame(1, createInventory(undefined, undefined, 'thunder'));

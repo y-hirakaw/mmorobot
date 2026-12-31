@@ -1124,8 +1124,7 @@ body.in-mirror .menu-screen { visibility: hidden; }
 .garage .goal p { flex: 1; min-width: 0; margin: 0; }
 .goal b, .goal small { display: block; }
 .goal b .star { margin-right: 6px; }
-.menu-screen .lands button { gap: 6px; align-items: center; }
-.atlas { display: grid; grid-template-columns: minmax(0, 46vh) minmax(0, 1fr) minmax(300px, 380px); gap: 14px 18px; align-items: start; padding-top: 14px; border-top: 3px solid #e6dfca; }
+.atlas { display: grid; grid-template-columns: minmax(0, 46vh) minmax(0, 1fr) minmax(300px, 380px); gap: 14px 18px; align-items: start; padding-top: 14px; }
 .land { position: relative; aspect-ratio: 1; }
 .land svg:first-child { display: block; width: 100%; height: 100%; }
 .land circle { fill: #4b4a3b; stroke: #8a866c; stroke-width: 0.6%; }
@@ -1181,14 +1180,12 @@ body.in-mirror .menu-screen { visibility: hidden; }
   .atlas { grid-template-columns: minmax(0, 1fr); }
   .atlas .land { justify-self: center; max-width: 44vh; }
   .atlas .foe-page { grid-area: auto; }
-  .menu-screen .lands button { padding: 4px 2px; font-size: 13px; line-height: 1.25; }
   .foe-page.none { display: none; }
   .goal { gap: 8px; }
   .garage .goal button { padding: 4px 10px; }
 }
 @media (max-width: 760px) {
   .menu-screen .tabs button { white-space: nowrap; gap: 5px; }
-  .menu-screen .lands button { white-space: normal; }
   .menu-screen[data-room='trade'] .tabs button { padding: 6px 2px; font-size: 15px; align-items: baseline; }
   .foe-page { scroll-margin-top: 58px; }
 }
@@ -1199,4 +1196,56 @@ body.in-mirror .menu-screen { visibility: hidden; }
   .goal { margin-top: 4px; padding: 3px 10px; }
   .goal img { width: 36px; height: 36px; }
   .garage .goal button { min-height: 36px; }
+}
+
+/* 全体の地図。背景はドットの粗い絵を、にじませずに広げる */
+.world { position: relative; height: calc(100vh - 210px); min-height: 230px; max-height: 720px; margin: 12px 0 8px; border: 3px solid #141815; border-radius: 6px; overflow: hidden; container-type: size; animation: chart 0.25s ease-out; }
+/* 枠を必ず覆う大きさにし、印の集まる所（左から44%）を中央へ寄せる */
+.world > div { --w: max(100cqw, 200cqh); position: absolute; width: var(--w); aspect-ratio: 2; left: clamp(100cqw - var(--w), 50cqw - var(--w) * 0.44, 0px); top: calc((100cqh - var(--w) / 2) / 2); }
+.world img { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.garage .area { position: absolute; translate: -50% -24px; display: grid; justify-items: center; min-height: 0; padding: 0; background: none; text-align: center; color: #f7f1dd; text-shadow: 0 1px 3px #000, 0 0 6px #000; line-height: 1.2; }
+.area i { position: relative; display: grid; place-items: center; width: 48px; height: 48px; background: #262c28; border: 3px solid #e6dfca; border-radius: 50%; box-shadow: 0 3px 10px #000a; }
+.area i > svg:first-child { width: 28px; height: 28px; fill: none; stroke: #f4efe0; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.area i .star { position: absolute; right: -9px; top: -9px; width: 24px; height: 24px; }
+.area b { margin-top: 4px; font-size: 16px; white-space: nowrap; }
+.area small { font-size: 12px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.area u { margin-right: 6px; text-decoration: none; color: #7ff2d8; }
+.area.home i { width: 36px; height: 36px; margin-top: 6px; border-color: #7ff2d8; }
+.area.home i > svg:first-child { width: 21px; height: 21px; }
+.area.want i { border-color: #ffd34d; }
+.area.here i::after { content: ''; position: absolute; inset: -9px; border: 2px solid #7ff2d8; border-radius: 50%; animation: here 1.8s ease-out infinite; }
+.garage button.area:hover, .garage button.area:focus-visible { filter: brightness(1.12); }
+.garage button.area:hover i, .garage button.area:focus-visible i { background: #56635b; }
+.where { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+.garage .where h3 { margin: 0; font-size: 20px; }
+.floors { display: flex; gap: 4px; }
+.garage .floors button { display: flex; align-items: center; gap: 6px; }
+.floors [aria-pressed='true'] { background: #e6dfca !important; color: #1c201b; }
+.garage button.gate { min-height: 0; padding: 4px 2px; background: none; }
+.atlas .land { animation: chart 0.25s ease-out; }
+@keyframes chart { from { opacity: 0; scale: 0.94; } }
+@keyframes here { from { scale: 0.75; opacity: 1; } to { scale: 1.3; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .world, .atlas .land, .area.here i::after { animation: none; } }
+@media (max-width: 760px) {
+  .world { height: min(62vh, 106vw); }
+  .area i { width: 38px; height: 38px; border-width: 2px; }
+  .area i > svg:first-child { width: 22px; height: 22px; }
+  .area.home i { width: 28px; height: 28px; margin-top: 10px; }
+  .area.home i > svg:first-child { width: 17px; height: 17px; }
+  .area b { font-size: 12px; margin-top: 2px; }
+  .area small { font-size: 11px; }
+  .where { gap: 8px; }
+}
+@media (max-height: 460px) and (min-width: 761px) {
+  /* 低い画面では縦が詰まるので、名前を印の横に置く */
+  .world { height: calc(100vh - 142px); margin-top: 6px; background: #1b2220; }
+  .world > div { --w: 224cqh; left: calc((100cqw - var(--w)) / 2); }
+  .garage .area { display: grid; grid-template-columns: auto auto; column-gap: 7px; justify-items: start; align-items: center; translate: -20px -50%; }
+  .area i { grid-row: 1 / 3; }
+  .area.home i { margin-top: 0; }
+  .area b { align-self: end; }
+  .area small { align-self: start; }
+  .area i { width: 36px; height: 36px; }
+  .area b { font-size: 13px; margin-top: 1px; }
+  .where { margin-top: 6px; }
 }

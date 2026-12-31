@@ -227,7 +227,7 @@ export class Menu {
     if (!room) this.last = page;
     this.look = 0;
     this.forged = null;
-    if (page === 'atlas') openAtlas(this.inv);
+    if (page === 'atlas') openAtlas();
     if (slot) {
       this.slot = slot;
       // 案内から開いたときは、拾ってきたばかりの物を選んでおく
@@ -330,7 +330,7 @@ export class Menu {
     if (this.page === 'atlas') {
       const did = atlasAct(inv, what, arg);
       if (did === 'want') this.onWant();
-      if (did) this.draw();
+      if (did) this.draw(did === 'turn');
       if (what === 'foe' && innerWidth <= 760) this.panel.querySelector('.foe-page')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
       return;
     }

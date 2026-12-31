@@ -7,6 +7,18 @@ import { mapDef, type MapId } from './world';
 /** 地図の手帳。どの土地に何がいて、何を落とすか。落とす物は、その敵を1回倒すと分かる */
 export const LANDS = (Object.keys(maps) as MapId[]).filter((id) => mapDef(id).groups.length > 0);
 
+/** 全体の地図の印。ダンジョンは、つながった部屋を1つの印にまとめる */
+export const AREAS = (Object.keys(maps) as MapId[]).flatMap((id) => {
+  const { chart, dungeon } = mapDef(id);
+  return chart ? [{ id, x: chart[0], y: chart[1], lands: dungeon ? LANDS.filter((k) => mapDef(k).dungeon === dungeon) : LANDS.filter((k) => k === id) }] : [];
+});
+export const areaOf = (map: MapId) => AREAS.find((a) => a.id === map || a.lands.includes(map));
+/** 印どうしをつなぐ道。移動ポイントから作る */
+export const ROADS = AREAS.flatMap((a) => mapDef(a.id).portals.flatMap((p) => {
+  const b = areaOf(p.to);
+  return b && AREAS.indexOf(b) > AREAS.indexOf(a) ? [[a, b] as const] : [];
+}));
+
 export interface Foe { type: EnemyType; count: number; spots: { x: number; z: number }[]; /** ダンジョンの主 */ once: boolean }
 /** その土地にいる敵。出てくる順にまとめる。母工廠などが送り出す仲間は、数に入れず種類だけ載せる */
 export function foesIn(map: MapId): Foe[] {
