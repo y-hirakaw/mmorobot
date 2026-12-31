@@ -22,10 +22,10 @@ const slash3 = (id: SoundId, last: SoundId = id) => async () => {
   }
 };
 const SCENES: [string, () => Promise<void>][] = [
-  ['剣A（いまゲームに入っている音）で3回斬る', slash3('clash')],
-  ['剣B で3回斬る', slash3('cutLong')],
-  ['剣C で3回斬る', slash3('cutDeep')],
-  ['剣Aで2回、斧で締める', slash3('clash', 'chopHit')],
+  ['剣1：火薬を足した音（いまゲームに入っている）で3回斬る', slash3('clash')],
+  ['剣2：火薬を強く、太くした音で3回斬る', slash3('cutBang')],
+  ['剣0：火薬なし（前のA）で3回斬る', slash3('cutPlain')],
+  ['剣1で2回、斧で締める', slash3('clash', 'chopHit')],
   ['軽機関銃を撃ち続けて当てる', async () => {
     for (let i = 0; i < 22; i++) {
       sound.play('smg', { gain: 0.5 });
