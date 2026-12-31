@@ -20,8 +20,8 @@ for (let take = 0; take < 8; take++) {
     const hits = makeHits(layer, makeRng(701 + i * 31));
     post({ layer, hits }, hits.map((w) => w.buffer) as Transferable[]);
   }
-  // 楽器は長いので、効果音の変化が半分ほどそろってから
-  if (take === 1) for (const [i, layer] of VOICE_IDS.entries()) {
+  // 旋律が早く入るよう、楽器も続けて作る（全部で1秒ほど）
+  if (take === 0) for (const [i, layer] of VOICE_IDS.entries()) {
     const hits = makeVoice(layer, makeRng(907 + i * 31));
     post({ layer, hits }, hits.map((w) => w.buffer) as Transferable[]);
   }
