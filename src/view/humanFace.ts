@@ -8,11 +8,11 @@ const LINE = '#2a1c22';
 /** 目の形。64マスの絵での、枠の上端、高さ、内側の端（中央線から）、幅。slant は目尻の上がり、cut は上まぶたの切れ込み */
 interface Eye { top: number; high: number; from: number; wide: number; slant: number; cut: number; brow: 'soft' | 'keen' | 'mild' | 'flat' }
 const EYES: Record<Human['eyes'], Eye> = {
-  round: { top: 27, high: 16, from: 5, wide: 13, slant: 0, cut: 0, brow: 'soft' },
-  cat: { top: 28, high: 14, from: 5, wide: 13, slant: 2, cut: 0, brow: 'keen' },
-  calm: { top: 29, high: 13, from: 5, wide: 13, slant: -1, cut: 1, brow: 'mild' },
-  sharp: { top: 29, high: 14, from: 6, wide: 13, slant: 3, cut: 1, brow: 'keen' },
-  half: { top: 30, high: 12, from: 5, wide: 13, slant: 0, cut: 1, brow: 'flat' },
+  round: { top: 25, high: 20, from: 4, wide: 15, slant: 0, cut: 0, brow: 'soft' },
+  cat: { top: 27, high: 17, from: 4, wide: 15, slant: 2, cut: 0, brow: 'keen' },
+  calm: { top: 28, high: 16, from: 4, wide: 15, slant: -1, cut: 0, brow: 'mild' },
+  sharp: { top: 30, high: 13, from: 5, wide: 14, slant: 3, cut: 1, brow: 'keen' },
+  half: { top: 31, high: 12, from: 4, wide: 15, slant: 0, cut: 2, brow: 'flat' },
 };
 
 /** 顔の絵。64、32、16マスを別々に描き、遠くでも目が潰れないようにする。x は中央から外へ、y は上から */
@@ -35,6 +35,14 @@ function draw(N: number, h: Human, shut: boolean): HTMLCanvasElement {
     r(c, N / 2 + x, y, w, k);
     r(c, N / 2 - x - w, y, w, k);
   };
+  /** 角を k マスずつ落とした、丸い塊 */
+  const blob = (c: string, x: number, y: number, w: number, hh: number, k: number) => {
+    for (let i = 0; i < hh; i++) {
+      const edge = Math.min(i, hh - 1 - i);
+      const cut = edge < k ? Math.ceil(((k - edge) ** 1.6) / k ** 0.6) : 0;
+      m(c, x + cut, y + i, w - cut * 2, 1);
+    }
+  };
   r(skin, 0, 0, N, N);
   // 前髪の落とす影。額を出す髪では、生え際だけ
   const veil = h.front === 'up' || h.front === 'mid' ? 0.17 : 0.4;
@@ -45,74 +53,90 @@ function draw(N: number, h: Human, shut: boolean): HTMLCanvasElement {
     const high = e.high - (girl ? 0 : 1);
     const end = from + wide;
     if (shut) {
-      m(LINE, from + 1, top + high - 4, wide - 2, 2);
-      m(LINE, from, top + high - 5, 2, 2);
-      m(LINE, end - 2, top + high - 5, 3, 2);
-      if (girl) m(LINE, end, top + high - 3, 2, 1);
+      // 閉じた目も、下へふくらむ弧にする
+      const y = top + high - 5;
+      m(LINE, from + 3, y + 1, wide - 6, 2);
+      m(LINE, from + 1, y, 3, 2);
+      m(LINE, end - 4, y, 3, 2);
+      m(LINE, end - 2, y - 1, 3, 2);
+      if (girl) m(LINE, end, y + 2, 2, 1);
     } else {
-      // 白目。上はまぶたの影
-      m('#fdf8f2', from + 1, top + 2, wide - 2, high - 3);
-      m('#cfc8d6', from + 1, top + 2, wide - 2, 2);
-      // 瞳。濃い縁、色、下の明るい所、瞳孔
-      const ix = from + 2;
-      const iw = 9;
-      m(dark, ix, top + 1, iw, high - 2);
-      m(iris, ix + 1, top + 5, iw - 2, high - 7);
-      m(light, ix + 2, top + high - 5, iw - 4, 3);
-      m('#120d18', ix + 3, top + 4, iw - 6, Math.max(3, high - 9));
-      // 光は、左右とも同じ側に入れる
+      // 白目。下の角を丸く落とし、上はまぶたの影
+      blob('#fffaf5', from + 1, top + 1, wide - 2, high - 1, 3);
+      m('#d3cbd8', from + 2, top + 2, wide - 4, 2);
+      // 瞳は縦長の丸。濃い縁、色、下ほど明るい所、瞳孔
+      const ix = from + 1;
+      const iw = 11;
+      const deep = high - 1;
+      // きつい目は角を残し、丸い目は大きく落とす
+      const soft = high > 14 ? 3 : 2;
+      blob(dark, ix, top + 1, iw, deep, soft);
+      blob(iris, ix + 1, top + 4, iw - 2, deep - 4, soft);
+      blob(light, ix + 2, top + deep - 5, iw - 4, 4, 2);
+      blob('#120d18', ix + 3, top + 4, iw - 6, Math.max(5, high - 10), 1);
+      // 光は、左右とも同じ側に。大きい1つと、斜め下の小さい1つ
+      const big = high > 15 ? 4 : 3;
       for (const x of [N / 2 + ix, N / 2 - ix - iw]) {
-        r('#ffffff', x + 1, top + 2 + cut, 3, high > 13 ? 4 : 3);
+        r('#ffffff', x + 3, top + 2 + cut, big - 1, big + 1);
+        r('#ffffff', x + 2, top + 3 + cut, big + 1, big - 1);
+        r(mix(iris, '#ffffff', 0.7), x + iw - 4, top + deep - 5, 2, 2);
       }
-      // 上まぶた。目尻の上がり下がりで表情が決まる
-      m(LINE, from + 1, top, wide - 2, 2 + (cut > 1 ? 2 : cut));
+      // 上まぶた。真ん中を高く、両端を下げた弧
+      m(LINE, from + 3, top - 1, wide - 6, 1);
+      m(LINE, from + 1, top, wide - 2, 2 + cut);
       m(LINE, from, top + 2, 2, 2);
       m(LINE, end - 3, top + 1 - Math.max(0, slant), 4, 3);
       if (slant > 0) {
         m(LINE, end - 1, top - 1, 3, 2);
         m(skin, from, top, 2, 1);
+      } else {
+        m(LINE, end - 1, top + 2, 2, 3);
+        if (slant < 0) m(LINE, end, top + 4, 2, 2);
       }
-      if (slant < 0) m(LINE, end, top + 3, 2, 2);
       if (girl) {
-        m(LINE, end + 1, top - 1 - Math.max(0, slant - 1), 1, 2);
-        m(LINE, end, top + 5, 1, 2);
+        // 目尻のまつげ
+        m(LINE, end + 1, top + (slant > 0 ? -2 : 1), 1, 2);
+        m(LINE, end + (slant > 0 ? 0 : 1), top + 5, 1, 1);
       }
-      m(shade, from + 2, top - 3, wide - 4, 1);
-      m(LINE, from + 4, top + high - 1, wide - 6, 1);
+      m(shade, from + 3, top - 4, wide - 6, 1);
+      // 下まぶたは、輪郭ではなく肌の影の色で柔らかく
+      m(mix(shade, LINE, 0.35), from + 4, top + high, wide - 8, 1);
     }
-    const b = top - 7;
+    // まゆは細く短く、目から離す
+    const b = Math.min(top - 7, 21);
     const t = girl ? 1 : 2;
     if (e.brow === 'keen') {
       m(brow, from, b + 2, 4, t + 1);
       m(brow, from + 4, b + 1, 5, t);
       m(brow, from + 9, b, 4, t);
     } else if (e.brow === 'mild') {
-      m(brow, from, b, 9, t);
-      m(brow, from + 9, b + 1, 4, t);
+      m(brow, from + 2, b, 7, t);
+      m(brow, from + 9, b + 1, 3, t);
     } else if (e.brow === 'flat') m(brow, from, b + 2, wide - 1, t);
     else {
-      m(brow, from + 1, b + 1, 3, t);
-      m(brow, from + 4, b, 6, t);
-      m(brow, from + 10, b + 1, 3, t);
+      m(brow, from + 3, b + 1, 2, t);
+      m(brow, from + 5, b, 5, t);
+      m(brow, from + 10, b + 1, 2, t);
     }
-    r(shade, 31, 46, 2, 1);
-    // 口。端を上げると、ほほえんで見える
-    // 濃い肌では、暗い線にしないと埋もれる
+    // 鼻は、影を1つ置くだけ
+    r(mix(skin, shade, 0.7), 31, 46, 2, 1);
+    // 口は小さく。濃い肌では、暗い線にしないと埋もれる
     const mouth = h.skin === 's5' || h.skin === 's6' ? mix(skin, '#2a0c12', 0.8) : mix(skin, '#7c2a30', 0.78);
     if (h.eyes === 'round') {
-      r(mouth, 29, 50, 6, 1);
-      r(mouth, 30, 51, 4, 1);
+      // 小さく開いた、笑った口
+      m(mouth, 2, 49, 1, 1);
+      r(mouth, 30, 50, 4, 1);
       r('#e8837a', 31, 51, 2, 1);
-    } else r(mouth, 29, 51, 6, 1);
-    if (h.eyes !== 'sharp' && h.eyes !== 'half') m(mouth, 3, h.eyes === 'round' ? 49 : 50, 1, 1);
-    else {
+    } else if (h.eyes === 'sharp' || h.eyes === 'half') {
       // 片方だけ口角を上げる
-      r(mouth, 34, 50, 3, 1);
-      r(mouth, 36, 49, 2, 1);
+      r(mouth, 30, 51, 4, 1);
+      r(mouth, 33, 50, 3, 1);
+    } else {
+      r(mouth, 30, 51, 4, 1);
+      m(mouth, 2, 50, 1, 1);
     }
     if (girl || h.eyes === 'round') {
-      m(blush, 17, 45, 6, 2);
-      m(blush, 18, 44, 4, 1);
+      blob(blush, 16, 45, 8, 4, 1);
     }
     if (h.extra === 'glasses') {
       const c = cfg.accent[h.accent].color === '#f4efe2' ? '#4a4450' : mix(cfg.accent[h.accent].color, '#2b2430', 0.35);
@@ -130,9 +154,11 @@ function draw(N: number, h: Human, shut: boolean): HTMLCanvasElement {
     if (shut) m(LINE, 3, top + high - 2, 6, 1);
     else {
       m('#fdf8f2', 8, top + 1, 1, high - 1);
-      m(dark, 3, top + 1, 5, high - 1);
-      m(iris, 3, top + 3, 5, high - 3);
-      m(light, 4, top + high - 2, 3, 1);
+      m(dark, 3, top + 1, 5, high - 2);
+      m(dark, 4, top + high - 1, 3, 1);
+      m(iris, 3, top + 3, 5, high - 5);
+      m(iris, 4, top + high - 2, 3, 1);
+      m(light, 4, top + high - 3, 3, 1);
       for (const x of [N / 2 + 4, N / 2 - 7]) r('#ffffff', x, top + 1, 1, 2);
       m(LINE, 3, top, 6, 1);
       m(LINE, 8, top - (e.slant > 0 ? 1 : 0), 2, 2);
