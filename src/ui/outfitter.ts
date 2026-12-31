@@ -4,6 +4,7 @@ import {
 } from '../core/inventory';
 import { artsOf, passiveOf, artDef, createBook, PILOT_TYPES, pilotType, type ArtBook, type PilotType } from '../core/arts';
 import { TAB_NAME, tabs, type Tab } from './artsPanel';
+import { wearSkin } from './skin';
 import { bodyPicker } from './bodyPicker';
 import { loadEffect } from '../core/weight';
 import { loadMeter } from './loadMeter';
@@ -112,6 +113,7 @@ export class Outfitter {
   }
 
   private draw() {
+    wearSkin(this.type, pilotType(this.type).color);
     const { slot, tab, opt, panel } = this;
     const s = deriveStats(createInventory(this.body, this.picks));
     const card = (id: ItemId | null) => {

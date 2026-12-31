@@ -20,6 +20,7 @@ import { attrIcon } from './attrIcons';
 import { loadMeter } from './loadMeter';
 import { artsAct, artsPanel, pickArt } from './artsPanel';
 import { ability, focusText, plain, roomText, sheet, SLOT_NAME, title } from './itemSheet';
+import { icon, wearSkin } from './skin';
 import { humanOf } from '../core/human';
 import { atlasAct, atlasPanel, openAtlas } from './atlasPanel';
 import { bodyPicker } from './bodyPicker';
@@ -439,13 +440,14 @@ export class Menu {
   private draw(top = false) {
     const { inv, page } = this;
     const { room } = this;
+    wearSkin(inv.type, pilotType(inv.type).color, room ? shopDef(room).color : '');
     const pages = room ? ROOMS[room] : PAGES;
     this.root.dataset.page = page;
     this.root.dataset.room = room ?? '';
     this.root.style.setProperty('--room', room ? shopDef(room).color : '');
     this.root.querySelector('.close')!.textContent = room ? '外へ出る' : '閉じる';
     this.root.classList.toggle('wide', !this.showsMech);
-    this.rail.innerHTML = pages.map((k) => `<button data-do="page" data-arg="${k.id}" aria-pressed="${k.id === page}"><b>${k.name}</b>${k.key ? `<kbd>${k.key}</kbd>` : ''}</button>`).join('') + '<button data-do="settings"><b>設定</b><kbd>O</kbd></button>';
+    this.rail.innerHTML = `<div class="soul"><i></i><b>Lv ${inv.arts.level}</b><small>${pilotType(inv.type).name}</small></div>` + pages.map((k) => `<button data-do="page" data-arg="${k.id}" aria-pressed="${k.id === page}">${icon(k.id)}<b>${k.name}</b>${k.key ? `<kbd>${k.key}</kbd>` : ''}</button>`).join('') + `<button data-do="settings">${icon('settings')}<b>設定</b><kbd>O</kbd></button>`;
     const s = deriveStats(inv);
     const lock = this.inTown ? '' : 'disabled';
     // キーボードで続けて押せるよう、描き直しても同じボタンに戻す

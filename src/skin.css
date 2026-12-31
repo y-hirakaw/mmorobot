@@ -1,0 +1,234 @@
+/*
+ * 画面の「皮」。置き方と大きさは style.css、色と枠はここ。枠の絵と色の変数は ui/skin.ts が作る。
+ * 約束は4つ。
+ *   装甲板     物を載せる枠は、角を落とした板。押せる物は明るい縁、いちばん大事な操作だけ橙で塗る
+ *   通電       選んでいる物、効いている物は、乗り手の色（--mana）で光る。スキルの基板と同じ
+ *   照準       持ち物を選ぶと、戦闘中と同じ四隅の印が絞り込まれる
+ *   魔導の糸   乗り手の紋から出た線が、左の項目を通って見出しへ流れる
+ */
+:root { --deep: #111b1a; --quiet: #a9bcb3; --mint: #7ff2d8; --f: none; }
+
+/* 枠。--f に入れた絵を、9つに切って張る */
+.garage article, .garage button:not(.stone, .pin, .area, .exit, .who), .detail, .foe-page, .hunt li, .goal:not(.none), .garage .note, .garage .forged, .clear,
+.settings > div, .settings button, .settings .links a, .ask > div, .ask button, .rate a, .title button,
+.menu button, .help, .doll, .cargo, .acts-bar button, .tag, .guide > div, .supply-bar button, .art-bar button, .garage .art-slots button, .garage .land em, .drone.off, .drone span, .socket {
+  background: none; border: 1px solid transparent; border-radius: 0; border-image: var(--f) 16 fill / 16px; box-shadow: none;
+}
+.garage article, .detail, .foe-page, .hunt li, .ask > div, .settings > div { --f: var(--f-plate); }
+.garage article article, .fit article { --f: var(--f-plate); }
+.garage article.on, .garage .pilot.on { --f: var(--f-own); background: none; }
+
+/* 押せる物 */
+.garage button:not(.stone, .pin, .area, .exit, .who), .settings button, .settings .links a, .ask button, .title button { --f: var(--f-btn); color: #eef5ef; }
+@media (hover: hover) {
+  .garage button:not(.stone, .pin, .area, .exit, .who):hover:enabled, .settings button:hover, .settings .links a:hover, .ask button:hover, .title button:hover { --f: var(--f-hover); }
+}
+.garage .picks [aria-pressed='true'], .garage nav button[aria-pressed='true'], .garage .wear [aria-pressed='true'], .settings [aria-pressed='true'], .garage .floors [aria-pressed='true'], .garage .looks [aria-pressed='true'], .garage header [aria-pressed='true'] {
+  --f: var(--f-on) !important; background: none !important; color: #fff; text-shadow: 0 0 10px var(--mana);
+}
+.garage .acts .go, .garage footer .go, .garage .all, .title .go, .ask button[data-yes], .rate a { --f: var(--f-go) !important; background: none !important; color: #1c120a; text-shadow: none; }
+@media (hover: hover) { .garage .acts .go:hover:enabled, .garage footer .go:hover, .garage .all:hover, .title .go:hover, .ask button[data-yes]:hover, .rate a:hover { filter: brightness(1.1); } }
+.garage button:active:enabled, .title button:active, .ask button:active { translate: 0 1px; }
+.garage button:disabled { opacity: 0.45; }
+.rate button.skip { border-image: none; }
+.garage button:focus-visible, .settings button:focus-visible, .title button:focus-visible, .ask button:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; }
+
+/* 板の下地。奥に、天蓋の格子と乗り手の紋がうっすら見える */
+.garage .panel, .title .front {
+  background:
+    var(--sigil-dim) no-repeat right -230px bottom -230px / 640px,
+    var(--hexes),
+    radial-gradient(120% 70% at 0 0, color-mix(in srgb, var(--mana) 13%, transparent), transparent 70%),
+    linear-gradient(#152120, var(--deep));
+}
+.garage:not(.wide) .panel, .title .front { box-shadow: -1px 0 0 #4d645d, -5px 0 0 #0c1413, -6px 0 0 color-mix(in srgb, var(--mana) 60%, transparent); }
+
+/* 見出し。左の紋から来た糸が、ここを通って右へ消える */
+.garage:not(.outfitter) header { background: linear-gradient(#14201ff5 82%, #14201f00); }
+.garage header { position: relative; }
+.garage h2 { font-weight: 800; letter-spacing: 0.04em; }
+.garage header::after, .settings header::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: linear-gradient(90deg, var(--mana), color-mix(in srgb, var(--mana) 35%, transparent) 45%, transparent 92%); }
+.garage header::before { content: ''; position: absolute; left: 14px; bottom: -3px; width: 8px; height: 8px; rotate: 45deg; background: var(--mana); box-shadow: 0 0 10px var(--mana); }
+.garage.outfitter header { padding-bottom: 12px; }
+.garage.outfitter header::before { left: 0; }
+.menu-screen:not([data-room='']) header h2 { color: #fff; text-shadow: 0 0 16px var(--mana); }
+.garage h3.sub { align-items: center; }
+.garage h3.sub::after { content: ''; flex: 1; height: 1px; margin-left: 6px; background: linear-gradient(90deg, #6b857c, transparent); }
+
+/* 見出しの糸と、その下の文を離す */
+.menu-screen .panel > header + * { margin-top: 12px; }
+
+/* 左の柱。上に乗り手の紋が回り、糸が下りて、開いている項目に電気が通る */
+.menu-screen .rail { position: relative; background: linear-gradient(90deg, #0b1312, #101a19); box-shadow: inset -1px 0 0 #33443f; }
+.rail .soul { position: relative; display: grid; place-items: center; align-content: center; width: 112px; height: 112px; margin: 0 0 10px 2px; text-align: center; text-shadow: 0 0 8px #000, 0 0 3px #000; }
+.rail .soul i { position: absolute; inset: 0; background: var(--sigil) center / contain; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--pilot) 65%, transparent)); animation: soul 80s linear infinite; }
+@keyframes soul { to { rotate: 360deg; } }
+.rail .soul b { position: relative; font-size: 19px; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.rail .soul small { position: relative; font-size: 11px; font-weight: 700; color: color-mix(in srgb, var(--pilot) 60%, #fff); }
+.menu-screen .rail::before { content: ''; position: absolute; left: 34px; top: 128px; bottom: 46px; width: 2px; background: linear-gradient(var(--mana), color-mix(in srgb, var(--mana) 30%, #33443f) 40%, #33443f); }
+.garage.menu-screen .rail button { --f: none; justify-content: flex-start; gap: 10px; color: var(--quiet); }
+.rail .glyph { position: relative; flex: none; width: 34px; height: 34px; padding: 6px; border: 1px solid #465c55; border-radius: 50%; background: #111b1a; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.menu-screen .rail b { white-space: nowrap; }
+.rail kbd { margin-left: auto; }
+@media (hover: hover) { .garage.menu-screen .rail button:hover { --f: none !important; color: #fff; } }
+.garage.menu-screen .rail button[aria-pressed='true'] { --f: var(--f-page) !important; color: #fff; box-shadow: none; }
+.rail [aria-pressed='true'] .glyph { border-color: var(--mana); background: color-mix(in srgb, var(--mana) 30%, #0b1312); box-shadow: 0 0 12px color-mix(in srgb, var(--mana) 70%, transparent); stroke: #fff; }
+
+/* 切り替え。開いている側だけに電気が通る */
+.garage .tabs { border-bottom: 1px solid color-mix(in srgb, var(--mana) 60%, #33443f); }
+.garage .tabs button { --f: var(--f-tab0) !important; color: var(--quiet); }
+.garage .tabs [aria-pressed='true'] { --f: var(--f-tab) !important; background: none; color: #fff; text-shadow: 0 0 10px var(--mana); }
+.store { border-top: 0; }
+.garage .sides [aria-pressed='true'] { --f: var(--f-on) !important; background: none; color: #fff; }
+
+/* マス目。選ぶと照準の印が絞り込まれる */
+.garage .cell, .garage nav.slots button, .garage .cell.worn { --f: var(--f-cell) !important; background: none; overflow: visible; }
+.garage .cell.worn { --f: var(--f-worn) !important; }
+.garage .cell[aria-pressed='true'], .garage nav.slots button[aria-pressed='true'] { box-shadow: none; }
+.garage nav.slots button[aria-pressed='true'] { --f: var(--f-on) !important; }
+.grid .blank { background: none; border: 1px solid transparent; border-image: var(--f-slot) 16 fill / 16px; border-radius: 0; }
+.cell[aria-pressed='true']::after, .pin[aria-pressed='true']::after {
+  --l: linear-gradient(var(--hot) 0 0);
+  content: ''; position: absolute; z-index: 2; inset: -4px; pointer-events: none;
+  background: var(--l) 0 0 / 13px 3px, var(--l) 0 0 / 3px 13px, var(--l) 100% 0 / 13px 3px, var(--l) 100% 0 / 3px 13px, var(--l) 0 100% / 13px 3px, var(--l) 0 100% / 3px 13px, var(--l) 100% 100% / 13px 3px, var(--l) 100% 100% / 3px 13px;
+  background-repeat: no-repeat; animation: lock-on 0.16s ease-out;
+}
+@keyframes lock-on { from { inset: -16px; opacity: 0; } }
+.pin[aria-pressed='true'] { outline: none; }
+.detail .what img { background: radial-gradient(circle, color-mix(in srgb, var(--mana) 26%, transparent), transparent 70%); }
+
+/* 目盛りの付いた帯 */
+.fill, .saving, .pips { --cut: repeating-linear-gradient(90deg, #000 0 7px, #0000 7px 9px); }
+.fill, .saving { -webkit-mask: var(--cut); mask: var(--cut); background: #2b3a36; }
+.load i { background: #2b3a36; height: 7px; }
+.saving i, .pips .lit { background: var(--mana); }
+.pips s { background: #2b3a36; transform: skewX(-24deg); }
+.pips .lit { box-shadow: 0 0 8px color-mix(in srgb, var(--mana) 70%, transparent); }
+.pips .next { background: color-mix(in srgb, var(--mana) 40%, #1d221f); }
+.garage footer { background: linear-gradient(#0c1514f2, #0c1514); box-shadow: inset 0 1px 0 #4d645d; }
+
+/* 知らせと、色の決まっている板 */
+.garage .note, .clear { --f: var(--f-warn); }
+.goal:not(.none) { --f: var(--f-gold); }
+.garage .forged { --f: var(--f-warn); }
+.garage .forged.up { --f: var(--f-mint); text-shadow: 0 0 12px var(--mint); }
+.garage .forged.stay { --f: var(--f-sunk); }
+.garage .forged.up { animation: forged 0.5s ease-out; }
+@keyframes forged { from { filter: brightness(3); scale: 1.03; } }
+.garage .drops > li > button { --f: var(--f-cell); }
+.drops .on { background: #0c1514b0; box-shadow: inset 3px 0 0 var(--mana); border-radius: 0; }
+.socket { --f: var(--f-slot) !important; }
+.garage .socket { border: 1px solid transparent; }
+.garage .socket.full { background: none; --f: var(--f-worn) !important; }
+.foe-page.none, .detail.none { --f: var(--f-slot); }
+.garage .land em { --f: var(--f-mint); padding: 1px 12px; color: #fff; }
+.land circle { fill: #1c2826; stroke: var(--mana); stroke-opacity: 0.8; }
+.land path { fill: #40524c; }
+.world { border: 1px solid color-mix(in srgb, var(--mana) 70%, #33443f); border-radius: 0; box-shadow: 0 0 0 4px #0c1413, 0 0 0 5px #4d645d; margin-inline: 5px; }
+.garage .pilot { border-left: 1px solid transparent; }
+.garage .pilot .who { padding-left: 18px; }
+.garage .pilot::before { content: ''; position: absolute; left: 5px; top: 12px; bottom: 16px; width: 3px; background: var(--c, #56605a); box-shadow: 0 0 9px var(--c, transparent); }
+.garage .pilot { position: relative; }
+.garage .pilot.free { background: none; --f: var(--f-slot); }
+.garage .skill { border-top: 1px solid transparent; }
+.garage .skill::before { content: ''; order: -1; display: block; height: 2px; margin: -4px 0 8px; background: linear-gradient(90deg, var(--c), transparent); }
+.garage .art-slots button { --f: var(--fc) !important; }
+.garage .art-slots .empty { --f: var(--f-slot) !important; }
+.naming input, .garage .naming input { border: 1px solid #6b857c; border-radius: 0; background: #0b1312; }
+
+/* 機体を見せる窓。測っている途中のような、四隅の印 */
+.garage .bay, .title .bay { position: relative; }
+.title .bay { position: absolute; }
+.garage .bay::before, .title .bay::before {
+  --l: linear-gradient(color-mix(in srgb, var(--mana) 70%, #fff) 0 0);
+  content: ''; position: absolute; inset: 18px; pointer-events: none; opacity: 0.75;
+  background: var(--l) 0 0 / 26px 2px, var(--l) 0 0 / 2px 26px, var(--l) 100% 0 / 26px 2px, var(--l) 100% 0 / 2px 26px, var(--l) 0 100% / 26px 2px, var(--l) 0 100% / 2px 26px, var(--l) 100% 100% / 26px 2px, var(--l) 100% 100% / 2px 26px,
+    repeating-linear-gradient(#e8f5ee66 0 1px, transparent 1px 14px) 0 50% / 7px 58%;
+  background-repeat: no-repeat;
+}
+.garage .bay::after, .title .bay::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(75% 70% at 50% 48%, transparent 45%, #0b1413a6); }
+
+/* 設定、確認、感想 */
+.settings { background: #0a1211b8; }
+.settings > div { padding: 18px 20px 22px; }
+.settings header { background: linear-gradient(#1b2826 80%, #1b282600); border-radius: 0; margin: -10px -12px 0; }
+.settings h3 { color: color-mix(in srgb, var(--mana) 45%, #fff); }
+.settings .volume input::-webkit-slider-runnable-track { border-radius: 0; background: repeating-linear-gradient(90deg, #0000 0 7px, #1b2826 7px 9px), linear-gradient(90deg, var(--mana) var(--at), #3a4d48 var(--at)); }
+.settings .volume input::-moz-range-track { border-radius: 0; background: repeating-linear-gradient(90deg, #0000 0 7px, #1b2826 7px 9px), linear-gradient(90deg, var(--mana) var(--at), #3a4d48 var(--at)); }
+.settings .volume input::-webkit-slider-thumb { width: 18px; border-radius: 0; clip-path: polygon(0 0, 100% 0, 100% 70%, 50% 100%, 0 70%); }
+.settings .volume input::-moz-range-thumb { width: 18px; border-radius: 0; clip-path: polygon(0 0, 100% 0, 100% 70%, 50% 100%, 0 70%); }
+.ask { background: #0a1211b8; }
+.ask h2 { text-shadow: 0 0 18px var(--mana); }
+
+/* 始めの画面 */
+.title h1 { text-shadow: 0 0 34px color-mix(in srgb, var(--mana) 55%, transparent); }
+.title h1::after { content: ''; display: block; height: 3px; margin-top: 12px; background: linear-gradient(90deg, var(--mana), transparent 85%); }
+
+/* 戦っている間 */
+.menu button, .help, .doll, .cargo, .tag, .supply-bar button, .drone.off { --f: var(--f-hud); }
+.menu button:active { --f: var(--f-go); background: none; }
+.cargo.ready { --f: var(--f-mint); background: none; color: #e4fff8; }
+.cargo.full { --f: var(--f-warn); background: none; color: #ffe3d4; }
+.acts-bar button { --f: var(--f-mint); background: none; color: #eafff9; text-shadow: 0 0 10px var(--mint), 0 1px 2px #000; }
+.acts-bar button:disabled { --f: var(--f-hud); background: none; text-shadow: none; }
+.supply-bar .want:not(.dry) { --f: var(--f-warn); background: none; }
+.art-bar button { --f: var(--fc); text-shadow: 0 0 8px var(--c), 0 1px 2px #000; }
+.art-bar button i { inset: 2px; background: #060b0bc4; }
+.art-bar button.charged { filter: drop-shadow(0 0 8px var(--c)); }
+.guide > div { --f: var(--f-bone); }
+.tag { padding: 4px 10px 7px; }
+.status .bar, .boss .bar, .tag .bar, .aim .bar { background: #0c1514b8; }
+.status .bar { clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); box-shadow: none; }
+.status .bar i { background: linear-gradient(#0000 60%, #0003 0), repeating-linear-gradient(90deg, #0000 0 calc(10% - 2px), #0c1514 calc(10% - 2px) 10%), var(--fluid, var(--mint)); }
+.status .hp { --fluid: linear-gradient(90deg, #d8ccb0, #fff8e6); }
+.status .energy.hot { --fluid: var(--hot); }
+.boss .bar { clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 100%, 0 100%); box-shadow: none; }
+.drone { box-shadow: 0 0 0 1px #0c1413, 0 0 0 2px #bed6cc80; }
+.drone::after { --l: linear-gradient(var(--mint) 0 0); content: ''; position: absolute; inset: -4px; pointer-events: none; background: var(--l) 0 0 / 15px 2px, var(--l) 0 0 / 2px 15px, var(--l) 100% 0 / 15px 2px, var(--l) 100% 0 / 2px 15px, var(--l) 0 100% / 15px 2px, var(--l) 0 100% / 2px 15px, var(--l) 100% 100% / 15px 2px, var(--l) 100% 100% / 2px 15px; background-repeat: no-repeat; }
+.drone.off { box-shadow: none; }
+.drone.off::after { content: none; }
+.drone span { --f: none; background: #0c1514d9; }
+.drone.jammed span { background: var(--hot); }
+.log i { padding: 2px 26px; border-radius: 0; background: linear-gradient(90deg, transparent, #0c1514b8 22% 78%, transparent); }
+.call { text-shadow: 0 3px 0 #0c1514, 0 0 26px color-mix(in srgb, var(--pilot) 70%, #0c1514); }
+.pad { background: radial-gradient(circle, #0c1514a6 58%, #0c151466 60%); box-shadow: inset 0 0 0 2px #dff0e780; }
+.pad::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; pointer-events: none; background: repeating-conic-gradient(#e8f5eeb0 0 1.500deg, #0000 1.500deg 15deg); -webkit-mask: radial-gradient(farthest-side, #0000 calc(100% - 5px), #000 0); mask: radial-gradient(farthest-side, #0000 calc(100% - 5px), #000 0); }
+.pad.fire { box-shadow: inset 0 0 0 2px #ff9a6c; }
+.pad.on { background: radial-gradient(circle, #ff6a2bcc 58%, #ff6a2b80 60%); }
+
+@media (min-width: 1000px) {
+  .menu-screen { grid-template-columns: 172px minmax(0, 1fr) minmax(420px, 560px); }
+  .menu-screen.wide { grid-template-columns: 172px minmax(0, 1fr); }
+  .rail .soul { width: 128px; height: 128px; margin-left: 10px; }
+  .menu-screen .rail::before { top: 146px; }
+}
+@media (max-width: 999px) { .rail kbd { display: none; } }
+@media (max-width: 900px) {
+  .rail .soul { width: 84px; height: 84px; margin-left: 0; }
+  .rail .soul b { font-size: 15px; }
+  .menu-screen .rail::before { left: 28px; top: 100px; }
+  .garage.menu-screen .rail button { padding: 0 4px 0 2px; gap: 7px; font-size: 14px; }
+  .rail .glyph { width: 28px; height: 28px; padding: 5px; }
+}
+@media (max-width: 760px) {
+  .rail .soul, .menu-screen .rail::before { display: none; }
+  .garage.menu-screen .rail button { flex-direction: column; justify-content: center; gap: 1px; padding: 4px 0 3px; font-size: 12px; min-height: 58px; }
+  .menu-screen .rail { background: #0b1312; box-shadow: inset 0 1px 0 #4d645d; }
+  .garage.menu-screen .rail button[aria-pressed='true'] { --f: var(--f-tab) !important; }
+  .garage:not(.wide) .panel, .title .front { box-shadow: 0 -1px 0 #4d645d, 0 -4px 0 #0c1413, 0 -5px 0 color-mix(in srgb, var(--mana) 60%, transparent); }
+  .garage .panel, .title .front { background-size: 420px, auto, auto, auto; background-position: right -170px bottom -170px, 0 0, 0 0, 0 0; }
+  .garage .bay::before, .title .bay::before { inset: 12px; }
+  .garage header { padding-bottom: 8px !important; }
+  .garage:not(.outfitter) header { position: relative; top: 0; background: none; }
+  .garage header::before { left: 0; }
+}
+@media (max-height: 460px) and (min-width: 761px) {
+  .rail .soul { display: none; }
+  .menu-screen .rail::before { top: 20px; }
+}
+@media (prefers-reduced-motion: reduce) { .rail .soul i, .cell[aria-pressed='true']::after, .garage .forged.up { animation: none; } }
+.garage .sums { background: none; border: 1px solid transparent; border-radius: 0; border-image: var(--f-sunk) 16 fill / 16px; }
+.garage.outfitter header + p { margin-top: 12px; }
+@media (min-width: 761px) and (max-width: 900px) { .menu-screen .rail b { font-size: 13px; } }
+@media (max-height: 460px) { .uses-touch .drone[hidden] ~ .help { top: calc(158px + env(safe-area-inset-top)); } }
+.doll { padding: 3px 13px 2px 8px; }

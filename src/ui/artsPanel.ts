@@ -2,6 +2,7 @@ import { maxOf, passiveOf, ART_IDS, LEVEL_CAP, needsBlade, artDef, artShort, art
 import { artFacts } from '../core/describe';
 import { figures, PLAIN, type Skilled } from '../core/tune';
 import { MARKS } from './marks';
+import { live } from './skin';
 import { board } from './board';
 import { SCHOOL } from '../view/artView';
 
@@ -13,7 +14,8 @@ let fresh: ArtId | null = null;
 let more = false;
 /** 振り直しを1回押した。もう1回で実行する */
 let sure = false;
-const colorOf = (id: ArtId) => `--c:${SCHOOL[artDef(id).school][0]}`;
+const colorOf = (id: ArtId) => `--c:${SCHOOL[artDef(id).school][0]};`;
+const frameOf = (id: ArtId) => `--fc:${live(SCHOOL[artDef(id).school][0]).replaceAll('"', "'")};`;
 
 /** スキルツリーと、持ち込む4つを選ぶ欄。メニューと、機体を作る画面で使う */
 export function artsPanel(b: ArtBook, type: PilotType, lock = '', s: Skilled = PLAIN): string {
@@ -22,7 +24,7 @@ export function artsPanel(b: ArtBook, type: PilotType, lock = '', s: Skilled = P
   const free = freePoints(b);
   const spark = fresh;
   fresh = null;
-  const slots = b.set.map((a, i) => `<button data-do="artPick" data-arg="${a ?? ''}" class="${a ? '' : 'empty'}" ${a ? `style="${colorOf(a)}"` : 'disabled'}><small>${i + 1}</small>${a ? artShort(a) : '空き'}</button>`).join('');
+  const slots = b.set.map((a, i) => `<button data-do="artPick" data-arg="${a ?? ''}" class="${a ? '' : 'empty'}" ${a ? `style="${colorOf(a)}${frameOf(a)}"` : 'disabled'}><small>${i + 1}</small>${a ? artShort(a) : '空き'}</button>`).join('');
   return `
     <p class="how">元のスキルのレベルを上げると、配線がつながった先のスキルを覚えられます。</p>
     <ul class="kinds"><li><i></i>使うスキル<small>4つまで持ち込む</small></li><li><i class="round"></i>常時のスキル<small>覚えるだけで効く</small></li></ul>

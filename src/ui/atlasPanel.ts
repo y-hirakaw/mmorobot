@@ -70,7 +70,7 @@ export function atlasPanel(inv: Inventory, icons: Icons): string {
   const floors = rooms.length > 1 ? `<div class="floors">${rooms.map((id) => `<button data-do="land" data-arg="${id}" aria-pressed="${id === here}">${mapDef(id).name}${foesIn(id).some((f) => wanted.includes(f.type)) ? star : ''}</button>`).join('')}</div>` : `<h3>${def.name}</h3>`;
   const pins = foes.flatMap((f) => f.spots.map((s) => `<button class="pin ${isBeaten(inv, f.type) ? '' : 'dark'} ${wanted.includes(f.type) ? 'want' : ''}" style="${at(s.x, s.z)}" data-do="foe" data-arg="${f.type}" aria-pressed="${f.type === foe}" tabindex="-1" aria-label="${enemyDef(f).name}"><img alt="" src="${icons.foe(f.type)}"></button>`)).join('');
   // 出入り口の名前は、外へはみ出さないよう中央へ寄せる
-  const gates = def.portals.map((p) => `<button data-do="land" data-arg="${LANDS.includes(p.to) ? p.to : ''}" class="gate ${p.x < -def.radius * 0.5 ? 'end' : p.x > def.radius * 0.5 ? 'start' : ''}" style="${at(p.x, p.z)}"><i></i>${mapDef(p.to).name}</button>`).join('');
+  const gates = def.portals.map((p) => `<button data-do="land" data-arg="${LANDS.includes(p.to) ? p.to : ''}" class="exit ${p.x < -def.radius * 0.5 ? 'end' : p.x > def.radius * 0.5 ? 'start' : ''}" style="${at(p.x, p.z)}"><i></i>${mapDef(p.to).name}</button>`).join('');
   const list = foes.map((f) => `<button class="cell ${isBeaten(inv, f.type) ? '' : 'dark'}" data-do="foe" data-arg="${f.type}" aria-pressed="${f.type === foe}"><img alt="" src="${icons.foe(f.type)}">${wanted.includes(f.type) ? star : ''}<span>${enemyDef(f).name}</span></button>`).join('');
   return `${goal(inv, icons)}
     <div class="where"><button data-do="land" data-arg="">‹ 全体の地図</button>${floors}</div>

@@ -1135,10 +1135,10 @@ body.in-mirror .menu-screen { visibility: hidden; }
 .pin[aria-pressed='true'] { outline: 3px solid #f4efe0; }
 .garage .land .pin.want { background: #ffd34d66; box-shadow: 0 0 0 2px #ffd34d; }
 .dark img { filter: brightness(0); opacity: 0.62; }
-.gate { position: absolute; translate: -50% -50%; display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; white-space: nowrap; color: #ffe49a; text-shadow: 0 1px 3px #000, 0 0 5px #000; }
-.gate i { width: 10px; height: 10px; flex: none; border: 3px solid #ffd34d; border-radius: 50%; }
-.gate.start { translate: -8px -50%; }
-.gate.end { translate: calc(8px - 100%) -50%; flex-direction: row-reverse; }
+.exit { position: absolute; translate: -50% -50%; display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; white-space: nowrap; color: #ffe49a; text-shadow: 0 1px 3px #000, 0 0 5px #000; }
+.exit i { width: 10px; height: 10px; flex: none; border: 3px solid #ffd34d; border-radius: 50%; }
+.exit.start { translate: -8px -50%; }
+.exit.end { translate: calc(8px - 100%) -50%; flex-direction: row-reverse; }
 .foes .grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
 .garage .foes .cell { aspect-ratio: auto; padding: 0 0 5px; }
 .foes .cell img { aspect-ratio: 1; height: auto; padding: 4%; }
@@ -1221,7 +1221,7 @@ body.in-mirror .menu-screen { visibility: hidden; }
 .floors { display: flex; gap: 4px; }
 .garage .floors button { display: flex; align-items: center; gap: 6px; }
 .floors [aria-pressed='true'] { background: #e6dfca !important; color: #1c201b; }
-.garage button.gate { min-height: 0; padding: 4px 2px; background: none; }
+.garage button.exit { min-height: 0; padding: 4px 2px; background: none; }
 .atlas .land { animation: chart 0.25s ease-out; }
 @keyframes chart { from { opacity: 0; scale: 0.94; } }
 @keyframes here { from { scale: 0.75; opacity: 1; } to { scale: 1.3; opacity: 0; } }

@@ -1,4 +1,6 @@
 import './style.css';
+import './skin.css';
+import { hangSkin, wearSkin } from './ui/skin';
 import { track, trackOnce, trackPlay } from './track';
 import * as THREE from 'three';
 import playerCfg from './data/player.json';
@@ -254,6 +256,9 @@ hud.onPart = (part) => {
   }
 };
 const icons = new Icons(renderer);
+hangSkin();
+const tint = () => wearSkin(game.inv.type, pilotType(game.inv.type).color);
+tint();
 const garage = new Menu(app, game.inv, icons);
 const booth = new Booth();
 spin(garage.window, booth);
@@ -376,6 +381,7 @@ garage.onToggle = (open) => {
   pause(open);
   document.body.classList.toggle('in-garage', open);
   if (open) dress();
+  else tint();
 };
 settings.onChange = (c) => {
   if (c.style) {

@@ -2,6 +2,7 @@ import { artDef, artShort, type ArtId } from '../core/arts';
 import { storeMax, whyNot } from '../core/cast';
 import { figures } from '../core/tune';
 import type { Game } from '../core/game';
+import { edged } from './skin';
 import { SCHOOL } from '../view/artView';
 
 /** スキルのボタン。待ち時間を暗い幕の高さで見せる */
@@ -35,6 +36,7 @@ export class ArtButtons {
           k.name.textContent = artShort(id);
           k.b.classList.toggle('long', artShort(id).length > 3);
           k.b.dataset.art = id;
+          k.b.style.setProperty('--fc', edged(SCHOOL[artDef(id).school][0]));
           k.b.style.setProperty('--c', SCHOOL[artDef(id).school][0]);
           k.b.setAttribute('aria-label', `スキル ${artDef(id).name}`);
         }

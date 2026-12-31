@@ -1,4 +1,7 @@
 import './style.css';
+import './skin.css';
+import { hangSkin } from './ui/skin';
+hangSkin();
 import * as THREE from 'three';
 import { itemDef, startBody, startPicks, type ItemId } from './core/inventory';
 import itemData from './data/items';
