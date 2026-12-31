@@ -25,7 +25,7 @@ GitHub の Actions >「site を公開」> Run workflow を押すと、いまの 
 初回だけ、先に Settings > Pages の Source を「GitHub Actions」にします。
 公開先は https://y-hirakaw.github.io/mmorobot/ です。URLを知っていれば誰でも開けます。
 
-紹介画像（`public/ogp.png`）はゲームの画面から作っています。
+紹介画像（`public/ogp-2.png`）はゲームの画面から作っています。
 
 ## 確かめる
 
