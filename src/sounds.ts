@@ -8,7 +8,8 @@ const sound = new Sound();
 sound.wantMusic = () => true;
 let scene: SceneId | '' = '';
 let tense = false;
-setInterval(() => sound.music(scene ? { on: true, scene, tense } : { on: false }), 50);
+let peak = false;
+setInterval(() => sound.music(scene ? { on: true, scene, tense, peak } : { on: false }), 50);
 let far = 0;
 const at = (side = 0) => (far ? { x: side * far, y: 0, z: far } : undefined);
 const play = (id: SoundId, gain = 0.9, side = 0) => sound.play(id, { gain, at: at(side), late: true });
@@ -110,7 +111,7 @@ app.innerHTML = `
   </header>
   <section><h2>BGM</h2>
     <p>狩り場は、戦うとキックと低音が入ります。場所ごとに速さと、合間に刺す音が変わります。流したまま下の「場面で聴く」を押すと、戦闘の音との釣り合いを確かめられます。</p>
-    <div class="grid">${[...SCENE_IDS.map((id) => [id, `${sceneOf(id).label}（${sceneOf(id).bpm}）`]), ['', '止める']].map(([v, l]) => `<button data-mood="${v}" aria-pressed="${v === ''}">${l}</button>`).join('')}<button data-tense aria-pressed="false">戦闘中にする</button></div></section>
+    <div class="grid">${[...SCENE_IDS.map((id) => [id, `${sceneOf(id).label}（${sceneOf(id).bpm}）`]), ['', '止める']].map(([v, l]) => `<button data-mood="${v}" aria-pressed="${v === ''}">${l}</button>`).join('')}<button data-tense aria-pressed="false">戦闘中にする</button><button data-peak aria-pressed="false">追い込んだときの厚み</button></div></section>
   <section><h2>場面で聴く</h2><div class="grid">${SCENES.map(([l], i) => `<button data-scene="${i}">${l}</button>`).join('')}</div></section>
   ${groups.map((g) => `<section><h2>${g}</h2><div class="grid">${SOUND_IDS.filter((id) => RECIPES[id].group === g).map((id) => `<button data-id="${id}" disabled>${RECIPES[id].label}</button>`).join('')}</div></section>`).join('')}`;
 
@@ -137,6 +138,9 @@ app.addEventListener('click', async (e) => {
   } else if (b.dataset.tense !== undefined) {
     tense = b.classList.toggle('on');
     b.setAttribute('aria-pressed', String(tense));
+  } else if (b.dataset.peak !== undefined) {
+    peak = b.classList.toggle('on');
+    b.setAttribute('aria-pressed', String(peak));
   } else if (b.dataset.pitch) {
     sound.pitch = Number(b.dataset.pitch);
     app.querySelectorAll('[data-pitch]').forEach((k) => k.setAttribute('aria-checked', String(k === b)));

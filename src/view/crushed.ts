@@ -76,6 +76,7 @@ function finer(g: THREE.BufferGeometry, max: number): THREE.BufferGeometry {
 /** 槌や盾で潰れた機体。上から打つと槌の幅だけ半ばまでめり込み、前から打つとひしゃげて後ろへ倒れる */
 export class Crushed {
   private list: Wreck[] = [];
+  private readonly at = new THREE.Vector3();
   constructor(private readonly scene: THREE.Scene, private readonly fx: Effects) {}
 
   /** flat は上から打ったとき。dir は打った向き */
@@ -142,17 +143,18 @@ export class Crushed {
     const spot = flat ? new THREE.Vector3(go.z * off, low * 0.9, -go.x * off) : new THREE.Vector3(-go.x * size, tall * 0.6, -go.z * size);
     this.list.push({ root: holder, mesh, from, to, heat, paint: (g.getAttribute('color').array as Float32Array).slice(), spot, half, t: 0, done: false, size, floor: base.y, push, axis: new THREE.Vector3(go.z, 0, -go.x) });
     if (this.list.length > 8) this.drop(this.list.shift()!);
-    this.shower(this.list[this.list.length - 1], 110, 1);
+    const w = this.list[this.list.length - 1];
+    this.shower(w.root.position.clone().add(w.spot), half, 110, 1);
   }
 
   /** 潰れた所から噴き出す火花。横へ低く、扇のように広がる */
-  private shower(w: Wreck, n: number, k: number) {
+  shower(at: Vec3, half: number, n: number, k: number) {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
       const v = (9 + Math.random() * 30) * k;
       const [s, c] = [Math.sin(a), Math.cos(a)];
       this.fx.sparks.emit({
-        x: w.root.position.x + w.spot.x + s * w.half, y: w.root.position.y + w.spot.y + Math.random() * 0.8, z: w.root.position.z + w.spot.z + c * w.half,
+        x: at.x + s * half, y: at.y + Math.random() * 0.8, z: at.z + c * half,
         vx: s * v, vy: (2 + Math.random() * 17) * k, vz: c * v, size: 0.26 + Math.random() * 0.34, grow: 0.15, life: 0.3 + Math.random() * 0.65, color: i % 4 === 0 ? '#ffffff' : i % 4 === 1 ? '#ff8a2c' : '#ffd070', gravity: 38, drag: 0.8,
       });
     }
@@ -195,7 +197,7 @@ export class Crushed {
         col.needsUpdate = true;
       }
       // しばらくは、ちぎれた配線から火花が出続ける
-      if (w.t < 1.5 && Math.random() < dt * 22 * (1.5 - w.t)) this.shower(w, 7, 0.55);
+      if (w.t < 1.5 && Math.random() < dt * 22 * (1.5 - w.t)) this.shower(w.mesh.localToWorld(this.at.copy(w.spot)), w.half, 7, 0.55);
       if (!w.push && w.t > STAND) {
         // こらえきれず、膝から後ろへ崩れる
         const f = Math.min(1, (w.t - STAND) / 0.75);

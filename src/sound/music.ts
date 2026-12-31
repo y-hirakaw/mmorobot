@@ -1,5 +1,5 @@
 import cfg from '../data/music.json';
-import { add, blast, boom, clang, decay, drive, filter, iron, level, noise, shape, wave, weigh, type Rng, type Wave } from './dsp';
+import { add, blast, boom, clang, decay, drive, filter, iron, level, noise, shape, turbine, wave, weigh, type Rng, type Wave } from './dsp';
 import { PITCHES, type VoiceId } from './voices';
 
 /**
@@ -18,8 +18,11 @@ export interface Layer {
   tense?: boolean;
   /** 1文字が1刻み。数字が強さ（9が最強）、点は休み */
   parts: string[];
-  /** 8つ目の部品で、次の回りへ勢いをつける形 */
+  /** 次の盛り上がりへ勢いをつける形と、一瞬だけ抜く形 */
   fill?: string;
+  gap?: string;
+  /** 主を追い込んだときだけ重なる層 */
+  peak?: boolean;
 }
 export type LayerId = keyof typeof cfg.layers;
 export const LAYER_IDS = Object.keys(cfg.layers) as LayerId[];
@@ -83,6 +86,12 @@ export function pick(voice: VoiceId, midi: number): { take: number; rate: number
 
 /** 低音の動き。8つの部品でひと回り */
 const ROOTS = cfg.beat.roots;
+/** 部品ごとの盛り上がり。plain は拍と低音だけ、stab で刺す音が入り、full で詰め、gap で抜き、fill で次へつなぐ */
+type Mood = 'plain' | 'stab' | 'full' | 'gap' | 'fill';
+export const ARC = cfg.beat.arc as Mood[];
+const GAP = '................9...............';
+/** 高まる音の長さ（秒） */
+const RISE = 1.5;
 const vary = (r: Rng, k: number) => 1 + (r() * 2 - 1) * k;
 /** 層ごとの1打。どれも角を丸め、銃声や足音より遠くに聞こえるようにする */
 const HITS: Record<LayerId, (r: Rng) => Wave> = {
@@ -134,6 +143,20 @@ const HITS: Record<LayerId, (r: Rng) => Wave> = {
     add(w, filter(decay(noise(0.2, r), 0.02, 0.0004), 'bp', 2400, 0.6), 0, 1);
     return level(shape(drive(level(w, 1), 1.6), (t) => Math.min(1, t / 0.001) * Math.min(1, (1.5 - t) / 0.3)), 1);
   },
+  // 追い込んだときの、低い胴の連打
+  toms: (r) => {
+    const w = wave(0.3);
+    add(w, boom(190 * vary(r, 0.12), 88, 0.06), 0, 1.6);
+    add(w, filter(decay(noise(0.1, r), 0.012, 0.0004), 'bp', 900, 0.6), 0, 1);
+    return level(shape(drive(level(w, 1), 1.8), (t) => Math.min(1, t / 0.001) * Math.min(1, (0.3 - t) / 0.06)), 1);
+  },
+  // 息を吸うように高まり、頭の一撃で切れる
+  riser: (r) => {
+    const sec = RISE;
+    const w = shape(filter(noise(sec, r), 'bp', (t) => 300 + 5200 * (t / sec) ** 2.2, 1.6), (t) => (t / sec) ** 2.4);
+    add(w, shape(turbine(r, sec, (t) => 70 + 260 * (t / sec) ** 2, 0.7), (t) => (t / sec) ** 2), 0, 0.5);
+    return level(shape(w, (t) => Math.min(1, (sec - t) / 0.012)), 1);
+  },
 };
 export const makeHits = (id: LayerId, r: Rng): Wave[] => Array.from({ length: layerOf(id).takes }, () => HITS[id](r));
 
@@ -146,8 +169,12 @@ export interface Hit {
   at: number;
   gain: number;
   rate: number;
-  /** 戦っている間だけ聞こえる */
+  /** 戦っている間だけ、追い込んだときだけ聞こえる */
   hot?: boolean;
+  peak?: boolean;
+  /** やまびこを付けるか、左右の位置（-1〜1） */
+  echo?: boolean;
+  pan?: number;
 }
 
 /** 拍は部品を選んで並べ、曲は頭から順に弾く。同じ部品は続けず、層もときどき休ませる */
@@ -160,28 +187,39 @@ export class Score {
   next(): Hit[] {
     const n = this.at++;
     const s = sceneOf(this.scene);
-    return [...this.beat(n % ROOTS.length === ROOTS.length - 1), ...(s.song ? this.play(s, n) : this.push(s, n))];
+    const mood = s.song ? 'plain' : ARC[n % ARC.length];
+    return [...this.beat(mood), ...(s.song ? this.play(s, n) : this.push(s, n, mood))];
   }
 
-  /** 狩り場。唸る低音をキックの合間に詰め、刺す音は1つおきの部品でだけ鳴らす */
-  private push(s: Scene, n: number): Hit[] {
+  /** 戦いが始まったので、頭の一撃から鳴らし直す */
+  restart() {
+    this.at = 0;
+  }
+
+  /** 狩り場。唸る低音をキックの合間に詰める。刺す音は、少しずつ増やし、一度抜いてから頭へ戻る */
+  private push(s: Scene, n: number, mood: Mood): Hit[] {
     const { r } = this;
     const { key, riffs, stabs } = cfg.beat;
     const step = stepSec(this.scene);
     const root = key + ROOTS[n % ROOTS.length];
     const out: Hit[] = [];
-    const add = (voice: VoiceId, midi: number, at: number, gain: number, len: number | undefined, hot: boolean) => out.push({ layer: voice, ...pick(voice, midi), at: at * step + r() * cfg.tight, gain, len, hot });
+    const add = (voice: VoiceId, midi: number, at: number, gain: number, len: number | undefined, hot: boolean, more: Partial<Hit> = {}) => out.push({ layer: voice, ...pick(voice, midi), at: at * step + r() * cfg.tight, gain, len, hot, ...more });
+    const one = (layer: LayerId, at: number, gain: number) => s.drums[layer] && out.push({ layer, take: 0, at, gain: gain * layerOf(layer).gain * s.drums[layer], rate: 1, hot: true });
+    // ひと回りと、後半の頭に、大きな一撃を置く
+    if (n % ARC.length === 0 || n % ARC.length === 8) one('smash', 0, 1);
+    if (n % ARC.length === ARC.length - 1) one('riser', Math.floor(PART_STEPS - RISE / step) * step, 1);
     for (const at of [0, 16]) if (s.bass) add('bass', root, at, s.bass * vary(r, 0.06), 8 * step, false);
     if (s.pad) for (const up of [12, 19]) add('pad', root + up, 0, s.pad, undefined, false);
     const line = riffs[Math.floor(n / 2) % riffs.length];
-    if (s.growl) [...line].forEach((c, i) => c !== '.' && add('growl', root + parseInt(c, 16), i, s.growl! * (i % 4 === 2 ? 1 : 0.8) * vary(r, 0.05), 0.85 * step, true));
-    if (s.stab && n % 2 === 1) {
-      const hits = [...stabs[Math.floor(r() * stabs.length)]];
+    if (s.growl) [...line].forEach((c, i) => c !== '.' && (mood !== 'gap' || i < 14) && add('growl', root + parseInt(c, 16), i, s.growl! * (i % 4 === 2 ? 1 : 0.8) * vary(r, 0.05), 0.85 * step, true));
+    if (s.stab && (mood === 'full' || mood === 'gap' || (mood === 'stab' && n % 2 === 0))) {
+      // 抜く所では、1回だけ長く伸ばして、やまびこを聞かせる
+      const hits = [...(mood === 'gap' ? GAP : stabs[Math.floor(r() * stabs.length)])];
       hits.forEach((c, i) => {
         if (c === '.') return;
         // 続けて鳴らす間は短く切り、最後の1つだけ伸ばす
         const last = !hits.slice(i + 1).some((k) => k !== '.');
-        for (const [up, k] of [[0, 1], [7, 0.75], [12, 0.6]]) add(s.stab!, root + s.shift + up, i, (s.gain * k * Number(c)) / 9, (last ? 5 : 1.4) * step, true);
+        for (const [up, k, pan] of [[0, 1, 0], [7, 0.75, -0.45], [12, 0.6, 0.45]]) add(s.stab!, root + s.shift + up, i, (s.gain * k * Number(c)) / 9, (mood === 'gap' ? 10 : last ? 5 : 1.4) * step, true, { echo: true, pan });
       });
     }
     return out;
@@ -208,7 +246,7 @@ export class Score {
     return out;
   }
 
-  private beat(fill: boolean): Hit[] {
+  private beat(mood: Mood): Hit[] {
     const { r } = this;
     const { drums } = sceneOf(this.scene);
     const step_ = stepSec(this.scene);
@@ -219,13 +257,17 @@ export class Score {
       let i = Math.floor(r() * (was === undefined ? parts.length : parts.length - 1));
       if (was !== undefined && i >= was) i++;
       this.last[layer] = i;
-      const { tense, fill: roll } = layerOf(layer);
+      const { tense, peak, fill, gap } = layerOf(layer);
+      const line = (mood === 'fill' && fill) || (mood === 'gap' && gap) || parts[i];
       const loud = drums[layer] * gain * vary(r, cfg.sway);
-      return [...(fill && roll ? roll : parts[i])].flatMap((c, step): Hit[] => c === '.' ? [] : [{
+      return [...line].flatMap((c, step): Hit[] => c === '.' ? [] : [{
         layer,
         take: Math.floor(r() * takes),
         at: step * step_ + r() * (tense ? cfg.tight : cfg.loose),
         hot: tense,
+        peak,
+        // 刻みは左右に振り、芯の拍は真ん中に残す
+        ...(layer === 'hat' ? { pan: step % 4 === 2 ? 0.35 : -0.35 } : {}),
         gain: loud * (Number(c) / 9) * vary(r, cfg.sway / 2),
         rate: vary(r, cfg.detune),
       }]);

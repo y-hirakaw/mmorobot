@@ -4,7 +4,7 @@ import cfg from '../src/data/music.json';
 import { Band } from '../src/sound/band';
 import maps from '../src/data/maps.json';
 import { RATE, wave } from '../src/sound/dsp';
-import { LAYER_IDS, layerOf, makeHits, partSec, PART_STEPS, pick, SCENE_IDS, sceneOf, Score, SONGS, stepSec, type LayerId, type SceneId } from '../src/sound/music';
+import { ARC, LAYER_IDS, layerOf, makeHits, partSec, PART_STEPS, pick, SCENE_IDS, sceneOf, Score, SONGS, stepSec, type LayerId, type SceneId } from '../src/sound/music';
 import { makeVoice, VOICE_IDS, type VoiceId } from '../src/sound/voices';
 
 const hits = Object.fromEntries([...LAYER_IDS.map((id, i) => [id, makeHits(id, makeRng(701 + i * 31))]), ...VOICE_IDS.map((id, i) => [id, makeVoice(id, makeRng(907 + i * 31))])]) as Record<LayerId | VoiceId, Float32Array[]>;
@@ -59,7 +59,7 @@ describe('BGMの波形と部品', () => {
       for (let i = 0; i < 24; i++) {
         const list = score.next().filter((h) => h.hot);
         const kick = new Set(list.filter((h) => h.layer === 'kick').map(at));
-        if (i % 8 !== 7) for (let k = 0; k < PART_STEPS; k += 4) expect(kick.has(k)).toBe(true);
+        if (!['gap', 'fill'].includes(ARC[i % ARC.length])) for (let k = 0; k < PART_STEPS; k += 4) expect(kick.has(k)).toBe(true);
         expect(list.filter((h) => h.layer === 'growl').every((h) => at(h) % 4 !== 0)).toBe(true);
       }
     }
@@ -115,6 +115,9 @@ function stage() {
       gains.push(gain);
       return { gain, connect: (n: unknown) => n, disconnect() {} };
     },
+    createDelay: () => ({ delayTime: { value: 0 }, connect: (n: unknown) => n }),
+    createBiquadFilter: () => ({ type: '', frequency: { value: 0 }, connect: (n: unknown) => n }),
+    createStereoPanner: () => ({ pan: { value: 0 }, connect: (n: unknown) => n }),
     createBuffer: () => ({ copyToChannel() {} }),
     createBufferSource() {
       const s = { from: -1, to: Infinity, playbackRate: { value: 1 }, onended: () => {}, connect: (n: unknown) => n, start: (t: number) => (s.from = t), stop: (t: number) => (s.to = t) };
@@ -176,6 +179,15 @@ describe('BGMを流す仕組み', () => {
     expect(srcs.slice(0, n).every((s) => s.to <= 1 + cfg.fade.change * 2 + 0.01)).toBe(true);
     expect(srcs.length).toBeGreaterThan(n);
     expect(Math.min(...srcs.slice(n).map((s) => s.from))).toBeLessThan(1.3);
+  });
+  it('戦いが始まると、先の予約を捨てて、すぐ頭の一撃から入る', () => {
+    const { ctx, srcs, band } = stage();
+    band.update({ on: true }, 1);
+    ctx.currentTime = 1;
+    const n = srcs.length;
+    band.update({ on: true, tense: true }, 1);
+    for (const s of srcs.slice(0, n)) if (s.from >= 1) expect(s.to).toBeLessThanOrEqual(1);
+    expect(Math.min(...srcs.slice(n).map((s) => s.from))).toBeLessThan(1.1);
   });
   it('長く固まったあとは、過ぎた分をまとめて鳴らさない', () => {
     const { ctx, srcs, band } = stage();

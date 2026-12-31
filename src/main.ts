@@ -2,7 +2,7 @@ import './style.css';
 import { track, trackOnce, trackPlay } from './track';
 import * as THREE from 'three';
 import playerCfg from './data/player.json';
-import { alive, enemyDef, isBig, jamAt } from './core/enemy';
+import { alive, enemyDef, isBig, jamAt, lifeRatio } from './core/enemy';
 import type { GameEvent } from './core/events';
 import { act, actions, applyLoadout, createGame, droneOn, launchDrone, startAt, stepGame, type Action } from './core/game';
 import { createInventory, deserialize, dressUp, equipped, giveTrial, picksOf, serialize, starters, startPicks } from './core/inventory';
@@ -561,6 +561,9 @@ function showCarry() {
   scene.mech.upper.add(carried);
 }
 
+/** 主を追い込んだか、自分が危ないか。BGMが厚くなる */
+const cornered = () => player.hp < player.maxHp * 0.3 || (!!game.duel && game.duel.left < 30) || game.enemies.some((e) => e.once && e.mode === 'fight' && lifeRatio(e) < 0.4);
+
 /** 拾える物の縁の太さ（ドット） */
 const RIM = 1.3;
 const SOOT = new THREE.Color('#5c5048');
@@ -664,7 +667,7 @@ function frame(now: number) {
   thrustWas = thrust;
   sound.hold('jet', thrust * 0.42, thrust);
   sound.hold('hover', game.drone.left > 0 && !settings.isOpen ? 0.03 : 0, 0.6);
-  sound.music({ on: true, scene: game.duel ? 'duel' : (mapDef(game.map).music as SceneId), tense: game.enemies.some((e) => e.mode === 'fight'), quiet: settings.isOpen });
+  sound.music({ on: true, scene: game.duel ? 'duel' : (mapDef(game.map).music as SceneId), tense: game.enemies.some((e) => e.mode === 'fight'), peak: cornered(), quiet: settings.isOpen });
   clock.run(dt);
   artView.update(dt, game.casting, player.pos, time);
   artButtons.update(game);

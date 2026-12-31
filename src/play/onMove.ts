@@ -82,6 +82,8 @@ export function onMove(s: Scene) {
       }
       // 群れを剣で薙いだとき、煙で切り口が隠れないようにする
       fx.hit(e.pos, e.dir, e.by === 'armL');
+      // 槌は、倒しきらなくても当たった所から火花が扇に散る
+      if (e.by === 'armL' && game.stats.armL.melee?.blunt) s.crushed.shower(e.pos, 0.6, 46, 0.8);
       s.enemies[e.enemy].hit(game.lock.part, true);
       s.enemies[e.enemy].wound(game.lock.part, e.pos, e.dir, 60);
     },
