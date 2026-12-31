@@ -4,9 +4,9 @@
     "man": {"name": "男"}
   },
   "tall": {
-    "low": {"name": "低め", "add": -10},
-    "mid": {"name": "中くらい", "add": 0},
-    "high": {"name": "高め", "add": 10}
+    "low": {"add": -10},
+    "mid": {"add": 0},
+    "high": {"add": 10}
   },
   "stature": {"woman": 165, "man": 180},
   "front": {

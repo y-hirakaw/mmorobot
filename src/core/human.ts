@@ -22,7 +22,7 @@ export interface Human {
   extra: keyof typeof cfg.extra;
 }
 export const HUMAN_KEYS = ['shape', 'tall', 'front', 'back', 'tint', 'eyes', 'iris', 'skin', 'wear', 'cloth', 'accent', 'extra'] as const;
-export const HUMAN_OPTIONS: Record<keyof Human, Record<string, { name: string; color?: string }>> = cfg;
+export const HUMAN_OPTIONS: Record<keyof Human, Record<string, { name?: string; color?: string; add?: number }>> = cfg;
 /** 身長（cm） */
 export const statureOf = (h: Human) => cfg.stature[h.shape] + cfg.tall[h.tall].add;
 /** お手本。すぐ始めた人と、まだ選んでいない人には、この中から当てる */

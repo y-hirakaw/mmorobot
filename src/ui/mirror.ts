@@ -113,7 +113,7 @@ export class Mirror {
       if (tone) return `<button ${attr} aria-label="${LABEL[k]} ${o.name}" title="${o.name}"><i style="background:${o.color}"></i>${k === 'skin' ? o.name : ''}</button>`;
       // 髪は、小物に隠れないように外して見せる
       const h = { ...human, ...(k === 'front' || k === 'back' ? { extra: 'none' } : {}), [k]: v } as Human;
-      return `<button ${attr}>${drawn ? `<img src="${k === 'wear' ? icons.person(h) : icons.face(h, k === 'back')}" alt="">` : ''}${o.name}${k === 'tall' ? `<small>${statureOf(h)}cm</small>` : ''}</button>`;
+      return `<button ${attr}>${drawn ? `<img src="${k === 'wear' ? icons.person(h) : icons.face(h, k === 'back')}" alt="">` : ''}${k === 'tall' ? `${statureOf(h)}cm` : o.name}</button>`;
     }).join('');
     return `<h3 class="sub">${LABEL[k]}</h3><div class="${tone ? 'tones' : drawn ? 'looks' : 'picks'}">${tiles}</div>`;
   }
