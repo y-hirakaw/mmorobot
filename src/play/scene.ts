@@ -10,6 +10,7 @@ import type { CameraRig } from '../view/cameraRig';
 import type { Debris } from '../view/debris';
 import type { Effects } from '../view/effects';
 import type { EnemyView } from '../view/enemyView';
+import type { Crushed } from '../view/crushed';
 import type { Halves } from '../view/halves';
 import type { ShieldView } from '../view/shieldView';
 import type { Stage } from '../view/stage';
@@ -31,6 +32,7 @@ export interface Scene {
   nums: DamageText;
   debris: Debris;
   halves: Halves;
+  crushed: Crushed;
   fencer: Fencer;
   artView: ArtView;
   lootView: LootView;

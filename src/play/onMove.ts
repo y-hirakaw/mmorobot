@@ -101,7 +101,9 @@ export function onMove(s: Scene) {
       const { last } = e;
       fencer.strike(s.mech, e.hits > 0);
       // 真っ二つにしたときは、当たる音の代わりに断ち切る音（onFight の cutDown）を鳴らす
-      sound.swing(heavy, e.hits > 0 && !s.severed.size, e.move === 'chop' && !e.hits);
+      const { blunt } = game.stats[e.arm].melee ?? {};
+      if (blunt && e.hits && !s.severed.size) sound.bash(e.move === 'bash');
+      else sound.swing(heavy, e.hits > 0 && !s.severed.size, e.move === 'chop' && !e.hits);
       if (e.move === 'chop') {
         // 空振りしても、斧は地面を叩く
         rig.shake(0.5);

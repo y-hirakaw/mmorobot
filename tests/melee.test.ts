@@ -4,7 +4,7 @@ import { createEnemy, type EnemyType } from '../src/core/enemy';
 import type { GameEvent } from '../src/core/events';
 import { applyLoadout, createGame, stepGame, type Game } from '../src/core/game';
 import { emptyInput, type Input } from '../src/core/input';
-import { createInventory, deserialize, equip, giveTrial, serialize, type ItemId } from '../src/core/inventory';
+import { createInventory, deserialize, equip, giveTrial, serialize, type ItemId, rollPart } from '../src/core/inventory';
 import cfg from '../src/data/melee.json';
 import { split } from '../src/view/split';
 
@@ -12,7 +12,10 @@ let g: Game;
 function field(list: [EnemyType, number, number][], item?: ItemId) {
   const inv = createInventory();
   giveTrial(inv);
-  if (item) equip(inv, inv.parts.find((p) => p.item === item)!);
+  if (item) {
+    if (!inv.parts.some((p) => p.item === item)) inv.parts.push(rollPart(inv, item, () => 0));
+    equip(inv, inv.parts.find((p) => p.item === item)!);
+  }
   g = createGame(3, inv);
   applyLoadout(g);
   g.world = { radius: 999, blocks: [] };
@@ -75,6 +78,20 @@ describe('近接武器', () => {
     expect(down.cut!.clean).toBe(false);
     field([['crawler', 0, 20]]);
     expect(of(run(4, { fire: true }), 'enemyDown')[0].cut).toBeUndefined();
+  });
+  it('槌と盾は刃がないので、斬らずに潰す。属性は重になる', () => {
+    for (const [arm, flat] of [['kilnMaul', true], ['towerShield', false]] as const) {
+      field([['howitzer', 0, 9]], arm);
+      g.enemies[0].parts.core = 10;
+      g.lock.enemy = 0;
+      g.lock.part = 'core';
+      g.wait.armR = 99;
+      const events = run(1.6, { fire: true });
+      const [down] = of(events, 'enemyDown');
+      expect(down.cut).toBeUndefined();
+      expect(down.crush).toMatchObject({ flat });
+      expect(of(events, 'damage')[0].attr).toBe('gravity');
+    }
   });
   const both = () => {
     field([['howitzer', 0, 12]], 'sword');

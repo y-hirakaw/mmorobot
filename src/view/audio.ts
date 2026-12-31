@@ -346,6 +346,12 @@ export class Sound {
   }
   /** 斬って倒し、機体が2つに分かれた */
   cleave(at: Vec3, big: boolean) { this.play('cleave', { gain: big ? 1.25 : 0.85, rate: big ? 0.94 : 1.06, at }); }
+  /** 槌や盾で叩いて当たった、潰して倒した */
+  bash(shield: boolean) { this.play('swing', { gain: 1, rate: 0.66 }); this.play(shield ? 'wardenShove' : 'kilnHammer', { gain: 1.1, rate: shield ? 1 : 1.12 }); }
+  crush(at: Vec3, big: boolean, flat: boolean) {
+    this.play('kilnHammer', { gain: big ? 1.3 : 0.95, rate: big ? 0.92 : 1.15, at });
+    this.play('breakOff', { gain: big ? 0.9 : 0.6, rate: flat ? 0.7 : 0.85, at });
+  }
   slash(at: Vec3) {
     this.play('slash', { gain: 0.7, at });
     this.play('clash', { gain: 0.6, rate: 0.92, at });

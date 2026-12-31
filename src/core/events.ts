@@ -12,6 +12,9 @@ import type { Block, MapId, ShopId } from './world';
 /** 斬って倒した。tilt は切り口の傾き（ラジアン。右上がりが +、縦に割ると π/2 に近い）、clean は無傷の相手を一撃で倒したとき */
 export interface Cut { dir: Vec3; tilt: number; clean: boolean }
 
+/** 叩き潰して倒した。flat は上から打ったとき、clean は無傷の相手を一撃で倒したとき */
+export interface Crush { dir: Vec3; flat: boolean; clean: boolean }
+
 /** ルール側で起きたこと。描画、音、HUDはこれを受けて演出する */
 export type GameEvent =
   | { type: 'dash'; dirX: number; dirZ: number }
@@ -53,7 +56,7 @@ export type GameEvent =
   /** 部位の傷みが進んだ。stage は 1 か 2 */
   | { type: 'damageStage'; enemy: number; part: PartId; stage: number; dir: Vec3 }
   | { type: 'partBreak'; enemy: number; part: PartId; pos: Vec3; dir: Vec3 }
-  | { type: 'enemyDown'; enemy: number; pos: Vec3; cut?: Cut }
+  | { type: 'enemyDown'; enemy: number; pos: Vec3; cut?: Cut; crush?: Crush }
   /** 倒した敵の代わりが上空から降り始めた。着くと enemyArrive */
   | { type: 'enemySpawn'; enemy: number }
   | { type: 'enemyArrive'; enemy: number }

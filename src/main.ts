@@ -46,6 +46,7 @@ import { LootView, setRim } from './view/lootView';
 import { ArtView } from './view/artView';
 import { Fencer } from './view/blade';
 import { Icons } from './view/icons';
+import { Crushed } from './view/crushed';
 import { Halves } from './view/halves';
 import { Wounds } from './view/wounds';
 import { Booth, spin } from './view/booth';
@@ -114,6 +115,7 @@ let jam = 0;
 const artView = new ArtView(stage.scene, fx);
 const debris = new Debris(stage.scene, fx, (p) => floorAt(game.world, p));
 const halves = new Halves(stage.scene, fx);
+const crushed = new Crushed(stage.scene, fx);
 const fencer = new Fencer(stage.scene);
 const shotsView = new ShotsView(stage.scene, fx);
 const lootView = new LootView(stage.scene);
@@ -126,6 +128,7 @@ function loadPlace() {
   scene.enemies.forEach((v) => v.dispose());
   debris.clear();
   halves.clear();
+  crushed.clear();
   fencer.clear();
   fx.smoke.clear();
   fx.sparks.clear();
@@ -161,7 +164,7 @@ const hud = new Hud(app);
 /** 出来事の演出が触る物。演出は play/ の3つに分けてある */
 const firstMech = assemble();
 const scene: Scene = {
-  game, player, fx, rig, sound, hud, nums, debris, halves, fencer, artView, lootView, stage, shieldView, clock,
+  game, player, fx, rig, sound, hud, nums, debris, halves, crushed, fencer, artView, lootView, stage, shieldView, clock,
   muzzle: { armR: new THREE.Vector3(), armL: new THREE.Vector3() },
   mech: firstMech,
   wounds: new Wounds(firstMech.root),
@@ -594,7 +597,7 @@ function frame(now: number) {
   const input = controls.read(real);
   const events = settings.isOpen || ask.isOpen ? [] : stepGame(game, input, dt);
   if (part !== game.lock.part && (input.partX || input.partY)) sound.tick();
-  scene.severed = new Set(events.flatMap((e) => (e.type === 'enemyDown' && e.cut ? [e.enemy] : [])));
+  scene.severed = new Set(events.flatMap((e) => (e.type === 'enemyDown' && (e.cut || e.crush) ? [e.enemy] : [])));
   events.forEach(handle);
 
   const { mech, wounds } = scene;
@@ -691,6 +694,7 @@ function frame(now: number) {
   if (game.casting.enchant && rig.mode === 'chase' && player.down <= 0) for (const a of ['armR', 'armL'] as const) if (Math.random() < dt * 40) fx.sparks.emit({ x: muzzle[a].x + rnd(0.5), y: muzzle[a].y + rnd(0.5), z: muzzle[a].z + rnd(0.5), vx: rnd(1.5), vy: 3 + Math.random() * 3, vz: rnd(1.5), size: 0.8, grow: 0.1, life: 0.3, color: game.casting.enchant.attr === 'fire' ? '#ff8a3c' : '#c8f4ff' });
   debris.update(dt);
   halves.update(dt);
+  crushed.update(dt);
   setRim(painter.dot * RIM, rig.camera.aspect);
   lootView.update(game.loot, player.pos, dt, time);
   fx.update(dt, painter.height);

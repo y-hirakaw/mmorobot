@@ -51,14 +51,16 @@ export function reachable(g: Game, e: Enemy, part: PartId): PartId {
   return enemyDef(e).stilts && alive(e, 'legs') && high > cfg.high ? 'legs' : part;
 }
 
-/** 斬る。倒したときは、切り口の向きを倒れた知らせに添える */
-export function slash(g: Game, e: Enemy, part: PartId, damage: number, dir: Vec3, tilt: number, events: GameEvent[], attr: Attr = 'slash') {
+/** 斬る、または叩き潰す（blunt）。倒したときは、切り口や潰した向きを倒れた知らせに添える */
+export function slash(g: Game, e: Enemy, part: PartId, damage: number, dir: Vec3, tilt: number, events: GameEvent[], attr: Attr = 'slash', blunt: { flat: boolean } | null = null) {
   part = reachable(g, e, part);
   const clean = PART_IDS.every((id) => !enemyDef(e).parts[id] || partRatio(e, id) >= 1);
   alert(e, events);
   deal(g, e, part, damage, attr, dir, events);
   const down = events.find((k) => k.type === 'enemyDown' && k.enemy === e.id);
-  if (down?.type === 'enemyDown') down.cut ??= { dir, tilt, clean };
+  if (down?.type !== 'enemyDown') return;
+  if (blunt) down.crush ??= { dir, flat: blunt.flat, clean };
+  else down.cut ??= { dir, tilt, clean };
 }
 
 /**
@@ -143,7 +145,7 @@ export function stepSwings(g: Game, target: Enemy | null, dt: number, events: Ga
       const part = reachable(g, e, main && alive(e, g.lock.part) ? g.lock.part : 'core');
       events.push({ type: 'slash', by: arm, enemy: e.id, pos: partPos(e, part), dir });
       // 狙った敵には全部、巻き込んだ敵には一部が入る
-      slash(g, e, part, g.stats[arm].damage * rate * (main || !target ? 1 : cfg.sweep), dir, arm === 'armL' ? -tilt : tilt, events);
+      slash(g, e, part, g.stats[arm].damage * rate * (main || !target ? 1 : cfg.sweep), dir, arm === 'armL' ? -tilt : tilt, events, m.blunt ? 'gravity' : 'slash', m.blunt ? { flat: blow.move !== 'bash' } : null);
       enchantHit(g, e, part, arm, rate * (main || !target ? 1 : cfg.sweep), events);
     }
     // 切り上げたあとは、続けて斬れるようしばらく宙にとどまる

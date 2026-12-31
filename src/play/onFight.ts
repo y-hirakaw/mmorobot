@@ -3,7 +3,7 @@ import { pilotType } from '../core/arts';
 import * as THREE from 'three';
 import { enemyDef, isBig, isDeadly, partLabel, type Enemy } from '../core/enemy';
 import { attrName } from '../core/damage';
-import type { Cut } from '../core/events';
+import type { Crush, Cut } from '../core/events';
 import { equipped, itemDef, type Slot } from '../core/inventory';
 import { tornBonus, tornCount } from '../core/loot';
 import type { Vec3 } from '../core/math';
@@ -52,6 +52,33 @@ export function onFight(s: Scene) {
       rig.shake((big ? 0.5 : 0.2) * s.near(pos));
       cookOff(pos, v.enemy);
     });
+  }
+
+  /** 叩き潰して倒した。機体がひしゃげ、装甲の欠片が四方へ飛ぶ。燃えるのは少し遅れて */
+  function crushDown(id: number, pos: Vec3, crush: Crush) {
+    const v = s.enemies[id];
+    const { scale, size, look } = enemyDef(v.enemy);
+    const big = isBig(v.enemy);
+    const tiny = size === 'tiny';
+    const floor = floorAt(game.world, v.enemy.pos);
+    const at = { x: v.enemy.pos.x, y: floor, z: v.enemy.pos.z };
+    v.flatten(crush.dir, crush.flat, s.crushed, floor);
+    sound.crush(pos, big, crush.flat);
+    rig.shake(big ? 0.9 : 0.45);
+    rig.punch(big ? 12 : 6);
+    clock.stop(big ? 0.13 : 0.07);
+    clock.slow(big ? 0.28 : tiny ? 0 : 0.12);
+    if (crush.flat) {
+      fx.ring(at, Math.round(18 * Math.sqrt(scale)), 32 * Math.sqrt(scale), 1.9);
+    }
+    for (let i = 0; i < (big ? 6 : 3); i++) {
+      const a = Math.random() * Math.PI * 2;
+      debris.chips({ x: at.x + Math.sin(a) * scale, y: floor + (crush.flat ? 0.8 : 4 * scale), z: at.z + Math.cos(a) * scale }, { x: Math.sin(a), y: 0.25, z: Math.cos(a) }, look.colors.main, 4, 0.7 * Math.min(1.6, scale));
+    }
+    fx.spill({ ...at, y: floor + 1 }, crush.dir, 20);
+    if (crush.clean && !tiny) hud.call('一撃粉砕', tornCount(v.enemy) || big ? spoils(v.enemy) : '');
+    else if (big) hud.call('撃破', spoils(v.enemy));
+    clock.after(0.95, () => cookOff({ ...at, y: floor + 1 }, v.enemy));
   }
 
   /** 倒した機体の弾薬と燃料が、時間差で誘爆して燃え残る */
@@ -329,6 +356,7 @@ export function onFight(s: Scene) {
         cutDown(e.enemy, e.pos, e.cut);
         return;
       }
+      if (e.crush) return crushDown(e.enemy, e.pos, e.crush);
       const v = s.enemies[e.enemy];
       v.explode();
       sound.explode(e.pos, isBig(v.enemy));

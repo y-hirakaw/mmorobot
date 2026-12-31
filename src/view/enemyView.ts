@@ -3,6 +3,7 @@ import { alive, chargeTime, isBig, enemyDef, PART_IDS, partRatio, type Enemy, ty
 import { damp, makeRng, wrapAngle, type Vec3 } from '../core/math';
 import { dispose, type Debris } from './debris';
 import type { Effects } from './effects';
+import type { Crushed } from './crushed';
 import type { Halves } from './halves';
 import { buildMech, type Mech } from './mechModel';
 import { asActor } from './layers';
@@ -207,6 +208,15 @@ export class EnemyView {
     const at = { x: tmp.x, y: tmp.y + 1.1 * this.scale, z: tmp.z };
     halves.cut(m.root, at, dir, tilt, floor, this.scale);
     this.fx.spill(at, dir, 26);
+    this.stumps = [];
+    m.root.visible = false;
+  }
+
+  /** 叩き潰されて倒れた */
+  flatten(dir: Vec3, flat: boolean, crushed: Crushed, floor: number) {
+    const m = this.mech;
+    m.root.visible = true;
+    crushed.smash(m.root, { x: this.enemy.pos.x, y: floor, z: this.enemy.pos.z }, dir, flat, this.scale);
     this.stumps = [];
     m.root.visible = false;
   }

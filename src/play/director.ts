@@ -237,6 +237,7 @@ export class Director {
         }
         s.debris.update(dt);
         s.halves.update(dt);
+        s.crushed.update(dt);
         fx.update(dt, this.painter.height);
         stage.update(this.film.camera.position, time, this.painter.height, player.pos);
       },
