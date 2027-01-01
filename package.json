@@ -14,6 +14,7 @@
     "hooks": "git config core.hooksPath .githooks",
     "build": "tsc --noEmit && vite build",
     "build:single": "npm run build && node scripts/single.mjs",
+    "build:portal": "npm run build && node scripts/portal.mjs",
     "build:lineup": "tsc --noEmit && PAGE=lineup vite build && node scripts/single.mjs lineup",
     "build:workshop": "tsc --noEmit && PAGE=workshop vite build && node scripts/single.mjs workshop",
     "build:site": "tsc --noEmit && SITE=1 vite build",
