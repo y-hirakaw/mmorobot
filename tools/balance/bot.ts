@@ -15,7 +15,7 @@ import { mapDef, type MapId } from '../../src/core/world';
  * 画面なしで戦う乗り手。強さの比べっこに使う目安で、人の上手さや気持ちよさは表さない。
  * 狙った距離を保って横へ動き続け、砲撃の溜めが見えたら避け、スキルは「衝天で浮かせて重圧で落とす」か、炎と氷の使える物を順に使う。
  */
-export interface Build { name: string; picks: Partial<Picks>; type?: PilotType; set?: ArtId[]; skills?: number }
+export interface Build { name: string; picks: Partial<Picks>; type?: PilotType; set?: ArtId[]; skills?: number; /** 付けている装備の強化。2人目からの乗り手が、倉庫の装備を借りたときを見る */ forged?: number }
 export const BUILDS: Build[] = [
   { name: '初期（機関銃＋砲）', picks: {} },
   { name: '剣＋砲', picks: { armR: 'sword' } },
@@ -53,6 +53,7 @@ export function start(build: Build, seed: number): Game {
     build.set.forEach((a, i) => { inv.arts.set[i] = a; inv.arts.learned[a] = lv > 5 ? 3 : 1; });
   }
   dressUp(inv, startBody(), picks);
+  if (build.forged) for (const p of inv.parts) if (Object.values(inv.equip).includes(p.uid)) p.level = build.forged;
   const g = createGame(seed, inv);
   applyLoadout(g);
   g.player.hp = g.player.maxHp;
