@@ -462,13 +462,13 @@ const GROW: Record<string, [string, number, number, number]> = {
   'greave@strong': ['shin', 1.12, 1, 1.14],
 };
 /** 塩の結晶。どれも同じ向きの立方体で、根元が埋まる */
-const crystals = (at: [number, number, number, number][]) => at.map(([x, y, z, s]) => loft('main', [{ y: -s / 2, w: s, f: s / 2, e: 12 }, { y: s / 2, w: s, f: s / 2, e: 12 }], 12).translate(x, y, z));
+const crystals = (at: [number, number, number, number, number?][]) => at.map(([x, y, z, s, teal]) => loft(teal ? 'sub' : 'main', [{ y: -s / 2, w: s, f: s / 2, e: 14 }, { y: s * 0.3, w: s, f: s / 2, e: 14, ...(teal ? { c: 'accent' as const } : {}) }, { y: s / 2, w: s, f: s / 2, e: 14 }], 12).translate(x, y, z));
 /** 塗りのほかに足す形 */
 const EXTRA: Record<string, (r: Rig, S: Shape) => void> = {
-  'lames@salt': (r) => r.both('shoulder', ...crystals([[0.34, 0.5, 0.08, 0.34], [0.55, 0.4, -0.14, 0.26], [0.5, 0.34, 0.24, 0.2], [0.18, 0.56, -0.14, 0.2], [0.74, 0.12, 0.06, 0.2], [0.72, -0.16, -0.16, 0.15]])),
+  'lames@salt': (r) => r.both('shoulder', ...crystals([[0.42, 0.72, 0.02, 0.62, 1], [0.78, 0.6, -0.26, 0.44], [0.74, 0.56, 0.3, 0.36, 1], [0.16, 0.86, -0.26, 0.34], [0.98, 0.26, 0.04, 0.38, 1], [0.94, -0.08, -0.2, 0.26]])),
   'tails@salt': (r, S) => {
     for (const [a, out] of [[1.25, 0.1], [1.8, 0.14], [2.35, 0.12]]) {
-      const at = crystals([[0, 0, 0, 0.32], [0.18, -0.16, 0.03, 0.2], [-0.15, 0.13, 0.02, 0.18]]).map((g) => g.translate(Math.sin(a) * (0.62 + out) * S.W, -0.16, Math.cos(a) * (0.5 + out)));
+      const at = crystals([[0, 0, 0.06, 0.5, 1], [0.24, -0.3, 0.12, 0.32], [-0.22, 0.2, 0.06, 0.3], [-0.16, -0.5, 0.2, 0.26, 1]]).map((g) => g.translate(Math.sin(a) * (0.62 + out) * S.W, -0.16, Math.cos(a) * (0.5 + out)));
       r.add('skirt', ...at, ...at.map((g) => flip(g)));
     }
   },

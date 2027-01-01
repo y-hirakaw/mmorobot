@@ -1157,6 +1157,7 @@ body.in-mirror .menu-screen { visibility: hidden; }
 .foe-page .what img { width: 84px; height: 84px; }
 .foe-page .what small { display: block; flex: 1 1 100%; font-size: 13px; font-weight: 500; opacity: 0.85; }
 .foe-page h4 { margin: 14px 0 4px; font-size: 14px; }
+.foe-page h4.own { font-size: 15px; color: #ffd24a; }
 .drops { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; }
 .garage .drops > li > button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 3px 10px 3px 4px; text-align: left; background: #262c28; }
 .drops img { width: 46px; height: 46px; flex: none; }

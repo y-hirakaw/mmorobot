@@ -9,6 +9,8 @@ export interface MechSpec {
   /** 1体ずつの色むら、大きさの差、初めから欠けた外装を付けない。作り替えの終わった土地の、同じ物が並ぶ機械に使う */
   same?: boolean;
   colors: { main: string; sub: string; frame: string; dark: string; glow: string };
+  /** 元の色が階級の色と紛れる型だけ、その階級の色を決め直す */
+  ranks?: Partial<Record<string, Partial<MechSpec['colors']>>>;
   legLength: number;
   legWidth: number;
   footLength: number;

@@ -46,8 +46,16 @@ function encrust(mech: Mech, c: { size: number[]; tones: string[] }, count: numb
   }
 }
 
+/** 頭の上では隠れるか、大きすぎる型の、印を付ける所。part の、前後の at（-1 が後ろの端）に、大きさ size、後ろへの倒れ back で立てる */
+const MOUNT: Partial<Record<EnemyType, { part?: 'core'; at?: number; size?: number; back?: number }>> = {
+  mortar: { part: 'core', at: 0.62, size: 1.25 },
+  sniper: { size: 0.8, back: 0.5 },
+  graft: { size: 0.62, back: 0.35 },
+  warden: { size: 0.85, back: 0.3 },
+  crawler: { size: 1.5 },
+};
 /** 階級の印。いちばん高い所に、後ろへ流れる板を立てる。精鋭は1枚、リーダーは3枚 */
-function crest(mech: Mech, count: number, mark: string, dark: string) {
+function crest(mech: Mech, count: number, mark: string, dark: string, { part = undefined, at, size: grow = 1, back = 0 }: NonNullable<(typeof MOUNT)[EnemyType]> = {}) {
   const { root } = mech;
   root.updateMatrixWorld(true);
   const k = root.scale.x;
@@ -58,7 +66,7 @@ function crest(mech: Mech, count: number, mark: string, dark: string) {
     from.traverse((o) => { if (o instanceof THREE.Mesh && !o.userData.loose && o.visible) list.push(o); });
     return list;
   };
-  const skull = find(mech.parts.head);
+  const skull = find(mech.parts[part ?? 'head']);
   const meshes = skull.length ? skull : find(root);
   const box = new THREE.Box3();
   for (const o of meshes) box.expandByObject(o);
@@ -66,20 +74,21 @@ function crest(mech: Mech, count: number, mark: string, dark: string) {
   // 真ん中の前から後ろまでで、いちばん高い面を探す
   let top: THREE.Intersection | null = null;
   const z0 = (box.min.z + box.max.z) / 2;
-  for (let i = -4; i <= 4; i++) for (const x of [0, 0.25, -0.25]) {
-    ray.set(new THREE.Vector3((box.min.x + box.max.x) / 2 + x * k, box.max.y + 2, z0 + (i / 9) * size.z * k), new THREE.Vector3(0, -1, 0));
+  const spots = at === undefined ? [-4, -3, -2, -1, 0, 1, 2, 3, 4].map((i) => i / 9) : [at / 2, at / 2 + 0.05];
+  for (const i of spots) for (const x of [0, 0.25, -0.25]) {
+    ray.set(new THREE.Vector3((box.min.x + box.max.x) / 2 + x * k, box.max.y + 2, z0 + i * size.z * k), new THREE.Vector3(0, -1, 0));
     const [hit] = ray.intersectObjects(meshes, false);
     if (hit && (!top || hit.point.y > top.point.y + 0.05)) top = hit;
   }
   if (!top) return;
-  const h = Math.min(2.6, Math.max(0.9, all.y * 0.3)) * (count > 1 ? 1.15 : 0.8);
+  const h = Math.min(2.6, Math.max(0.9, all.y * 0.3)) * (count > 1 ? 1.15 : 0.8) * grow;
   const blade = (x: number, s: number, lean: number) => {
     const shape = (w: number, c: string, t: number) => {
       const g = new THREE.ExtrudeGeometry(new THREE.Shape([[0.18, -0.2], [-0.22, -0.2], [-0.62, 0.55], [-0.98, 1.12], [-0.3, 0.72], [0.06, 0.25]].map(([a, b]) => new THREE.Vector2(a * h * s * w, b * h * s * w))), { depth: t, bevelEnabled: false });
       // 輪郭は横から見た形。X を前後に直す
       return paint(g.toNonIndexed().translate(0, 0, -t / 2).rotateY(-Math.PI / 2), c, 0.3);
     };
-    return [shape(1, mark, 0.1 * h), shape(0.66, dark, 0.15 * h)].map((g) => g.rotateZ(lean).translate(x * h, 0, 0));
+    return [shape(1, mark, 0.1 * h), shape(0.66, dark, 0.15 * h)].map((g) => g.rotateX(-back).rotateZ(lean).translate(x * h, 0, 0));
   };
   const geos = count > 1 ? [...blade(0, 1, 0), ...blade(0.3, 0.74, -0.34), ...blade(-0.3, 0.74, 0.34)] : blade(0, 1, 0);
   const m = new THREE.Mesh(mergeGeometries(geos.map((g) => { const c = g.index ? g.toNonIndexed() : g; for (const n of Object.keys(c.attributes)) if (!['position', 'normal', 'color'].includes(n)) c.deleteAttribute(n); return c; })), salt);
@@ -95,5 +104,5 @@ export function dress(mech: Mech, e: { type: EnemyType; power?: Power }, rng: ()
   const { kin } = e.power ?? {};
   const r = rankOf(e);
   if (kin && !ENEMIES[e.type].look.same) encrust(mech, kins[kin].crystal, kins[kin].crystal.count, rng);
-  if (r) crest(mech, r.crest, r.colors.sub, '#1d1a20');
+  if (r) crest(mech, r.crest, r.colors.sub, '#1d1a20', MOUNT[e.type]);
 }
