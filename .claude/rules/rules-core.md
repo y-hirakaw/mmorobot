@@ -1,0 +1,28 @@
+---
+paths:
+  - "src/core/**"
+  - "src/data/**"
+  - "tests/**"
+  - "tools/balance/**"
+---
+
+# ゲームのルールと数値（src/core、src/data）
+
+- 敵は `src/data/enemies/<種類>.json` に1種類ずつ書く（強さ、見た目、動き、攻撃、落とし物、素材、経験）。足すときは `npm run foes` で登録し、`maps.json` で置く。動き方は `core/attacks.ts` の STEERS から選び、新しい動きや攻撃はそこに部品として足す。
+- 部品を足すには `items.json` に1件書き、`src/data/enemies/` の落とす敵の `drops.parts`（部位）か `drops.rare` につなぐ。`gear` に書いた名前の形を `view/gear.ts` の同じ場所に作る（`tests/machine.test.ts` が確かめる）。
+- スキル（乗り手の技。コードの中では art）は `arts.json` と `core/arts.ts`（覚える、持ち込む）、`core/cast.ts`（効き目）、見た目は `view/artView.ts`。`from` と `need` で派生元とそのレベルを書くとスキルツリーになる。`passive` を書くと、持ち込まずに覚えるだけで効くスキルになる（1レベルごとの値。`core/arts.ts` の `passives` が足し合わせる）。`max: 10` を書くと10レベルまで伸びる（省くと5）。1タイプを全部取るのに75〜85点かかる量を保つ（`tests/arts.test.ts`）。装備とは独立させる。機体の総称は「マガネ」（`arts.json` の `machine` と `main.ts` の説明文）。
+- 敵へのダメージは必ず `core/damage.ts` の `deal` を通す。属性（弾・爆・重・斬・雷・炎・氷）と状態（浮遊・重圧・不具合・高温・低温・損傷）は `damage.json`、敵の弱点は敵ごとのファイルの `weak`。同じ種類の効果は足し算、状態・属性・弱点・部位は互いに掛け算。
+- チップは `chips.json` に書き、落とす敵の `drops.chips` につなぐ。説明文は書かず、`core/describe.ts` が数値から組み立てる。`trialChips` は試作の間だけ最初に渡す分。
+- 近接武器は `items.json` の `weapon.melee`（間合い、踏み込み、連続で振る動き）、全体の数値は `melee.json`、判定は `core/melee.ts`。振り方は組み合わせで変わり、片手なら `combo`、両手とも近接武器なら `pair`。片方で斬る間はもう片方を止め、両手なら剣のあとに斧がつながる（`mayUse`）。狙った敵が頭上に浮いていると、組み合わせに関係なく跳び上がる切り上げ（`melee.json` の `leap`）になる。全身の形は `view/moves.ts`（溜め、当たる瞬間、振り切り、止まる所の4つ）、つなぎと残像は `view/blade.ts`、足の踏み出しは `view/stance.ts` の `plant`。斬って倒すと `enemyDown` に `cut` が付き、`view/split.ts` が機体の形を本当に2つに切り、`view/halves.ts` が崩す。刃のない武器（`melee.blunt`。百槌と盾）は属性が重になり、`crush` が付いて `view/crushed.ts` が機体を潰す。
+- 両手持ちの大剣は `weapon.melee.great`（1振りのエネルギーと、重さに負けたときの振り）。付けている間は `isGreat` が左腕を外して数える。左手は `view/hold.ts` の `bothHands` が柄に添え、炎は `view/blade.ts` の `burn`。
+- 素材（敵ごとの通常ドロップ）は敵ごとのファイルの `material` と `core/materials.ts`。土地の等級は `maps.json` の `power.grade`。収納の許容量は脚などの `capacity`、入らない部品は `cargo.hand` に1つだけ抱える（`actions` の carry）。`drops.json` の `bulky` トン以上は、収納が空でも入らない。
+- 乗り手（キャラクター）は5人まで。いま乗っている1人の分は `Inventory` に開いてあり、ほかの人は `inv.bench` にしまう（`core/pilots.ts`）。1人に1機で、街の決まった場所（`maps.json` の `berth`）で待ち、近づくと交代できる（`actions` の swap、形は `view/berthView.ts`）。乗り手に台詞、口調、性格を付けない（遊ぶ人が自分で決める）。話の中の返事だけは、3つから選んでもらう。タイプは `arts.json` の `types`、スキルの `type` で使える人を決める（any は全員）。タイプの器官の形は `view/organs.ts`。スキルの数値は必ず `core/tune.ts` の `figures` を通す（魔導力、触媒、待ち時間の短縮がここで乗る）。データの `damage` は魔導力の何%か、`might` は火力（`Stats.fire`、装備の1秒あたりの威力）の何%か。能力値は `abilities.json` と `core/abilities.ts`。杖は `items.json` の `staff`、盾は `guard`（正面だけ自動で受ける。`game.ts` の `guard`）。`needs: melee` のスキルは剣か斧が要る。炎と氷の温度は敵の部位ごとの `heat`、`chill` で、`cast.ts` の `temper` が割れる判定をする。付与は `enchantHit`。攻防一体の溜めは `casting.store` で、`cast.ts` の `absorb` が受けた攻撃から溜める。敵を弱らせる状態は `Enemy` の `mark`、`bare`、`dull`。触媒は `items.json` の `slot: focus` で、`focus.pilot` のタイプだけが付けられる。タイプを足すには、スキルと器官を作って `ready` を true にする。
+- 持ち物は2か所に分かれる。`inv.cargo` が所持品、`inv` の直下（mats、parts、chips、supplies）が街の倉庫で、装備中の部品も倉庫側の `parts` にある。出し入れと装備は `core/storage.ts`。消耗品は `supplies.json` と `core/supplies.ts`。画面は `ui/menu.ts`（所持品、装備、育成と、施設の中）、マス目の絵は `view/icons.ts` が3Dの形から1回だけ描く。素材や消耗品を足したら、そこに形も足す。
+- 店で売る装備は `items.json` に `price`（値段）を書く。敵の落とし物には入れない。強化の成功率は `drops.json` の `level`（`safe` までは必ず成功、`rates` がその先、`slip` は失敗したときに下がる割合）。
+- 重さは `core/weight.ts` と `weight.json`。重さ ÷ 浮揚力を負荷と呼び、負荷ごとの倍率を表で決める。装備を足すときは `weight`（トン）も書く。
+- 建物は `ruins.json` の耐久を持ち、撃たれたり体当たりされたりすると崩れる（`core/world.ts` の `hitBlock`、見た目は `view/stage.ts` の Ruins）。敵は `core/path.ts` の `wayTo` で建物を迂回し、隠れられると見えなくても撃ち込む。大きな敵は踏み潰して進む。一方的に攻撃できる場所を作らないためなので、敵を足すときも近づけない相手への手立てを持たせる。
+- マップは `maps.json` に書く。移動ポイントは行きと帰りを対で置く（`tests/maps.test.ts` が確かめる）。
+- 屋内のダンジョンは `maps.json` に `dungeon`（同じ名前の土地で1つ）と `ceiling`（天井の高さ）を書き、壁と機械を `buildings` に並べる。見た目は `view/factory.ts` で、`kind` ごとに形を作る。主は `groups` に `once` を書く。倒したことは `inv.place.felled` に残り、同じ `dungeon` の中を移る間だけ引き継ぐ。主の部屋へ続く移動ポイント（`isLair`）は、見た目が変わり、入る前に聞く（`gateAsk`、`ui/ask.ts`）。`npm run shot -- dungeon all` と `dungeon fight`、`dungeon boss`（確認の窓と体力の欄）で撮れる。
+- 持ち物は localStorage の `mmorobot.save` に入る。形を変えるときは `core/migrate.ts` の VERSION を上げて直し方を STEPS に足し、名前だけ変えるときは `renames.json` に書く。公開した版で作った保存は `tests/saves/` に残し、必ず読めることを確かめる。
+- 初めての人への案内は `core/guide.ts`（段の進み方）と `ui/guideView.ts`（文）。練習相手は `guide.json`。感想の送り先は `ui/feedback.ts`。
+- 遊ばれ方の計測は `src/track.ts`（GA4。送り先は `track.json`、公開先のページでだけ動く）。イベントを足したら README の表にも書く。

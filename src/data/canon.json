@@ -1,0 +1,57 @@
+{
+  "stages": {
+    "hide": { "label": "隠れ里", "makes": [] },
+    "left": { "label": "置き去り", "makes": ["old"] },
+    "edge": { "label": "境目", "makes": ["old", "new"] },
+    "done": { "label": "仕上がり", "makes": ["new"] },
+    "heart": { "label": "炉の底", "makes": [] }
+  },
+  "lands": {
+    "town": { "stage": "hide", "from": ["W13"] },
+    "waste": { "stage": "left", "from": ["W11", "W14"] },
+    "valley": { "stage": "left", "from": ["W11", "W14"] },
+    "graveyard": { "stage": "left", "from": ["W11"] },
+    "works": { "stage": "left", "from": ["W11"] },
+    "foundry": { "stage": "left", "from": ["W11"] },
+    "still": { "stage": "done", "from": ["W3", "W4"] }
+  },
+  "foes": {
+    "watcher": { "make": "old", "from": ["W11"] },
+    "howitzer": { "make": "old", "from": ["W11"] },
+    "crawler": { "make": "old", "from": ["W11"] },
+    "jammer": { "make": "old", "from": ["W11"] },
+    "colossus": { "make": "old", "from": ["W11"] },
+    "hornet": { "make": "old", "from": ["W11"] },
+    "hound": { "make": "old", "from": ["W11"] },
+    "mortar": { "make": "old", "from": ["W11"] },
+    "warden": { "make": "old", "from": ["W11"] },
+    "sniper": { "make": "old", "from": ["W11"] },
+    "strider": { "make": "old", "from": ["W11"] },
+    "carrier": { "make": "old", "from": ["W11"] },
+    "kiln": { "make": "old", "from": ["W11"] },
+    "rival": { "make": "human", "from": ["W17", "W18"] }
+  },
+  "tales": { "tower": "left", "rest1": "left", "rest2": "left", "valley": "left", "valleyEnd": "left" },
+  "words": {
+    "術甲": "マガネ",
+    "魔導アーマー": "マガネ",
+    "トバリ": "カスミ",
+    "予備電池": "魔導筒",
+    "ビームシールド": "魔導シールド"
+  },
+  "never": {
+    "動力コア": "world.md の「使わないもの」。機械に動力の核は無い",
+    "コアを壊": "world.md の「使わないもの」。敵は部位か胴体を壊して倒す",
+    "マザーAI": "world.md の「使わないもの」",
+    "マザーマシン": "world.md の「使わないもの」"
+  },
+  "secrets": {
+    "作り替え": "edge",
+    "テラフォーミング": "edge",
+    "用済み": "done",
+    "相手にされていない": "done",
+    "地球の声": "heart",
+    "原子炉": "heart",
+    "魔導の源": "heart"
+  }
+}
