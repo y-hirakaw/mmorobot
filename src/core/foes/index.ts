@@ -8,6 +8,7 @@ export type Special = (f: Fight, p: Params) => void;
 /** <敵>.ts の specials（special.id で選ぶ攻撃）と steers（move.armed と move.unarmed で選ぶ動き方）を集める */
 // ここから下は npm run foes が書く。手で直さない
 import * as hornet from './hornet';
+import * as stacker from './stacker';
 import * as hound from './hound';
 import * as sniper from './sniper';
 import * as mortar from './mortar';
@@ -21,5 +22,5 @@ import * as kiln from './kiln';
 import * as hinano from './hinano';
 import * as rival from './rival';
 
-export const SPECIALS: Record<string, Special> = { ...hornet.specials, ...hound.specials, ...sniper.specials, ...mortar.specials, ...warden.specials, ...graft.specials, ...leveler.specials, ...wringer.specials, ...carrier.specials, ...strider.specials, ...kiln.specials, ...hinano.specials, ...rival.specials };
-export const FOE_STEERS: Record<string, Steer> = { ...hornet.steers, ...hound.steers, ...sniper.steers, ...mortar.steers, ...warden.steers, ...graft.steers, ...leveler.steers, ...wringer.steers, ...carrier.steers, ...strider.steers, ...kiln.steers, ...hinano.steers, ...rival.steers };
+export const SPECIALS: Record<string, Special> = { ...hornet.specials, ...stacker.specials, ...hound.specials, ...sniper.specials, ...mortar.specials, ...warden.specials, ...graft.specials, ...leveler.specials, ...wringer.specials, ...carrier.specials, ...strider.specials, ...kiln.specials, ...hinano.specials, ...rival.specials };
+export const FOE_STEERS: Record<string, Steer> = { ...hornet.steers, ...stacker.steers, ...hound.steers, ...sniper.steers, ...mortar.steers, ...warden.steers, ...graft.steers, ...leveler.steers, ...wringer.steers, ...carrier.steers, ...strider.steers, ...kiln.steers, ...hinano.steers, ...rival.steers };

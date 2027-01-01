@@ -107,6 +107,7 @@ export const stack: Special = (f, p) => {
       }
       if (m.pile) {
         e.vel.x = e.vel.z = 0;
+        if (!m.slot) Object.assign(e.pos, { x: m.x, z: m.z });
         if (m.slot > 0 && m.hop < 1) {
           m.hop = Math.min(1, m.hop + dt / p.hop);
           const k = m.hop;

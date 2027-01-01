@@ -5,6 +5,7 @@ export type Cue = Extract<GameEvent, { type: 'foe' }>;
 /** 敵ごとの演出。core/foes の f.cue で起こした出来事を受けて、光、煙、音、揺れを付ける。<敵>.ts の cue を集める */
 // ここから下は npm run foes が書く。手で直さない
 import * as hornet from './hornet';
+import * as stacker from './stacker';
 import * as hound from './hound';
 import * as sniper from './sniper';
 import * as mortar from './mortar';
@@ -18,4 +19,4 @@ import * as kiln from './kiln';
 import * as hinano from './hinano';
 import * as rival from './rival';
 
-export const FOE_CUES: Record<string, (s: Scene, e: Cue) => void> = { hornet: hornet.cue, hound: hound.cue, sniper: sniper.cue, mortar: mortar.cue, warden: warden.cue, graft: graft.cue, leveler: leveler.cue, wringer: wringer.cue, carrier: carrier.cue, strider: strider.cue, kiln: kiln.cue, hinano: hinano.cue, rival: rival.cue };
+export const FOE_CUES: Record<string, (s: Scene, e: Cue) => void> = { hornet: hornet.cue, stacker: stacker.cue, hound: hound.cue, sniper: sniper.cue, mortar: mortar.cue, warden: warden.cue, graft: graft.cue, leveler: leveler.cue, wringer: wringer.cue, carrier: carrier.cue, strider: strider.cue, kiln: kiln.cue, hinano: hinano.cue, rival: rival.cue };

@@ -1,0 +1,25 @@
+{
+  "items": {
+    "cubeHurler": {
+      "name": "角水投げ",
+      "slot": "armL",
+      "weight": 8,
+      "desc": "四角い水を、圧し縮めたまま放り投げる腕。遅いが、当たった所で元の重さが効き、まわりごと押しつぶす",
+      "sell": 1200,
+      "weapon": { "kind": "cannon", "damage": 210, "interval": 2, "speed": 105, "spread": 0, "life": 1.6, "homing": 0, "blast": 8, "size": 2.2, "attr": "gravity" },
+      "gear": "cubeHurler"
+    },
+    "cornerGuard": {
+      "name": "角留めの肩",
+      "slot": "shoulder",
+      "weight": 2.4,
+      "desc": "積み子の角の金具で、四角い水を留めた肩。水が弾を受け止めるので、見た目より丈夫で、エネルギーも少し増える",
+      "sell": 900,
+      "armor": { "hp": 200, "energy": 22 },
+      "gear": "cornerGuard"
+    }
+  },
+  "chips": {
+    "stacker": { "name": "積み子のチップ", "bonus": { "gravity": 0.16, "blast": 0.06 } }
+  }
+}

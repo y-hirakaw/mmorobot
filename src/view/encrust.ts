@@ -106,5 +106,5 @@ export function dress(mech: Mech, e: { type: EnemyType; power?: Power }, rng: ()
   const { kin } = e.power ?? {};
   const r = rankOf(e);
   if (kin && !ENEMIES[e.type].look.same) encrust(mech, kins[kin].crystal, kins[kin].crystal.count, rng);
-  if (r) crest(mech, r.crest, r.colors.sub, '#1d1a20', MOUNT[e.type]);
+  if (r && !mech.root.userData.bare) crest(mech, r.crest, r.colors.sub, '#1d1a20', MOUNT[e.type]);
 }

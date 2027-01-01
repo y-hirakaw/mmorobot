@@ -10,6 +10,7 @@ import type { Mech } from '../mechModel';
  */
 // ここから下は npm run foes が書く。手で直さない
 import * as hornet from './hornet';
+import * as stacker from './stacker';
 import * as hound from './hound';
 import * as sniper from './sniper';
 import * as mortar from './mortar';
@@ -23,6 +24,6 @@ import * as kiln from './kiln';
 import * as hinano from './hinano';
 import * as rival from './rival';
 
-export const FOE_BODIES: Record<string, (spec: MechSpec) => Mech> = { hornet: hornet.body, hound: hound.body, sniper: sniper.body, mortar: mortar.body, warden: warden.body, leveler: leveler.body, wringer: wringer.body, carrier: carrier.body, strider: strider.body, kiln: kiln.body };
-export const FOE_GEAR: Partial<Record<Slot, Record<string, (r: Rig, S: Shape) => void>>>[] = [hornet.gear, hound.gear, sniper.gear, mortar.gear, warden.gear, graft.gear, wringer.gear, carrier.gear, strider.gear, kiln.gear, hinano.gear, rival.gear];
-export const FOE_MATS: Record<string, (c: string[]) => THREE.BufferGeometry[]> = { hornet: hornet.mat, hound: hound.mat, sniper: sniper.mat, mortar: mortar.mat, warden: warden.mat, graft: graft.mat, leveler: leveler.mat, wringer: wringer.mat, carrier: carrier.mat, strider: strider.mat, kiln: kiln.mat, hinano: hinano.mat, rival: rival.mat };
+export const FOE_BODIES: Record<string, (spec: MechSpec) => Mech> = { hornet: hornet.body, stacker: stacker.body, hound: hound.body, sniper: sniper.body, mortar: mortar.body, warden: warden.body, leveler: leveler.body, wringer: wringer.body, carrier: carrier.body, strider: strider.body, kiln: kiln.body };
+export const FOE_GEAR: Partial<Record<Slot, Record<string, (r: Rig, S: Shape) => void>>>[] = [hornet.gear, stacker.gear, hound.gear, sniper.gear, mortar.gear, warden.gear, graft.gear, wringer.gear, carrier.gear, strider.gear, kiln.gear, hinano.gear, rival.gear];
+export const FOE_MATS: Record<string, (c: string[]) => THREE.BufferGeometry[]> = { hornet: hornet.mat, stacker: stacker.mat, hound: hound.mat, sniper: sniper.mat, mortar: mortar.mat, warden: warden.mat, graft: graft.mat, leveler: leveler.mat, wringer: wringer.mat, carrier: carrier.mat, strider: strider.mat, kiln: kiln.mat, hinano: hinano.mat, rival: rival.mat };

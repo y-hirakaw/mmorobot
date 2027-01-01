@@ -9,6 +9,11 @@
   "time": 6.9,
   "hurt": 70
  },
+ "stacker": {
+  "win": 1,
+  "time": 0.5,
+  "hurt": 0
+ },
  "watcher": {
   "win": 1,
   "time": 1.5,

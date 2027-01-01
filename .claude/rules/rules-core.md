@@ -22,6 +22,7 @@ paths:
 - 重さは `core/weight.ts` と `weight.json`。重さ ÷ 浮揚力を負荷と呼び、負荷ごとの倍率を表で決める。装備を足すときは `weight`（トン）も書く。
 - 建物は `ruins.json` の耐久を持ち、撃たれたり体当たりされたりすると崩れる（`core/world.ts` の `hitBlock`、見た目は `view/stage.ts` の Ruins）。敵は `core/path.ts` の `wayTo` で建物を迂回し、隠れられると見えなくても撃ち込む。大きな敵は踏み潰して進む。一方的に攻撃できる場所を作らないためなので、敵を足すときも近づけない相手への手立てを持たせる。
 - 土地の姿は `maps.json` の `kin` と `kin.json`（名前の頭、色、塩の結晶）。書くと、どこにでも居る型もその土地の見た目と名前になる。結晶は `view/encrust.ts`。塗り替えるだけでは足りず、多数派はその土地にしか居ない敵にする（W38。`canon.test.ts`）。名前や色を画面に出すときは、`power` も付けて `enemyDef` を呼ぶ。
+- 群れで動きをそろえる敵は、`Fight.mates`（同じ群れの同じ型。自分も入る）の `mem` を読み書きする。1体が決めて配る形にする（例：`foes/stacker.ts`）。
 - 敵の階級は `ranks.json`（大きさ、硬さ、経験、色、頭の飾り）。`maps.json` の群れに `leader` と `elite` で数を書く。同じ敵かどうかは `foeKey`（型、土地の姿、階級）で見分け、倒した記録も落とし物もこの単位で持つ。色や名前や数値が要るときは、`power` も付けて `enemyDef` を呼ぶ。
 - 落とし物は4つに分ける（本人）。型の物は敵ごとのファイルの `drops`、共通、強さ、その敵だけの物は `spoils.json`。抽選は `core/loot.ts` の `spoilsOf`、強さの数え方は同じファイルの `might`。装備の塗りは `items.json` の `gear` に `形@塗り`（`view/sculpt.ts` の TINTS）。
 - 土地の経験の多さは `maps.json` の `power.exp`（書かなければ `hp` と同じ）。乗り手ごとの経験の倍率は作らない（本人）。2人目からが早く育つのは、装備が強いから。
