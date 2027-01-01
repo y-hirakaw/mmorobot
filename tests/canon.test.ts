@@ -60,7 +60,7 @@ describe('設定とのずれ', () => {
   });
   it('移動ポイントは、作り替えの段を飛ばさない。街から4つの方角へ出る門だけは別（W33）', () => {
     for (const id of mapIds) for (const p of mapDef(id).portals) {
-      if (id === 'town' || p.to === 'town') continue;
+      if ((id === 'town' || p.to === 'town') && lands[id].stage !== 'heart' && lands[p.to].stage !== 'heart') continue;
       expect(Math.abs(STAGES.indexOf(lands[id].stage) - STAGES.indexOf(lands[p.to].stage)), `${id} から ${p.to}`).toBeLessThanOrEqual(1);
     }
   });

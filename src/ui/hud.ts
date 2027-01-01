@@ -212,7 +212,7 @@ export class Hud {
 
   /** 移動ポイントなどの行き先と距離を、光の柱の上に出す */
   private showSigns(g: Game) {
-    const list: { x: number; z: number; text: string; more?: string; y?: number; color?: string; tint?: string }[] = (g.world.portals ?? []).map((p) => ({ x: p.x, z: p.z, text: mapDef(p.to).name, ...(g.world.safe && mapDef(p.to).power.hp >= TOUGH ? { more: '敵がとても強い' } : {}), tint: isLair(p.to) && !g.inv.place.felled ? '#ff8a78' : '' }));
+    const list: { x: number; z: number; text: string; more?: string; y?: number; color?: string; tint?: string }[] = (g.world.portals ?? []).map((p) => ({ x: p.x, z: p.z, text: mapDef(p.to).name + (g.world.safe && mapDef(p.to).power.hp >= TOUGH ? '（敵が強い）' : ''), tint: isLair(p.to) && !g.inv.place.felled ? '#ff8a78' : '' }));
     if (g.world.safe) for (const id of SHOP_IDS) {
       const { h } = mapDef('town').shops![id];
       list.push({ ...doorOf(id), y: h + (id === 'depot' ? 13.6 : 7.8), text: shopDef(id).name, more: `　${shopDef(id).desc}`, color: shopDef(id).color });
