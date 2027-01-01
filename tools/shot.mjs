@@ -39,7 +39,7 @@ const loot = (id) => {
   const every = Object.assign({}, read('items.json'), ...readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => read(`loot/${f}`).items));
   return [...new Set([...own, ...strong].flatMap((k) => k.items))].map((id) => [id, every[id]]).filter(([, d]) => d.gear?.includes('@'));
 };
-const names = { enemy: Object.values(read('maps.json')).flatMap((m) => m.groups.map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).concat('spoils'), rank: Object.entries(read('maps.json')).filter(([, m]) => m.groups.some((g) => g.leader || g.elite)).map(([id]) => id), land: ['still', 'brine', 'heat'], town: ['all', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], dungeon: ['all', 'fight', 'boss', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight', 'spar', 'rescue'] }[mode];
+const names = { enemy: Object.values(read('maps.json')).flatMap((m) => m.groups.map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).concat('spoils'), rank: Object.entries(read('maps.json')).filter(([, m]) => m.groups.some((g) => g.leader || g.elite)).map(([id]) => id), land: ['still', 'brine', 'heat'], town: ['all', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], dungeon: ['all', 'fight', 'boss', 'gap', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight', 'spar', 'rescue'] }[mode];
 if (!names?.includes(name)) {
   console.error(names ? `${mode} に使える名前：${[...new Set(names)].join(' ')}` : '使い方：npm run shot -- enemy|tree|art|focus|page|town|dungeon|loot|nums 名前');
   process.exit(1);
@@ -455,6 +455,23 @@ if (mode === 'enemy') {
     await snap(page);
     await page.close();
   }
+} else if (mode === 'dungeon' && name === 'gap') {
+  // 積み残しの入口、部屋、主の間。主は昇る水と、床を払う輪まで
+  const page = await open(960, 600);
+  const go = async (map, at) => { await page.evaluate((to) => void (game.leaving = to), { map, at }); await page.waitForTimeout(2500); };
+  const keep = () => page.evaluate(() => void Object.assign(player, { hp: 1e7, maxHp: 1e7 }));
+  for (const [map, at] of [['brine', [-150, 96, -1.5708]], ['gap', [-16, -68, 0]], ['gap', [-46, -40, 0.2]], ['gap', [16, 66, 0]], ['spring', [0, -32, 0]]]) {
+    await go(map, at);
+    await keep();
+    await snap(page);
+  }
+  await page.evaluate(() => { const e = game.enemies.find((k) => k.type === 'bailer'); for (const k of game.enemies) if (k !== e) k.stun = 99; Object.assign(e, { mode: 'fight', provoked: 99 }); game.lock.enemy = game.enemies.indexOf(e); globalThis.foe = e; });
+  for (const test of [() => foe.mem.phase === 1 && foe.mem.left < 0.3, () => foe.mem.phase === 2 && foe.mem.left < 2.1, () => foe.mem.tide0 > 18]) {
+    await page.waitForFunction(test, null, { timeout: 30000, polling: 30 }).catch(() => console.error('撮れなかった', String(test)));
+    await keep();
+    await snap(page);
+  }
+  await page.close();
 } else if (mode === 'dungeon' && name === 'fight') {
   const page = await open(960, 600);
   await stageUp(page, 'kiln', 'foundry', 0);

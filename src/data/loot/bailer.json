@@ -1,0 +1,12 @@
+{
+  "items": {
+    "wellBoots": { "name": "昇り水の脚", "slot": "legs", "weight": 4.5, "desc": "釣瓶の下の枠を、両足に履いた。足元から水を噴いて体を支えるので、浮揚力が高く、エネルギーも長くもつ", "sell": 2000, "legs": { "hp": 260, "speed": 1.04, "capacity": 150, "lift": 48 }, "armor": { "energy": 30 }, "gear": "wellBoots@water" },
+    "frameShoulder": { "name": "釣瓶枠の肩", "slot": "shoulder", "weight": 6, "desc": "水を吊っていた四角い枠を、そのまま肩に載せた。とても丈夫", "sell": 1900, "armor": { "hp": 430 }, "gear": "frameShoulder@water" },
+    "rainTube": { "name": "雨筒", "slot": "armR", "weight": 6, "desc": "四角い水を打ち上げ、相手へ降らせる筒。ゆっくり追いかけ、当たると広く砕ける。重の攻撃", "sell": 2200, "weapon": { "kind": "missile", "damage": 118, "interval": 0.62, "speed": 80, "spread": 0.12, "life": 2.4, "homing": 2.6, "blast": 8, "size": 1.5, "attr": "gravity" }, "gear": "rainTube@water" },
+    "trayHead": { "name": "受け皿の頭", "slot": "head", "weight": 2.5, "desc": "釣瓶の天辺で水を受けていた皿。機体の熱を受けて逃がすので、エネルギーが少し増える。無線ドローン", "sell": 1500, "head": { "lock": 115, "droneHeight": 300, "wired": false, "energy": 18 }, "armor": { "hp": 90 }, "gear": "trayHead@water" },
+    "tideGlaive": { "name": "潮薙ぎ", "slot": "armR", "weight": 7, "desc": "釣瓶の枠から削り出した、長い柄の刃。床を払う水と同じく、広く薙ぐ。剣より遅いが、まとめて当たる", "sell": 3200, "weapon": { "kind": "blade", "damage": 176, "interval": 0.86, "speed": 0, "spread": 0, "life": 0, "homing": 0, "blast": 0, "size": 1, "melee": { "reach": 13, "lunge": 20, "arc": 230, "windup": 0.26, "recover": 0.26, "combo": [{ "move": "sweep", "rate": 1, "tilt": 0.06 }, { "move": "back", "rate": 1, "tilt": 0.3 }, { "move": "sweep", "rate": 1.7, "tilt": 0.06 }], "pair": [{ "move": "sweep", "rate": 1, "tilt": 0.06 }, { "move": "back", "rate": 1.2, "tilt": 0.3 }] } }, "gear": "tideGlaive@water" }
+  },
+  "chips": {
+    "bailer": { "name": "釣瓶のチップ", "bonus": { "gravity": 0.2, "part": 0.2 } }
+  }
+}

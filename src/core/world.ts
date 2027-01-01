@@ -82,6 +82,8 @@ export interface MapDef {
   portals: Portal[];
   /** 同じ名前のマップどうしで1つのダンジョン。主を倒したことを、出るまで覚えている */
   dungeon?: string;
+  /** 水の塊の中の部屋。壁も天井も水になる */
+  hollow?: boolean;
   /** 屋内の天井の高さ */
   ceiling?: number;
   /** 帰還ポイントを建てられる場所 */

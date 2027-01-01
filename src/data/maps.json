@@ -173,11 +173,87 @@
       { "type": "mortar", "x": 0, "z": 14, "count": 1 },
       { "type": "mortar", "x": -110, "z": 192, "count": 1, "leader": true },
       { "type": "sniper", "x": 216, "z": 0, "count": 1, "elite": 1 },
-      { "type": "sniper", "x": -196, "z": 104, "count": 2, "leader": true },
+      { "type": "sniper", "x": -112, "z": 60, "count": 2, "leader": true },
       { "type": "colossus", "x": 0, "z": 196, "count": 1 }
     ],
-    "portals": [{ "x": 10, "z": -222, "to": "town", "at": [-43, 11, 1.5708] }],
+    "portals": [
+      { "x": 10, "z": -222, "to": "town", "at": [-43, 11, 1.5708] },
+      { "x": -210, "z": 96, "to": "gap", "at": [-16, -68, 0] }
+    ],
+    "buildings": [
+      { "kind": "water", "x": -210, "z": 74, "hx": 18, "hz": 8, "h": 26 },
+      { "kind": "water", "x": -210, "z": 118, "hx": 18, "hz": 8, "h": 26 },
+      { "kind": "water", "x": -236, "z": 96, "hx": 8, "hz": 30, "h": 40 }
+    ],
     "site": { "x": 0, "z": 60, "cost": 3200 }
+  },
+  "gap": {
+    "name": "積み残し", "chart": [68, 28],
+    "music": "brine", "kin": "salt", "dungeon": "gap", "hollow": true, "ceiling": 32, "seed": 91, "radius": 122,
+    "clusters": 0, "blocksPerCluster": [0, 0], "blockHalfSize": [1, 1], "blockHeight": [1, 1],
+    "power": { "grade": 2, "hp": 3.4, "damage": 2.2, "roll": 0.3, "exp": 5 },
+    "look": { "haze": "#123036", "sky": "#0b2126", "ground": "#8a8674" },
+    "groups": [
+      { "type": "stacker", "x": 14, "z": -48, "count": 4 },
+      { "type": "wringer", "x": 46, "z": -12, "count": 1 },
+      { "type": "hound", "x": -48, "z": -18, "count": 3, "elite": 1 },
+      { "type": "wringer", "x": -46, "z": 16, "count": 1 },
+      { "type": "stacker", "x": 48, "z": 34, "count": 5 },
+      { "type": "warden", "x": -18, "z": 20, "count": 1, "leader": true },
+      { "type": "wringer", "x": -14, "z": 48, "count": 1 },
+      { "type": "stacker", "x": 14, "z": 50, "count": 3 }
+    ],
+    "portals": [
+      { "x": -16, "z": -88, "to": "brine", "at": [-174, 96, 1.5708] },
+      { "x": 16, "z": 88, "to": "spring", "at": [0, -40, 0] }
+    ],
+    "buildings": [
+      { "kind": "water", "x": -48, "z": -80, "hx": 16, "hz": 16, "h": 38 },
+      { "kind": "water", "x": 16, "z": -80, "hx": 16, "hz": 16, "h": 38 },
+      { "kind": "water", "x": 48, "z": -80, "hx": 16, "hz": 16, "h": 38 },
+      { "kind": "water", "x": 48, "z": -48, "hx": 16, "hz": 16, "h": 22 },
+      { "kind": "water", "x": -16, "z": -16, "hx": 16, "hz": 16, "h": 14 },
+      { "kind": "water", "x": 16, "z": 16, "hx": 16, "hz": 16, "h": 14 },
+      { "kind": "water", "x": -48, "z": 48, "hx": 16, "hz": 16, "h": 22 },
+      { "kind": "water", "x": -48, "z": 80, "hx": 16, "hz": 16, "h": 38 },
+      { "kind": "water", "x": -16, "z": 80, "hx": 16, "hz": 16, "h": 38 },
+      { "kind": "water", "x": 48, "z": 80, "hx": 16, "hz": 16, "h": 38 },
+      { "kind": "water", "x": -72, "z": -80, "hx": 8, "hz": 16, "h": 38 },
+      { "kind": "water", "x": 72, "z": -80, "hx": 8, "hz": 16, "h": 38 },
+      { "kind": "water", "x": -72, "z": -48, "hx": 8, "hz": 16, "h": 38 },
+      { "kind": "water", "x": 72, "z": -48, "hx": 8, "hz": 16, "h": 38 },
+      { "kind": "water", "x": -72, "z": -16, "hx": 8, "hz": 16, "h": 38 },
+      { "kind": "water", "x": 72, "z": -16, "hx": 8, "hz": 16, "h": 38 },
+      { "kind": "water", "x": -72, "z": 16, "hx": 8, "hz": 16, "h": 38 },
+      { "kind": "water", "x": 72, "z": 16, "hx": 8, "hz": 16, "h": 38 },
+      { "kind": "water", "x": -72, "z": 48, "hx": 8, "hz": 16, "h": 38 },
+      { "kind": "water", "x": 72, "z": 48, "hx": 8, "hz": 16, "h": 38 },
+      { "kind": "water", "x": -72, "z": 80, "hx": 8, "hz": 16, "h": 38 },
+      { "kind": "water", "x": 72, "z": 80, "hx": 8, "hz": 16, "h": 38 },
+      { "kind": "water", "x": -48, "z": -104, "hx": 16, "hz": 8, "h": 38 },
+      { "kind": "water", "x": -48, "z": 104, "hx": 16, "hz": 8, "h": 38 },
+      { "kind": "water", "x": -16, "z": -104, "hx": 16, "hz": 8, "h": 38 },
+      { "kind": "water", "x": -16, "z": 104, "hx": 16, "hz": 8, "h": 38 },
+      { "kind": "water", "x": 16, "z": -104, "hx": 16, "hz": 8, "h": 38 },
+      { "kind": "water", "x": 16, "z": 104, "hx": 16, "hz": 8, "h": 38 },
+      { "kind": "water", "x": 48, "z": -104, "hx": 16, "hz": 8, "h": 38 },
+      { "kind": "water", "x": 48, "z": 104, "hx": 16, "hz": 8, "h": 38 }
+    ]
+  },
+  "spring": {
+    "name": "昇り筋の根元",
+    "music": "lair", "dungeon": "gap", "hollow": true, "ceiling": 46, "seed": 93, "radius": 62,
+    "clusters": 0, "blocksPerCluster": [0, 0], "blockHalfSize": [1, 1], "blockHeight": [1, 1],
+    "power": { "grade": 3, "hp": 1.5, "damage": 1.4, "roll": 0.35 },
+    "look": { "haze": "#123036", "sky": "#0b2126", "ground": "#8a8674" },
+    "groups": [{ "type": "bailer", "x": 0, "z": 10, "count": 1, "once": true, "brood": { "type": "stacker", "count": 3 } }],
+    "portals": [{ "x": 0, "z": -54, "to": "gap", "at": [16, 74, 3.1416] }],
+    "buildings": [
+      { "kind": "water", "x": -37, "z": -18, "hx": 6, "hz": 6, "h": 52 },
+      { "kind": "water", "x": 37, "z": -18, "hx": 6, "hz": 6, "h": 52 },
+      { "kind": "water", "x": -37, "z": 36, "hx": 6, "hz": 6, "h": 52 },
+      { "kind": "water", "x": 37, "z": 36, "hx": 6, "hz": 6, "h": 52 }
+    ]
   },
   "works": {
     "name": "無人工廠", "chart": [29, 58],

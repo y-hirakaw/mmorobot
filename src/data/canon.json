@@ -14,6 +14,8 @@
     "works": { "stage": "left", "from": ["W11"] },
     "foundry": { "stage": "left", "from": ["W11"] },
     "brine": { "stage": "edge", "from": ["W4", "W24", "W34", "W35"] },
+    "gap": { "stage": "edge", "from": ["W34", "W35", "W38", "W47", "W48"] },
+    "spring": { "stage": "edge", "from": ["W34", "W35", "W48"] },
     "still": { "stage": "done", "from": ["W4", "W24", "W25", "W26", "W29"] }
   },
   "foes": {
@@ -33,6 +35,7 @@
     "leveler": { "make": "new", "from": ["W10", "W23", "W25", "W29", "W31", "W36"] },
     "wringer": { "make": "new", "from": ["W10", "W34", "W35", "W37"] },
     "stacker": { "make": "new", "from": ["W10", "W34", "W35", "W38", "W47"] },
+    "bailer": { "make": "new", "from": ["W10", "W34", "W35", "W48"] },
     "graft": { "make": "old", "from": ["W10", "W11", "W32"] },
     "rival": { "make": "human", "from": ["W17", "W18"] },
     "hinano": { "make": "human", "from": ["W41", "W42"] }

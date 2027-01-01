@@ -10,5 +10,6 @@ import * as leveler from './leveler';
 import * as wringer from './wringer';
 import * as strider from './strider';
 import * as kiln from './kiln';
+import * as bailer from './bailer';
 
-export const FOE_SOUNDS = { ...hornet.sounds, ...stacker.sounds, ...hound.sounds, ...sniper.sounds, ...mortar.sounds, ...warden.sounds, ...leveler.sounds, ...wringer.sounds, ...strider.sounds, ...kiln.sounds };
+export const FOE_SOUNDS = { ...hornet.sounds, ...stacker.sounds, ...hound.sounds, ...sniper.sounds, ...mortar.sounds, ...warden.sounds, ...leveler.sounds, ...wringer.sounds, ...strider.sounds, ...kiln.sounds, ...bailer.sounds };

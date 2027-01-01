@@ -45,6 +45,13 @@ describe('素体と装備の形', () => {
     expect(new Set(made.map((k) => k.n)).size).toBe(made.length);
     for (const k of made) expect(k.at.distanceTo(made[0].at)).toBeLessThan(0.01);
   });
+  it('脚と頭には、その場所だけの数値がある（無いと、付けたとたんに止まる）', () => {
+    for (const id of ids) {
+      const d = itemDef(id);
+      if (d.slot === 'legs') expect(d.legs, id).toBeDefined();
+      if (d.slot === 'head') expect(d.head, id).toBeDefined();
+    }
+  });
   it('どの装備を付けても形が作れて、銃口は前にある', () => {
     for (const id of ids) {
       const { slot, gear } = itemDef(id);

@@ -37,7 +37,7 @@ export interface Fight {
   revive: (type: EnemyType, pos: Vec3) => boolean;
   /** 同じ群れの、出せる仲間の数 */
   fallen: (type: EnemyType) => number;
-  /** 相手の機体を、その速さで突き飛ばす */
+  /** 相手の機体を突き飛ばす。横は勢いで、重いほど動かない。y は上向きの速さ（m/秒）で、重さによらない */
   shove: (v: Vec3) => void;
   /** 同じ群れの、生きている同じ型の仲間。自分も入る */
   mates: () => Enemy[];

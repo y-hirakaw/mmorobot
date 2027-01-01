@@ -58,7 +58,8 @@ describe('設定とのずれ', () => {
   /** まだ W38 に届いていない土地と、その理由。届いたら消す */
   const SHORT: Record<string, string> = {};
   it('古い土地を出たら、共通の敵はその土地の姿になり、その土地だけの敵が多数派になる（W38）', () => {
-    const homes = (type: string) => mapIds.filter((id) => mapDef(id).groups.some((g) => g.type === type));
+    // 積み残しは積み潮の中にある。同じ姿（kin）で続く土地は、1つの土地として数える
+    const homes = (type: string) => [...new Set(mapIds.filter((id) => mapDef(id).groups.some((g) => g.type === type)).map((id) => mapDef(id).kin ?? id))];
     for (const id of mapIds) {
       const { groups, kin } = mapDef(id);
       if (!groups.length || STAGES.indexOf(lands[id].stage) < STAGES.indexOf('edge')) continue;

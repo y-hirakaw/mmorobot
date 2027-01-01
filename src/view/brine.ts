@@ -11,13 +11,14 @@ import type { Still } from './still';
  * 見慣れない物は3つだけ：立っている水、上へ流れる筋、同じ形に育った塩
  */
 type Geo = THREE.BufferGeometry;
-const time = { value: 0 };
+/** 水の揺れの時計。水の中の部屋（hollow.ts）も同じ物を進める */
+export const time = { value: 0 };
 /** 舳先が水から出ている所 */
 const pierced = { value: new THREE.Vector3(0, -999, 0) };
 const REACH = 640;
 
 /** 水の塊。頂点の色の g に下からの高さの割合を入れる */
-function water(cutaway: <T extends THREE.Material>(m: T) => T): THREE.Material {
+export function water(cutaway: <T extends THREE.Material>(m: T) => T): THREE.Material {
   const m = cutaway(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true }));
   const cut = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
@@ -65,7 +66,7 @@ function water(cutaway: <T extends THREE.Material>(m: T) => T): THREE.Material {
 }
 
 /** 水の塊。器が無いので角は丸く張り、重みで裾がわずかにふくらむ */
-function slab(b: Block): Geo {
+export function slab(b: Block): Geo {
   const corner = 5;
   const per = 5;
   const ring = (inset: number, y: number) => {
@@ -104,7 +105,7 @@ function slab(b: Block): Geo {
   return g;
 }
 /** 裾のまわりの濡れた床。外へ行くほど乾く。r が 0 で水際、1 で乾いた所 */
-function wet(blocks: Block[]): THREE.Mesh {
+export function wet(blocks: Block[]): THREE.Mesh {
   const pos: number[] = [];
   const col: number[] = [];
   for (const b of blocks) {
@@ -140,7 +141,7 @@ function wet(blocks: Block[]): THREE.Mesh {
 }
 
 /** 船の塗り。錆は細かい粒で、上から下へ垂れる */
-function hull(): THREE.Material {
+export function hull(): THREE.Material {
   const m = toon({ side: THREE.DoubleSide });
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;');
@@ -163,7 +164,7 @@ function hull(): THREE.Material {
 }
 
 /** 船。船首は +Z。len は全長、錆は hull の材質が描く */
-function ship(len: number): Geo[] {
+export function ship(len: number): Geo[] {
   const W = len * 0.085;
   const H = len * 0.12;
   const n = 30;
@@ -197,7 +198,7 @@ function ship(len: number): Geo[] {
     ...[-0.14, -0.02, 0.1].map((k) => box('#4b4a42', W * 1.2, H * 0.14, len * 0.08, 0, H * 1.06, len * (k + 0.06))));
   return out;
 }
-const put = (list: Geo[], x: number, y: number, z: number, turn: number, tip = 0, roll = 0) => {
+export const put = (list: Geo[], x: number, y: number, z: number, turn: number, tip = 0, roll = 0) => {
   const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(tip, turn, roll, 'YXZ')).setPosition(x, y, z);
   return list.map((g) => g.applyMatrix4(m));
 };
@@ -218,7 +219,7 @@ function cube(a: number, tone: string, x: number, y: number, z: number): Geo {
   return paint(g.translate(x, y, z), tone, 0.34);
 }
 /** 塩の質感。半ば透けて、面に沿った割れ目の筋と、内側の濁りが見える */
-function salty(): THREE.Material {
+export function salty(): THREE.Material {
   const m = toon({ color: '#cfc4bc' });
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt; varying vec3 vFace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position; vFace = normal;');
@@ -244,7 +245,7 @@ function salty(): THREE.Material {
   return m;
 }
 /** 塩の群れ。1つの大きな結晶から、向きのそろった小さな結晶が食い込み合って育つ */
-function crystal(b: Block, rng: () => number): Geo[] {
+export function crystal(b: Block, rng: () => number): Geo[] {
   const a = b.hx;
   const tones = ['#f3ece4', '#e9d8d0', '#dfe3e0', '#cfc6c0', '#f7f5ef'];
   const tone = () => tones[Math.floor(rng() * tones.length)];
@@ -277,7 +278,7 @@ function crystal(b: Block, rng: () => number): Geo[] {
 }
 
 /** 床。干上がった海の底。割れた泥に、塩が白く残る */
-function seabed(): THREE.Mesh {
+export function seabed(): THREE.Mesh {
   const m = toon({ vertexColors: false, color: '#b6b09c' });
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGround;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = position.xz;');
@@ -317,7 +318,7 @@ function seabed(): THREE.Mesh {
 }
 
 /** 床を這い、そのまま水の壁を上へ昇る筋。r に流れた長さ、g に縁からの位置を入れる */
-function climbing(blocks: Block[]): THREE.Mesh {
+export function climbing(blocks: Block[]): THREE.Mesh {
   const pos: number[] = [];
   const col: number[] = [];
   const strip = (pts: number[][], across: number[], w: number) => {
