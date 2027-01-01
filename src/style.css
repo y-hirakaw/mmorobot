@@ -273,7 +273,7 @@ button { font: inherit; color: inherit; border: 0; touch-action: none; -webkit-t
   text-shadow: 0 1px 3px #000c;
 }
 .log i { font-style: normal; animation: note 2.6s both; padding: 1px 10px; background: rgb(28 32 27 / 0.45); border-radius: 3px; }
-.log .warn { color: #ffb45e; }
+.log .warn { color: #ffc27a; background: rgb(28 32 27 / 0.8); }
 .log .part { color: #ffc4f6; font-size: 17px; }
 .log .chip { color: #8ff0ff; font-size: 20px; }
 @keyframes note { 0% { opacity: 0; transform: translateY(8px); } 8%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
