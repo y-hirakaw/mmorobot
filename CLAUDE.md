@@ -53,6 +53,7 @@
 - `src/view/` Three.js での描画。ルールの状態を読み、イベントを受けて演出する
 - `src/input/` キーボードとタッチを同じ `Input` にまとめる
 - `src/ui/` HUDと格納庫（DOM）
+- `src/i18n/` 英語の辞書（`en-*.txt`、1行に「日本語 = 英語」）と置き換え。コードと JSON には日本語だけを書く。画面に出る文を足したら辞書にも足す（`tests/words.test.ts` が見る）。英語の画面は `SAY=en npm run screens -- tate`
 
 座標は Y が上、単位はメートル。ヨー角 0 の正面は +Z、右手側は -X。
 

@@ -95,6 +95,9 @@ describe('帰還ポイント', () => {
     act(g, { do: 'home' });
     run(g, 0.1);
     expect(g.map).toBe('town');
+    // 着いた所では行き先を出さず、飛ぶ場所に入ると出る
+    expect(actions(g).some((a) => a.do === 'warp')).toBe(false);
+    Object.assign(g.player.pos, mapDef('town').hub);
     act(g, { do: 'warp', map: 'waste' });
     run(g, 0.1);
     expect(g.map).toBe('waste');

@@ -1,7 +1,8 @@
+import { lang, tr } from '../i18n';
 import type { Beat } from '../core/story';
 
 /** 1文字を出す間隔と、続けて押したときに読み飛ばさないための間（ミリ秒） */
-const PACE = 34;
+const PACE = lang === 'ja' ? 34 : 18;
 const GUARD = 260;
 
 /** 話の間、上下に出る黒い帯。台詞は下の帯に白い文字で出し、返事は3つから選ぶ */
@@ -87,12 +88,13 @@ export class StoryView {
 
   show(b: Beat) {
     const { who, text, asks } = this.el;
+    const line = tr(b.text);
     clearInterval(this.timer);
     who.textContent = b.who ?? '';
     who.hidden = !b.who;
     this.root.classList.toggle('plain', !b.who);
-    text.setAttribute('aria-label', b.text);
-    text.replaceChildren(...[...b.text].map((c) => {
+    text.setAttribute('aria-label', line);
+    text.replaceChildren(...[...line].map((c) => {
       const s = document.createElement('span');
       s.textContent = c;
       s.setAttribute('aria-hidden', 'true');
@@ -118,7 +120,7 @@ export class StoryView {
   private type() {
     // 句読点では、ひと呼吸おく
     const prev = this.letters[this.shown - 1]?.textContent ?? '';
-    if ('。、…！？'.includes(prev) && prev && Math.random() < 0.72 && this.shown < this.letters.length) return;
+    if ('。、…！？.,!?'.includes(prev) && prev && Math.random() < 0.72 && this.shown < this.letters.length) return;
     this.letters[this.shown++]?.classList.add('on');
     if (this.shown >= this.letters.length) this.all();
   }

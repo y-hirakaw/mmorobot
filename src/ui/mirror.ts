@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import { HUMAN_KEYS, HUMAN_OPTIONS, PRESETS, randomHuman, statureOf, type Human } from '../core/human';
 import { cleanName, freshName, NAME_MAX } from '../core/names';
 import type { Icons } from '../view/icons';
@@ -64,7 +65,7 @@ export class Mirror {
 
   /** 決まった名前。空のままなら候補から付ける */
   get called() {
-    return cleanName(this.name) ?? freshName([]);
+    return cleanName(this.name) ?? tr(freshName([]));
   }
 
   remove() {
@@ -82,7 +83,7 @@ export class Mirror {
       return this.draw(true);
     }
     if (what === 'reroll') {
-      this.name = freshName([this.name]);
+      this.name = tr(freshName([this.name]));
       return this.draw();
     }
     const turn = (h: Human) => {

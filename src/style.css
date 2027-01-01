@@ -1098,6 +1098,7 @@ body.in-story .hud, body.in-story .touch, body.in-story .art-bar, body.in-story 
 .on-foot .boost { font-size: 0; align-content: center; }
 body.in-mirror .menu-screen { visibility: hidden; }
 .on-foot .boost::after { content: '走る'; font-size: 14px; }
+html[lang=en] .on-foot .boost::after { content: 'Run'; }
 .uses-touch.on-foot .cargo { top: calc(12px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); }
 
 /* 乗り手を作る画面 */
@@ -1315,3 +1316,31 @@ body.in-mirror .menu-screen { visibility: hidden; }
   .plan.two { grid-template-columns: minmax(0, 1fr) minmax(0, 310px); gap: 10px; }
   .garage .hunt h4 { margin: 6px 0 4px; }
 }
+
+/* スマホでは、右側のスキルに重ならないよう、できることの札を左へ寄せる */
+@media (max-width: 760px) {
+  .uses-touch .acts-bar { left: calc(14px + env(safe-area-inset-left)); translate: none; max-width: 58vw; }
+  .uses-touch .acts-bar.many { grid-template-columns: 1fr 1fr; top: 63%; gap: 6px; }
+  .uses-touch .acts-bar.many button { padding: 6px 8px; min-height: 46px; font-size: 14px; }
+}
+@media (max-height: 460px) {
+  .uses-touch .acts-bar.many { grid-template-columns: 1fr 1fr; top: 52%; }
+  .uses-touch .acts-bar.many button { padding: 6px 12px; min-height: 44px; font-size: 14px; }
+}
+
+/* 次のレベルまでの進み */
+.status .speed { display: flex; justify-content: space-between; align-items: baseline; line-height: 22px; }
+.speed .lv b { font-size: 14px; }
+.speed .lv em { margin-left: 6px; font-style: normal; font-size: 13px; font-variant-numeric: tabular-nums; color: #ffd98a; }
+.exp { display: block; height: 4px; background: #f4efe052; overflow: hidden; }
+.exp i { display: block; height: 100%; background: #ffc94d; transform-origin: left; transition: scale 0.35s ease-out; }
+.art-pts .exp { display: inline-block; width: 90px; height: 8px; margin: 0 8px 1px 0; }
+
+/* R キーで使う札。並んでいるときは、上下の矢印で選ぶ */
+.acts-bar kbd, .menu kbd { display: none; margin-left: 10px; padding: 1px 7px; border: 1px solid currentColor; border-radius: 3px; font: 700 12px/1.3 inherit; font-family: inherit; opacity: 0.85; }
+.menu kbd { margin-left: 6px; }
+body:not(.uses-touch) .first kbd { display: inline-block; }
+body:not(.uses-touch) .acts-bar .first:not(:only-child) { filter: brightness(1.35); }
+/* スマホの街では、操作の一覧が店の名札を隠すので出さない（ロックも使わない） */
+.uses-touch.in-town .help { display: none; }
+.signs span.plate { width: max-content; padding: 3px 10px; background: #0c1514c8; }

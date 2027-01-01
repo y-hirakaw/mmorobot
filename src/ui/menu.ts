@@ -21,6 +21,7 @@ import { loadMeter } from './loadMeter';
 import { artsAct, artsPanel, pickArt } from './artsPanel';
 import { ability, focusText, plain, roomText, sheet, SLOT_NAME, title } from './itemSheet';
 import { icon, wearSkin } from './skin';
+import { tr } from '../i18n';
 import { humanOf } from '../core/human';
 import { atlasAct, atlasPanel, openAtlas } from './atlasPanel';
 import { bodyPicker } from './bodyPicker';
@@ -482,7 +483,7 @@ export class Menu {
     const buying = page === 'trade' && this.buying;
     const sum = (k: Kind) => countOf(inv, 'bag', k) + (page === 'trade' ? countOf(inv, 'store', k) : 0);
     const order = page === 'trade' ? [KINDS[2], KINDS[1], KINDS[0]] : KINDS;
-    const tabs = order.map((k) => `<button data-do="kind" data-arg="${k.id}" aria-pressed="${!buying && k.id === kind}">${k.name}${page === 'trade' ? '<span>を売る</span>' : ''}<small>${sum(k.id).toLocaleString('ja-JP')}</small></button>`).join('')
+    const tabs = order.map((k) => `<button data-do="kind" data-arg="${k.id}" aria-pressed="${!buying && k.id === kind}">${k.name}${page === 'trade' ? '<span class="for-sale">を売る</span>' : ''}<small>${sum(k.id).toLocaleString('ja-JP')}</small></button>`).join('')
       + (page === 'trade' ? `<button data-do="kind" data-arg="buy" aria-pressed="${buying}">買う</button>` : '');
     if (buying) return `<div class="tabs">${tabs}</div>${this.shop()}`;
     const sides = both ? `<div class="sides">${(['bag', 'store'] as const).map((p) => `<button data-do="side" data-arg="${p}" aria-pressed="${p === this.side}">${PLACE_NAME[p]}<small>${countOf(inv, p, kind).toLocaleString('ja-JP')}</small></button>`).join('')}</div>` : '';
@@ -600,7 +601,7 @@ export class Menu {
       const on = i === inv.slot;
       return `<article class="pilot ${i === this.seat ? 'on' : ''}" style="--c:${t.color}">
         <button class="who" data-do="seat" data-arg="${i}"><i><img src="${this.icons.face(humanOf(p, i))}" alt=""></i><span><b>${esc(p.name)}</b><em>${t.name} Lv ${p.arts.level}</em>${on ? `<u>搭乗中</u>` : ''}<small>${armsOf(p).join('・')}</small></span></button>
-        ${i === this.seat ? `<p>${t.desc}</p><div class="naming"><input name="pilot" type="text" value="${esc(p.name)}" maxlength="${NAME_MAX}" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="乗り手の名前"><button data-do="rename" data-arg="${i}">名前を変える</button></div><div class="acts"><button data-do="mirror" data-arg="${i}" ${lock}>見た目を変える</button></div>${on ? '' : `<div class="acts"><button class="go" data-do="swap" data-arg="${i}" ${lock}>この人に替える</button><button data-do="retire" data-arg="${i}" ${lock}>${this.sure === i ? 'もう一度押すと消えます' : '引退させる'}</button></div>`}` : ''}
+        ${i === this.seat ? `<p>${t.desc}</p><div class="naming"><input name="pilot" type="text" value="${esc(tr(p.name))}" maxlength="${NAME_MAX}" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="乗り手の名前"><button data-do="rename" data-arg="${i}">名前を変える</button></div><div class="acts"><button data-do="mirror" data-arg="${i}" ${lock}>見た目を変える</button></div>${on ? '' : `<div class="acts"><button class="go" data-do="swap" data-arg="${i}" ${lock}>この人に替える</button><button data-do="retire" data-arg="${i}" ${lock}>${this.sure === i ? 'もう一度押すと消えます' : '引退させる'}</button></div>`}` : ''}
       </article>`;
     }).join('');
     return `<p>倉庫、お金、帰還ポイントは全員で共有します。レベル、スキル、付けている装備、所持品は1人ずつ持ちます。引退した人の装備と所持品は倉庫に戻ります。</p><div class="pilots">${cards}</div>`;

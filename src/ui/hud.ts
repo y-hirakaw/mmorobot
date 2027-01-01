@@ -1,4 +1,4 @@
-import { pilotType } from '../core/arts';
+import { pilotType, expRatio, LEVEL_CAP } from '../core/arts';
 import { berths } from '../core/pilots';
 import * as THREE from 'three';
 import cfg from '../data/player.json';
@@ -10,7 +10,7 @@ import { actions, droneOn, type Action, type Game } from '../core/game';
 import { cargoWeight, itemDef, totalMass } from '../core/inventory';
 import { matTotal, matValue, money } from '../core/materials';
 import { storyOf, tower } from '../core/story';
-import { towerDoor, doorOf, isLair, mapDef, shopDef, SHOP_IDS } from '../core/world';
+import { towerDoor, doorOf, isLair, mapDef, shopDef, SHOP_IDS, SITE_RADIUS } from '../core/world';
 import { clamp, wrapAngle, type Vec3 } from '../core/math';
 
 // 敵を正面から見た図。敵の右腕は画面の左にくる。人の形でない敵は、敵のデータの doll で替える
@@ -63,7 +63,7 @@ export class Hud {
   private readonly v = new THREE.Vector3();
   private callTimer = 0;
   private cargoHtml = '';
-  private actsKey = '';
+  private actsKey = '?';
   private nameKey = '';
   private readonly drone: HTMLElement;
   private readonly marks: HTMLElement[] = [];
@@ -87,12 +87,13 @@ export class Hud {
       <div class="log" data-e="log" aria-live="polite"></div>
       <div class="call" data-e="call"></div>
       <div class="menu">
-        <button data-a="lock">ロック</button><button data-a="view">視点</button><button data-a="settings">設定</button>
+        <button data-a="off" hidden>降りる<kbd>R</kbd></button><button data-a="lock">ロック</button><button data-a="view">視点</button><button data-a="settings">設定</button>
       </div>
       <div class="help" data-e="help"></div>
       <div class="status">
         <em class="lift" data-e="lift" hidden>浮揚停止</em>
-        <div class="speed"><b data-e="speed">0</b> km/h</div>
+        <div class="speed"><span class="lv"><b data-e="lv"></b><em data-e="expText"></em></span><span><b data-e="speed">0</b> km/h</span></div>
+        <div class="exp" role="img" aria-label="次のレベルまでの進み"><i data-e="exp"></i></div>
         <div class="bar hp"><i data-e="hp"></i></div>
         <div class="bar energy" data-e="energyBar"><i data-e="energy"></i></div>
       </div>`;
@@ -119,6 +120,7 @@ export class Hud {
     on('settings', () => this.onSettings());
     on('menu', () => this.onMenu());
     on('lock', () => this.onLock());
+    on('off', () => this.onAction({ do: 'getOff' }));
   }
 
   /** 操作の一覧。たたんだかどうかは次に開いたときも覚えておく */
@@ -172,7 +174,23 @@ export class Hud {
     setTimeout(() => n.remove(), 2600);
   }
 
+  /** レベルと、次のレベルまでの進み。100%で1つ上がる */
+  private expKey = '';
+  private showExp(g: Game) {
+    const ratio = expRatio(g.inv.arts);
+    const key = `${g.inv.arts.level} ${Math.round(ratio * 1000)}`;
+    if (key === this.expKey) return;
+    this.expKey = key;
+    const top = g.inv.arts.level >= LEVEL_CAP;
+    this.el.lv.textContent = `Lv ${g.inv.arts.level}`;
+    // 切り上げると、上がる前に100%と出てしまう
+    this.el.expText.textContent = top ? 'MAX' : `${Math.floor(ratio * 100)}%`;
+    this.el.exp.style.scale = `${ratio} 1`;
+  }
+
   private showCargo(g: Game) {
+    this.showExp(g);
+    document.body.classList.toggle('in-town', !!g.world.safe);
     const { cargo } = g.inv;
     const w = cargoWeight(cargo);
     const more = [matTotal(cargo.mats) ? `素材 ${matTotal(cargo.mats).toLocaleString('ja-JP')}` : '', cargo.parts.length ? `部品 ${cargo.parts.length}` : '', cargo.chips.length ? `チップ ${cargo.chips.length}` : ''].filter(Boolean).join('・');
@@ -192,15 +210,21 @@ export class Hud {
 
   /** その場でできることをボタンで出す */
   private showActions(g: Game) {
-    const list = actions(g);
-    const label = (a: Action) =>
-      a.do === 'carry' ? `${itemDef(a.item).name}を手で持つ${a.big ? '' : '（収納がいっぱい）'}` : a.do === 'putDown' ? `${itemDef(a.item).name}を下ろす` : a.do === 'home' ? 'コロニーへ帰る' : a.do === 'enter' ? `${shopDef(a.shop).name}に入る` : a.do === 'story' ? (a.id === 'tower' ? 'ストーリーを始める' : '塔守と話す') : a.do === 'getOff' ? 'マガネを降りる' : a.do === 'getOn' ? 'マガネに乗る' : a.do === 'swap' ? `${a.name}と交代する` : a.do === 'warp' ? `${mapDef(a.map).name}へ飛ぶ` : `帰還ポイントを建てる　${money(a.cost)}${a.ok ? '' : '（不足）'}`;
+    const all = actions(g);
+    // 降りるボタンは、じゃまにならないよう上の列に出す。街ではロックを使わないので、その場所に入れ替える
+    this.root.querySelector<HTMLElement>('[data-a=off]')!.hidden = !g.world.safe || !all.some((a) => a.do === 'getOff');
+    this.root.querySelector<HTMLElement>('[data-a=lock]')!.hidden = !!g.world.safe;
+    const list = all.filter((a): a is Exclude<Action, { do: 'getOff' }> => a.do !== 'getOff');
+    const label = (a: (typeof list)[number]) =>
+      a.do === 'carry' ? `${itemDef(a.item).name}を手で持つ${a.big ? '' : '（収納がいっぱい）'}` : a.do === 'putDown' ? `${itemDef(a.item).name}を下ろす` : a.do === 'home' ? 'コロニーへ帰る' : a.do === 'enter' ? `${shopDef(a.shop).name}に入る` : a.do === 'story' ? (a.id === 'tower' ? 'ストーリーを始める' : '塔守と話す') : a.do === 'getOn' ? 'マガネに乗る' : a.do === 'swap' ? `${a.name}と交代する` : a.do === 'warp' ? `${mapDef(a.map).name}${list.length > 2 ? 'へ' : 'へ飛ぶ'}` : `帰還ポイントを建てる　${money(a.cost)}${a.ok ? '' : '（不足）'}`;
     const key = list.map(label).join('|');
     if (key === this.actsKey) return;
     this.actsKey = key;
+    this.el.acts.classList.toggle('many', list.length > 2);
+    this.at = 0;
     this.el.acts.replaceChildren(...list.map((a) => {
       const b = document.createElement('button');
-      b.textContent = label(a);
+      b.append(label(a), Object.assign(document.createElement('kbd'), { textContent: list.length > 1 && g.world.safe ? '↑↓ R' : 'R' }));
       b.disabled = a.do === 'build' && !a.ok;
       b.addEventListener('click', () => {
         b.blur();
@@ -208,11 +232,29 @@ export class Hud {
       });
       return b;
     }));
+    // R で何が起きるかを、ボタンに書いておく
+    this.root.querySelector('[data-a=off]')!.classList.toggle('first', !list.length);
+    this.choose(0);
+  }
+
+  /** R キーで使う札の番号 */
+  private at = 0;
+  choose(d: number): boolean {
+    const all = [...this.el.acts.children];
+    if (d && all.length < 2) return false;
+    this.at = all.length ? (this.at + d + all.length) % all.length : 0;
+    all.forEach((n, i) => n.classList.toggle('first', i === this.at));
+    return true;
+  }
+  chosen(g: Game): Action | undefined {
+    const all = actions(g);
+    const list = all.filter((a) => a.do !== 'getOff');
+    return list[this.at] ?? list[0] ?? all[0];
   }
 
   /** 移動ポイントなどの行き先と距離を、光の柱の上に出す */
   private showSigns(g: Game) {
-    const list: { x: number; z: number; text: string; more?: string; y?: number; color?: string; tint?: string; danger?: boolean }[] = (g.world.portals ?? []).map((p) => ({ x: p.x, z: p.z, text: mapDef(p.to).name + (g.world.safe && mapDef(p.to).deadly ? '（敵がとても強い）' : g.world.safe && mapDef(p.to).power.hp >= TOUGH ? '（敵が強い）' : ''), tint: isLair(p.to) && !g.inv.place.felled ? '#ff8a78' : '', danger: !!(g.world.safe && mapDef(p.to).deadly) }));
+    const list: { x: number; z: number; text: string; more?: string; y?: number; color?: string; tint?: string; danger?: boolean; plate?: boolean }[] = (g.world.portals ?? []).map((p) => ({ x: p.x, z: p.z, text: mapDef(p.to).name + (g.world.safe && mapDef(p.to).deadly ? '（敵がとても強い）' : g.world.safe && mapDef(p.to).power.hp >= TOUGH ? '（敵が強い）' : ''), tint: isLair(p.to) && !g.inv.place.felled ? '#ff8a78' : '', danger: !!(g.world.safe && mapDef(p.to).deadly) }));
     if (g.world.safe) for (const id of SHOP_IDS) {
       const { h } = mapDef('town').shops![id];
       list.push({ ...doorOf(id), y: h + (id === 'depot' ? 13.6 : 7.8), text: shopDef(id).name, more: `　${shopDef(id).desc}`, color: shopDef(id).color });
@@ -221,6 +263,8 @@ export class Hud {
     if (g.world.safe) list.push({ ...towerDoor(), y: 15, text: tower.name, more: storyOf(g.inv) ? '　塔守と話す' : '　ストーリーが始まる', color: tower.color });
     // 街で待っている乗り手は、機体の上に名前を出す
     if (g.world.safe) for (const b of berths(g.inv)) if (!b.out) list.push({ x: b.x, z: b.z, text: b.pilot.name, more: `　${pilotType(b.pilot.type).name} Lv ${b.pilot.arts.level}` });
+    const hub = mapDef('town').hub!;
+    if (g.world.safe && g.inv.sites.length && Math.hypot(hub.x - g.player.pos.x, hub.z - g.player.pos.z) > SITE_RADIUS) list.push({ ...hub, y: 8, text: '帰還ポイント', more: '　建てた土地へ飛ぶ', color: '#8ff5d8', plate: true });
     const { site } = g.world;
     if (site) list.push({ x: site.x, z: site.z, text: g.inv.sites.includes(g.map) ? '帰還ポイント' : '建設できる場所' });
     while (this.el.signs.children.length < list.length) this.el.signs.append(document.createElement('span'));
@@ -233,6 +277,7 @@ export class Hud {
       node.style.marginTop = `${p?.more ? 0 : i * -20}px`;
       node.style.color = p?.color ?? p?.tint ?? '';
       node.classList.toggle('danger', !!p?.danger);
+      node.classList.toggle('plate', !!p?.plate);
       const d = p ? Math.hypot(p.x - g.player.pos.x, p.z - g.player.pos.z) : 0;
       // 戦っている間は、敵の情報と重なるので出さない
       if (!p || (d < 9 && !p.more) || busy) {

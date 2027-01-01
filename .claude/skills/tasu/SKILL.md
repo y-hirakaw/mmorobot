@@ -26,6 +26,8 @@ description: 敵、土地、装備、スキル、話など、ゲームの中身�
 | スキル | `arts.json`、`core/cast.ts`、`view/artView.ts` | `ui/marks.ts` の絵。1タイプの合計は75〜85点 |
 | 話 | `story.json` | `canon.json` の `tales`。明かすことが増えるなら `secrets` |
 
+画面に出る名前と文は、英語を `src/i18n/en-*.txt` にも足す（足すまで `words.test.ts` が通らない）。
+
 細かい決まりは `.claude/rules/` の、その場所のファイル。似た物を1つ開き、同じ作りに合わせる。
 
 ## 3. 確かめる

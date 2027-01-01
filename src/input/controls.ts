@@ -18,6 +18,8 @@ export class Controls {
   /** Tab。メニューを開け閉めしたら true。それ以外の画面では、ふつうの Tab として働かせる */
   onTab = () => false;
   onAction = () => {};
+  /** 街で、できることが並んでいるときに上下の矢印で選ぶ。選べたら true */
+  onChoose = (_d: number): boolean => false;
   onStyle = () => {};
   onSettings = () => {};
   onHelp = () => {};
@@ -182,6 +184,9 @@ export class Controls {
       if (n >= 0) this.input.art = n;
       const m = ['Digit5', 'Digit6'].indexOf(e.code);
       if (m >= 0) this.input.supply = m;
+      if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
+        if (this.onChoose(e.code === 'ArrowUp' ? -1 : 1)) return;
+      }
       const dir = { KeyQ: [-1, 0], KeyE: [1, 0], ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.code];
       if (dir && (this.locked || e.code === 'KeyQ' || e.code === 'KeyE')) [this.input.partX, this.input.partY] = dir;
     });

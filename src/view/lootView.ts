@@ -101,7 +101,7 @@ export class LootView {
   }
 
   /** 移動ポイントと帰還ポイントの目印を、いまの場所のものに置き換える */
-  load(world: World, built: boolean, felled = false) {
+  load(world: World, built: boolean, felled = false, hub = false) {
     if (this.marks) {
       this.scene.remove(this.marks);
       dispose(this.marks);
@@ -109,10 +109,13 @@ export class LootView {
     this.marks = new THREE.Group();
     for (const p of world.portals ?? []) isLair(p.to) && !felled ? this.lair(p.x, p.z, PORTAL_RADIUS) : this.pad(p.x, p.z, PORTAL_RADIUS, world.safe && mapDef(p.to).deadly ? PLACE_COLOR.deadly : PLACE_COLOR.portal, true);
     if (world.site) this.pad(world.site.x, world.site.z, SITE_RADIUS, built ? PLACE_COLOR.site : PLACE_COLOR.empty, built);
+    // 街から、建てた帰還ポイントへ飛ぶ場所。1つも無ければ出さない
+    const to = mapDef('town').hub!;
+    if (world.safe && hub) this.pad(to.x, to.z, SITE_RADIUS, PLACE_COLOR.site, true, 0.18);
     this.scene.add(this.marks);
   }
 
-  private pad(x: number, z: number, r: number, color: string, tall: boolean) {
+  private pad(x: number, z: number, r: number, color: string, tall: boolean, strength = tall ? 0.45 : 0.3) {
     const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.8, r, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8 }));
     ring.position.set(x, 0.12, z);
     const posts = [0, 1, 2, 3].flatMap((i) => {
@@ -121,7 +124,7 @@ export class LootView {
       const pz = z + Math.cos(a) * r;
       return [box('#454b46', 1, tall ? 5 : 1.6, 1, px, tall ? 2.5 : 0.8, pz, 0.7), box(color, 0.8, 0.4, 0.8, px, tall ? 5.2 : 1.8, pz)];
     });
-    const light = beam(color, tall ? 1.5 : 0.6, tall ? 110 : 40, tall ? 0.45 : 0.3);
+    const light = beam(color, tall ? 1.5 : 0.6, tall ? 110 : 40, strength);
     light.position.set(x, 0, z);
     this.marks!.add(ring, solid(posts, toon()), light);
   }

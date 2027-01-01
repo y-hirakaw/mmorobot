@@ -37,6 +37,19 @@ export function mayUse(g: Game, arm: 'armR' | 'armL'): boolean {
 
 const size = (e: Enemy) => enemyDef(e).radius * enemyDef(e).scale;
 
+/** 当たり判定の上下の端。もいだ部位は数えない */
+function span(e: Enemy) {
+  const live = PART_IDS.filter((id) => enemyDef(e).parts[id] && alive(e, id));
+  return { low: Math.min(...live.map((id) => partPos(e, id).y - partRadius(e, id))), top: Math.max(...live.map((id) => partPos(e, id).y + partRadius(e, id))) };
+}
+
+/** 刃を届かせるのに要る上がり下がり。体の上下の幅に刃が届く高さなら 0 */
+function climb(e: Enemy, y: number) {
+  const { low, top } = span(e);
+  // 下の端が刃の高さにあれば、地面に立ったまま斬れる
+  return low - y > cfg.leap.from ? low - y : Math.min(0, top - y);
+}
+
 /** 踏み込む向き。敵の左脇へ抜けるようにずらし、後ろからの視点で敵が自機に隠れないようにする */
 export function beside(from: Vec3, to: Vec3) {
   const d = distXZ(from, to) || 1;
@@ -78,7 +91,7 @@ export function startSwing(g: Game, arm: 'armR' | 'armL', target: Enemy | null, 
   const tired = !!m.great && (p.overheated || !!g.inv.cargo.hand);
   let time = tired ? m.great!.wind : m.windup;
   // 頭上に浮いている敵へは、跳び上がって切り上げる
-  const leap = !tired && !!target && target.pos.y - p.pos.y > cfg.leap.from;
+  const leap = !tired && !!target && climb(target, p.pos.y) > 0;
   if (leap && p.overheated) return false;
   if (target) {
     const d = distXZ(p.pos, target.pos) - size(target);
@@ -90,7 +103,9 @@ export function startSwing(g: Game, arm: 'armR' | 'armL', target: Enemy | null, 
     if (go > 1 && !tired && p.dashTime <= 0 && !p.overheated) {
       p.dashDir = beside(p.pos, target.pos);
       p.dashTime = go / playerCfg.dash.speed;
-      p.vel.y = clamp((target.pos.y - p.pos.y) / p.dashTime, 0, 60);
+      // 高さが届いているのに跳ぶと、飛び越えて外す
+      const rise = climb(target, p.pos.y);
+      if (rise || p.vel.y > 0) p.vel.y = clamp(rise / p.dashTime, -cfg.leap.down, 60);
       time = Math.max(time, p.dashTime + 0.02);
     }
   }
@@ -141,8 +156,8 @@ export function stepSwings(g: Game, target: Enemy | null, dt: number, events: Ga
     const dir = vec(Math.sin(p.yaw), 0, Math.cos(p.yaw));
     const inReach = (e: Enemy) => {
       if (e.mode === 'dead' || e.arrive > 0 || distXZ(e.pos, p.pos) > m.reach + size(e)) return false;
-      const high = e.pos.y - p.pos.y;
-      if (high > m.reach || high < -cfg.low) return false;
+      const { low, top } = span(e);
+      if (low - p.pos.y > m.reach || top - p.pos.y < -cfg.low) return false;
       return e === target || distXZ(e.pos, p.pos) < size(e) || Math.abs(wrapAngle(Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z) - p.yaw)) < (arc * Math.PI) / 360;
     };
     const hits = g.enemies.filter(inReach);

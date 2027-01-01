@@ -234,3 +234,29 @@
 @media (min-width: 761px) and (max-width: 900px) { .menu-screen .rail b { font-size: 13px; } }
 @media (max-height: 460px) { .uses-touch .drone[hidden] ~ .help { top: calc(158px + env(safe-area-inset-top)); } }
 .doll { padding: 3px 13px 2px 8px; }
+
+/* 言葉の切り替え。最初の画面の右上に小さく置く */
+.title .lang { position: absolute; right: calc(12px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); min-height: 40px; padding: 0 14px; font-size: 14px; }
+/* 英語は1語が長いので、狭い札の字だけ小さくする */
+html[lang=en] .title h1 { white-space: nowrap; font-size: clamp(38px, 5.4vw, 72px); }
+html[lang=en] .garage nav.slots button { font-size: 10.5px; letter-spacing: -0.02em; }
+html[lang=en] .supply-bar button { font-size: 11px; line-height: 1.15; }
+html[lang=en] .art-bar button { line-height: 1.1; }
+@media (max-width: 600px) { html[lang=en] .garage nav.slots button { font-size: 9px; letter-spacing: -0.03em; } }
+html[lang=en] .story .say p { line-height: 1.5; }
+@media (max-width: 600px) { html[lang=en] .area b { max-width: 84px; white-space: normal; line-height: 1.1; } }
+
+/* 言葉の切り替えは、題に重ならない左上の隅 */
+.title .lang { right: auto; left: calc(12px + env(safe-area-inset-left)); }
+html[lang=en] .title h1 small { display: block; margin: 2px 0 0; }
+html[lang=en] .for-sale { display: none; }
+html[lang=en] .rail b { font-size: 15px; letter-spacing: -0.01em; }
+html[lang=en] .art-bar button { font-size: 12px; }
+@media (max-width: 760px) { html[lang=en] .menu button { min-width: 46px; padding: 0 9px; font-size: 13px; } }
+@media (max-width: 600px) {
+  html[lang=en] .garage nav.slots { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  html[lang=en] .garage nav.slots button { font-size: 11.5px; letter-spacing: 0; }
+  html[lang=en] .rail b { font-size: inherit; }
+  html[lang=en] .slots img, html[lang=en] .slots i { max-width: 30px; }
+}
+@media (max-height: 460px) { html[lang=en] .rail b { font-size: 13px; } html[lang=en] .garage nav.slots button { font-size: 9.5px; letter-spacing: -0.03em; } }

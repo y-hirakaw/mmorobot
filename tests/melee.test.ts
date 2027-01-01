@@ -35,6 +35,22 @@ describe('近接武器', () => {
     expect(g.player.pos.z).toBeGreaterThan(10);
     expect(of(events, 'fire').every((e) => e.arm === 'armL')).toBe(true);
   });
+  it('少し浮いているだけの敵へは、跳ばずに当てる', () => {
+    for (const foe of ['leveler', 'wringer'] as EnemyType[]) for (const item of ['sword', 'greatBlade'] as ItemId[]) {
+      field([[foe, 0, 30]], item);
+      Object.assign(g.enemies[0], { stun: 0, power: { ...g.enemies[0].power, hp: 1e4, damage: 0 } });
+      let top = 0;
+      const swings = Array.from({ length: 1500 }, () => {
+        g.shots = [];
+        const out = stepGame(g, { ...emptyInput(), fire: true, moveY: 1 }, 1 / 60);
+        top = Math.max(top, g.player.pos.y);
+        return of(out, 'swingHit');
+      }).flat();
+      expect(swings.length, `${foe} ${item}`).toBeGreaterThan(0);
+      expect(swings.filter((e) => !e.hits), `${foe} ${item}`).toEqual([]);
+      expect(top).toBeLessThan(2);
+    }
+  });
   it('遠すぎる敵には振らず、近づいたら振る', () => {
     g.enemies[0].pos.z = 60;
     expect(of(run(1, { fire: true }), 'swing')).toHaveLength(0);

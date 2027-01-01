@@ -139,7 +139,7 @@ export interface Duel {
   later: number | null;
   friend: number | null;
   escorts: number[];
-  /** 戦いが終わるまで倒れたことにしておく、近くの敵 */
+  /** 戦いが終わるまで居ないことにしておく、話に出てこない敵 */
   asleep: number[];
   /** 着いた所と、相手のいる向き */
   at: { x: number; z: number; yaw: number };
@@ -169,8 +169,9 @@ export function setDuel(inv: Inventory, map: MapId, list: Enemy[], place: number
   const cfg = BOUTS[bout];
   const [x, z, yaw] = cfg.at ?? place;
   const at = { x, z, yaw };
-  const near = list.filter((e) => e.mode !== 'dead' && Math.hypot(e.pos.x - x, e.pos.z - z) < cfg.clear);
-  near.forEach((e) => asleep(e));
+  // 話に出てこない敵は、離れていても、戦いが終わるまで居ないことにする（本人）
+  const others = list.filter((e) => e.mode !== 'dead');
+  others.forEach((e) => asleep(e));
   const { power } = mapDef(map);
   const add = (type: EnemyType, tough = 1) => {
     const e = createEnemy(list.length, type, 0, 0, -2, { ...power, hp: power.hp * tough });
@@ -195,7 +196,7 @@ export function setDuel(inv: Inventory, map: MapId, list: Enemy[], place: number
     for (const i of escorts) asleep(list[i]);
     later = e.id;
   }
-  return { bout, phase: 'meet', foe: foe.id, later, friend: cfg.next ? foe.id : null, escorts, asleep: near.map((e) => e.id), at, left: cfg.time, how: null, said: 0, rest: 0, hush: 0, aid: 0 };
+  return { bout, phase: 'meet', foe: foe.id, later, friend: cfg.next ? foe.id : null, escorts, asleep: others.map((e) => e.id), at, left: cfg.time, how: null, said: 0, rest: 0, hush: 0, aid: 0 };
 }
 
 /** 会話が終わったので、戦いを始める */
@@ -355,7 +356,12 @@ export function closeDuel(g: Game) {
   const d = g.duel;
   if (!d) return;
   for (const i of [d.foe, d.friend, d.later, ...d.escorts]) if (i !== null) Object.assign(asleep(g.enemies[i]), { once: false, spare: false });
-  for (const i of d.asleep) if (g.enemies[i].nest === undefined) g.enemies[i].respawn = BOUTS[d.bout].wake;
+  const { wake, clear } = BOUTS[d.bout];
+  for (const i of d.asleep) {
+    const e = g.enemies[i];
+    // 遠くの敵はすぐ戻す。近くの敵は、少し間を置く
+    if (e.nest === undefined) e.respawn = Math.hypot(e.home.x - d.at.x, e.home.z - d.at.z) < clear ? wake : 0.1;
+  }
   mend(g);
   g.duel = null;
 }

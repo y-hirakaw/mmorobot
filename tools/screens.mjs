@@ -1,6 +1,7 @@
 /**
  * 作ったページを実際に開き、画面の大きさごとに崩れていないかを確かめて、画像を残す。
  * 使い方: npm run build && npm run screens   （画像は screens/ に出る）
+ * 英語の画面は SAY=en（日本語が残った所も挙げる）
  * 大きさを絞るときは npm run screens -- tate pc。別の場所の出来上がりを見るときは DIR=dist
  */
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
@@ -18,7 +19,10 @@ const SIZES = [
   { name: 'pc', width: 1280, height: 720, touch: false },
 ].filter((s) => !only.length || only.includes(s.name));
 if (!SIZES.length) throw new Error(`${only.join('、')} という大きさはありません`);
+const say = process.env.SAY ?? 'ja';
 const problems = [];
+/** 英語の画面に残った日本語 */
+const left = new Set();
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT);
 
@@ -45,7 +49,22 @@ for (const s of SIZES) {
   const ng = (what) => problems.push(`${s.name}（${s.width}x${s.height}）: ${what}`);
   const page = await browser.newPage({ viewport: { width: s.width, height: s.height }, hasTouch: s.touch, isMobile: s.touch });
   page.on('pageerror', (e) => ng(`エラー ${e.message}`));
-  const shot = (name) => page.screenshot({ path: `${OUT}/${s.name}-${name}.png` });
+  const shot = async (name) => {
+    await page.screenshot({ path: `${OUT}/${s.name}-${name}.png` });
+    if (say !== 'en') return;
+    for (const t of await page.evaluate(() => {
+      const ja = /[\u3041-\u3096\u30a1-\u30fa\u3400-\u9fff]/;
+      const out = [];
+      const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        const e = n.nodeType === 3 ? n.parentElement : n;
+        if (e.closest('[translate=no],style,script')) continue;
+        const list = n.nodeType === 3 ? [n.data] : ['aria-label', 'title', 'placeholder'].map((a) => n.getAttribute(a) ?? '');
+        out.push(...list.filter((t) => ja.test(t)));
+      }
+      return out;
+    })) left.add(t.trim());
+  };
   const press = (sel) => (s.touch ? page.locator(sel).first().tap({ timeout: 25000 }) : page.locator(sel).first().click({ timeout: 25000 }));
   const boxOf = (sel) => page.evaluate((q) => {
     const r = document.querySelector(q)?.getBoundingClientRect();
@@ -83,7 +102,7 @@ for (const s of SIZES) {
   };
   const HUD = ['.doll.on', '.drone', '.cargo', '.menu button', '.art-bar button', '.touch button', '.aim .tag'];
   try {
-    await page.goto('http://localhost:4179/');
+    await page.goto(`http://localhost:4179/?lang=${say}`);
     await page.locator('.title').waitFor({ timeout: 20000 });
     if (!(await drawn(await boxOf('.title .bay')))) ng('最初の画面に機体が出ない');
     await shot('1-title');
@@ -184,6 +203,7 @@ for (const s of SIZES) {
 }
 await browser.close();
 await server.close();
+if (left.size) problems.push(`日本語が残っている: ${[...left].join(' / ')}`);
 if (problems.length) {
   console.error(`\n崩れている所:\n- ${problems.join('\n- ')}`);
   process.exit(1);

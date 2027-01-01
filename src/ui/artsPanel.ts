@@ -1,4 +1,4 @@
-import { maxOf, passiveOf, ART_IDS, LEVEL_CAP, needsBlade, artDef, artShort, artsOf, type PilotType, artLevel, branchesOf, freePoints, learn, nextExp, resetArts, rootOf, toggleArt, unlocked, type ArtBook, type ArtId } from '../core/arts';
+import { maxOf, passiveOf, ART_IDS, LEVEL_CAP, needsBlade, artDef, artShort, artsOf, type PilotType, artLevel, branchesOf, freePoints, learn, expRatio, resetArts, rootOf, toggleArt, unlocked, type ArtBook, type ArtId } from '../core/arts';
 import { artFacts } from '../core/describe';
 import { figures, PLAIN, type Skilled } from '../core/tune';
 import { MARKS } from './marks';
@@ -29,7 +29,7 @@ export function artsPanel(b: ArtBook, type: PilotType, lock = '', s: Skilled = P
     <p class="how">元のスキルのレベルを上げると、配線がつながった先のスキルを覚えられます。</p>
     <ul class="kinds"><li><i></i>使うスキル<small>4つまで持ち込む</small></li><li><i class="round"></i>常時のスキル<small>覚えるだけで効く</small></li></ul>
     <div class="art-slots" aria-label="持ち込むスキル">${slots}</div>
-    <p class="art-pts"><span>${b.level < LEVEL_CAP ? `次のレベルまで <b>${(nextExp(b.level) - Math.round(b.exp)).toLocaleString('ja-JP')}</b>` : 'レベルは上限です'}</span><span>魔導力 <b>${s.magic}</b></span></p>
+    <p class="art-pts"><span>Lv <b>${b.level}</b>　${b.level < LEVEL_CAP ? `<u class="exp"><i style="scale:${expRatio(b)} 1"></i></u><b>${Math.floor(expRatio(b) * 100)}%</b>` : 'レベルは上限です'}</span><span>魔導力 <b>${s.magic}</b></span></p>
     <div class="skills">
       ${board(b, mine, picked, free, spark, !lock)}
       ${detail(b, picked, free, lock, s)}

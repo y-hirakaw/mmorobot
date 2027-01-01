@@ -1,12 +1,13 @@
 import './style.css';
 import './skin.css';
+import { tr, watchWords } from './i18n';
 import { hangSkin, wearSkin } from './ui/skin';
 import { track, trackOnce, trackPlay } from './track';
 import * as THREE from 'three';
 import playerCfg from './data/player.json';
 import { alive, enemyDef, isBig, jamAt, lifeRatio } from './core/enemy';
 import type { GameEvent } from './core/events';
-import { act, actions, applyLoadout, createGame, droneOn, launchDrone, startAt, stepGame, type Action } from './core/game';
+import { act, applyLoadout, createGame, droneOn, launchDrone, startAt, stepGame, type Action } from './core/game';
 import { createInventory, deserialize, dressUp, equipped, giveTrial, picksOf, serialize, starters, startPicks } from './core/inventory';
 import { loadOf } from './core/player';
 import { loadEffect } from './core/weight';
@@ -71,6 +72,7 @@ import heatCfg from './data/heat.json';
 
 declare const __LAND__: string;
 const app = document.getElementById('app')!;
+watchWords();
 const renderer = (() => {
   try {
     return new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -159,7 +161,7 @@ function loadPlace() {
   stage.load(game.map, game.world);
   berthView.load(game);
   walker.dress(humanOf(game.inv, game.inv.slot));
-  lootView.load(game.world, game.inv.sites.includes(game.map), !!game.inv.place.felled);
+  lootView.load(game.world, game.inv.sites.includes(game.map), !!game.inv.place.felled, game.inv.sites.length > 0);
   scene.enemies = game.enemies.map((e) => new EnemyView(stage.scene, fx, debris, e));
 }
 
@@ -231,9 +233,12 @@ controls.onDrone = hud.onDrone = () => {
   else sound.deny();
 };
 hud.onAction = (a: Action) => act(game, a).forEach(handle);
+controls.onChoose = (d) => !!game.world.safe && hud.choose(d);
 controls.onAction = () => {
-  const [first] = actions(game);
-  if (first) act(game, first).forEach(handle);
+  const a = hud.chosen(game);
+  if (!a) return;
+  if (a.do === 'build' && !a.ok) return sound.deny();
+  act(game, a).forEach(handle);
 };
 const fade = document.createElement('div');
 fade.className = 'fade';
@@ -511,7 +516,7 @@ if (!game.inv.created) {
       track('start_quick');
       close();
       game.inv.created = true;
-      game.inv.name = freshName([]);
+      game.inv.name = tr(freshName([]));
       game.inv.human = { ...PRESETS[Math.floor(Math.random() * PRESETS.length)] };
       sortie();
     };
@@ -534,7 +539,7 @@ function make() {
   ui.onDress();
   // 機体のあと、続けて乗る人を作る
   let who = humanOf(game.inv, game.inv.slot);
-  ui.onStart = () => portray({ title: '乗り手をつくる', lead: 'この機体に乗る人です。見た目も名前も、あとから格納庫で変えられます。', done: 'この人で始める', name: saved ? game.inv.name : freshName([]) }, who, (human, name) => {
+  ui.onStart = () => portray({ title: '乗り手をつくる', lead: 'この機体に乗る人です。見た目も名前も、あとから格納庫で変えられます。', done: 'この人で始める', name: saved ? game.inv.name : tr(freshName([])) }, who, (human, name) => {
     // 新しく始めるときは、選んだ装備だけを持たせる
     if (!saved) Object.assign(game.inv, createInventory(ui.body, ui.picks, ui.type));
     dressUp(game.inv, ui.body, ui.picks);
@@ -572,7 +577,7 @@ function recruit(slot: number) {
   ui.onDress = () => booth.show(buildStatue(ui.body, outfitOfPicks(ui.picks), ui.aim, ui.type));
   spin(ui.window, booth);
   ui.onDress();
-  ui.onStart = () => portray({ title: '乗り手をつくる', lead: 'この機体に乗る人です。見た目も名前も、あとから格納庫で変えられます。', done: 'この人に決める', name: freshName(namesOf(game.inv)) }, who, (human, name) => {
+  ui.onStart = () => portray({ title: '乗り手をつくる', lead: 'この機体に乗る人です。見た目も名前も、あとから格納庫で変えられます。', done: 'この人に決める', name: tr(freshName(namesOf(game.inv))) }, who, (human, name) => {
     if (!addPilot(game.inv, slot, ui.type, ui.body, ui.picks, ui.arts, name)) return;
     setHuman(game.inv, slot, human);
     track('pilot_new', { type: ui.type });

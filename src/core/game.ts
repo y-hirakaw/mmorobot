@@ -162,8 +162,10 @@ export function actions(g: Game): Action[] {
     const next = berths(g.inv).filter((b) => !b.out).map((b) => ({ b, d: Math.hypot(b.x - pos.x, b.z - pos.z) })).filter((k) => k.d < reach).sort((a, b) => a.d - b.d)[0]?.b;
     const shop = SHOP_IDS.map((id) => ({ id, d: Math.hypot(doorOf(id).x - pos.x, doorOf(id).z - pos.z) })).filter((k) => k.d < mapDef('town').reach!).sort((a, b) => a.d - b.d)[0]?.id;
     const door = towerDoor();
+    const hub = mapDef('town').hub!;
+    const sites = Math.hypot(hub.x - pos.x, hub.z - pos.z) <= SITE_RADIUS ? g.inv.sites : [];
     const tale = Math.hypot(door.x - pos.x, door.z - pos.z) < tower.reach;
-    return [...(tale ? [{ do: 'story' as const, id: taleAt(g.inv) }] : []), ...(shop ? [{ do: 'enter' as const, shop }] : []), ...(next ? [{ do: 'swap' as const, slot: next.slot, name: next.pilot.name }] : []), ...(g.foot ? (nearMech(g.player, g.foot) ? [{ do: 'getOn' as const }] : []) : [...(g.player.grounded ? [{ do: 'getOff' as const }] : []), ...g.inv.sites.map((map) => ({ do: 'warp' as const, map }))])];
+    return [...(tale ? [{ do: 'story' as const, id: taleAt(g.inv) }] : []), ...(shop ? [{ do: 'enter' as const, shop }] : []), ...(next ? [{ do: 'swap' as const, slot: next.slot, name: next.pilot.name }] : []), ...(g.foot ? (nearMech(g.player, g.foot) ? [{ do: 'getOn' as const }] : []) : [...sites.map((map) => ({ do: 'warp' as const, map })), ...(g.player.grounded ? [{ do: 'getOff' as const }] : [])])];
   }
   const { site } = g.world;
   const { cargo } = g.inv;

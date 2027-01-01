@@ -99,6 +99,8 @@ export interface MapDef {
   /** 施設のほかに、決まった場所に置く建物 */
   buildings?: Block[];
   berth?: { at: number[][]; reach: number; size: number };
+  /** 街の、建てた帰還ポイントへ飛ぶ場所 */
+  hub?: { x: number; z: number };
 }
 
 export const mapDef = (id: MapId): MapDef => (maps as unknown as Record<MapId, MapDef>)[id];

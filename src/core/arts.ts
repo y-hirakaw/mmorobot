@@ -65,6 +65,8 @@ export const nextExp = (level: number) => Math.round(cfg.exp.first * cfg.exp.gro
 
 /** 乗り手のレベルの上限 */
 export const LEVEL_CAP = cfg.levelCap;
+/** 次のレベルまでの進み（0〜1）。1になると1つ上がる。上限では 1 */
+export const expRatio = (b: ArtBook) => (b.level >= LEVEL_CAP ? 1 : Math.min(1, b.exp / nextExp(b.level)));
 /** 経験を足す。上がった段階の数を返す。上限に着いたら、それ以上は貯めない */
 export function gainExp(b: ArtBook, amount: number): number {
   const before = b.level;

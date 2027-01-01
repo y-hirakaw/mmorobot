@@ -73,6 +73,8 @@ it('会話の間は何も進まず、時間が切れると終わって、周り�
   expect(step(g).map((e) => e.type)).toEqual(['story']);
   expect(step(g, 2)).toEqual([]);
   beginDuel(g);
+  // 話に出てこない敵は、どこにも居ない
+  expect(g.enemies.filter((e) => e.mode !== 'dead').map((e) => e.id)).toEqual([g.duel!.foe]);
   g.duel!.left = 1;
   g.player.hp = g.player.maxHp = 1e6;
   const end = step(g, 1.2).find((e) => e.type === 'duelEnd');
