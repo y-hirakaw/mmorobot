@@ -133,7 +133,9 @@ export function buildRider(spec: MechSpec): Mech {
     after.get(k)?.(dt);
     return stepped;
   };
-  return Object.assign(m, { spec, walk });
+  // もいだ切り口は、実際の肩と首の付け根に付ける
+  const joint = (id: PartId) => m.parts[id].position.toArray() as [number, number, number];
+  return Object.assign(m, { spec, walk, stumps: { armR: joint('armR'), armL: joint('armL'), head: joint('head') } });
 }
 /** 姿勢を決めたあとに足す動き。斬る動きは play/foes が入れる */
 export const after = new WeakMap<Mech, (dt: number) => void>();

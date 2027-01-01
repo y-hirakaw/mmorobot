@@ -22,10 +22,10 @@ function handsOf(s: Scene, mech: Mech) {
 }
 
 /** 噴射の炎。向いている先と反対へ噴く */
-export function burn(s: Scene, mech: Mech, dir: { x: number; z: number }, n: number) {
+export function burn(s: Scene, mech: Mech, dir: { x: number; z: number }, n: number, color = '#ff4a2c') {
   for (const k of mech.nozzles) {
     k.getWorldPosition(at);
-    for (let i = 0; i < n; i++) s.fx.sparks.emit({ x: at.x + rnd(0.3), y: at.y + rnd(0.3), z: at.z + rnd(0.3), vx: -dir.x * 26 + rnd(5), vy: rnd(4), vz: -dir.z * 26 + rnd(5), size: 1.5, grow: 0.2, life: 0.12 + Math.random() * 0.14, color: i % 3 ? '#ff4a2c' : '#ffe0b0' });
+    for (let i = 0; i < n; i++) s.fx.sparks.emit({ x: at.x + rnd(0.3), y: at.y + rnd(0.3), z: at.z + rnd(0.3), vx: -dir.x * 26 + rnd(5), vy: rnd(4), vz: -dir.z * 26 + rnd(5), size: 1.5, grow: 0.2, life: 0.12 + Math.random() * 0.14, color: i % 3 ? color : '#ffe0b0' });
   }
 }
 

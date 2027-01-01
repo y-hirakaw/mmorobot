@@ -119,8 +119,9 @@ export const recoil: Special = (f, p) => {
       const hit = near && blade;
       if (hit && t.active) f.hurt(p.blade, vec(m.dx, 0, m.dz));
       f.cue(hit ? 'slash' : 'miss', body, vec(m.dx, 0, m.dz));
-      e.vel.x *= 0.2;
-      e.vel.z *= 0.2;
+      // 当てたら剣の間合いで止まり、半歩下がる。相手に重なると、もぐ部位が見えない
+      e.vel.x = hit ? -m.dx * p.back : e.vel.x * 0.2;
+      e.vel.z = hit ? -m.dz * p.back : e.vel.z * 0.2;
       // 脚が無いと勢いを受け止められず、長くよろける
       go(REST, p.rest * (hit ? 0.7 : 1) + (alive(e, 'legs') ? 0 : p.trip));
       break;

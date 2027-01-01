@@ -9,8 +9,11 @@ import { burn } from './rival';
 
 const at = new THREE.Vector3();
 const MOVES: Stroke['move'][] = ['kesa', 'sweep', 'back'];
-type Pose = 'none' | 'back' | 'open';
-interface Hands { fencer: Fencer; turn: number; pose: Pose; w: number; poses: Record<'back' | 'open', ArmPose>; shown: 'back' | 'open' }
+type Shape = 'fore' | 'back' | 'open';
+type Pose = 'none' | Shape;
+/** 噴射の色。火薬の黄みの強い炎 */
+const FIRE = '#ffa83c';
+interface Hands { fencer: Fencer; turn: number; pose: Pose; w: number; poses: Record<Shape, ArmPose>; shown: Shape }
 const hands = new WeakMap<Mech, Hands>();
 
 /** 斬る動きは自機と同じ物。砲の腕は、後ろへ回す形と、口を上げて弾を込める形を混ぜる */
@@ -20,8 +23,9 @@ function handsOf(s: Scene, mech: Mech): Hands {
     const { L } = mech.arms!;
     const face = (x: number, y: number) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, 0, 'YXZ'));
     const poses = {
+      fore: L.aim,
       back: L.reach(new THREE.Vector3(0.85, -1.55, -1.1), new THREE.Vector3(1, 0.2, -0.3), face(0.12, Math.PI - 0.1)),
-      open: L.reach(new THREE.Vector3(0.1, -1.0, 1.05), new THREE.Vector3(1, -0.5, -0.5), face(-1.05, -0.5)),
+      open: L.reach(new THREE.Vector3(1.15, -0.75, 0.75), new THREE.Vector3(0.6, -1, -0.5), face(-0.85, 0.95)),
     };
     h = { fencer: new Fencer(s.stage.scene), turn: 0, pose: 'none', w: 0, poses, shown: 'back' };
     hands.set(mech, h);
@@ -54,15 +58,16 @@ export function cue(s: Scene, e: Cue) {
   const gun = enemy.parts.armL > 0;
   if (e.cue === 'step' && e.to) {
     sound.play('dash', { gain: 0.5, rate: 1.3, at: e.pos });
-    burn(s, mech, e.to, 8);
+    burn(s, mech, e.to, 8, FIRE);
     fx.ring(e.pos, 6, 8, 1.6);
   } else if (e.cue === 'aim') {
-    h.pose = 'none';
+    h.pose = 'fore';
     sound.play('latch', { gain: 0.8, rate: 1.1, at: e.pos });
     // 撃つ前ぶれ。砲口が明るくなっていく
     for (let i = 0; i < 5; i++) clock.after((i / 5) * e.size!, () => gun && fx.light(muzzle(mech), 1 + i * 0.5));
   } else if (e.cue === 'shot') {
     mech.recoilL = 1;
+    clock.after(0.3, () => h.pose === 'fore' && (h.pose = 'none'));
     flash(s, muzzle(mech), { x: Math.sin(enemy.yaw), z: Math.cos(enemy.yaw) }, 12, 40);
     sound.play('cannon', { gain: 0.9, rate: 1.05, at: e.pos });
     fx.ring(enemy.pos, 9, 9, 1.8);
@@ -91,7 +96,7 @@ export function cue(s: Scene, e: Cue) {
       clock.after(0.12, () => (h.pose = 'none'));
     }
     sound.play('dash', { gain: 1, rate: 0.9, at: e.pos });
-    for (let i = 0; i < Math.floor((e.size ?? 0.3) * 40); i++) clock.after(i / 40, () => burn(s, mech, dir, 2));
+    for (let i = 0; i < Math.floor((e.size ?? 0.3) * 40); i++) clock.after(i / 40, () => burn(s, mech, dir, 2, FIRE));
   } else if (e.cue === 'slash' || e.cue === 'miss') {
     const hit = e.cue === 'slash';
     h.pose = 'none';
@@ -109,7 +114,7 @@ export function cue(s: Scene, e: Cue) {
     h.pose = 'open';
     const time = e.size!;
     sound.play('latch', { gain: 1.1, rate: 0.6, at: e.pos });
-    for (let i = 0; i < 14; i++) clock.after((i / 14) * time * 0.8, () => h.pose === 'open' && fx.puffs(muzzle(mech), 1, 2.4, 1.1, '#cfc8ba', 1.2));
+    for (let i = 0; i < 26; i++) clock.after((i / 26) * time * 0.85, () => h.pose === 'open' && fx.puffs(muzzle(mech), 2, 3.2, 1.9, '#e4ddcd', 1.5));
     for (const [k, rate] of [[0.3, 1.2], [0.52, 1.25], [0.74, 1.3], [0.93, 0.8]]) clock.after(time * k, () => h.pose === 'open' && sound.play('latch', { gain: 0.9, rate, at: enemy.pos }));
   } else if (e.cue === 'ease') {
     h.pose = 'none';

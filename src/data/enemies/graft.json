@@ -22,7 +22,7 @@
       "hp": 240,
       "offset": [
         0,
-        6.9,
+        6.6,
         0.2
       ],
       "radius": 0.7,
@@ -120,6 +120,7 @@
     "climb": 22,
     "blade": 120,
     "rest": 0.95,
+    "back": 14,
     "trip": 1.0,
     "walkWind": 0.85,
     "walkPace": 46,
