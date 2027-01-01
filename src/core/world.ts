@@ -55,7 +55,7 @@ export interface MapDef {
   /** この場所の敵の強さと、部品の個体差への上乗せ */
   power: { grade: number; hp: number; damage: number; roll: number };
   /** reach は霧の始まりと終わり。stars を書くと、空気の無い黒い空になる */
-  look: { haze: string; sky: string; ground: string; reach?: number[]; stars?: boolean };
+  look: { haze: string; sky: string; ground: string; reach?: number[]; stars?: boolean; /** 太陽のまわりの色 */ glow?: string };
   /** 景色を試しているだけの土地。地図に載せず、どこからもつながない */
   trial?: boolean;
   /** 作り替えの終わった土地の、板の並べ方 */

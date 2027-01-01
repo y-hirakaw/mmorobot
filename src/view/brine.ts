@@ -12,6 +12,8 @@ import type { Still } from './still';
  */
 type Geo = THREE.BufferGeometry;
 const time = { value: 0 };
+/** 舳先が水から出ている所 */
+const pierced = { value: new THREE.Vector3(0, -999, 0) };
 const REACH = 640;
 
 /** 水の塊。頂点の色の g に下からの高さの割合を入れる */
@@ -20,56 +22,127 @@ function water(cutaway: <T extends THREE.Material>(m: T) => T): THREE.Material {
   const cut = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
     cut.call(m, sh, r);
-    sh.uniforms.time = time;
+    Object.assign(sh.uniforms, { time, pierced });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vFace;').replace('vAt = position;', 'vAt = position; vFace = normal;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vFace; uniform float time;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vFace; uniform float time; uniform vec3 pierced;')
       .replace('#include <color_fragment>', `
         float t = vColor.g;
         vec3 eye = normalize(cameraPosition - vAt);
-        float graze = 1.0 - abs(dot(eye, vFace));
-        vec3 col;
-        float solidness;
-        if (vFace.y > 0.5) {
-          // 上の面だけが、海だったころのように揺れる
-          float w = sin(vAt.x * 0.21 + time * 0.7) + sin(vAt.z * 0.17 - time * 0.5 + vAt.x * 0.08);
-          col = mix(vec3(0.05, 0.24, 0.25), vec3(0.42, 0.62, 0.6), smoothstep(0.2, 1.9, w) * 0.5 + graze * 0.45);
-          solidness = 0.94;
-        } else {
-          float side = abs(vFace.x) > 0.5 ? vAt.z : vAt.x;
-          // 上ほど明るく、底は暗い。数段に分けて、ドットの絵にそろえる
-          float deep = floor((t + 0.02 * sin(side * 0.13 + time * 0.3)) * 9.0) / 9.0;
-          col = mix(vec3(0.006, 0.03, 0.045), vec3(0.03, 0.2, 0.2), deep * deep);
-          // 上から差す光の筋が、ゆっくり動く
-          float lean = side + vAt.y * 0.22;
-          float ray = sin(lean * 0.19 + time * 0.16) * sin(lean * 0.071 - time * 0.11);
-          col += vec3(0.05, 0.17, 0.15) * smoothstep(0.25, 0.9, ray) * t * t;
-          // 器が無いので、縁が張って光る
-          col += vec3(0.16, 0.36, 0.35) * smoothstep(0.985, 1.0, t);
-          col = mix(col, vec3(0.3, 0.42, 0.42), pow(graze, 4.0) * 0.55);
-          solidness = mix(0.9, 0.66, t) + graze * 0.2;
-        }
-        diffuseColor = vec4(col, min(solidness, 0.97));`);
+        vec3 face = normalize(vFace);
+        float graze = 1.0 - abs(dot(eye, face));
+        float flat_ = smoothstep(0.55, 0.95, face.y);
+        // 上の面。細かい波が2方向から重なる
+        vec2 q = vAt.xz;
+        float swell = sin(q.x * 0.32 + time * 0.9 + sin(q.y * 0.21) * 1.6) + sin(q.y * 0.41 - time * 0.7 + sin(q.x * 0.17) * 1.9) + 0.6 * sin((q.x + q.y) * 0.9 + time * 1.7);
+        vec3 sea = mix(vec3(0.03, 0.17, 0.19), vec3(0.09, 0.33, 0.33), smoothstep(-1.2, 1.4, swell));
+        sea = mix(sea, vec3(0.62, 0.78, 0.76), step(1.75, swell) * 0.75);
+        // 横の面。上ほど明るく、底は暗い。数段に分けて、ドットの絵にそろえる
+        float side = abs(face.x) > abs(face.z) ? vAt.z : vAt.x;
+        float deep = floor((t + 0.025 * sin(side * 0.13 + time * 0.3) + 0.012 * sin(side * 0.47 - time * 0.5)) * 10.0) / 10.0;
+        vec3 wall = mix(vec3(0.006, 0.026, 0.04), vec3(0.03, 0.2, 0.2), deep * deep);
+        // 上から差す光の筋
+        float lean = side + vAt.y * 0.22;
+        float ray = sin(lean * 0.19 + time * 0.16) * sin(lean * 0.071 - time * 0.11);
+        wall += vec3(0.05, 0.17, 0.15) * smoothstep(0.25, 0.9, ray) * t * t;
+        // 揺れが側面に映す、細い網目の光
+        float net = abs(sin(side * 0.33 + sin(vAt.y * 0.3 + time * 0.6) * 1.3)) + abs(sin(vAt.y * 0.37 - time * 0.4 + sin(side * 0.25) * 1.4));
+        wall += vec3(0.05, 0.14, 0.13) * (1.0 - smoothstep(0.1, 0.22, net)) * (0.25 + 0.75 * t);
+        // 舳先が突き抜けた所から広がる輪
+        float gap = length(vec2(vAt.z - pierced.z, (vAt.y - pierced.y) * 1.25));
+        float near_ = step(abs(vAt.x - pierced.x), 3.0) * smoothstep(24.0, 9.0, gap);
+        float torn = smoothstep(-0.3, 0.9, sin(atan(vAt.y - pierced.y, vAt.z - pierced.z) * 5.0 + gap * 0.35));
+        wall += vec3(0.17, 0.3, 0.29) * near_ * torn * step(0.82, sin(gap * 1.1 - time * 2.0));
+        // 丸く張った縁と角に、空が映る
+        wall += vec3(0.16, 0.34, 0.33) * smoothstep(0.1, 0.5, face.y) * (1.0 - flat_);
+        wall = mix(wall, vec3(0.3, 0.42, 0.42), pow(graze, 3.5) * 0.6);
+        vec3 col = mix(wall, sea + graze * vec3(0.12, 0.16, 0.16), flat_);
+        float solidness = mix(mix(0.985, 0.68, smoothstep(0.05, 0.6, t)) + graze * 0.2, 0.95, flat_);
+        diffuseColor = vec4(col, min(solidness, 0.985));`);
   };
   return m;
 }
 
+/** 水の塊。器が無いので角は丸く張り、重みで裾がわずかにふくらむ */
 function slab(b: Block): Geo {
-  const g = new THREE.BoxGeometry(b.hx * 2, b.h, b.hz * 2).toNonIndexed();
-  g.deleteAttribute('uv');
-  g.translate(b.x, b.h / 2, b.z);
-  const p = g.getAttribute('position');
-  const c = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i++) c.set([1, p.getY(i) / b.h, 1], i * 3);
-  g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  const corner = 5;
+  const per = 5;
+  const ring = (inset: number, y: number) => {
+    const out: number[][] = [];
+    const r = corner + Math.max(0, inset) * 0.4;
+    for (const [sx, sz, from] of [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]]) for (let i = 0; i <= per; i++) {
+      const a = (from + i / per) * (Math.PI / 2);
+      out.push([b.x + sx * (b.hx - inset - r) + Math.cos(a) * r, y, b.z + sz * (b.hz - inset - r) + Math.sin(a) * r]);
+    }
+    return out;
+  };
+  const { h } = b;
+  const rings = [ring(0.5, 0), ring(-0.7, 1.2), ring(-0.5, 4), ring(0, h * 0.25), ring(0.15, h - 4), ring(0.5, h - 1.8), ring(1.5, h - 0.6), ring(3.2, h)];
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const col: number[] = [];
+  const n = rings[0].length;
+  const out = (k: number, i: number): number[] => {
+    // 面の向きは、角では横へ、上の縁では上へなだらかに回す
+    const at = Math.floor(i / (per + 1));
+    const a = (at + (i % (per + 1)) / per) * (Math.PI / 2);
+    const up = [0, 0, 0, 0, 0, 0.25, 0.7, 1][k];
+    const m = Math.sqrt(1 - up * up);
+    return [Math.cos(a) * m, up, Math.sin(a) * m];
+  };
+  const tri = (list: [number, number][]) => { for (const [k, i] of list) { pos.push(...rings[k][i % n]); nor.push(...out(k, i % n)); col.push(1, rings[k][0][1] / h, 1); } };
+  for (let k = 0; k + 1 < rings.length; k++) for (let i = 0; i < n; i++) tri([[k, i], [k + 1, i], [k + 1, i + 1], [k, i], [k + 1, i + 1], [k, i + 1]]);
+  const top = rings[rings.length - 1];
+  for (let i = 0; i < n; i++) {
+    for (const p of [[b.x, h, b.z], top[(i + 1) % n], top[i]]) { pos.push(...p); nor.push(0, 1, 0); col.push(1, 1, 1); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   return g;
+}
+/** 裾のまわりの濡れた床。外へ行くほど乾く。r が 0 で水際、1 で乾いた所 */
+function wet(blocks: Block[]): THREE.Mesh {
+  const pos: number[] = [];
+  const col: number[] = [];
+  for (const b of blocks) {
+    const ring = (o: number) => Array.from({ length: 32 }, (_, i) => {
+      const a = (i / 32) * Math.PI * 2;
+      const [c, d] = [Math.cos(a), Math.sin(a)];
+      const k = 1 / Math.max(Math.abs(c), Math.abs(d)) ** 0.82;
+      return [b.x + c * k * (b.hx + o) * 0.985, 0.05, b.z + d * k * (b.hz + o) * 0.985];
+    });
+    const [p, q] = [ring(-5), ring(9)];
+    for (let i = 0; i < 32; i++) {
+      const j = (i + 1) % 32;
+      for (const [v, t] of [[p[i], 0], [p[j], 0], [q[j], 1], [p[i], 0], [q[j], 1], [q[i], 1]] as [number[], number][]) { pos.push(...v); col.push(t, 0, 0); }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.time = time;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGround;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = position.xz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float time; varying vec2 vGround;').replace('#include <color_fragment>', `
+      float ragged = sin(vGround.x * 0.19) * 0.05 + sin(vGround.y * 0.17 + 1.0) * 0.05 + sin((vGround.x + vGround.y) * 0.31) * 0.03;
+      float r = vColor.r + ragged;
+      float shore = 0.47 + 0.03 * sin(time * 0.8 + vGround.x * 0.2 + vGround.y * 0.17);
+      float foam = smoothstep(0.035, 0.0, abs(r - shore));
+      diffuseColor = vec4(mix(vec3(0.07, 0.075, 0.06), vec3(0.72, 0.85, 0.82), foam), max(foam * 0.75, 0.62 * (1.0 - smoothstep(0.5, 0.92, r))));`);
+  };
+  const mesh = new THREE.Mesh(g, m);
+  mesh.frustumCulled = false;
+  return mesh;
 }
 
 /** 船。船首は +Z。len は全長、rust で塗りの傷みを変える */
 function ship(len: number, rng: () => number): Geo[] {
   const W = len * 0.085;
   const H = len * 0.12;
-  const n = 22;
+  const n = 30;
   const ring = (i: number) => {
     const t = i / n;
     // 船尾は太く、船首は細く反り上がる
@@ -90,7 +163,13 @@ function ship(len: number, rng: () => number): Geo[] {
     const [a, b] = [ring(i), ring(i + 1)];
     for (let k = 0; k < 5; k++) {
       const set = k === 0 || k === 4 ? upper : lower;
-      out.push(quad(a[k], a[k + 1], b[k + 1], b[k], set[rng() < 0.45 ? 0 : 1 + Math.floor(rng() * 2)]));
+      // 板1枚を3段に分け、錆は縦に垂れるように続ける
+      const mid = (p: number[], q: number[], t: number) => p.map((v, j) => v + (q[j] - v) * t);
+      let tone = rng() < 0.55 ? 0 : 1 + Math.floor(rng() * 2);
+      for (let t = 0; t < 3; t++) {
+        if (rng() < 0.4) tone = Math.floor(rng() * 3);
+        out.push(quad(mid(a[k], a[k + 1], t / 3), mid(a[k], a[k + 1], (t + 1) / 3), mid(b[k], b[k + 1], (t + 1) / 3), mid(b[k], b[k + 1], t / 3), set[tone]));
+      }
     }
     out.push(quad(a[5], a[0], b[0], b[5], rng() < 0.3 ? '#6a4a38' : '#57534a'));
   }
@@ -108,23 +187,41 @@ const put = (list: Geo[], x: number, y: number, z: number, turn: number, tip = 0
   return list.map((g) => g.applyMatrix4(m));
 };
 
-/** 塩の結晶。縁から先に育つので、どの面も中ほどが段々にくぼむ */
-function crystal(b: Block): Geo[] {
-  const a = b.hx;
-  const tones = ['#f6f3ea', '#dcdad0', '#bdbfba', '#9aa19f'];
-  const out: Geo[] = [box(tones[3], a * 1.28, a * 1.28, a * 1.28)];
-  const w = a * 0.2;
-  // 面ごとに、外から内へ3段の枠。1段ごとに奥へ下がる
-  const turns: [number, number][] = [[0, 0], [Math.PI / 2, 0], [Math.PI, 0], [-Math.PI / 2, 0], [0, -Math.PI / 2]];
-  for (const [yaw, tip] of turns) for (let k = 0; k < 3; k++) {
-    const r = a - k * w;
-    const d = a * (1 - k * 0.13);
-    const t = a * 0.24;
-    for (const [lw, lh, x, y] of [[r * 2, w, 0, r - w / 2], [r * 2, w, 0, -r + w / 2], [w, r * 2 - w * 2, r - w / 2, 0], [w, r * 2 - w * 2, -r + w / 2, 0]]) {
-      out.push(paint(new THREE.BoxGeometry(lw, lh, t).translate(x, y, d - t / 2).rotateX(tip).rotateY(yaw), tones[k], 0.12));
-    }
+/** 面を取った立方体。角のそろった結晶1つ */
+function cube(a: number, tone: string, x: number, y: number, z: number): Geo {
+  const g = new THREE.BoxGeometry(a * 2, a * 2, a * 2, 3, 3, 3);
+  const p = g.getAttribute('position');
+  const c = a * 0.86;
+  for (let i = 0; i < p.count; i++) {
+    const v = [p.getX(i), p.getY(i), p.getZ(i)];
+    // 格子の線を縁へ寄せ、縁と角だけを落とす
+    const q = v.map((n) => (Math.abs(n) > a * 0.9 ? Math.sign(n) * a : Math.sign(n) * c));
+    const out = q.filter((n) => Math.abs(n) === a).length;
+    const k = out === 3 ? a * 0.9 : out === 2 ? a * 0.94 : a;
+    p.setXYZ(i, ...(q.map((n) => (Math.abs(n) === a ? Math.sign(n) * k : n)) as [number, number, number]));
   }
-  return out.map((g) => g.translate(b.x, b.h / 2, b.z));
+  return paint(g.translate(x, y, z), tone, 0.34);
+}
+/** 塩の群れ。1つの大きな結晶から、向きのそろった小さな結晶が食い込み合って育つ */
+function crystal(b: Block, rng: () => number): Geo[] {
+  const a = b.hx;
+  const tones = ['#f3ece4', '#e9d8d0', '#dfe3e0', '#cfc6c0', '#f7f5ef'];
+  const tone = () => tones[Math.floor(rng() * tones.length)];
+  const out = [cube(a, tones[0], b.x, a * 0.8, b.z)];
+  const n = 9 + Math.floor(rng() * 7);
+  for (let i = 0; i < n; i++) {
+    const r = a * (0.16 + rng() ** 1.5 * 0.5);
+    const turn = Math.floor(rng() * 4) * (Math.PI / 2);
+    // 面の上か、床の近くに食い込ませる
+    const side = a * (0.85 + rng() * 0.35);
+    const along = (rng() - 0.5) * a * 2;
+    const y = rng() < 0.3 ? a * 1.75 : rng() * a * 1.2;
+    const [x, z] = y > a * 1.6 ? [(rng() - 0.5) * a * 1.5, (rng() - 0.5) * a * 1.5] : [Math.cos(turn) * side - Math.sin(turn) * along, Math.sin(turn) * side + Math.cos(turn) * along];
+    out.push(cube(r, tone(), b.x + x, y, b.z + z));
+  }
+  // 足元に吹いた、薄い塩の皮
+  out.push(paint(new THREE.CylinderGeometry(a * 2.1, a * 2.6, 0.14, 11).translate(b.x, 0.07, b.z), '#e6e0d6', 0));
+  return out;
 }
 
 /** 床。干上がった海の底。割れた泥に、塩が白く残る */
@@ -187,9 +284,9 @@ function climbing(blocks: Block[]): THREE.Mesh {
   blocks.forEach((b, n) => {
     if (n % 3 === 1) return;
     const s = Math.sign(b.x);
-    const face = b.x - s * (b.hx + 0.12);
+    const face = b.x - s * (b.hx + 0.9);
     const z = b.z + ((n % 5) - 2) * b.hz * 0.3;
-    strip([[face - s * (14 + (n % 4) * 5), 0.06, z], [face, 0.06, z], [face, b.h, z]], [0, 0, 1], 0.9 + (n % 3) * 0.5);
+    strip([[face - s * (14 + (n % 4) * 5), 0.06, z], [face, 0.06, z], [face, b.h - 2, z]], [0, 0, 1], 1.5 + (n % 3) * 0.6);
   });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -200,9 +297,13 @@ function climbing(blocks: Block[]): THREE.Mesh {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float time;').replace('#include <color_fragment>', `
       float run = vColor.r * 100.0;
       float edge = abs(vColor.g - 0.5) * 2.0;
-      float beat = fract(run / 9.0 - time * 0.9 + edge * 0.12);
-      vec3 flow = mix(vec3(0.16, 0.42, 0.42), vec3(0.75, 0.93, 0.9), smoothstep(0.72, 0.98, beat));
-      diffuseColor = vec4(flow, (0.5 + 0.45 * smoothstep(0.6, 1.0, beat)) * (1.0 - smoothstep(0.75, 1.0, edge)) * smoothstep(0.0, 4.0, run));`);
+      // 太さの違う流れが、別々の速さで昇る
+      float a = sin(run * 0.5 - time * 4.2 + sin(vColor.g * 9.0) * 1.2);
+      float b = sin(run * 0.23 - time * 2.6 + vColor.g * 5.0);
+      float c = sin(vColor.g * 26.0 + sin(run * 0.3 - time * 2.0) * 1.5);
+      float lit = smoothstep(0.5, 1.5, a * 0.6 + b * 0.5 + c * 0.55);
+      float width = 0.78 + 0.18 * sin(run * 0.4 - time * 3.0);
+      diffuseColor = vec4(mix(vec3(0.1, 0.33, 0.34), vec3(0.7, 0.9, 0.87), lit), (0.45 + 0.45 * lit) * (1.0 - smoothstep(width - 0.2, width, edge)) * smoothstep(0.0, 5.0, run));`);
   };
   const mesh = new THREE.Mesh(g, m);
   mesh.renderOrder = 2;
@@ -222,17 +323,24 @@ export function buildBrine(world: World, l: Pools, cutaway: <T extends THREE.Mat
   walls.renderOrder = 1;
 
   const hard: Geo[] = [];
-  for (const b of world.blocks) if (b.kind === 'salt') hard.push(...crystal(b));
+  for (const b of world.blocks) if (b.kind === 'salt') hard.push(...crystal(b, rng));
   // 船。1隻は舳先が通りへ突き出し、そこだけ乾いて錆びている。ほかは水の中
   const hero = near.find((b) => b.x > 0 && b.x < l.lane + l.half[0] + l.half[1] + 1 && Math.abs(b.z - (l.wreck + 0.5) * l.pitch[1]) < 1);
-  if (hero) hard.push(...put(ship(92, rng), hero.x - hero.hx + 18, hero.h * 0.42, hero.z, -Math.PI / 2 - 0.16, 0.1, 0.12));
+  if (hero) {
+    pierced.value.set(hero.x - hero.hx, hero.h * 0.42 + 8, hero.z);
+    hard.push(...put(ship(92, rng), hero.x - hero.hx + 18, hero.h * 0.42, hero.z, -Math.PI / 2 - 0.16, 0.1, 0.12));
+  }
   [...near, ...far].forEach((b, n) => {
     if (b === hero || n % 4 !== 2 || b.hx < 24) return;
-    const len = Math.min(b.hz, b.hx) * 1.5;
-    hard.push(...put(ship(len, rng), b.x, b.h * (0.3 + rng() * 0.4), b.z, rng() * 6.3, (rng() - 0.5) * 0.5, (rng() - 0.5) * 0.7));
+    const len = Math.min(b.hz, b.hx) * 1.75;
+    // 沈む途中の姿で残る。水平だと、海に浮く船に見えてしまう
+    const s = rng() < 0.5 ? -1 : 1;
+    hard.push(...put(ship(len, rng), b.x, b.h * (0.34 + rng() * 0.22), b.z, rng() * 6.3, s * (0.45 + rng() * 0.45), (rng() - 0.5) * 1.5));
   });
   const wrecks = solid(hard, toon({ side: THREE.DoubleSide }));
   wrecks.frustumCulled = false;
-  group.add(seabed(), wrecks, walls, climbing([...near, ...far]));
+  // 薄い板が自分に落とす影は乱れるので、受けない
+  wrecks.receiveShadow = false;
+  group.add(seabed(), wet([...near, ...far]), wrecks, walls, climbing([...near, ...far]));
   return { group, update: (t) => void (time.value = t) };
 }

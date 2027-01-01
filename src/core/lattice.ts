@@ -68,14 +68,14 @@ export function pools(l: Pools, from: number, to: number): Block[] {
   }
   return out;
 }
-/** 固めて並べた塩。水の塊の、通り側の足元に置く */
+/** 水から抜けて育った塩。水の塊の、通り側の裾に寄り集まる */
 export function salts(l: Pools, water: Block[]): Block[] {
+  const [small, mid, big] = l.salt;
   return water.flatMap((b, n) => {
     if (n % 2 || Math.abs(b.x) > l.lane + l.pitch[0]) return [];
     const s = Math.sign(b.x);
-    return [0, 1, 2].map((i) => {
-      const a = l.salt[(n + i) % l.salt.length];
-      return { kind: 'salt', x: b.x - s * (b.hx + 6), z: b.z + b.hz + 8 + i * (l.salt[l.salt.length - 1] * 2 + 1.5), hx: a, hz: a, h: a * 2 };
-    });
+    const x = b.x - s * (b.hx + 3.5);
+    const z = b.z + b.hz * (n % 4 ? 0.62 : -0.5);
+    return [[big, 0, 0], [mid, 4.4, 4.6], [small, 1, -5.2]].map(([a, dx, dz]) => ({ kind: 'salt', x: x - s * dx, z: z + dz, hx: a, hz: a, h: a * 1.8 }));
   });
 }

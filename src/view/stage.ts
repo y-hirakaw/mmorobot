@@ -370,7 +370,7 @@ export function createStage(): Stage {
       fog.color.set(look.haze);
       [fog.near, fog.far] = look.reach ?? [25, 230];
       skyMat.uniforms.stars.value = look.stars ? 1 : 0;
-      skyMat.uniforms.glow.value.set(look.stars ? '#ffffff' : '#ffe2a6');
+      skyMat.uniforms.glow.value.set(look.glow ?? (look.stars ? '#ffffff' : '#ffe2a6'));
       skyMat.uniforms.low.value.set(look.haze);
       skyMat.uniforms.high.value.set(look.sky);
       floorMat.color.set(look.ground);
