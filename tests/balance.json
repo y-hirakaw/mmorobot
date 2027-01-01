@@ -44,6 +44,11 @@
   "time": 8.8,
   "hurt": 0
  },
+ "graft": {
+  "win": 1,
+  "time": 6.1,
+  "hurt": 70
+ },
  "leveler": {
   "win": 1,
   "time": 8.5,

@@ -1,0 +1,199 @@
+{
+  "name": "継ぎ武者",
+  "weak": {
+    "thunder": 0.35
+  },
+  "scale": 1.34,
+  "size": "medium",
+  "radius": 2.4,
+  "parts": {
+    "core": {
+      "label": "胴体",
+      "hp": 1500,
+      "offset": [
+        0,
+        5.0,
+        0.1
+      ],
+      "radius": 1.25
+    },
+    "head": {
+      "label": "目の柱",
+      "hp": 240,
+      "offset": [
+        0,
+        6.9,
+        0.2
+      ],
+      "radius": 0.7,
+      "lost": "動きを読まれなくなった"
+    },
+    "armR": {
+      "label": "太刀の腕",
+      "hp": 520,
+      "offset": [
+        -1.6,
+        5.2,
+        0.3
+      ],
+      "radius": 0.95,
+      "lost": "もう斬ってこない"
+    },
+    "armL": {
+      "label": "砲の腕",
+      "hp": 460,
+      "offset": [
+        1.6,
+        5.2,
+        0.3
+      ],
+      "radius": 0.95,
+      "lost": "反動で飛び込めなくなった"
+    },
+    "legs": {
+      "label": "脚部",
+      "hp": 560,
+      "offset": [
+        0,
+        2.3,
+        0
+      ],
+      "radius": 1.2,
+      "lost": "踏み込んだあと、よろける"
+    }
+  },
+  "aimOrder": [
+    "armL",
+    "armR",
+    "core"
+  ],
+  "breakCoreDamage": 0.25,
+  "repair": 0.35,
+  "respawn": 40,
+  "exp": 70,
+  "sense": {
+    "aggroRange": 85,
+    "giveUpRange": 170,
+    "leash": 150
+  },
+  "move": {
+    "armed": "stalk",
+    "unarmed": "close",
+    "range": 30,
+    "speed": 29,
+    "speedNoLegs": 13,
+    "turnRate": 5,
+    "turnRateNoLegs": 2.4,
+    "wander": 18,
+    "hover": 0.01
+  },
+  "attacks": {
+    "range": 95,
+    "spread": 0.012,
+    "spreadNoHead": 0.06,
+    "ram": {
+      "range": 6,
+      "cooldown": 1.9,
+      "damage": 34
+    }
+  },
+  "special": {
+    "id": "recoil",
+    "label": "砲を後ろへ撃ち、反動で踏み込んで斬る 120、砲で撃つ 70。3発で装填",
+    "arms": "armR armL",
+    "first": 1.2,
+    "wait": 1.1,
+    "hop": 1.5,
+    "hopTime": 0.2,
+    "hopPace": 58,
+    "shells": 3,
+    "load": 2.3,
+    "near": 17,
+    "wind": 0.72,
+    "pace": 98,
+    "over": 7,
+    "short": 0.14,
+    "long": 0.62,
+    "read": 0.75,
+    "reach": 8.5,
+    "tall": 7,
+    "climb": 22,
+    "blade": 120,
+    "rest": 0.95,
+    "trip": 1.0,
+    "walkWind": 0.85,
+    "walkPace": 46,
+    "aim": 0.62,
+    "speed": 150,
+    "shot": 70,
+    "kick": 42,
+    "kickTime": 0.2
+  },
+  "material": {
+    "names": [
+      "錆びた継ぎ金",
+      "打ち直した継ぎ金",
+      "黒染めの継ぎ金"
+    ],
+    "price": 120,
+    "count": 1
+  },
+  "drops": {
+    "chips": [
+      "graft",
+      "edge",
+      "finisher"
+    ],
+    "partRate": 0.2,
+    "parts": {
+      "armR": "graftBlade",
+      "armL": "kickCannon"
+    },
+    "rareRate": 0,
+    "rare": []
+  },
+  "look": {
+    "wear": {
+      "body": {
+        "head": "cluster",
+        "build": "middle",
+        "arms": "bare",
+        "legs": "reverse",
+        "scheme": "ash"
+      },
+      "gear": {
+        "head": "stalk",
+        "armR": "graftBlade",
+        "armL": "kickCannon",
+        "shoulder": "oddShoulder",
+        "back": "shellDrum"
+      },
+      "accent": "#d8632a",
+      "metal": "#8c8579"
+    },
+    "colors": {
+      "main": "#d2c6a6",
+      "sub": "#3c6670",
+      "frame": "#3d3a36",
+      "dark": "#1b1917",
+      "glow": "#ffb03a"
+    },
+    "legLength": 3.9,
+    "legWidth": 0.95,
+    "footLength": 2.3,
+    "hipWidth": 1.05,
+    "torso": [
+      2.5,
+      2.1,
+      2.0
+    ],
+    "shoulderWidth": 2.15,
+    "shoulderSize": 1.45,
+    "armLength": 2.9,
+    "armWidth": 0.8,
+    "headSize": 0.85,
+    "armR": "none",
+    "armL": "none",
+    "back": "none"
+  }
+}

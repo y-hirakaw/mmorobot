@@ -96,7 +96,8 @@
       { "type": "sniper", "x": -170, "z": 140, "count": 1 },
       { "type": "sniper", "x": 200, "z": 130, "count": 1 },
       { "type": "strider", "x": 195, "z": -25, "count": 1 },
-      { "type": "carrier", "x": -200, "z": -20, "count": 1, "brood": { "type": "crawler", "count": 5 } }
+      { "type": "carrier", "x": -200, "z": -20, "count": 1, "brood": { "type": "crawler", "count": 5 } },
+      { "type": "graft", "x": -110, "z": 210, "count": 1 }
     ],
     "portals": [
       { "x": 0, "z": -252, "to": "waste", "at": [-20, 248, 3.1416] },
@@ -123,7 +124,10 @@
       { "type": "warden", "x": 130, "z": -150, "count": 1 },
       { "type": "sniper", "x": -190, "z": -110, "count": 1 },
       { "type": "sniper", "x": 170, "z": 150, "count": 2 },
-      { "type": "strider", "x": 185, "z": -60, "count": 1 }
+      { "type": "strider", "x": 185, "z": -60, "count": 1 },
+      { "type": "graft", "x": -110, "z": -165, "count": 1 },
+      { "type": "graft", "x": 60, "z": 120, "count": 1 },
+      { "type": "graft", "x": -170, "z": 120, "count": 2 }
     ],
     "portals": [{ "x": 0, "z": -232, "to": "valley", "at": [90, 216, 3.1416] }],
     "site": { "x": 0, "z": 0, "cost": 2600 }

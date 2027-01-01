@@ -1,0 +1,91 @@
+{
+  "items": {
+    "graftBlade": {
+      "name": "継ぎ太刀",
+      "slot": "armR",
+      "weight": 4.5,
+      "desc": "折れた刀を何枚も継いだ、幅の広い太刀。長剣より遠くから飛び込め、最後の一振りが重い。振り終わりの隙が大きい",
+      "sell": 980,
+      "weapon": {
+        "kind": "blade",
+        "damage": 118,
+        "interval": 0.66,
+        "speed": 0,
+        "spread": 0,
+        "life": 0,
+        "homing": 0,
+        "blast": 0,
+        "size": 1,
+        "melee": {
+          "reach": 10,
+          "lunge": 32,
+          "arc": 140,
+          "windup": 0.16,
+          "recover": 0.34,
+          "span": [
+            1,
+            6.4
+          ],
+          "combo": [
+            {
+              "move": "sweep",
+              "rate": 0.9,
+              "tilt": 0.06
+            },
+            {
+              "move": "back",
+              "rate": 1,
+              "tilt": 0.36
+            },
+            {
+              "move": "kesa",
+              "rate": 2.1,
+              "tilt": 0.75
+            }
+          ],
+          "pair": [
+            {
+              "move": "sweep",
+              "rate": 1,
+              "tilt": 0.06
+            },
+            {
+              "move": "kesa",
+              "rate": 1.7,
+              "tilt": 0.75
+            }
+          ]
+        }
+      },
+      "gear": "graftBlade"
+    },
+    "kickCannon": {
+      "name": "蹴り砲",
+      "slot": "armL",
+      "weight": 4,
+      "desc": "反動で機体を蹴り出すための砲。標準キャノンより重い弾を、近い間合いへ叩き込む。遠くへは届かない",
+      "sell": 920,
+      "weapon": {
+        "kind": "cannon",
+        "damage": 205,
+        "interval": 1.7,
+        "speed": 210,
+        "spread": 0.006,
+        "life": 0.26,
+        "homing": 0,
+        "blast": 6,
+        "size": 1.5
+      },
+      "gear": "kickCannon"
+    }
+  },
+  "chips": {
+    "graft": {
+      "name": "継ぎ武者のチップ",
+      "bonus": {
+        "slash": 0.2,
+        "blast": 0.2
+      }
+    }
+  }
+}

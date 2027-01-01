@@ -9,10 +9,11 @@ import * as hound from './hound';
 import * as sniper from './sniper';
 import * as mortar from './mortar';
 import * as warden from './warden';
+import * as graft from './graft';
 import * as leveler from './leveler';
 import * as carrier from './carrier';
 import * as strider from './strider';
 import * as kiln from './kiln';
 import * as rival from './rival';
 
-export const FOE_CUES: Record<string, (s: Scene, e: Cue) => void> = { hornet: hornet.cue, hound: hound.cue, sniper: sniper.cue, mortar: mortar.cue, warden: warden.cue, leveler: leveler.cue, carrier: carrier.cue, strider: strider.cue, kiln: kiln.cue, rival: rival.cue };
+export const FOE_CUES: Record<string, (s: Scene, e: Cue) => void> = { hornet: hornet.cue, hound: hound.cue, sniper: sniper.cue, mortar: mortar.cue, warden: warden.cue, graft: graft.cue, leveler: leveler.cue, carrier: carrier.cue, strider: strider.cue, kiln: kiln.cue, rival: rival.cue };

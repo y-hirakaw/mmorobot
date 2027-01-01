@@ -14,6 +14,7 @@ import * as hound from './hound';
 import * as sniper from './sniper';
 import * as mortar from './mortar';
 import * as warden from './warden';
+import * as graft from './graft';
 import * as leveler from './leveler';
 import * as carrier from './carrier';
 import * as strider from './strider';
@@ -21,5 +22,5 @@ import * as kiln from './kiln';
 import * as rival from './rival';
 
 export const FOE_BODIES: Record<string, (spec: MechSpec) => Mech> = { hornet: hornet.body, hound: hound.body, sniper: sniper.body, mortar: mortar.body, warden: warden.body, leveler: leveler.body, carrier: carrier.body, strider: strider.body, kiln: kiln.body };
-export const FOE_GEAR: Partial<Record<Slot, Record<string, (r: Rig, S: Shape) => void>>>[] = [hornet.gear, hound.gear, sniper.gear, mortar.gear, warden.gear, carrier.gear, strider.gear, kiln.gear, rival.gear];
-export const FOE_MATS: Record<string, (c: string[]) => THREE.BufferGeometry[]> = { hornet: hornet.mat, hound: hound.mat, sniper: sniper.mat, mortar: mortar.mat, warden: warden.mat, leveler: leveler.mat, carrier: carrier.mat, strider: strider.mat, kiln: kiln.mat, rival: rival.mat };
+export const FOE_GEAR: Partial<Record<Slot, Record<string, (r: Rig, S: Shape) => void>>>[] = [hornet.gear, hound.gear, sniper.gear, mortar.gear, warden.gear, graft.gear, carrier.gear, strider.gear, kiln.gear, rival.gear];
+export const FOE_MATS: Record<string, (c: string[]) => THREE.BufferGeometry[]> = { hornet: hornet.mat, hound: hound.mat, sniper: sniper.mat, mortar: mortar.mat, warden: warden.mat, graft: graft.mat, leveler: leveler.mat, carrier: carrier.mat, strider: strider.mat, kiln: kiln.mat, rival: rival.mat };
