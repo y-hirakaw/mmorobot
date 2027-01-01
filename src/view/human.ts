@@ -11,7 +11,7 @@ import { paint, solid } from './shapes';
 type Geo = THREE.BufferGeometry;
 type V = [number, number, number];
 /** 断面1つ。高さ、横の半径、前と後ろの半径、前後のずれ、角ばり具合（2 で楕円） */
-type Row = [y: number, w: number, f: number, b: number, z?: number, e?: number];
+export type Row = [y: number, w: number, f: number, b: number, z?: number, e?: number];
 
 export const mixed = (c: string, d: string, k: number) => `#${new THREE.Color(c).lerp(new THREE.Color(d), k).getHexString()}`;
 /** 影の色。黒を足すのではなく、青紫へ寄せながら暗くする */
@@ -44,7 +44,7 @@ type Relief = (a: number, y: number) => number;
 const hump = (d: number, s: number) => Math.exp(-((d / s) ** 2));
 const turnOf = (a: number, b: number) => Math.abs(((a - b + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
 /** 左右に同じ山を置く */
-const twin = (a: number, y: number, at: number, h: number, sa: number, sy: number) => (hump(turnOf(a, at), sa) + hump(turnOf(a, -at), sa)) * hump(y - h, sy);
+export const twin = (a: number, y: number, at: number, h: number, sa: number, sy: number) => (hump(turnOf(a, at), sa) + hump(turnOf(a, -at), sa)) * hump(y - h, sy);
 /** 断面の間を、行き過ぎないなめらかな曲線でつなぐ */
 function fine(rows: Row[], step: number): Required<Row>[] {
   const full = rows.map(([y, w, f, b, z = 0, e = 2]) => [y, w, f, b, z, e]);
@@ -69,7 +69,7 @@ function fine(rows: Row[], step: number): Required<Row>[] {
   return [...out, full[n - 1]] as Required<Row>[];
 }
 /** skinOf のなめらか版。起伏を付け、面をまたいで法線をならす */
-function form(rows: Row[], relief: Relief = () => 0, { n = 30, open = 0, step = 0.016 }: { n?: number; open?: number; step?: number } = {}): Geo {
+export function form(rows: Row[], relief: Relief = () => 0, { n = 30, open = 0, step = 0.016 }: { n?: number; open?: number; step?: number } = {}): Geo {
   const list = fine(rows, step);
   const cols = open ? n + 1 : n;
   const pos: number[] = [];
@@ -440,19 +440,19 @@ const torsoRelief = (girl: boolean, stretch: number, k = 1): Relief => (a, y0) =
   return (front + back) * k;
 };
 /** 布のしわ。高さ y0 のまわりへ寄る、斜めの細いうね */
-const folds = (at: number, reach: number, deep: number, seed = 0): Relief => (a, y) => {
+export const folds = (at: number, reach: number, deep: number, seed = 0): Relief => (a, y) => {
   const w = hump(y - at, reach);
   if (w < 0.02) return 0;
   return deep * w * (Math.sin(a * 4 + y * 62 + seed) * 0.6 + Math.sin(a * 6 - y * 88 + seed * 2.3) * 0.4);
 };
 const all = (...list: Relief[]): Relief => (a, y) => list.reduce((n, f) => n + f(a, y), 0);
 /** 布。角だけ立てて、筒の縦縞を消す */
-const cloth = (g: Geo, c: string, shade = 0.1) => (g.userData.smooth ? dye(g, c, shade) : toCreasedNormals(paint(g, c, shade), 0.9));
+export const cloth = (g: Geo, c: string, shade = 0.1) => (g.userData.smooth ? dye(g, c, shade) : toCreasedNormals(paint(g, c, shade), 0.9));
 const tube = (list: Row[], c: string, n = 20, shade = 0.1, relief?: Relief) => cloth(form(list, relief, { n, step: 0.02 }), c, shade);
 const round = (y: number, r: number, z = 0): Row => [y, r, r * 1.04, r * 1.04, z];
 
 /** 手。甲と、少し曲げた4本の指、親指。手のひらは体の側を向く */
-function handOf(s: number, t: number, c: string): Geo[] {
+export function handOf(s: number, t: number, c: string): Geo[] {
   const y = -FORE;
   const bone = (a: V, m: V, b: V, r: number) => {
     const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, m, b].map((v) => new THREE.Vector3(...v))), 5, r, 7);
