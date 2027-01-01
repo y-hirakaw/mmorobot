@@ -524,10 +524,11 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   else if (!gate) g.portalReady = true;
   else if (g.portalReady && p.down <= 0 && g.gateStay >= hold) {
     const to = { map: gate.to, at: gate.at };
-    // 主の部屋へは、確かめてから入る。断ったら、輪を出て入り直すまで聞かない
-    if (isLair(gate.to) && !g.inv.place.felled) {
+    // 主の部屋と、とても強い土地へは、確かめてから入る。断ったら、輪を出て入り直すまで聞かない
+    const deadly = !!g.world.safe && !!mapDef(gate.to).deadly;
+    if (deadly || (isLair(gate.to) && !g.inv.place.felled)) {
       g.portalReady = false;
-      events.push({ type: 'gateAsk', to });
+      events.push({ type: 'gateAsk', to, deadly });
     } else g.leaving = to;
   }
   if (g.leaving) {

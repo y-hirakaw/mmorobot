@@ -30,6 +30,7 @@ const EMBLEM: Partial<Record<MapId, string>> = {
   valley: 'M2 19L8 6l4 8 3-5 7 10zM8 6l1 5-2 2',
   graveyard: 'M3 20h18M5 20l2-6h7l2 6M9 14l-1-4 12-6 1 3-10 5',
   brine: 'M4 20V8h6v12M14 20V5h6v15M2 20h20M4 12c2-1.500 4 1.500 6 0M14 9c2-1.500 4 1.500 6 0',
+  still: 'M4 21V6M8 21V3M12 21V8M16 21V4M20 21V7M2 21h20',
   works: 'M3 20V11l5 3v-3l5 3V5h3v9h5v6zM7 17h2M12 17h2',
 };
 

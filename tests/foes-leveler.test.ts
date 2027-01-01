@@ -6,6 +6,7 @@ import { createGame, stepGame } from '../src/core/game';
 import { emptyInput } from '../src/core/input';
 import { createInventory } from '../src/core/inventory';
 import { makeRng, vec, type Vec3 } from '../src/core/math';
+import { mapDef } from '../src/core/world';
 import type { Shot } from '../src/core/shots';
 
 const ROWS = (enemyDef({ type: 'leveler' }).special!.arms as string).split(' ') as PartId[];
@@ -103,13 +104,17 @@ it('持ち場を離れると、どちら向きでも帰り着く', () => {
     expect(Math.hypot(e.pos.x, e.pos.z)).toBeLessThan(7);
   }
 });
-it('試しの土地は地図の手帳に載らず、倒しても「載った」と知らせない', () => {
-  expect(LANDS).not.toContain('still');
+it('街の西の門から行け、入る前に確かめる。倒すと手帳に載る', () => {
+  expect(LANDS).toContain('still');
+  const gate = mapDef('town').portals.find((p) => p.to === 'still')!;
+  const t = createGame(1, { ...createInventory(), created: true, story: 9, place: { map: 'town', at: [gate.x - 14, gate.z, Math.PI / 2] } });
+  const events: GameEvent[] = [];
+  for (let i = 0; i < 180; i++) events.push(...stepGame(t, { ...emptyInput(), moveY: 1 }, 1 / 60));
+  expect(events.filter((e) => e.type === 'gateAsk')).toEqual([{ type: 'gateAsk', to: { map: 'still', at: gate.at }, deadly: true }]);
+  expect(t.map).toBe('town');
   const g = createGame(1, { ...createInventory(), place: { map: 'still', at: [0, -150, 0] } });
   g.enemies[0].parts.core = 1;
   g.enemies[0].mode = 'fight';
   g.shots.push({ id: 999, kind: 'rifle', arm: 'armR', blast: 0, pos: { ...partPos(g.enemies[0], 'core') }, vel: vec(0, 0, 1), life: 1, damage: 50, homing: 0, size: 1, aim: { enemy: 0, part: 'core' } });
-  const types = stepGame(g, emptyInput(), 1 / 60).map((e) => e.type);
-  expect(types).toContain('enemyDown');
-  expect(types).not.toContain('foeKnown');
+  expect(stepGame(g, emptyInput(), 1 / 60).map((e) => e.type)).toEqual(expect.arrayContaining(['enemyDown', 'foeKnown']));
 });

@@ -65,7 +65,7 @@ export interface Scene {
   /** 前のコマの、視点の向き */
   facing: () => number;
   /** 主の部屋へ入るかを聞く */
-  askGate: (to: { map: MapId; at: number[] }) => void;
+  askGate: (to: { map: MapId; at: number[] }, deadly: boolean) => void;
   /** 乗り手が替わったので、街に立たせ直す */
   board: () => void;
 }

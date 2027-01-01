@@ -34,7 +34,7 @@ export type GameEvent =
   | { type: 'foeKnown'; enemy: number }
   | { type: 'weakFound'; enemy: number; attr: Attr }
   /** 主の部屋へ続く移動ポイントに入った。入るかどうかを聞く */
-  | { type: 'gateAsk'; to: { map: MapId; at: number[] } }
+  | { type: 'gateAsk'; to: { map: MapId; at: number[] }; /** とても強い土地へ入る前 */ deadly: boolean }
   /** ダンジョンの主を倒した */
   | { type: 'cleared'; map: MapId }
   /** 話が始まる */

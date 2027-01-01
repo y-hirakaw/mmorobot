@@ -39,7 +39,7 @@ export function onGoods(s: Scene) {
       s.tell(e.id, [e.how, ...(e.torn ? ['torn' as const] : []), ...(e.worn ? ['worn' as const] : [])]);
     },
     gateAsk(e) {
-      s.askGate(e.to);
+      s.askGate(e.to, e.deadly);
     },
     cleared(e) {
       track('dungeon_clear', { map: e.map });

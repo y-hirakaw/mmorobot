@@ -200,7 +200,7 @@ const scene: Scene = {
   meetSelf: () => void (game.inv.human ? undefined : reflect(game.inv.slot)),
   walker,
   facing: () => wasYaw,
-  askGate: (to) => ask.open(mapDef(to.map).name, '入りますか？', () => (game.leaving = to)),
+  askGate: (to, deadly) => ask.open(mapDef(to.map).name, deadly ? 'とても強い敵がいます。入りますか？' : '入りますか？', () => (game.leaving = to)),
   openShop: (id) => {
     if (!settings.isOpen && !maker && !title) garage.visit(id);
   },

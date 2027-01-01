@@ -8,7 +8,8 @@
     "groups": [],
     "portals": [
       { "x": 0, "z": 62, "to": "waste", "at": [0, 4, 0] },
-      { "x": -60, "z": 12, "to": "brine", "at": [10, -198, 0] }
+      { "x": -60, "z": 12, "to": "brine", "at": [10, -198, 0] },
+      { "x": 60, "z": 12, "to": "still", "at": [0, -186, 0] }
     ],
     "arrive": [0, 40, 3.1416],
     "berth": { "at": [[-10, 11], [10, 11], [-14, 1], [14, 1], [-11, -11]], "reach": 8, "size": 2.6 },
@@ -28,9 +29,8 @@
       { "kind": "home", "x": -36, "z": -43, "hx": 7, "hz": 7, "h": 14 },
       { "kind": "home", "x": 52, "z": -34, "hx": 8, "hz": 8, "h": 18 },
       { "kind": "home", "x": -55, "z": -31, "hx": 8, "hz": 8, "h": 21 },
-      { "kind": "home", "x": 62, "z": -10, "hx": 8, "hz": 9, "h": 14 },
+      { "kind": "home", "x": 64, "z": -14, "hx": 7, "hz": 9, "h": 14 },
       { "kind": "home", "x": -64, "z": -14, "hx": 7, "hz": 9, "h": 18 },
-      { "kind": "home", "x": 60, "z": 16, "hx": 8, "hz": 9, "h": 21 },
       { "kind": "home", "x": -0.5, "z": -65, "hx": 8, "hz": 7, "h": 14 },
       { "kind": "home", "x": 50, "z": 40, "hx": 8, "hz": 8, "h": 14 },
       { "kind": "home", "x": -50, "z": 41, "hx": 8, "hz": 8, "h": 18 },
@@ -137,13 +137,15 @@
     "site": { "x": 0, "z": 0, "cost": 2600 }
   },
   "still": {
-    "name": "凪の原", "trial": true, "heat": true,
+    "name": "凪の原", "chart": [33, 84], "deadly": true, "heat": true,
+    "music": "still",
     "seed": 77, "radius": 240,
     "clusters": 0, "blocksPerCluster": [0, 0], "blockHalfSize": [1, 1], "blockHeight": [1, 1],
-    "power": { "grade": 3, "hp": 4, "damage": 2.5, "roll": 0.3 },
+    "power": { "grade": 3, "hp": 7, "damage": 3.6, "roll": 0.35, "exp": 9 },
     "look": { "haze": "#0b0a14", "sky": "#020308", "ground": "#4b4f63", "reach": [90, 820], "stars": true },
     "lattice": { "pitch": [52, 84], "half": [0.9, 30], "height": [90, 110], "steps": 5, "lane": 38, "relic": { "z": 470, "r": 62, "h": 150 } },
-    "groups": [{ "type": "leveler", "x": 0, "z": -30, "count": 1 }, { "type": "leveler", "x": 0, "z": 90, "count": 1 }, { "type": "leveler", "x": 0, "z": 155, "count": 1 }], "portals": []
+    "groups": [{ "type": "leveler", "x": 0, "z": -30, "count": 1 }, { "type": "leveler", "x": 0, "z": 90, "count": 1 }, { "type": "leveler", "x": 0, "z": 155, "count": 1 }],
+    "portals": [{ "x": 0, "z": -214, "to": "town", "at": [43, 11, -1.5708] }]
   },
   "brine": {
     "name": "積み潮", "chart": [70, 48],
