@@ -9,6 +9,7 @@ import { buildStill, type Still } from './still';
 import { buildFactory, hatch, type Factory } from './factory';
 import { GLOW, MAIN_ONLY, PARTICLE_DEPTH_HEAD, PARTICLE_DEPTH_TEST, particleDepth } from './layers';
 import { box, solid, toon } from './shapes';
+import { wreck } from './wreck';
 
 const HAZE = '#b7a878';
 /** 場所ごとの光。幕を通った光は砂埃の色が抜けて白く、屋内は灯りだけなので少し暗い */
@@ -31,7 +32,7 @@ function buildPlace(world: World, seed: number, ruins: Map<number, Range>): THRE
   const lit: THREE.BufferGeometry[] = [];
   for (const b of world.blocks) {
     if (b.kind) {
-      const h = hatch(b);
+      const h = b.kind === 'wreck' ? { hard: wreck(b), lit: [] } : hatch(b);
       lit.push(...h.lit);
       geos.push(...h.hard);
       count += h.hard.reduce((v, g) => v + g.getAttribute('position').count, 0);

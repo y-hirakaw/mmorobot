@@ -110,6 +110,8 @@ export interface Enemy {
   once?: boolean;
   /** 話の相手。胴体が尽きる手前で止まり、倒れない */
   spare?: boolean;
+  /** 話の中で一緒に戦う人。居ない物として扱い（mode は dead）、姿だけ見せる */
+  aside?: boolean;
   id: number;
   type: EnemyType;
   home: Vec3;

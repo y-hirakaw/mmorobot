@@ -18,7 +18,8 @@ import * as wringer from './wringer';
 import * as carrier from './carrier';
 import * as strider from './strider';
 import * as kiln from './kiln';
+import * as hinano from './hinano';
 import * as rival from './rival';
 
-export const SPECIALS: Record<string, Special> = { ...hornet.specials, ...hound.specials, ...sniper.specials, ...mortar.specials, ...warden.specials, ...graft.specials, ...leveler.specials, ...wringer.specials, ...carrier.specials, ...strider.specials, ...kiln.specials, ...rival.specials };
-export const FOE_STEERS: Record<string, Steer> = { ...hornet.steers, ...hound.steers, ...sniper.steers, ...mortar.steers, ...warden.steers, ...graft.steers, ...leveler.steers, ...wringer.steers, ...carrier.steers, ...strider.steers, ...kiln.steers, ...rival.steers };
+export const SPECIALS: Record<string, Special> = { ...hornet.specials, ...hound.specials, ...sniper.specials, ...mortar.specials, ...warden.specials, ...graft.specials, ...leveler.specials, ...wringer.specials, ...carrier.specials, ...strider.specials, ...kiln.specials, ...hinano.specials, ...rival.specials };
+export const FOE_STEERS: Record<string, Steer> = { ...hornet.steers, ...hound.steers, ...sniper.steers, ...mortar.steers, ...warden.steers, ...graft.steers, ...leveler.steers, ...wringer.steers, ...carrier.steers, ...strider.steers, ...kiln.steers, ...hinano.steers, ...rival.steers };

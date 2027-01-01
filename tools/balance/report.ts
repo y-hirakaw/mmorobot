@@ -5,7 +5,7 @@ import { mapDef, type MapId } from '../../src/core/world';
 import { BUILDS, CASTERS, duel, hunt, type Build } from './bot';
 
 /** 話の中だけに出る敵は、決まった時間で終わるので比べない */
-export const TYPES = ENEMY_TYPES.filter((t) => !enemyDef({ type: t }).story) as Exclude<EnemyType, 'rival'>[];
+export const TYPES = ENEMY_TYPES.filter((t) => !enemyDef({ type: t }).story) as Exclude<EnemyType, 'rival' | 'hinano'>[];
 const HUNT: MapId[] = ['waste', 'valley', 'graveyard'];
 /** 1回に相手をする数。群れだけまとめて出す */
 const size = (t: EnemyType) => (enemyDef({ type: t }).scale < 0.6 ? 6 : 1);

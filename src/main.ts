@@ -28,6 +28,7 @@ import { Mirror, type MirrorOptions } from './ui/mirror';
 import { Outfitter } from './ui/outfitter';
 import { Ask } from './ui/ask';
 import { StoryView } from './ui/storyView';
+import type { TaleId } from './core/story';
 import { RateCard } from './ui/rate';
 import { Director } from './play/director';
 import { Settings } from './ui/settings';
@@ -299,8 +300,13 @@ garage.onCreate = (slot) => {
 };
 const ask = new Ask(app);
 const rateCard = new RateCard(app);
-// 読める話がいまの所ここまでなので、見終えた人に感想を聞く
-director.onEnd = (id, next) => (id === 'valleyEnd' ? rateCard.open('第2話', 'story2', next) : next());
+// 話の区切りで感想を聞く。一度答えた人には出ない
+const RATED: Partial<Record<TaleId, [string, string]>> = { valleyEnd: ['第2話', 'story2'], sameEnd: ['第3話', 'story3'] };
+director.onEnd = (id, next) => {
+  const r = RATED[id];
+  if (r) rateCard.open(...r, next);
+  else next();
+};
 const settings = new Settings(app, () => ({ style: painter.style, view: rig.mode }));
 let mirror: Mirror | null = null;
 /** 乗り手を作る画面。name を渡すと、名前も決めてもらう。back を渡すと、機体作りへ戻れる */
