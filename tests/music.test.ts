@@ -20,7 +20,16 @@ function perform(scene: SceneId, parts: number, tense: boolean) {
       const duck = tense && !h.hot ? cfg.duck : 1;
       const w = hits[h.layer][h.take];
       const o = Math.round((p * sec + h.at) * RATE);
-      for (let i = 0; i * h.rate < w.length - 1; i++) out[o + i] += w[Math.floor(i * h.rate)] * h.gain * duck * cfg.volume * (h.len && i / RATE > h.len ? Math.exp(-(i / RATE - h.len) / 0.07) : 1);
+      // 何千万回も回るので、変わらない値は外へ出す。切った音は、聞こえなくなった所でやめる
+      const gain = h.gain * duck * cfg.volume;
+      const { rate } = h;
+      const cut = h.len ? h.len * RATE : Infinity;
+      const end = Math.min((w.length - 1) / rate, cut + RATE * 0.7);
+      const fade = Math.exp(-1 / (RATE * 0.07));
+      for (let i = 0, k = gain; i < end; i++) {
+        if (i > cut) k *= fade;
+        out[o + i] += w[(i * rate) | 0] * k;
+      }
     }
   }
   return out;

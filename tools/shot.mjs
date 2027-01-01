@@ -18,7 +18,7 @@
  *   npm run shot -- human all        乗り手のお手本を、顔と、前と後ろの全身で。hair は髪型、wear は服をひととおり、turn は顔を水平に、eyes は目と身長をひととおり
  * dev サーバーは自分で立てて、終わると止める
  */
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
 import { createServer } from 'vite';
 import { openBrowser } from './browser.mjs';
@@ -39,7 +39,7 @@ const loot = (id) => {
   const every = Object.assign({}, read('items.json'), ...readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => read(`loot/${f}`).items));
   return [...new Set([...own, ...strong].flatMap((k) => k.items))].map((id) => [id, every[id]]).filter(([, d]) => d.gear?.includes('@'));
 };
-const names = { enemy: Object.values(read('maps.json')).flatMap((m) => m.groups.map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).concat('spoils'), rank: Object.entries(read('maps.json')).filter(([, m]) => m.groups.some((g) => g.leader || g.elite)).map(([id]) => id), land: ['still', 'brine', 'heat'], town: ['all', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], dungeon: ['all', 'fight', 'boss', 'gap', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight', 'spar', 'rescue'] }[mode];
+const names = { enemy: Object.values(read('maps.json')).flatMap((m) => m.groups.map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).concat('spoils'), rank: Object.entries(read('maps.json')).filter(([, m]) => m.groups.some((g) => g.leader || g.elite)).map(([id]) => id), land: ['still', 'brine', 'yard', 'heat'], town: ['all', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], dungeon: ['all', 'fight', 'boss', 'gap', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight', 'spar', 'rescue'] }[mode];
 if (!names?.includes(name)) {
   console.error(names ? `${mode} に使える名前：${[...new Set(names)].join(' ')}` : '使い方：npm run shot -- enemy|tree|art|focus|page|town|dungeon|loot|nums 名前');
   process.exit(1);
@@ -80,6 +80,8 @@ const stageUp = (page, type, map, gap) => page.evaluate(async ([type, map, gap])
   let best = { room: -1, x: 0, z: 0 };
   const R = game.world.radius * 0.8;
   for (let x = -R; x <= R; x += 12) for (let z = -R; z <= R; z += 12) {
+    // 土地の端の壁が画面に入らない所だけを探す
+    if (Math.max(Math.hypot(x, z), Math.hypot(x, z + gap * 1.6)) > R) continue;
     const room = Math.min(...[0, gap / 2, gap, gap * 1.6].flatMap((d) => game.world.blocks.map((b) => Math.max(Math.abs(b.x - x) - b.hx, Math.abs(b.z - z - d) - b.hz))));
     if (room > best.room) best = { room, x, z };
   }
@@ -99,7 +101,7 @@ const stageUp = (page, type, map, gap) => page.evaluate(async ([type, map, gap])
 if (mode === 'enemy') {
   const { size: bulk } = read(`enemies/${name}.json`);
   const page = await open(720, 520);
-  await stageUp(page, name, Object.entries(read('maps.json')).find(([, m]) => m.groups.some((g) => g.type === name))[0], { large: 44, small: 13, tiny: 16 }[bulk] ?? 24);
+  await stageUp(page, name, Object.entries(read('maps.json')).find(([, m]) => m.groups.some((g) => g.type === name))[0], { large: 44, small: 17, tiny: 16 }[bulk] ?? 24);
   for (const yaw of [Math.PI, 0.8, -Math.PI / 2, 0]) {
     await page.evaluate((y) => { Object.assign(foe, { yaw: y, stun: 0.8 }); foe.vel.x = foe.vel.z = 0; }, yaw);
     await page.waitForTimeout(250);
@@ -228,7 +230,8 @@ if (mode === 'enemy') {
   }
 } else if (mode === 'loot') {
   const page = await open(900, 560);
-  for (const [it, { slot }] of loot(name)) for (const angle of [0.5, 2.5]) {
+  const want = process.argv.slice(4);
+  for (const [it, { slot }] of loot(name).filter(([it]) => !want.length || want.includes(it))) for (const angle of [0.5, 2.5]) {
     await page.evaluate(([it, slot, angle]) => {
       const { inv } = game;
       let p = inv.parts.find((k) => k.item === it);
@@ -444,6 +447,8 @@ if (mode === 'enemy') {
     still: [[0, -150, 0, 0, 0], [11, -60, 1.35, 0.06, 0], [0, -40, 0.5, 0.75, 0], [0, -100, 0.25, -0.12, 120], [0, 225, 0, 0.12, 0], [37, 20, 0.02, 0.1, 30]],
     // 通りの先、突き出た船、水の壁の前、飛んで見渡す、塩と筋、見上げる
     brine: [[0, -150, 0, 0.02, 0], [-14, -12, 0.5, 0.32, 0], [18, -62, 1.3, 0.15, 0], [0, -190, 0.15, -0.16, 130], [-10, 30, 1.9, 0.04, 0], [6, 30, 0.9, 0.5, 0]],
+    // 着いた所、帯の上、棟の口と腕、吊られた体、飛んで見渡す、横の通り
+    yard: [[0, 134, 3.14, -0.05, 0], [-76, 62, 0, -0.05, 0], [12, 205, 3.14, 0.02, 0], [0, 90, 3.14, 0, 0], [-10, 20, -1.1, 0.12, 0], [20, 80, 1.57, 0.35, 0], [0, 190, 3.0, -0.18, 90], [60, 0, 1.4, 0.05, 0]],
   };
   for (const [x, z, yaw, pitch, y] of VIEWS[name]) {
     await page.evaluate(([x, z, yaw, pitch, y]) => {
@@ -582,15 +587,22 @@ if (mode === 'enemy') {
 await browser.close();
 await server.close();
 
-// 1枚にまとめる。並べ方は、幅が1600ほどに収まる数
+// 並べ方は、幅が1600ほどに収まる数。1枚にまとめた物と、見直す役が縮めずに読める大きさに切り分けた物を書く
 const W = Math.max(...shots.map((s) => s.width));
 const H = Math.max(...shots.map((s) => s.height));
 const cols = Math.min(shots.length, Math.max(2, Math.floor(1900 / W)));
-const sheet = new PNG({ width: cols * W, height: Math.ceil(shots.length / cols) * H });
-sheet.data.fill(255);
-shots.forEach((s, i) => PNG.bitblt(s, sheet, 0, 0, s.width, s.height, (i % cols) * W, Math.floor(i / cols) * H));
-mkdirSync('shots', { recursive: true });
-const file = `shots/${mode}-${name}.png`;
-writeFileSync(file, PNG.sync.write(sheet));
-console.log(`${file}（${shots.length}枚）`);
+const rows = Math.max(1, Math.floor(1500 / H));
+const lay = (file, list) => {
+  const sheet = new PNG({ width: cols * W, height: Math.ceil(list.length / cols) * H });
+  sheet.data.fill(255);
+  list.forEach((s, i) => PNG.bitblt(s, sheet, 0, 0, s.width, s.height, (i % cols) * W, Math.floor(i / cols) * H));
+  writeFileSync(file, PNG.sync.write(sheet));
+};
+const base = `shots/${mode}-${name}`;
+rmSync(base, { recursive: true, force: true });
+mkdirSync(base, { recursive: true });
+lay(`${base}.png`, shots);
+const pages = Math.ceil(shots.length / (cols * rows));
+for (let i = 0; i < pages; i++) lay(`${base}/${i + 1}.png`, shots.slice(i * cols * rows, (i + 1) * cols * rows));
+console.log(`${base}.png（${shots.length}枚）。分けた物は ${base}/1〜${pages}.png`);
 process.exit(0);
