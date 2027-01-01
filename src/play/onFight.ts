@@ -388,6 +388,20 @@ export function onFight(s: Scene) {
     enemySpawn(e) {
       s.enemies[e.enemy].reset();
     },
+    heatNotice() {
+      // 床の光が広がり切る前に、冷ます時間を残して知らせる
+      hud.note('床が熱を追い始めた', 'warn');
+      sound.play('charge', { gain: 0.5, rate: 0.45 });
+    },
+    heatGather(e) {
+      sound.play('levelerPass', { gain: 1.2, rate: 0.8, at: e.pos });
+      sound.play('latch', { gain: 1, rate: 0.45, at: e.pos });
+      rig.shake(0.2 * s.near(e.pos));
+    },
+    enemySink(e) {
+      s.enemies[e.enemy].sink(e.time);
+      hud.note('熱を見失い、床へ戻っていく');
+    },
     enemyAlert(e) {
       if (!e.quiet) sound.alert();
       if (isDeadly(s.enemies[e.enemy].enemy, player.maxHp)) hud.call('格上に見つかった', '一撃で大破する。離れれば振り切れる');

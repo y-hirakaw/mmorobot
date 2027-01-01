@@ -45,6 +45,8 @@ export class EnemyView {
   private readonly reel = { x: 0, z: 0, vx: 0, vz: 0 };
   /** 傷口から火花を噴き続ける残り秒数 */
   private gush = 0;
+  /** 床へ沈んでいく残り秒数と、かかる秒数 */
+  private going = { left: 0, time: 1 };
   private wounds!: Wounds;
   private seen = {} as Record<PartId, number>;
   /** このコマに弾で受けた部位。弾によらない傷みと分けるため */
@@ -76,11 +78,16 @@ export class EnemyView {
     } else for (const list of Object.values(this.mech.plates)) for (const m of list) if (rng() < WORN && !m.userData.keep) m.removeFromParent();
     this.mech.root.rotation.order = 'YXZ';
     this.stumps = [];
-    this.sag = this.gush = 0;
+    this.sag = this.gush = this.going.left = 0;
     Object.assign(this.reel, { x: 0, z: 0, vx: 0, vz: 0 });
     this.wounds = new Wounds(this.mech.root);
     this.seen = { ...this.enemy.parts };
     this.scene.add(asActor(this.mech.root));
+  }
+
+  /** 床へ沈んで消える */
+  sink(time: number) {
+    this.going = { left: time, time };
   }
 
   /** 弾が当たった所に穴を開け、欠片を飛ばす */
@@ -242,7 +249,10 @@ export class EnemyView {
     const m = this.mech;
     if (e.mode === 'dead') {
       // 倒したあとに部屋へ入り直したときも、立ったままの姿を残さない
-      m.root.visible = false;
+      this.going.left = Math.max(0, this.going.left - dt);
+      m.root.visible = this.going.left > 0;
+      const k = 1 - this.going.left / this.going.time;
+      if (m.root.visible) m.root.position.y = -k * k * 16;
       return false;
     }
     if (e.arrive > 0 && !enemyDef(e).look.same && Math.hypot(playerPos.x - e.pos.x, playerPos.z - e.pos.z) < FAR) {

@@ -60,6 +60,8 @@ export interface MapDef {
   trial?: boolean;
   /** 作り替えの終わった土地の、板の並べ方 */
   lattice?: Lattice;
+  /** 人ではなく、熱に反応する土地（core/heat.ts） */
+  heat?: boolean;
   /** 海の水を積み上げた土地の、塊の並べ方 */
   pools?: Pools;
   /** brood は、その敵（母機）が送り出す仲間。同じ群れになる */

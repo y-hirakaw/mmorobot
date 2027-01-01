@@ -10,7 +10,7 @@
  *   npm run shot -- crush all        百槌と盾で敵を潰した瞬間から、残骸まで。near は敵の横に寄って写す
  *   npm run shot -- page gear        メニューの画面（bag gear arts）と、街の施設の中（forge trade depot hangar）
  *   npm run shot -- town all         コロニーを、門、通り、施設の前などから
- *   npm run shot -- land still       景色だけを試している土地
+ *   npm run shot -- land still       景色だけを試している土地。heat は、凪の原で熱に気づかれて戻っていくまで
  *   npm run shot -- dungeon all      屋内のダンジョンを、入口から奥まで。fight は主の攻撃を順に
  *   npm run shot -- story tower      話を1言ずつ進めて撮る（tower rest1 rest2 valley valleyEnd）。後ろに tate か yoko でスマホの大きさ
  *   npm run shot -- human all        乗り手のお手本を、顔と、前と後ろの全身で。hair は髪型、wear は服をひととおり、turn は顔を水平に、eyes は目と身長をひととおり
@@ -30,7 +30,7 @@ const SHOPS = Object.keys(read('shops.json'));
 /** 立つ所 [x, z, 向き, 見上げる角度, 高さ] */
 const SPOTS = { gate: [0, 40, 3.14, 0.12, 0], plaza: [0, 14, 3.14, 0.3, 0], trade: [10, 28, 1.57, 0.12, 0], forge: [-10, 28, -1.57, 0.12, 0], depot: [14, -7, 1.57, 0.16, 0], hangar: [-13, -7, -1.57, 0.16, 0], back: [0, -20, 0, 0.2, 0], sky: [0, 50, 3.14, -0.35, 42] };
 const ROOMS = { hatch: ['waste', 216, -10, 1.57, 0.05, 0], hall: ['works', 0, -48, 0, 0.1, 0], press: ['works', -13, -22, 0, 0.1, 0], deep: ['works', 17, 10, 0, 0.1, 0], gate: ['works', -7, 30, 0.28, 0.1, 0], top: ['works', 0, -5, 0, -0.5, 14], core: ['foundry', 0, -36, 0, 0.18, 0], side: ['foundry', 38, 6, -1.57, 0.15, 0] };
-const names = { enemy: Object.values(read('maps.json')).flatMap((m) => m.groups.map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)), land: ['still', 'brine'], town: ['all', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], dungeon: ['all', 'fight', 'boss', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight'] }[mode];
+const names = { enemy: Object.values(read('maps.json')).flatMap((m) => m.groups.map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)), land: ['still', 'brine', 'heat'], town: ['all', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], dungeon: ['all', 'fight', 'boss', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight'] }[mode];
 if (!names?.includes(name)) {
   console.error(names ? `${mode} に使える名前：${[...new Set(names)].join(' ')}` : '使い方：npm run shot -- enemy|tree|art|focus|page|town|dungeon|loot|nums 名前');
   process.exit(1);
@@ -75,6 +75,9 @@ const stageUp = (page, type, map, gap) => page.evaluate(async ([type, map, gap])
     if (room > best.room) best = { room, x, z };
   }
   const e = game.enemies.find((k) => k.type === type);
+  // 熱で組み上がる敵は、呼ばれる前から立たせておき、冷えても戻さない
+  if (e.mode === 'dead') Object.assign(e, { mode: 'idle', respawn: 0 });
+  Object.assign(game.heat, { gap: 1e9, calm: -1e9 });
   for (const k of game.enemies) if (k !== e) Object.assign(k, { mode: 'dead', respawn: 9999 });
   Object.assign(player, { yaw: 0, hp: 1e7, maxHp: 1e7, energy: 999, maxEnergy: 999 });
   Object.assign(player.pos, { x: best.x, z: best.z });
@@ -314,6 +317,29 @@ if (mode === 'enemy') {
     await page.waitForTimeout(y ? 120 : 900);
     await snap(page);
   }
+} else if (mode === 'land' && name === 'heat') {
+  const page = await open(1280, 720);
+  await page.evaluate(() => void (game.leaving = { map: 'still', at: [0, -60, 0] }));
+  await page.waitForTimeout(2500);
+  const hold = (level) => page.evaluate((v) => { Object.assign(game.heat, { level: v, still: 0 }); Object.assign(player, { hp: 1e7, maxHp: 1e7, pitch: -0.05 }); }, level);
+  // 冷えている、気づかれかけ、集まる、せり上がる、戦う、戻る
+  await hold(0.02);
+  await page.waitForTimeout(500);
+  await snap(page);
+  await hold(0.75);
+  await page.waitForTimeout(400);
+  await snap(page);
+  await hold(1);
+  await page.waitForFunction(() => game.heat.gather && game.heat.gather.left < 0.7, null, { timeout: 20000, polling: 20 });
+  await snap(page);
+  await page.waitForFunction(() => game.enemies.some((e) => e.mode !== 'dead' && e.arrive < 0.75), null, { timeout: 20000, polling: 20 });
+  await snap(page);
+  await page.waitForTimeout(2500);
+  await snap(page);
+  await page.evaluate(() => Object.assign(game.heat, { level: 0, calm: 5.9, gap: 99 }));
+  await page.waitForFunction(() => game.enemies.every((e) => e.mode === 'dead'), null, { timeout: 20000, polling: 20 });
+  await page.waitForTimeout(450);
+  await snap(page);
 } else if (mode === 'land') {
   const page = await open(1280, 720);
   await page.evaluate((map) => void (game.leaving = { map, at: [0, -150, 0] }), name);

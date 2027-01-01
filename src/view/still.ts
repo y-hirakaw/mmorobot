@@ -13,6 +13,13 @@ type Geo = THREE.BufferGeometry;
 export interface Still { group: THREE.Group; update(time: number): void }
 
 const time = { value: 0 };
+/** 自機の熱（0〜1）と、床に機械が集まっている所（x、z、進み具合。0 なら無し） */
+const heat = { value: 0 };
+const gather = { value: new THREE.Vector3() };
+export function feelHeat(level: number, at: { x: number; z: number } | null, k: number) {
+  heat.value = level;
+  gather.value.set(at?.x ?? 0, at?.z ?? 0, at ? Math.max(0.01, k) : 0);
+}
 /** 板の並びを続ける先と、宙の塊の置き方 */
 const REACH = 760;
 const MASS = { x: 190, z: 170, from: 250, step: 85, size: [64, 9, 46] };
@@ -86,11 +93,11 @@ function slab(w: number, h: number, d: number, x: number, y: number, z: number, 
 function floorOf(cutTo: { value: THREE.Vector3 }): THREE.Mesh {
   const m = toon({ vertexColors: false, color: '#23263a' });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { time, cutTo });
+    Object.assign(sh.uniforms, { time, cutTo, heat, gather });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGround;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = position.xz;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec2 vGround; uniform vec3 cutTo;${HEAT}
+        varying vec2 vGround; uniform vec3 cutTo, gather; uniform float heat;${HEAT}
         float odd(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         vec2 g = vGround / 4.0;
@@ -106,8 +113,17 @@ function floorOf(cutTo: { value: THREE.Vector3 }): THREE.Mesh {
         totalEmissiveRadiance += vec3(0.42, 0.09, 0.06) * vein * flow;
         // 自機の熱に気づいた升。高く飛べば届かない
         float gap = length((id + 0.5) * 4.0 - cutTo.xz);
-        float warm = smoothstep(22.0, 3.0, gap + odd(id + 3.0) * 9.0) * smoothstep(26.0, 6.0, cutTo.y);
-        totalEmissiveRadiance += vec3(0.5, 0.13, 0.05) * warm * (0.7 + 0.3 * sin(time * 2.0 + odd(id) * 6.3)) * (1.0 - seam);`);
+        // 熱いほど広く、明るく、速く波打つ。冷えていれば足元の数升だけ
+        float reach = 10.0 + 62.0 * heat * heat;
+        float warm = smoothstep(reach, reach * 0.25, gap + odd(id + 3.0) * 9.0) * mix(smoothstep(26.0, 6.0, cutTo.y), 1.0, heat);
+        float wave = sin(gap * 0.32 - time * (1.2 + heat * 7.0) + odd(id) * 2.2);
+        totalEmissiveRadiance += mix(vec3(0.34, 0.08, 0.04), vec3(1.0, 0.36, 0.1), heat * heat) * warm * (0.62 + 0.38 * wave) * (1.0 - seam);
+        // 機械が組み上がる所へ、升の光が集まっていく
+        vec2 to = abs((id + 0.5) * 4.0 - gather.xy);
+        float ring = max(to.x * 0.62, to.y);
+        float pull = (1.0 - gather.z) * 30.0;
+        float lit = step(0.001, gather.z) * max(step(ring, 7.0) * gather.z, smoothstep(5.0, 0.0, abs(ring - pull)) * step(ring, 32.0));
+        totalEmissiveRadiance += vec3(1.3, 0.62, 0.22) * lit * (1.0 - seam * 0.7);`);
   };
   const f = new THREE.Mesh(new THREE.PlaneGeometry(1800, 1800).rotateX(-Math.PI / 2), m);
   f.receiveShadow = true;

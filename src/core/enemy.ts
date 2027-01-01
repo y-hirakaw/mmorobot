@@ -150,6 +150,8 @@ export interface Enemy {
   stun: number;
   /** 上空から降りてくる残り秒数。着くまでは狙えず、動かない */
   arrive: number;
+  /** 上空からでなく、この深さの床の下から出てくる */
+  under?: number;
   /** 相手が見えなくなってからの秒数と、撃たれて持ち場を忘れている残り秒数 */
   hidden: number;
   /** いま飛んでいる高さ */
@@ -312,7 +314,7 @@ export function stepEnemy(
   if (e.arrive > 0) {
     e.arrive = Math.max(0, e.arrive - dt);
     // 地面に近づくほど噴射で速さを殺す
-    e.pos.y = floorAt(world, vec(e.pos.x, 0, e.pos.z)) + Math.min(melee.arrive.height, world.ceiling ?? Infinity) * (e.arrive / melee.arrive.time) ** 2;
+    e.pos.y = e.under ? -e.under * Math.min(1, e.arrive) ** 2 : floorAt(world, vec(e.pos.x, 0, e.pos.z)) + Math.min(melee.arrive.height, world.ceiling ?? Infinity) * (e.arrive / melee.arrive.time) ** 2;
     if (e.arrive === 0) events.push({ type: 'enemyArrive', enemy: e.id });
     return { ram: false };
   }

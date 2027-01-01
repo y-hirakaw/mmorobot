@@ -31,6 +31,9 @@ const FINGERS: [string, string][] = [['移動', '左半分をなぞる'], ['狙�
 const WANT_FAR = 230;
 const HELP_KEY = 'mmorobot.help';
 
+/** 部位の札の大きさ（px） */
+const TAG_W = 126;
+const TAG_H = 40;
 export class Hud {
   onView = () => {};
   onLock = () => {};
@@ -130,6 +133,20 @@ export class Hud {
       this.toggleHelp();
     });
   }
+
+  /** 部位の札が、窓や枠に隠れるか。枠の場所は、ときどき測り直す */
+  private covers(x: number, y: number): boolean {
+    const now = performance.now();
+    if (now - this.measured > 400) {
+      this.measured = now;
+      const over = ['.cargo', '.drone', '.doll', '.help', '.status'].map((q) => this.root.querySelector(q)?.getBoundingClientRect()).filter((r) => !!r && r.width > 0) as DOMRect[];
+      this.panels = over;
+    }
+    if (x < 0 || x + TAG_W > innerWidth) return true;
+    return this.panels.some((r) => x < r.right && x + TAG_W > r.left && y < r.bottom && y + TAG_H > r.top);
+  }
+  private panels: DOMRect[] = [];
+  private measured = -1e9;
 
   /** 拾った物などを短く知らせる */
   note(text: string, kind = '') {
@@ -389,7 +406,12 @@ export class Hud {
       // 札は敵の外側に出し、機体を隠さない
       const x = this.v.set(world.x, world.y, world.z).project(cam).x;
       const mid = partPos(target, 'core');
-      e.aim.classList.toggle('left', x < this.v.set(mid.x, mid.y, mid.z).project(cam).x - 0.01);
+      const outer = x < this.v.set(mid.x, mid.y, mid.z).project(cam).x - 0.01;
+      // その側に枠や窓があれば、反対側へ出す。どちらもふさがっていれば外側のまま
+      const y = this.v.set(world.x, world.y, world.z).project(cam).y;
+      const size = Math.max(30, Math.min(220, px)) / 2;
+      const hit = (left: boolean) => this.covers(((x + 1) / 2) * innerWidth + (left ? -size - 8 - TAG_W : size + 8), ((1 - y) / 2) * innerHeight - size);
+      e.aim.classList.toggle('left', hit(outer) && !hit(!outer) ? !outer : outer);
       e.aimName.textContent = partLabel(target, part);
       e.aimHp.style.scale = `${partRatio(target, part)} 1`;
     }

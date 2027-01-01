@@ -63,6 +63,10 @@ export type GameEvent =
   | { type: 'enemyDown'; enemy: number; pos: Vec3; cut?: Cut; crush?: Crush }
   /** 倒した敵の代わりが上空から降り始めた。着くと enemyArrive */
   | { type: 'enemySpawn'; enemy: number }
+  /** 熱に気づかれかけている、床に機械が集まり始めた、冷えたので床へ戻っていく */
+  | { type: 'heatNotice' }
+  | { type: 'heatGather'; pos: Vec3; time: number }
+  | { type: 'enemySink'; enemy: number; time: number }
   | { type: 'enemyArrive'; enemy: number }
   | { type: 'enemyAlert'; enemy: number; quiet: boolean }
   | { type: 'enemyGiveUp'; enemy: number }

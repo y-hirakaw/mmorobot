@@ -1,0 +1,13 @@
+{
+  "shot": 0.0021,
+  "boost": 0.075,
+  "rise": 0.05,
+  "dash": 0.05,
+  "art": { "炎": 0.24, "雷": 0.12, "氷": -0.5 },
+  "cool": 0.1,
+  "linger": 0.5,
+  "notice": 0.68,
+  "gather": { "time": 1.7, "near": 32, "far": 50, "room": 12, "left": 0.45, "gap": 9 },
+  "rising": 1.1, "depth": 14,
+  "calm": { "level": 0.22, "time": 6, "sink": 1.3 }
+}

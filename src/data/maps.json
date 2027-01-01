@@ -133,7 +133,7 @@
     "site": { "x": 0, "z": 0, "cost": 2600 }
   },
   "still": {
-    "name": "凪の原", "trial": true,
+    "name": "凪の原", "trial": true, "heat": true,
     "seed": 77, "radius": 240,
     "clusters": 0, "blocksPerCluster": [0, 0], "blockHalfSize": [1, 1], "blockHeight": [1, 1],
     "power": { "grade": 3, "hp": 4, "damage": 2.5, "roll": 0.3 },

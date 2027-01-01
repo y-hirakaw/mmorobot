@@ -65,6 +65,8 @@ import { poseArm } from './view/hold';
 import { ShotsView } from './view/shotsView';
 import { Painter, STYLE_IDS, STYLE_INFO, type StyleId } from './view/painter';
 import { createStage } from './view/stage';
+import { feelHeat } from './view/still';
+import heatCfg from './data/heat.json';
 
 declare const __LAND__: string;
 const app = document.getElementById('app')!;
@@ -817,6 +819,7 @@ function frame(now: number) {
   setRim(painter.dot * RIM, rig.camera.aspect);
   lootView.update(game.loot, player.pos, dt, time);
   fx.update(dt, painter.height);
+  feelHeat(game.heat.level, game.heat.gather?.pos ?? null, game.heat.gather ? 1 - game.heat.gather.left / heatCfg.gather.time : 0);
   stage.update(rig.camera.position, time, painter.height, player.pos);
   nums.update(rig.camera, dt);
   hud.update(game, game.enemies.find((e) => e.id === game.lock.enemy) ?? null, rig.camera, real);

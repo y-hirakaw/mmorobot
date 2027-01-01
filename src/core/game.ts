@@ -11,6 +11,7 @@ import { deal, shotAttr } from './damage';
 import type { GameEvent } from './events';
 import ruins from '../data/ruins.json';
 import { climb, grab, FOOT_RADIUS, nearMech, stepDown, stepFoot, type Foot } from './human';
+import { createHeat, feelsHeat, hush, stepHeat, type Heat } from './heat';
 import { berths, swapPilot, expRate } from './pilots';
 import { bulky, cargoCount, createInventory, deriveStats, equipped, fits, itemDef, loseCargo, totalMass, townPlace, type Inventory, type ItemId, type Slot, type Stats } from './inventory';
 import { guideFoes, stepGuide } from './guide';
@@ -33,6 +34,8 @@ export interface Game {
   world: World;
   player: Player;
   enemies: Enemy[];
+  /** 熱に反応する土地での、自機の熱 */
+  heat: Heat;
   shots: Shot[];
   lock: Lock;
   wait: { armR: number; armL: number };
@@ -76,6 +79,7 @@ export function createGame(seed = 1, inv = createInventory()): Game {
     world: { radius: 0, blocks: [] },
     player: createPlayer(stats.maxHp, stats.speed, stats.energy),
     enemies: [],
+    heat: createHeat(),
     shots: [],
     zones: [],
     lock: createLock(stats.lock),
@@ -102,6 +106,8 @@ function enter(g: Game, place: Inventory['place']) {
   g.world = createWorld(place.map);
   g.enemies = guideFoes(g.inv, place.map, placeEnemies(place.map));
   if (felled) for (const e of g.enemies) if (e.once || g.enemies.some((k) => k.once && k.id === e.nest)) Object.assign(e, { mode: 'dead', respawn: Infinity });
+  g.heat = createHeat();
+  if (feelsHeat(g)) hush(g.enemies);
   g.duel = setDuel(g.inv, place.map, g.enemies, place.at);
   g.shots = [];
   g.zones = [];
@@ -448,6 +454,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   g.shots = g.shots.filter((s) => stepShot(g, s, dt, events));
   g.loot = stepLoot(g.loot, p, g.inv, g.stats.capacity, dt, events);
 
+  stepHeat(g, dt, events);
   // events は途中で増えるので、数を先に決めずに回す
   for (const e of events) {
     if (e.type === 'enemyAlert') {
