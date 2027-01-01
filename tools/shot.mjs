@@ -466,6 +466,20 @@ if (mode === 'enemy') {
     else await page.evaluate((id) => garage.visit(id), name);
     await page.waitForTimeout(900);
     await snap(page);
+    // 地図は、土地と、そこの敵1体を選んだ形も撮る
+    if (name === 'atlas') {
+      await page.evaluate(() => game.inv.beaten.push('hound', 'hound::elite', 'hound::leader', 'hornet', 'warden', 'mortar'));
+      await page.click('[data-do=land][data-arg=valley]');
+      await page.waitForTimeout(900);
+      await page.click('.cell[data-arg="hound::leader"]');
+      await page.waitForTimeout(600);
+      await snap(page);
+      if (w < 900) {
+        await page.evaluate(() => document.querySelector('.foe-page').scrollIntoView());
+        await page.waitForTimeout(200);
+        await snap(page);
+      }
+    }
     // 装備は、種類が増えたときの並びと、別の物を選んだ形も撮る
     if (name === 'gear') {
       await page.evaluate((ids) => {
