@@ -205,7 +205,7 @@ function tuft(color: string, a: V, m: V, b: V, w: number, t = 0.012, seg = 5): G
 /** 輪郭。ほおを目の下でいちばん広くし、あごは短く丸く閉じる */
 const JAW: Record<Human['shape'], Row[]> = {
   woman: [[0.003, 0.013, 0.014, 0.03, 0.058], [0.0058, 0.026, 0.027, 0.042, 0.054], [0.015, 0.048, 0.046, 0.06, 0.043], [0.03, 0.073, 0.068, 0.075, 0.027], [0.05, 0.096, 0.086, 0.088, 0.013], [0.066, 0.107, 0.093, 0.093, 0.007]],
-  man: [[-0.005, 0.018, 0.015, 0.032, 0.063], [-0.002, 0.033, 0.028, 0.045, 0.058], [0.01, 0.057, 0.049, 0.062, 0.045], [0.028, 0.081, 0.071, 0.077, 0.027], [0.05, 0.099, 0.088, 0.088, 0.013], [0.066, 0.106, 0.094, 0.093, 0.007]],
+  man: [[0, 0.017, 0.015, 0.032, 0.061], [0.003, 0.031, 0.028, 0.045, 0.056], [0.013, 0.05, 0.048, 0.062, 0.044], [0.03, 0.071, 0.069, 0.077, 0.026], [0.05, 0.088, 0.087, 0.088, 0.013], [0.068, 0.099, 0.094, 0.094, 0.006], [0.085, 0.108, 0.098, 0.099, 0.003]],
 };
 const SKULL: Row[] = [[0.076, 0.116, 0.099, 0.097, 0.003], [0.092, 0.12, 0.102, 0.104, 0.001], [0.12, 0.121, 0.103, 0.112], [0.165, 0.119, 0.105, 0.118], [0.205, 0.108, 0.1, 0.112, -0.004], [0.235, 0.08, 0.076, 0.084, -0.008], [0.25, 0.04, 0.04, 0.045, -0.01]];
 
@@ -246,9 +246,9 @@ function hairOf(h: Human): { fixed: Geo[]; swing: Geo[] } {
   // 頭を包む殻。上は帽子のように、下は正面を空けて後ろを回る
   fixed.push(tone(form([[crop ? 0.17 : 0.13, 0.122, 0.02, 0.126, -0.008], [0.178, 0.127, 0.09, 0.13, -0.008], [0.206, 0.124, 0.116, 0.128, -0.008], [0.232, 0.113, 0.11, 0.118, -0.009], [0.262, 0.085, 0.086, 0.092, -0.011], [0.276, 0.055, 0.056, 0.06, -0.012], [0.284, 0.02, 0.021, 0.024, -0.013]], undefined, { n: 84, step: 0.007 }), color));
   const low = back === 'tail' || back === 'twin' ? 0.05 : crop ? 0.045 : 0.03;
-  const shaved = crop ? mixed(color, cfg.skin[h.skin].color, 0.35) : color;
+  const shaved = crop ? mixed(color, cfg.skin[h.skin].color, 0.18) : color;
   const k = crop ? 0.98 : 1;
-  fixed.push(tone(form([[low, 0.075, 0.08, 0.094, -0.01], [0.075, 0.108 * k, 0.1, 0.116 * k, -0.01], [0.13, 0.124 * k, 0.118 * k, 0.127 * k, -0.008], [0.19, 0.127 * k, 0.122 * k, 0.13 * k, -0.008]], undefined, { n: 72, step: 0.012, open: crop ? 1.15 : 1.42 }), shaved, false));
+  fixed.push(tone(form([[low, 0.075, 0.08, 0.094, -0.01], [0.075, 0.108 * k, 0.1, 0.116 * k, -0.01], [0.13, 0.124 * k, 0.118 * k, 0.127 * k, -0.008], [0.19, 0.127 * k, 0.122 * k, 0.13 * k, -0.008]], undefined, { n: 72, step: 0.012, open: crop ? 1 : 1.42 }), shaved, false));
   if (!crop) both((s) => T([s * 0.05, 0.262, 0.04], [s * 0.135, 0.225, 0.085], [s * 0.121, 0.105, 0.05], 0.034));
 
   if (front === 'up') for (const [x, tx, y, w] of [[-0.085, -0.115, 0.268, 0.03], [-0.045, -0.07, 0.318, 0.034], [0, -0.012, 0.334, 0.036], [0.045, 0.052, 0.326, 0.034], [0.085, 0.112, 0.276, 0.03]]) T([x, 0.194, 0.1 - Math.abs(x) * 0.55], [x * 1.05, y + 0.012, 0.15 - Math.abs(x) * 0.5], [tx, y, 0.005], w, 0.02);
@@ -367,7 +367,7 @@ export function buildHead(h: Human): Head {
   const skin = cfg.skin[h.skin].color;
   const root = new THREE.Group();
   const swing = new THREE.Group();
-  const face = dye(form([...JAW[h.shape], ...SKULL], undefined, { n: 72, step: 0.0045 }), '#ffffff', 0);
+  const face = dye(form([...JAW[h.shape], ...SKULL.filter(([y]) => h.shape === 'woman' || y > 0.09)], undefined, { n: 72, step: 0.0045 }), '#ffffff', 0);
   const p = face.getAttribute('position');
   const uv: number[] = [];
   const girl = h.shape === 'woman';
@@ -404,6 +404,8 @@ export function buildHead(h: Human): Head {
   swing.position.set(0, 0.2, -0.06);
   part(loose, swing)?.position.set(0, -0.2, 0.06);
   root.add(swing);
+  // 男性は、横髪が無くても顔が広く見えないよう、頭ごと細くする
+  if (!girl) root.scale.x = 0.95;
   return { root, swing, blink: (s) => void (look.map = s ? shut : open), feel: (mood) => void ([open, shut] = [faceMap(h, false, mood), faceMap(h, true, mood)]) };
 }
 /** 一覧に出す顔 */
@@ -412,7 +414,7 @@ export const buildBust = (h: Human) => buildHead(h).root;
 /** 体の寸法（m）。中くらいの身長のとき */
 const BODY = {
   woman: { thigh: 0.415, shin: 0.4, neck: 0.45, shoulder: 0.132, upper: 0.215, arm: 0.86, leg: 1, throat: [0.036, 0.04] },
-  man: { thigh: 0.435, shin: 0.415, neck: 0.495, shoulder: 0.17, upper: 0.236, arm: 1.06, leg: 1.06, throat: [0.05, 0.056] },
+  man: { thigh: 0.435, shin: 0.415, neck: 0.495, shoulder: 0.17, upper: 0.236, arm: 1.06, leg: 1.06, throat: [0.044, 0.051] },
 };
 /** 身長の差は、7割を脚、3割を胴で付ける。頭の大きさは変えないので、高いほど大人びて見える */
 const sizeOf = (h: Human) => {
@@ -578,7 +580,7 @@ export class HumanView {
     this.torso.add(bulk, this.neck, this.tails);
     this.hips.add(solid(hip, mat), this.torso);
     this.head = buildHead(phones ? { ...h, extra: 'phones' } : h);
-    this.head.root.scale.setScalar(HEAD);
+    this.head.root.scale.multiplyScalar(HEAD);
     this.head.root.position.z = 0.012;
     this.neck.position.y = N + (girl ? 0.026 : 0.047);
     this.neck.add(this.head.root);

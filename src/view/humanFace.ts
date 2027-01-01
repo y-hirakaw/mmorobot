@@ -19,9 +19,9 @@ const EYES: Record<Human['eyes'], Eye> = {
   sharp: { wide: 13.8, high: 10.2, tilt: 2.4, flat: 0.45, iris: 4.6, tall: 1.24, cover: 0.18, brow: 'keen' },
   half: { wide: 13.8, high: 9.4, tilt: 0.6, flat: 0.85, iris: 4.9, tall: 1.28, cover: 0.3, brow: 'flat' },
   // ここから3つは、太いまゆと小さめの瞳で、男っぽく見せる目。だれでも選べる
-  noble: { wide: 13.2, high: 9.4, tilt: 1.2, flat: 0.5, iris: 3.9, tall: 1.28, cover: 0.14, brow: 'bold' },
-  hawk: { wide: 13.6, high: 7.6, tilt: 2.4, flat: 0.65, iris: 3.5, tall: 1.22, cover: 0.2, brow: 'fierce' },
-  wild: { wide: 13.2, high: 9, tilt: 2, flat: 0.45, iris: 2.9, tall: 1.2, cover: 0.14, float: 1.3, brow: 'fierce' },
+  noble: { wide: 14.4, high: 10.8, tilt: 1.6, flat: 0.45, iris: 4.6, tall: 1.24, cover: 0.18, brow: 'bold' },
+  hawk: { wide: 14.4, high: 8.6, tilt: 2.6, flat: 0.6, iris: 4, tall: 1.2, cover: 0.22, brow: 'fierce' },
+  wild: { wide: 14, high: 9.8, tilt: 2.2, flat: 0.45, iris: 3.2, tall: 1.2, cover: 0.14, float: 1.3, brow: 'fierce' },
 };
 /** 目の内側の端（中央線から）と、下まぶたの高さ。目は下にそろえ、開く分は上へ伸ばす */
 const FROM = 4.8;
@@ -43,7 +43,7 @@ function draw(N: number, h: Human, shut: boolean, mood: Mood): HTMLCanvasElement
   const iris = cfg.iris[h.iris].color;
   const dusky = h.skin === 's5' || h.skin === 's6';
   const shade = mix(skin, '#a8443c', dusky ? 0.24 : 0.27);
-  const ink = mix(cfg.tint[h.tint].color, LINE, 0.5);
+  const ink = mix(cfg.tint[h.tint].color, LINE, 0.62);
   const far = N < 64;
   /** 線の太さの倍率 */
   const fat = N >= 128 ? 1 : N === 64 ? 1.15 : N === 32 ? 1.6 : 2.2;
@@ -100,7 +100,7 @@ function draw(N: number, h: Human, shut: boolean, mood: Mood): HTMLCanvasElement
 
   const [x0, x1] = [FROM, FROM + e.wide];
   const mid = (x0 + x1) / 2 - 0.2;
-  const high = e.high * (mood === 'oh' ? 1.1 : 1);
+  const high = e.high * (mood === 'oh' ? 1.1 : 1) * (girl || manly ? 1 : 0.92);
   const low = FLOOR;
   const lid = low - high + (mood === 'doubt' ? high * 0.32 : 0);
   /** 目尻と目頭の、上まぶたの線の降りる所 */
@@ -238,7 +238,7 @@ function draw(N: number, h: Human, shut: boolean, mood: Mood): HTMLCanvasElement
     });
   });
   const ink2 = dusky ? mix(skin, '#2a0c12', 0.8) : mix(skin, '#7a2c30', 0.82);
-  const y = 52.2;
+  const y = girl ? 52.2 : 51.8;
   if (N >= 64) {
     // 鼻は、先の下に小さな影を1つ
     fill(mix(skin, '#9c3c36', dusky ? 0.4 : 0.46), () => {
