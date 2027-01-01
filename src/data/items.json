@@ -58,6 +58,8 @@
   "loomCore": {"name": "導核", "slot": "back", "weight": 2, "desc": "導糸を何重にも巻いた輪の核。魔導力を大きく高め、スキルの待ちも縮める。織り上げるのに半年かかる", "sell": 16000, "price": 60000, "armor": {"haste": 0.92, "magic": 28}, "gear": "core"},
   "saltShoulder": {"name": "塩晶の肩", "slot": "shoulder", "weight": 3, "desc": "積み潮の機械に育った塩の結晶を、大袖に貼り付けた物。大袖より硬い", "sell": 1100, "armor": {"hp": 290, "energy": 12}, "gear": "lames@salt"},
   "saltTails": {"name": "塩晶の裾", "slot": "waist", "weight": 2.2, "desc": "塩の結晶が育った外套の裾。草摺より軽くて少し硬く、スキルの待ち時間も縮む", "sell": 1000, "armor": {"hp": 230, "haste": 0.96}, "gear": "tails@salt"},
+  "beamShoulder": {"name": "梁の肩", "slot": "shoulder", "weight": 3.8, "desc": "荷役の機械が積んでいた梁を切り、大袖に重ねた物。塩晶の肩より重くて硬い", "sell": 1250, "armor": {"hp": 340}, "gear": "lames@haul"},
+  "loadSkirt": {"name": "荷締めの草摺", "slot": "waist", "weight": 2.8, "desc": "荷を留める帯と金具を草摺に回した物。守りながら、持ち帰れる重さも増える", "sell": 1150, "armor": {"hp": 220, "capacity": 30}, "gear": "skirt@haul"},
   "twinCooler": {"name": "重ね排熱器", "slot": "back", "weight": 5, "desc": "排熱器を2枚重ねた物。スキルの待ち時間がさらに縮むが、重い", "sell": 3200, "armor": {"haste": 0.76}, "gear": "cooler@strong"},
   "warGreave": {"name": "重装のすね当て", "slot": "legs", "weight": 6, "desc": "強い機械の脚から取った、芯の詰まった板。厚板のすね当てより硬く、足も鈍らない", "sell": 3600, "legs": {"hp": 620, "speed": 1, "capacity": 180, "lift": 50}, "gear": "greave@strong"}
 }

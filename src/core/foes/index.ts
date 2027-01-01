@@ -9,6 +9,7 @@ export type Special = (f: Fight, p: Params) => void;
 // ここから下は npm run foes が書く。手で直さない
 import * as hornet from './hornet';
 import * as stacker from './stacker';
+import * as halfling from './halfling';
 import * as hound from './hound';
 import * as sniper from './sniper';
 import * as mortar from './mortar';
@@ -24,5 +25,5 @@ import * as hinano from './hinano';
 import * as rival from './rival';
 import * as bailer from './bailer';
 
-export const SPECIALS: Record<string, Special> = { ...hornet.specials, ...stacker.specials, ...hound.specials, ...sniper.specials, ...mortar.specials, ...warden.specials, ...graft.specials, ...cutter.specials, ...leveler.specials, ...wringer.specials, ...carrier.specials, ...strider.specials, ...kiln.specials, ...hinano.specials, ...rival.specials, ...bailer.specials };
-export const FOE_STEERS: Record<string, Steer> = { ...hornet.steers, ...stacker.steers, ...hound.steers, ...sniper.steers, ...mortar.steers, ...warden.steers, ...graft.steers, ...cutter.steers, ...leveler.steers, ...wringer.steers, ...carrier.steers, ...strider.steers, ...kiln.steers, ...hinano.steers, ...rival.steers, ...bailer.steers };
+export const SPECIALS: Record<string, Special> = { ...hornet.specials, ...stacker.specials, ...halfling.specials, ...hound.specials, ...sniper.specials, ...mortar.specials, ...warden.specials, ...graft.specials, ...cutter.specials, ...leveler.specials, ...wringer.specials, ...carrier.specials, ...strider.specials, ...kiln.specials, ...hinano.specials, ...rival.specials, ...bailer.specials };
+export const FOE_STEERS: Record<string, Steer> = { ...hornet.steers, ...stacker.steers, ...halfling.steers, ...hound.steers, ...sniper.steers, ...mortar.steers, ...warden.steers, ...graft.steers, ...cutter.steers, ...leveler.steers, ...wringer.steers, ...carrier.steers, ...strider.steers, ...kiln.steers, ...hinano.steers, ...rival.steers, ...bailer.steers };

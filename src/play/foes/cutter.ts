@@ -23,8 +23,14 @@ function handsOf(s: Scene, mech: Mech): Hands {
   let h = hands.get(mech);
   if (h) return h;
   const mat = new THREE.MeshBasicMaterial({ color: HEAT, transparent: true, opacity: 0.8, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
+  // 焼けた床の上でも見えるよう、芯は白く、まわりを暗くふちどる
+  const rim = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5), new THREE.MeshBasicMaterial({ color: '#1a0f16', transparent: true, opacity: 0.62, depthWrite: false, fog: false }));
   const line = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5), mat);
-  line.layers.set(MAIN_ONLY);
+  rim.scale.set(2.6, 2.6, 1);
+  rim.renderOrder = 1;
+  line.renderOrder = 2;
+  line.add(rim);
+  line.traverse((o) => o.layers.set(MAIN_ONLY));
   line.visible = false;
   h = { fencer: new Fencer(s.stage.scene), turn: 0, open: false, w: 0, flat: 0, want: 0, pace: 3, line, mat, beat: 0, size: null };
   // 刃は腕と一体なので、左手を柄に添えない
@@ -96,11 +102,11 @@ export function cue(s: Scene, e: Cue) {
     if (!h.line.parent) mech.root.parent?.add(h.line);
     const p = muzzle(mech);
     const beat = ++h.beat;
-    const wide = e.size ? 0.26 : 0.1;
+    const wide = e.size ? 0.28 : 0.14;
     h.line.position.set(p.x, p.y, p.z);
     h.line.lookAt(e.to.x, e.to.y, e.to.z);
     h.line.scale.set(wide, wide, at.distanceTo(e.to as THREE.Vector3));
-    h.mat.color.set(e.size ? HOT : HEAT);
+    h.mat.color.set(e.size ? '#ffffff' : HOT);
     h.line.visible = true;
     clock.after(LINGER, () => h.beat === beat && (h.line.visible = false));
   } else if (e.cue === 'shot' && e.to) {

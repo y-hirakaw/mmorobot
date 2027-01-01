@@ -1,0 +1,38 @@
+{
+  "name": "組みかけ",
+  "weak": { "blast": 0.35 },
+  "scale": 0.98,
+  "size": "small",
+  "radius": 2.3,
+  "parts": {
+    "core": { "label": "籠の胴", "hp": 620, "offset": [0, 3.9, 0], "radius": 1.7 },
+    "armR": { "label": "打ち槌", "hp": 190, "offset": [-2.5, 3.0, 0.2], "radius": 1.2, "lost": "寄ってこなくなる" },
+    "armL": { "label": "びょう打ち", "hp": 170, "offset": [2.5, 3.9, 0.6], "radius": 1.1, "lost": "撃ってこなくなる" },
+    "head": { "label": "測り目", "hp": 110, "offset": [0, 6.2, 0], "radius": 1.0, "lost": "狙いが散らばる" },
+    "legs": { "label": "4本の脚", "hp": 260, "offset": [0, 1.4, 0], "radius": 1.3, "lost": "帯に流されるだけになる" }
+  },
+  "aimOrder": ["armR", "armL", "head", "core"],
+  "breakCoreDamage": 0.3,
+  "repair": 0.05,
+  "respawn": 28,
+  "exp": 16,
+  "sense": { "aggroRange": 62, "giveUpRange": 125, "leash": 120 },
+  "move": { "armed": "trudge", "unarmed": "close", "range": 24, "speed": 15, "speedNoLegs": 2, "turnRate": 3.2, "turnRateNoLegs": 1, "wander": 12 },
+  "attacks": { "range": 60, "spread": 0.015, "spreadNoHead": 0.075, "ram": { "range": 5.5, "cooldown": 1.8, "damage": 14 } },
+  "special": {
+    "id": "assemble", "label": "槌で打つ 34、びょうを打つ 7×4発。部品を付けて手を増やす", "arms": "armR armL",
+    "first": 3.5, "every": 6, "time": 1.5, "spare": 1, "quick": 0.75,
+    "reach": 9.5, "tall": 8, "wind": 0.6, "hammer": 34, "swing": 1.5, "rest": 0.6,
+    "aim": 0.45, "burst": 4, "gap": 0.13, "fire": 2.6, "rivet": 7, "speed": 95, "life": 0.9, "size": 1
+  },
+  "material": { "names": ["組み残しの梁", "そろった梁", "継ぎ目の無い梁"], "price": 70, "count": 1 },
+  "drops": { "chips": ["halfling", "powder", "finisher"], "partRate": 0.05, "parts": { "armR": "pressMaul", "armL": "riveter" }, "rareRate": 0, "rare": [] },
+  "doll": { "core": "M18 22h24v18H18z", "armR": "M4 24h10v26H2V34z", "armL": "M46 22h12v14H46z", "head": "M18 8h24v9H18z", "legs": "M18 44h8v18h-10zM34 44h8l2 18H34z" },
+  "look": {
+    "shape": "halfling",
+    "same": true,
+    "colors": { "main": "#46544c", "sub": "#333f38", "frame": "#7f8f76", "dark": "#1f2a24", "glow": "#d8f06a" },
+    "legLength": 1, "legWidth": 1, "footLength": 1, "hipWidth": 1, "torso": [2, 2, 2], "shoulderWidth": 1, "shoulderSize": 1,
+    "armLength": 1, "armWidth": 1, "headSize": 0, "armR": "none", "armL": "none", "back": "none"
+  }
+}

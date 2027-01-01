@@ -68,6 +68,7 @@ export class EnemyView {
       dispose(this.mech.root);
     }
     this.mech = buildMech(enemyDef(this.enemy).look);
+    this.mech.begin?.((p) => alive(this.enemy, p));
     // 同じ型でも、日焼け、大きさ、外れた外装を1体ずつ変える
     const rng = makeRng(this.enemy.id * 7919 + this.enemy.group * 131 + 5);
     this.mech.root.scale.setScalar(this.scale * (0.96 + rng() * 0.08));
@@ -94,10 +95,15 @@ export class EnemyView {
     this.going = { left: time, time };
   }
 
+  /** 傷の大きさ。硬い土地では1発の数字も大きいので、硬さで割ってから決める。割らないと、数発で装甲が無くなって形が読めない */
+  private holeOf(damage: number) {
+    return woundSize(damage / Math.max(1, (this.enemy.power.hp ?? 1) / 3)) * Math.min(1, this.scale + 0.15);
+  }
+
   /** 弾が当たった所に穴を開け、欠片を飛ばす */
   wound(part: PartId, pos: Vec3, dir: Vec3, damage: number) {
     this.shot.add(part);
-    const size = woundSize(damage);
+    const size = this.holeOf(damage);
     const at = this.wounds.strike(pos, dir, size, this.mech.parts[part]) ?? this.wounds.strike(pos, dir, size);
     const big = size > 0.45;
     if (at && (big || Math.random() < 0.3)) this.debris.chips(at, dir, this.mech.spec.colors.main, big ? 6 : 1, Math.max(0.4, size * 1.1));
@@ -117,7 +123,7 @@ export class EnemyView {
     for (const id of PART_IDS) {
       const lost = (this.seen[id] ?? 0) - now[id];
       if (lost > 25 && now[id] > 0 && !this.shot.has(id)) {
-        const list = this.wounds.batter(Math.min(6, 2 + Math.round(lost / 80)), Math.min(0.8, woundSize(lost * 0.5)), this.mech.parts[id]);
+        const list = this.wounds.batter(Math.min(6, 2 + Math.round(lost / 80)), Math.min(0.8, this.holeOf(lost * 0.5)), this.mech.parts[id]);
         list.slice(0, 3).forEach((p) => this.debris.chips(p, { x: 0, y: -1, z: 0 }, this.mech.spec.colors.main, 1, 0.6));
       }
       this.seen[id] = now[id];

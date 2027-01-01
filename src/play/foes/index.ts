@@ -6,6 +6,7 @@ export type Cue = Extract<GameEvent, { type: 'foe' }>;
 // ここから下は npm run foes が書く。手で直さない
 import * as hornet from './hornet';
 import * as stacker from './stacker';
+import * as halfling from './halfling';
 import * as hound from './hound';
 import * as sniper from './sniper';
 import * as mortar from './mortar';
@@ -21,4 +22,4 @@ import * as hinano from './hinano';
 import * as rival from './rival';
 import * as bailer from './bailer';
 
-export const FOE_CUES: Record<string, (s: Scene, e: Cue) => void> = { hornet: hornet.cue, stacker: stacker.cue, hound: hound.cue, sniper: sniper.cue, mortar: mortar.cue, warden: warden.cue, graft: graft.cue, cutter: cutter.cue, leveler: leveler.cue, wringer: wringer.cue, carrier: carrier.cue, strider: strider.cue, kiln: kiln.cue, hinano: hinano.cue, rival: rival.cue, bailer: bailer.cue };
+export const FOE_CUES: Record<string, (s: Scene, e: Cue) => void> = { hornet: hornet.cue, stacker: stacker.cue, halfling: halfling.cue, hound: hound.cue, sniper: sniper.cue, mortar: mortar.cue, warden: warden.cue, graft: graft.cue, cutter: cutter.cue, leveler: leveler.cue, wringer: wringer.cue, carrier: carrier.cue, strider: strider.cue, kiln: kiln.cue, hinano: hinano.cue, rival: rival.cue, bailer: bailer.cue };

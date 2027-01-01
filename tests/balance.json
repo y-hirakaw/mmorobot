@@ -19,6 +19,11 @@
   "time": 1.5,
   "hurt": 0
  },
+ "halfling": {
+  "win": 1,
+  "time": 2,
+  "hurt": 0
+ },
  "hound": {
   "win": 1,
   "time": 3.1,

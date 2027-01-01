@@ -463,6 +463,26 @@ const crystals = (at: [number, number, number, number, number?][]) => at.map(([x
 /** 塗りのほかに足す形 */
 const EXTRA: Record<string, (r: Rig, S: Shape) => void> = {
   'lames@salt': (r) => r.both('shoulder', ...crystals([[0.42, 0.72, 0.02, 0.62, 1], [0.78, 0.6, -0.26, 0.44], [0.74, 0.56, 0.3, 0.36, 1], [0.16, 0.86, -0.26, 0.34], [0.98, 0.26, 0.04, 0.38, 1], [0.94, -0.08, -0.2, 0.26]])),
+  // 切った梁を2本、肩に重ねて留める。切り口のHの形だけを黄色く塗る
+  'lames@haul': (r) => r.both('shoulder', ...[[0.56, 0.86, 0.06, 1.15, 1], [0.94, 0.4, -0.06, 0.85, 0.8]].flatMap(([x, y, z, l, k]) => {
+    const h = (tone: 'metal' | 'accent', len: number, grow: number, at: number) => {
+      const flat = (w: number): [number, number][] => [[-len / 2, w], [len / 2, w], [len / 2, -w], [-len / 2, -w]];
+      const side = (g: THREE.BufferGeometry) => g.rotateY(Math.PI / 2).translate(x, y, z + at);
+      return [...[-1, 1].map((q) => side(slab(tone, flat((0.25 + grow) * k), (0.09 + grow) * k).rotateX(Math.PI / 2).translate(0, q * 0.2 * k, 0))), side(slab(tone, flat(0.18 * k), (0.09 + grow) * k))];
+    };
+    return [...h('metal', l, 0, 0), ...[-1, 1].flatMap((q) => h('accent', 0.07, 0.012, (q * l) / 2))];
+  })),
+  // 草摺の板の束ごとに、荷締めの帯を縦に掛けて金具で留める
+  'skirt@haul': (r, S) => {
+    for (const a of [0.42, 1.45, 2.6]) {
+      const g = move(join([
+        slab('accent', [[-0.08, 0.06], [0.08, 0.06], [0.1, -0.98], [-0.1, -0.98]], 0.05).translate(0, 0, 0.13),
+        slab('metal', [[-0.17, 0.13], [0.17, 0.13], [0.17, -0.13], [-0.17, -0.13]], 0.09).translate(0, -0.42, 0.15),
+        slab('dark', [[-0.09, 0.06], [0.09, 0.06], [0.09, -0.06], [-0.09, -0.06]], 0.03).translate(0, -0.42, 0.24),
+      ]), 0, 0, 0, -0.16).rotateY(a).translate(Math.sin(a) * 0.5 * S.W, 0.02, Math.cos(a) * 0.4);
+      r.add('pelvis', g, flip(g));
+    }
+  },
   'tails@salt': (r, S) => {
     // 裾の先ほど大きく育つ
     for (const [a, y, k] of [[1.1, -1.5, 1], [1.7, -1.75, 1.25], [2.5, -1.65, 1.15], [1.5, -0.3, 0.7], [2.3, -0.2, 0.7]]) {

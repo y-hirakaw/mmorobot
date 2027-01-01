@@ -10,7 +10,7 @@ import { paint, solid, toon } from './shapes';
  * 頂点の色は、色ではなく次の3つを入れて使う。r は動く組（0 は動かない）、g は下からの高さの割合、b は下から熱を受ける割合
  */
 type Geo = THREE.BufferGeometry;
-export interface Still { group: THREE.Group; update(time: number): void }
+export interface Still { group: THREE.Group; update(time: number, player?: { x: number; y: number; z: number }): void }
 
 const time = { value: 0 };
 /** 自機の熱（0〜1）と、床に機械が集まっている所（x、z、進み具合。0 なら無し） */

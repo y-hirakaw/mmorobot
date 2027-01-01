@@ -8,10 +8,36 @@ import { paint, toon } from './shapes';
 const salt = toon();
 const ray = new THREE.Raycaster();
 
+interface Lump { count: number; size: number[]; tones: string[] }
+/** 塩。同じ向きにそろった立方体の群れ */
+function salts(c: Lump, big: number, rng: () => number) {
+  return Array.from({ length: 3 + Math.floor(rng() * 3) }, (_, n) => {
+    const a = n ? big * (0.3 + rng() * 0.4) : big;
+    const off = n ? big * 0.8 : 0;
+    return paint(new THREE.BoxGeometry(a, a, a), c.tones[Math.floor(rng() * c.tones.length)], 0.3).translate((rng() - 0.5) * 2 * off, a * 0.2 - (n ? rng() * 0.2 : 0), (rng() - 0.5) * 2 * off);
+  });
+}
+/** 残骸。途中で折れた梁と、めくれた板を、向きをそろえずに積む */
+function scraps(c: Lump, big: number, rng: () => number) {
+  const tone = () => c.tones[Math.floor(rng() * c.tones.length)];
+  const plate = new THREE.PlaneGeometry(big * 1.6, big * 1.1, 4, 1).rotateX(-Math.PI / 2);
+  const p = plate.getAttribute('position');
+  for (let i = 0; i < p.count; i++) p.setY(i, Math.max(0, p.getX(i)) ** 2 / big * 0.9);
+  const under = plate.clone().translate(0, -0.05, 0);
+  under.setIndex([...under.getIndex()!.array].reverse());
+  const [l, w, t, c1, c2] = [big * (1.9 + rng()), big * 0.42, big * 0.1, tone(), tone()];
+  // 断面がHの梁
+  const beam = [new THREE.BoxGeometry(l, t, w).translate(0, w / 2, 0), new THREE.BoxGeometry(l * 0.86, t, w).translate(l * 0.07, -w / 2, 0), new THREE.BoxGeometry(l * 0.93, w, t)];
+  const [a, b] = [rng, rng].map((r) => new THREE.Euler((r() - 0.5) * 0.6, r() * 6.3, (r() - 0.5) * 0.6));
+  const lay = (g: THREE.BufferGeometry, e: THREE.Euler, y: number) => g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(e)).translate(0, y, 0);
+  return [...beam.map((g) => paint(lay(g, a, big * 0.35), c1, 0.3)), ...[plate, under].map((g) => paint(lay(g, b, big * 0.15), c2, 0.3))];
+}
+
 /**
- * 長く居た機械に育った塩。上を向いた面を探し、同じ向きにそろった立方体の群れを半分埋めて付ける。
+ * 土地で体に付いた物。上を向いた面を探し、半分埋めて付ける。
  */
-function encrust(mech: Mech, c: { size: number[]; tones: string[] }, count: number, rng: () => number) {
+function encrust(mech: Mech, c: Lump, lump: typeof salts, rng: () => number) {
+  const { count } = c;
   const { root } = mech;
   root.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root);
@@ -31,15 +57,11 @@ function encrust(mech: Mech, c: { size: number[]; tones: string[] }, count: numb
     // 当たった板や関節そのものに付ける。歩くときも、剥がれたりもげたりするときも、一緒に動く
     const home = hit.object;
     const big = (c.size[0] + rng() ** 2 * (c.size[1] - c.size[0])) * Math.min(1.5, size.y / k / 5);
-    const geos = Array.from({ length: 3 + Math.floor(rng() * 3) }, (_, n) => {
-      const a = n ? big * (0.3 + rng() * 0.4) : big;
-      const off = n ? big * 0.8 : 0;
-      return paint(new THREE.BoxGeometry(a, a, a), c.tones[Math.floor(rng() * c.tones.length)], 0.3).translate((rng() - 0.5) * 2 * off, a * 0.2 - (n ? rng() * 0.2 : 0), (rng() - 0.5) * 2 * off);
-    });
+    const geos = lump(c, big, rng);
     const m = new THREE.Mesh(mergeGeometries(geos), salt);
     m.castShadow = true;
     home.worldToLocal(m.position.copy(hit.point));
-    // 結晶の向きは、機体の傾きによらずそろえる
+    // 付いた物の向きは、機体の傾きによらずそろえる
     m.quaternion.copy(home.getWorldQuaternion(back).invert());
     home.add(m);
     left--;
@@ -105,6 +127,10 @@ function crest(mech: Mech, count: number, mark: string, dark: string, { part = u
 export function dress(mech: Mech, e: { type: EnemyType; power?: Power }, rng: () => number) {
   const { kin } = e.power ?? {};
   const r = rankOf(e);
-  if (kin && !ENEMIES[e.type].look.same) encrust(mech, kins[kin].crystal, kins[kin].crystal.count, rng);
+  if (kin && !ENEMIES[e.type].look.same) {
+    const look = kins[kin];
+    if ('scrap' in look) encrust(mech, look.scrap, scraps, rng);
+    else encrust(mech, look.crystal, salts, rng);
+  }
   if (r) crest(mech, r.crest, r.colors.sub, '#1d1a20', MOUNT[e.type]);
 }

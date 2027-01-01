@@ -1,0 +1,110 @@
+import { describe, expect, it } from 'vitest';
+import { carryAt } from '../src/core/belts';
+import type { GameEvent } from '../src/core/events';
+import { alive, createEnemy, damagePart, enemyDef, type PartId } from '../src/core/enemy';
+import { createGame, stepGame, type Game } from '../src/core/game';
+import { emptyInput } from '../src/core/input';
+import { createInventory } from '../src/core/inventory';
+import { tornCount } from '../src/core/loot';
+import { vec } from '../src/core/math';
+import { createWorld } from '../src/core/world';
+
+const DT = 1 / 60;
+const p = enemyDef({ type: 'halfling' }).special as unknown as Record<string, number>;
+const HANDS: PartId[] = ['armR', 'armL', 'head'];
+type Foe = Extract<GameEvent, { type: 'foe' }>;
+
+function duel(id = 0, z = 30): Game {
+  const g = createGame(1, { ...createInventory(), place: { map: 'waste', at: [0, 4, 0] } });
+  g.world = { radius: 1000, blocks: [] };
+  g.player.pos = vec();
+  Object.assign(g.player, { hp: 1e7, maxHp: 1e7 });
+  g.enemies = [createEnemy(0, 'halfling', 0, z, 0)];
+  Object.assign(g.enemies[0], createEnemy(id, 'halfling', 0, z, 0), { id: 0, mode: 'fight' });
+  return g;
+}
+function run(g: Game, seconds: number, each: (c: Foe) => void = () => {}) {
+  const cues: Foe[] = [];
+  for (let i = 0; i < seconds * 60; i++) for (const ev of stepGame(g, emptyInput(), DT)) if (ev.type === 'foe') {
+    cues.push(ev);
+    each(ev);
+  }
+  return cues;
+}
+const hands = (g: Game) => HANDS.filter((k) => alive(g.enemies[0], k)).length;
+const count = (list: Foe[], cue: string) => list.filter((c) => c.cue === cue).length;
+
+describe('組みかけ', () => {
+  it('付いている数は、群れの中でまちまちに始まる。付いていない部位は、もいだと数えない', () => {
+    for (const id of [0, 1, 2]) {
+      const g = duel(id);
+      expect(hands(g)).toBe(id);
+      expect(tornCount(g.enemies[0])).toBe(0);
+    }
+  });
+  it('止まって1つずつ付け、そろうと知らせる', () => {
+    const g = duel();
+    const cues = run(g, 30);
+    expect(hands(g)).toBe(3);
+    expect(count(cues, 'fitted')).toBe(3);
+    expect(count(cues, 'whole')).toBe(1);
+    expect(count(cues, 'pound') + count(cues, 'miss')).toBeGreaterThan(3);
+    expect(count(cues, 'rivet')).toBeGreaterThan(8);
+  });
+  it('もいだ分は、予備の数だけしか付け直せない', () => {
+    const g = duel(2);
+    let fitted = 0;
+    run(g, 90, (c) => { if (c.cue === 'fitted') fitted++; });
+    for (let i = 0; i < 6; i++) {
+      for (const k of HANDS) if (alive(g.enemies[0], k)) damagePart(g.enemies[0], k, 1e6, vec(0, 0, 1), []);
+      g.enemies[0].parts.core = 1e6;
+      run(g, 12, (c) => { if (c.cue === 'fitted') fitted++; });
+    }
+    expect(fitted).toBe(1 + p.spare);
+    expect(tornCount(g.enemies[0])).toBe(3);
+  });
+  it('付けている間に止められると、付けるのは途切れる', () => {
+    const g = duel();
+    let stopped = false;
+    const cues = run(g, p.first + p.time + 0.3, (c) => {
+      if (c.cue !== 'fit' || stopped) return;
+      stopped = true;
+      g.enemies[0].stun = 0.5;
+    });
+    expect(stopped).toBe(true);
+    expect(count(cues, 'fitted')).toBe(0);
+  });
+});
+
+describe('荷役の古い型', () => {
+  it('近くに居ても、撃たれるまでは襲ってこない', () => {
+    const g = duel();
+    const e = g.enemies[0] = Object.assign(createEnemy(0, 'warden', 0, 30, 0, { grade: 0, hp: 50, damage: 1, kin: 'haul' }), { id: 0 });
+    run(g, 5);
+    expect(e.mode).toBe('idle');
+    damagePart(e, 'core', 1, vec(0, 0, 1), []);
+    run(g, 0.2);
+    expect(e.mode).toBe('fight');
+  });
+});
+
+describe('動く床', () => {
+  const world = createWorld('yard');
+  it('立っている機体を運び、跳んでいる間は運ばない。隣の通りは逆へ流れる', () => {
+    const [a, b] = world.belts!;
+    expect(Math.sign(a.vz)).toBe(-Math.sign(b.vz));
+    expect(carryAt(world.belts, { x: a.x, y: 0, z: 0 })).toBe(a.vz);
+    expect(carryAt(world.belts, { x: a.x, y: 5, z: 0 })).toBe(0);
+    expect(carryAt(world.belts, { x: a.x + a.hx + 2, y: 0, z: 0 })).toBe(0);
+    const g = createGame(1, { ...createInventory(), place: { map: 'yard', at: [0, 60, 0] } });
+    g.enemies = [];
+    for (let i = 0; i < 60; i++) stepGame(g, emptyInput(), DT);
+    expect(Math.abs(g.player.pos.z - 60)).toBeGreaterThan(7);
+    expect(Math.abs(g.player.pos.z - 60)).toBeLessThan(10);
+  });
+  it('帯の上に棟が建たず、群れは棟に埋もれない', () => {
+    for (const s of world.blocks) for (const t of world.belts!) expect(Math.abs(s.x - t.x)).toBeGreaterThan(s.hx + t.hx);
+    const g = createGame(1, { ...createInventory(), place: { map: 'yard', at: [12, 214, 0] } });
+    for (const e of g.enemies) expect(world.blocks.some((b) => Math.abs(e.pos.x - b.x) < b.hx && Math.abs(e.pos.z - b.z) < b.hz), `${e.type} ${e.pos.x},${e.pos.z}`).toBe(false);
+  });
+});

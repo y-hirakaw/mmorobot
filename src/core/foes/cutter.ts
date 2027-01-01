@@ -41,7 +41,7 @@ function landing(f: Fight, far: number, most: number): Vec3 | null {
 /**
  * 裁ち手。腕と一体の刃を噴かして踏み込む。刃をもがれると、左腕に畳んだ銃を開いて撃ち続け、
  * ときどき体を床へほどき、近くで組み上がってから撃つ（本人の案）。出る所は、組み上がる前に床の光で分かる。
- * mem の中身：phase と left、wait（次に攻めるまで）、blink（次に渡るまで）、open（銃を開いたか）、tx と tz（出る所）
+ * mem の中身：phase と left、wait（次に攻めるまで）、blink（次に渡るまで）、open（銃を開いたか）、tx と tz（出る所）、gone（体が無く、照準の枠も出さない間）
  */
 export const shear: Special = (f, p) => {
   const { e, def, t, dt, d, rng } = f;
@@ -61,7 +61,7 @@ export const shear: Special = (f, p) => {
   const blade = works('armR');
   const gun = works('armL');
   if (m.held) {
-    m.held = 0;
+    m.held = m.gone = 0;
     f.cue('ease', e.pos);
     free();
   }
@@ -106,6 +106,7 @@ export const shear: Special = (f, p) => {
         if (at) {
           Object.assign(m, { tx: at.x, tz: at.z });
           go(FADE, p.fade);
+          m.gone = 1;
           f.cue('fade', { ...e.pos }, vec(at.x, 0, at.z), p.fade);
           break;
         }
@@ -193,6 +194,7 @@ export const shear: Special = (f, p) => {
       break;
     case SHOW:
       stop();
+      if (m.left < p.show * 0.4) m.gone = 0;
       if (m.left <= 0) strike(p.ready / p.wind);
       break;
     default:

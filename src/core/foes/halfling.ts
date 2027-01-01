@@ -1,0 +1,125 @@
+import type { Fight, Steer } from '../attacks';
+import { alive, partMax, partPos, place, type Enemy, type PartId } from '../enemy';
+import { clamp, vec } from '../math';
+import { velocityTo } from '../shots';
+import type { Special } from './index';
+
+/** 寄る、しゃがんで部品を付ける、槌を引く、止まる、びょうを続けて打つ */
+const FREE = 0;
+const FIT = 1;
+const WIND = 2;
+const REST = 3;
+const SHOOT = 4;
+
+/** 付けていく順。何体めかで始まりをずらし、同じ群れでも手の違う物が並ぶようにする */
+const ORDER: PartId[] = ['armR', 'armL', 'head'];
+const turnOf = (e: Enemy) => ORDER.map((_, i) => ORDER[(i + e.id) % 3]);
+/** まだ付けていない部位か。もがれた部位とは分けて数える（core/loot.ts） */
+export const unfit = (e: Enemy, part: PartId) => e.mem[`no_${part}`] === 1;
+
+/** 生まれたときは胴と脚だけ。群れの中で、0〜2個まで付け終えた物が混ざる */
+export function begin(e: Enemy) {
+  turnOf(e).forEach((k, i) => {
+    if (i < e.id % 3) return;
+    e.parts[k] = 0;
+    e.mem[`no_${k}`] = 1;
+  });
+}
+
+/** 槌があれば寄り、びょうだけなら少し離れる。何も無ければ体ごとぶつかりに来る。付ける間と打つ間は止まる */
+export const trudge: Steer = ({ e, def, d }: Fight) => {
+  const m = e.mem;
+  if (m.phase) return { near: 0, side: 0 };
+  const want = alive(e, 'armR') ? 7.5 : def.move.range;
+  return { near: clamp((d - want) / 6, -1, 1), side: e.strafe * 0.45 };
+};
+
+/**
+ * 組みかけ。胴と脚だけで帯に載り、帯から拾って抱えた部品を、自分で付けながら戦う。
+ * 付けるほど手が増えて強くなるが、もげる部位も増える。早く倒すか、付くのを待ってもぐかを選ぶ。
+ * 付けられる数は stock までなので、待つほど得になり続けることは無い。
+ * mem の中身：no_<部位>（まだ付けていない）、stock（残りの部品）、fit（次に付けるまで）、part（いま付けている部位の番号）
+ */
+export const assemble: Special = (f, p) => {
+  const { e, t, dt, d, rng } = f;
+  const m = e.mem;
+  m.stock ??= ORDER.filter((k) => unfit(e, k)).length + p.spare;
+  m.fit ??= p.first + (e.id % 4) * 0.7;
+  m.swing ??= 0.6;
+  m.fire ??= 1 + (e.id % 3) * 0.6;
+  m.left = Math.max(0, (m.left ?? 0) - dt);
+  m.fit -= dt;
+  const go = (phase: number, left: number) => Object.assign(m, { phase, left });
+  if (m.held) {
+    m.held = 0;
+    go(FREE, 0);
+    f.cue('ease', e.pos);
+  }
+  const works = (k: PartId) => alive(e, k) && e.glitch[k] <= 0;
+  // 手がそろうほど、動きの間が詰まる
+  const done = ORDER.filter((k) => alive(e, k)).length;
+  const quick = done === 3 ? p.quick : 1;
+
+  switch (m.phase ?? FREE) {
+    case FREE: {
+      m.swing -= dt;
+      m.fire -= dt;
+      const next = turnOf(e).find((k) => !alive(e, k));
+      if (next && m.stock > 0 && m.fit <= 0) {
+        m.part = ORDER.indexOf(next);
+        go(FIT, p.time);
+        f.cue('fit', partPos(e, next), vec(m.part), p.time);
+        break;
+      }
+      if (works('armR') && m.swing <= 0 && d < p.reach * 0.9 && t.pos.y - e.pos.y < p.tall) {
+        go(WIND, p.wind * quick);
+        f.cue('wind', partPos(e, 'armR'), undefined, p.wind * quick);
+      } else if (works('armL') && m.fire <= 0 && f.sees && d < f.def.attacks.range) {
+        m.shots = p.burst;
+        go(SHOOT, p.aim);
+        f.cue('aim', partPos(e, 'armL'), undefined, p.aim);
+      }
+      break;
+    }
+    case FIT: {
+      if (m.left > 0) break;
+      const k = ORDER[m.part];
+      e.parts[k] = partMax(e, k);
+      m[`no_${k}`] = 0;
+      m.stock--;
+      m.fit = p.every;
+      f.cue('fitted', partPos(e, k), undefined, m.part);
+      if (ORDER.every((q) => alive(e, q))) f.cue('whole', partPos(e, 'core'));
+      go(REST, 0.25);
+      break;
+    }
+    case WIND: {
+      if (!works('armR')) { f.cue('ease', e.pos); go(REST, 0.3); break; }
+      if (m.left > 0) break;
+      const at = vec(Math.sin(e.yaw), 0, Math.cos(e.yaw));
+      const front = (t.pos.x - e.pos.x) * at.x + (t.pos.z - e.pos.z) * at.z;
+      const hit = d < p.reach && front > d * 0.35 && t.pos.y - e.pos.y < p.tall;
+      if (hit && t.active) f.hurt(p.hammer, at);
+      f.cue(hit ? 'pound' : 'miss', place(e, [0, 0, 4.5]), at);
+      m.swing = p.swing * quick;
+      go(REST, p.rest * quick);
+      break;
+    }
+    case SHOOT: {
+      if (!works('armL')) { go(REST, 0.3); break; }
+      if (m.left > 0) break;
+      const from = place(e, [2.1, 4, 2.4]);
+      f.shoot({ kind: 'rifle', pos: from, vel: velocityTo(from, f.aim, p.speed, f.spread, rng), life: p.life, damage: p.rivet * e.power.damage, aim: null, homing: 0, size: p.size, arm: null, blast: 0 });
+      f.cue('rivet', from);
+      if (--m.shots > 0) { m.left = p.gap; break; }
+      m.fire = p.fire * quick * (0.8 + rng() * 0.4);
+      go(FREE, 0);
+      break;
+    }
+    default:
+      if (m.left <= 0) go(FREE, 0);
+  }
+};
+
+export const specials = { assemble };
+export const steers = { trudge };

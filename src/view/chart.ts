@@ -42,6 +42,7 @@ const TINT: Partial<Record<MapId, string[]>> = {
   graveyard: ['#4a332f', '#6b463d', '#87594a', '#a67560'],
   brine: ['#6f6a5e', '#8b8576', '#aaa390', '#cfcaba'],
   still: ['#16161f', '#20212c', '#2b2c3a', '#3a3c4c'],
+  yard: ['#2f3a30', '#445242', '#5d6f55', '#7c9068'],
   works: ['#4a4f45', '#5f6355', '#777a67', '#8f907b'],
 };
 
@@ -129,6 +130,7 @@ export function chart(marks: { id: MapId; x: number; y: number }[], roads: [numb
   };
   town('waste', 46, 34, '#4e4a3a', '#8d866c', 1);
   town('works', 30, 15, '#33372f', '#a19b80', 4);
+  town('yard', 54, 24, '#26302a', '#a9b896', 4);
   // 土地をつなぐ道
   ctx.fillStyle = '#f0dca0';
   for (const [a, b] of roads) {

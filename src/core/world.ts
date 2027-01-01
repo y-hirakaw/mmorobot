@@ -4,6 +4,7 @@ import ruins from '../data/ruins.json';
 import shops from '../data/shops.json';
 import type { GameEvent } from './events';
 import playerCfg from '../data/player.json';
+import { belts, sheds, type Belt, type Yard } from './belts';
 import { plates, pools, prow, salts, type Lattice, type Pools } from './lattice';
 import { clamp, makeRng, type Vec3 } from './math';
 
@@ -71,6 +72,8 @@ export interface MapDef {
   heat?: boolean;
   /** 海の水を積み上げた土地の、塊の並べ方 */
   pools?: Pools;
+  /** 動く床が走る工場の街の、棟の並べ方 */
+  yard?: Yard;
   /** brood は、その敵（母機）が送り出す仲間。同じ群れになる */
   /** once は、倒したら、同じダンジョンにいる間は出直さない主 */
   /** leader は群れの1体めをリーダーに、elite は続く何体かを精鋭にする */
@@ -118,6 +121,8 @@ export interface World {
   portals?: Portal[];
   site?: Site;
   ceiling?: number;
+  /** 上に立つ物を運ぶ、動く床 */
+  belts?: Belt[];
 }
 
 export function createWorld(id: MapId): World {
@@ -156,6 +161,8 @@ export function createWorld(id: MapId): World {
     const water = pools(cfg.pools, 0, cfg.radius);
     blocks.push(...water, ...salts(cfg.pools, water), ...prow(cfg.pools, water));
   }
+  // 移動ポイントのまわりの棟は除き、着いた所を広場にする
+  if (cfg.yard) blocks.push(...sheds(cfg.yard, 0, cfg.radius).filter((b) => cfg.portals.every((p) => Math.abs(b.x - p.x) > b.hx + 24 || Math.abs(b.z - p.z) > b.hz + 24)));
   for (const id of SHOP_IDS) if (cfg.shops) blocks.push({ ...cfg.shops[id], kind: id });
   // 決まった場所の建物が、散らばった建物に埋もれないようにする
   for (const b of cfg.buildings ?? []) {
@@ -164,7 +171,7 @@ export function createWorld(id: MapId): World {
   }
   // 街の建物は壊れない
   blocks.forEach((b, id) => Object.assign(b, { id }, cfg.safe || b.kind ? {} : { hp: ruins.hp.base + ruins.hp.perSize * Math.sqrt(4 * b.hx * b.hz * b.h) }));
-  return { radius: cfg.radius, blocks, safe: cfg.safe, portals: cfg.portals, site: cfg.site, ceiling: cfg.ceiling };
+  return { radius: cfg.radius, blocks, safe: cfg.safe, portals: cfg.portals, site: cfg.site, ceiling: cfg.ceiling, ...(cfg.yard ? { belts: belts(cfg.yard, cfg.radius) } : {}) };
 }
 
 /** 施設の扉の前 */

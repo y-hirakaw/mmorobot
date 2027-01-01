@@ -16,6 +16,7 @@
     "brine": { "stage": "edge", "from": ["W4", "W24", "W34", "W35"] },
     "gap": { "stage": "edge", "within": "brine", "from": ["W34", "W35", "W38", "W47", "W48"] },
     "spring": { "stage": "edge", "within": "brine", "from": ["W34", "W35", "W48"] },
+    "yard": { "stage": "edge", "from": ["W4", "W11", "W32", "W34", "W44", "W51", "W52"] },
     "still": { "stage": "done", "from": ["W4", "W24", "W25", "W26", "W29"] }
   },
   "foes": {
@@ -33,6 +34,7 @@
     "carrier": { "make": "old", "from": ["W11"] },
     "kiln": { "make": "old", "from": ["W11"] },
     "leveler": { "make": "new", "from": ["W10", "W23", "W25", "W29", "W31", "W36", "W49"] },
+    "halfling": { "make": "new", "from": ["W10", "W34", "W38", "W51", "W52"] },
     "cutter": { "make": "new", "from": ["W10", "W25", "W30", "W31", "W36", "W49", "W50"] },
     "wringer": { "make": "new", "from": ["W10", "W34", "W35", "W37"] },
     "stacker": { "make": "new", "from": ["W10", "W34", "W35", "W38", "W47"] },

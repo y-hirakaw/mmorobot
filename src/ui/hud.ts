@@ -463,6 +463,8 @@ export class Hud {
     const def = enemyDef(target);
     const part = g.lock.part;
     const world = partPos(target, part);
+    // 床へもぐっている間など、体が無いときは枠も出さない
+    e.aim.style.opacity = target.mem.gone ? '0' : '';
     if (this.place(e.aim, world, cam)) {
       const d = cam.position.distanceTo(this.v.set(world.x, world.y, world.z));
       const px = ((partRadius(target, part) * 2.6) / d) * innerHeight * cam.projectionMatrix.elements[5] * 0.5;

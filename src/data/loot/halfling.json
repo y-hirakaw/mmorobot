@@ -1,0 +1,20 @@
+{
+  "items": {
+    "pressMaul": {
+      "name": "打ち槌", "slot": "armR", "weight": 7, "sell": 2100,
+      "desc": "組みかけの槌に握りを付けた物。剣より遅いが、2回目の打ち下ろしが重い。重の攻撃で、倒した敵は潰れる",
+      "weapon": { "kind": "blade", "damage": 210, "interval": 0.95, "speed": 0, "spread": 0, "life": 0, "homing": 0, "blast": 0, "size": 1,
+        "melee": { "blunt": true, "reach": 9.5, "lunge": 20, "arc": 120, "windup": 0.28, "recover": 0.32, "span": [2.5, 4.6],
+          "combo": [{ "move": "sweep", "rate": 0.9, "tilt": 0.1 }, { "move": "kesa", "rate": 1.6, "tilt": 0.9 }],
+          "pair": [{ "move": "sweep", "rate": 1, "tilt": 0.1 }] } },
+      "gear": "press"
+    },
+    "riveter": {
+      "name": "びょう打ち", "slot": "armL", "weight": 3.5, "sell": 1900,
+      "desc": "3つの口から順にびょうを打つ、左腕の連射銃。1発は軽いが、途切れずに部位を削る。遠くでは散らばる",
+      "weapon": { "kind": "cannon", "damage": 44, "interval": 0.28, "speed": 210, "spread": 0.022, "life": 0.42, "homing": 0, "blast": 0, "size": 0.6 },
+      "gear": "riveter"
+    }
+  },
+  "chips": { "halfling": { "name": "組みかけのチップ", "bonus": { "part": 0.25, "broken": 0.15 } } }
+}

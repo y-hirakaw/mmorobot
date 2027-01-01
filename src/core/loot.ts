@@ -40,8 +40,8 @@ export function spoilsOf(e: Who): Spoil[] {
   ];
 }
 
-/** もいだ部位の数。胴は数えない */
-export const tornCount = (e: Enemy) => (Object.keys(enemyDef(e).parts) as PartId[]).filter((k) => k !== 'core' && !alive(e, k)).length;
+/** もいだ部位の数。胴と、まだ付いていなかった部位（no_）は数えない */
+export const tornCount = (e: Enemy) => (Object.keys(enemyDef(e).parts) as PartId[]).filter((k) => k !== 'core' && !alive(e, k) && !e.mem[`no_${k}`]).length;
 /** もいでから倒すほど、部品とチップが出やすくなる */
 export const tornBonus = (n: number) => 1 + drops.torn * n;
 

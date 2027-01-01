@@ -6,6 +6,7 @@
   ],
   "own": [
     {"kin": "salt", "rate": 0.04, "items": ["saltShoulder", "saltTails"]},
+    {"kin": "haul", "rate": 0.04, "items": ["beamShoulder", "loadSkirt"]},
     {"type": "hound", "rank": "leader", "rate": 0.35, "items": ["alphaClaw"]},
     {"type": "hornet", "rank": "leader", "rate": 0.35, "items": ["queenWing"]},
     {"type": "warden", "rank": "leader", "rate": 0.35, "items": ["bulwark"]},

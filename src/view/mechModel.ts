@@ -52,6 +52,8 @@ export interface Mech {
   skirt?: THREE.Group;
   /** 2本脚でない体の動かし方。足が地面についた瞬間に true を返す */
   walk?: (m: Mech, s: Motion, dt: number) => boolean;
+  /** 組み立てた直後に1回だけ呼ぶ。初めから付いている部位で、形が変わる体のため */
+  begin?: (has: (p: PartId) => boolean) => void;
   /** 脚が壊れたあとの姿勢も walk が決める */
   kneels?: boolean;
   /** 壊れた断面を付ける所。省くと2本脚の体に合わせた場所 */

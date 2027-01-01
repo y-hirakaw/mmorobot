@@ -6,7 +6,9 @@ import ranks from '../data/ranks.json';
 import ruins from '../data/ruins.json';
 import type { MechSpec } from './look';
 import { attack, steer, type Fight, type Reach, type SteerId } from './attacks';
+import { carryAt } from './belts';
 import { holdEnemy } from './cast';
+import { begin } from './foes/halfling';
 import type { Attr } from './damage';
 import type { GameEvent } from './events';
 import type { ChipId, ItemId } from './inventory';
@@ -181,28 +183,32 @@ export const ENEMY_TYPES = Object.keys(data) as EnemyType[];
 export type KinId = keyof typeof kin;
 export type RankId = keyof typeof ranks;
 export const rankOf = (e: { power?: Power }) => (e.power?.rank ? ranks[e.power.rank] : null);
-const kins = new Map<string, EnemyDef>();
+/** 土地の姿と階級を重ねた数値。型、姿、階級の順に引く */
+const kins: Partial<Record<EnemyType, Record<string, Record<string, EnemyDef>>>> = {};
 const blend = (a: string, b: string, k: number) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('')}`;
 /** 土地の姿と階級まで同じ敵に付く名札。手帳と落とし物は、これで見分ける。その土地にしか居ない機械は、土地の姿を持たない */
 export function foeKey(e: { type: EnemyType; power?: Power }): string {
   const { kin: of, rank } = e.power ?? {};
   return [e.type, ENEMIES[e.type].look.same ? '' : (of ?? ''), rank ?? ''].join(':').replace(/:+$/, '');
 }
-/** 敵の型の数値。その土地の姿と階級も、ここで重ねる */
+/** 敵の型の数値。その土地の姿と階級も、ここで重ねる。1フレームに何千回も呼ばれるので、文字列を組み立てない */
 export function enemyDef(e: { type: EnemyType; power?: Power }): EnemyDef {
   const base = ENEMIES[e.type];
-  const key = foeKey(e);
-  if (key === e.type) return base;
-  let d = kins.get(key);
+  const { power } = e;
+  const of = base.look.same ? '' : (power?.kin ?? '');
+  const rank = power?.rank ?? '';
+  if (!of && !rank) return base;
+  const list = ((kins[e.type] ??= {})[of] ??= {});
+  let d = list[rank];
   if (!d) {
-    const k = e.power!.kin && !base.look.same ? kin[e.power!.kin] : null;
+    const k = of ? kin[of] : null;
     const r = rankOf(e);
     const colors = { ...base.look.colors, ...k?.colors, ...r?.colors };
     // 土地の姿をした敵は、体の色を土地に合わせたまま、差し色と飾りだけで階級を見せる（W38）
     if (r) colors.main = blend(colors.main, r.main[0] as string, (r.main[1] as number) * (k ? 0.25 : 1));
     if (r && !k) Object.assign(colors, base.look.ranks?.[e.power!.rank!]);
     d = { ...base, name: `${k?.name ?? ''}${base.name}${r ? ` ${r.name}` : ''}`, scale: base.scale * (r?.scale ?? 1), respawn: base.respawn * (r?.respawn ?? 1), look: { ...base.look, colors } };
-    kins.set(key, d);
+    list[rank] = d;
   }
   return d;
 }
@@ -210,7 +216,7 @@ export const alive = (e: Enemy, part: PartId) => e.parts[part] > 0;
 
 export function createEnemy(id: number, type: EnemyType, x: number, z: number, group = id, power: Power = { hp: 1, damage: 1 }): Enemy {
   const def = enemyDef({ type, power });
-  return {
+  const e: Enemy = {
     id, type, group, power,
     goal: vec(x, 0, z),
     goalWait: 1 + (id % 5),
@@ -253,6 +259,9 @@ export function createEnemy(id: number, type: EnemyType, x: number, z: number, g
     mem: {},
     provoked: 0,
   };
+  // 作りかけで生まれる敵は、まだ付けていない部位を空にする
+  if (type === 'halfling') begin(e);
+  return e;
 }
 
 export const place = (e: Enemy, a: number[]): Vec3 => {
@@ -270,6 +279,9 @@ export const partLabel = (e: Enemy, part: PartId) => partDef(e, part).label;
 export const chargeTime = (e: Pick<Enemy, 'type'>) => enemyDef(e).attacks.shell?.charge ?? enemyDef(e).special?.charge ?? 1;
 /** 1発で大破させてくる相手か */
 export const isDeadly = (e: Enemy, maxHp: number) => (enemyDef(e).attacks.shell?.damage ?? 0) * e.power.damage >= maxHp;
+
+/** 荷を運んでいる古い型は、手を出されるまで片付けに来ない（W44） */
+export const calm = (e: Pick<Enemy, 'power' | 'provoked'>) => !!e.power.kin && 'calm' in kin[e.power.kin] && e.provoked <= 0;
 
 export function alert(e: Enemy, events: GameEvent[]) {
   if (e.mode === 'idle' || e.mode === 'return') {
@@ -377,7 +389,7 @@ export function stepEnemy(
 
   const d = distXZ(e.pos, t.pos);
   // 屋内では、壁の向こうの相手には気づかない
-  if (e.mode === 'idle' && t.active && d < def.sense.aggroRange * (t.quiet ?? 1) && !(world.ceiling && blocked(world, place(e, [0, 3, 0]), vec(t.pos.x, t.pos.y + t.height, t.pos.z)))) alert(e, events);
+  if (e.mode === 'idle' && t.active && !calm(e) && d < def.sense.aggroRange * (t.quiet ?? 1) && !(world.ceiling && blocked(world, place(e, [0, 3, 0]), vec(t.pos.x, t.pos.y + t.height, t.pos.z)))) alert(e, events);
   e.provoked = Math.max(0, e.provoked - dt);
   // 撃たれている間は、持ち場を離れても追ってくる。離れた所から一方的に削れないようにする
   if (e.mode === 'fight' && (!t.active || (e.provoked === 0 && (d > def.sense.giveUpRange || distXZ(e.pos, e.home) > def.sense.leash)))) {
@@ -452,16 +464,16 @@ export function stepEnemy(
     }
   }
 
+  const { hover } = def.move;
   const f = damp(4, dt);
   e.vel.x += (vx - e.vel.x) * f;
   e.vel.z += (vz - e.vel.z) * f;
   e.pos.x += e.vel.x * dt;
-  e.pos.z += e.vel.z * dt;
+  e.pos.z += (e.vel.z + (hover ? 0 : carryAt(world.belts, e.pos))) * dt;
   if (def.size === 'large' && e.mode === 'fight') {
     const r = def.radius * def.scale + 0.6;
     for (const b of world.blocks) if (Math.hypot(Math.max(0, Math.abs(e.pos.x - b.x) - b.hx), Math.max(0, Math.abs(e.pos.z - b.z) - b.hz)) < r) hitBlock(world, b, ruins.trample * dt, vec(b.x, 3, b.z), events);
   }
-  const { hover } = def.move;
   if (hover) {
     // 低い建物は飛び越える
     e.alt += (hover - e.alt) * damp(1.6, dt);
@@ -501,11 +513,13 @@ export function jamAt(enemies: Enemy[], pos: Vec3): number {
 /** 敵どうしが重ならないように押し分ける */
 export function separate(enemies: Enemy[]) {
   const live = enemies.filter((e) => e.mode !== 'dead' && !e.mem.pile);
+  const size = live.map((e) => enemyDef(e).radius * enemyDef(e).scale);
   for (let i = 0; i < live.length; i++) {
     for (let j = i + 1; j < live.length; j++) {
       const a = live[i];
       const b = live[j];
-      const min = (enemyDef(a).radius * enemyDef(a).scale + enemyDef(b).radius * enemyDef(b).scale) * 1.15;
+      const min = (size[i] + size[j]) * 1.15;
+      if (Math.abs(a.pos.x - b.pos.x) >= min || Math.abs(a.pos.z - b.pos.z) >= min) continue;
       const d = distXZ(a.pos, b.pos);
       if (d >= min || d < 1e-6) continue;
       const k = (min - d) / d / 2;

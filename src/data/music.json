@@ -143,6 +143,10 @@
       "pad": 0.5,
       "drums": { "pulse": 0.8, "tick": 0, "clank": 0, "kick": 1, "snare": 0.4, "hat": 0, "smash": 1, "toms": 1.3, "riser": 1 }
     },
+    "yard": {
+      "label": "鳴り町", "bpm": 132, "stab": "bar", "shift": 12, "gain": 1.3, "growl": 0.55, "bass": 0.5, "pad": 0.12,
+      "drums": { "pulse": 1.1, "tick": 1.4, "clank": 1.5, "kick": 1, "snare": 0.6, "hat": 1, "smash": 0.9, "toms": 1.1, "riser": 0.9 }
+    },
     "brine": {
       "label": "積み潮",
       "bpm": 116,

@@ -4,6 +4,7 @@ import { mapDef, type Block, type MapId, type World } from '../core/world';
 import { buildColony, type Colony } from './colony';
 import { dispose } from './debris';
 import { buildBrine } from './brine';
+import { buildYard } from './yard';
 import { buildHollow } from './hollow';
 import { Edge } from './edge';
 import { buildStill, type Still } from './still';
@@ -19,6 +20,7 @@ const LIGHT = {
   veil: { sun: '#fff8ea', power: 2.6, sky: '#d6e6e0', floor: '#7d8a80', fill: 1.5 },
   thin: { sun: '#f4fbff', power: 2.9, sky: '#b4cccb', floor: '#8a8474', fill: 1.5 },
   void: { sun: '#ffffff', power: 3.4, sky: '#7f88b4', floor: '#d0603a', fill: 1.1 },
+  kiln: { sun: '#fbffe0', power: 2.3, sky: '#b9c9a0', floor: '#4d5a3a', fill: 1.5 },
   deep: { sun: '#c8fff4', power: 2.1, sky: '#a9dcd6', floor: '#4d6a66', fill: 1.7 },
   lamp: { sun: '#ffeccb', power: 2, sky: '#c9ccc8', floor: '#8a5a38', fill: 1.5 },
 };
@@ -364,10 +366,10 @@ export function createStage(): Stage {
         scene.remove(place);
         dispose(place);
       }
-      const { look, seed, lattice, pools } = mapDef(id);
+      const { look, seed, lattice, pools, yard } = mapDef(id);
       ruins.reset();
-      colony = world.safe ? buildColony(world, seed + 1, cutaway) : mapDef(id).hollow ? buildHollow(world, seed + 1, cutaway) : world.ceiling ? buildFactory(world, seed + 1, cutaway) : lattice ? buildStill(world, lattice, cutaway, cutTo) : pools ? buildBrine(world, pools, cutaway) : null;
-      floor.visible = !world.ceiling && !lattice && !pools;
+      colony = world.safe ? buildColony(world, seed + 1, cutaway) : mapDef(id).hollow ? buildHollow(world, seed + 1, cutaway) : world.ceiling ? buildFactory(world, seed + 1, cutaway) : lattice ? buildStill(world, lattice, cutaway, cutTo) : pools ? buildBrine(world, pools, cutaway) : yard ? buildYard(world, yard, cutaway) : null;
+      floor.visible = !world.ceiling && !lattice && !pools && !yard;
       place = colony?.group ?? buildPlace(world, seed + 1, ruins.ranges);
       dustPoints.visible = !colony;
       const { geometry } = place.getObjectByName('walls') as THREE.Mesh;
@@ -385,7 +387,7 @@ export function createStage(): Stage {
       skyMat.uniforms.low.value.set(look.haze);
       skyMat.uniforms.high.value.set(look.sky);
       floorMat.color.set(look.ground);
-      const l = LIGHT[world.safe ? 'veil' : mapDef(id).hollow ? 'deep' : world.ceiling ? 'lamp' : lattice ? 'void' : pools ? 'thin' : 'open'];
+      const l = LIGHT[world.safe ? 'veil' : mapDef(id).hollow ? 'deep' : world.ceiling ? 'lamp' : lattice ? 'void' : pools ? 'thin' : yard ? 'kiln' : 'open'];
       sun.color.set(l.sun);
       sun.intensity = l.power;
       ambient.color.set(l.sky);
@@ -397,7 +399,7 @@ export function createStage(): Stage {
     update(focus, time, height, player) {
       ruins.update(Math.max(0, Math.min(0.05, time - last)));
       last = time;
-      colony?.update(time);
+      colony?.update(time, player);
       edge.update(player, time);
       cutTo.value.set(player.x, player.y + 4.5, player.z);
       // 影の範囲を格子に合わせて動かし、縁のちらつきを抑える
