@@ -251,11 +251,12 @@ export function createStage(): Stage {
         high: { value: new THREE.Color('#5d7470') },
         glow: { value: new THREE.Color('#ffe2a6') },
         stars: { value: 0 },
+        soft: { value: 0 },
         sunDir: { value: new THREE.Vector3(0.55, 0.5, 0.62).normalize() },
       },
       vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `
-        varying vec3 d; uniform vec3 low, high, glow, sunDir; uniform float stars;
+        varying vec3 d; uniform vec3 low, high, glow, sunDir; uniform float stars, soft;
         float hash(vec3 p){ p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
         void main(){
           vec3 n = normalize(d);
@@ -263,6 +264,8 @@ export function createStage(): Stage {
           float s = max(dot(n, sunDir), 0.0);
           vec3 c = mix(low, high, h);
           c = mix(c, glow, step(0.9965, s) * 0.85 + (step(0.985, s) * 0.18 + step(0.955, s) * 0.12) * (1.0 - stars));
+          // 湿った空気の向こうの太陽。縁をぼかす
+          c = mix(c, mix(mix(low, high, h), glow, pow(s, 40.0) * 0.35 + pow(s, 420.0) * 0.5), soft);
           // 空気が無いと、昼でも星が見える。またたかない
           vec3 cell = floor(n * 130.0);
           float star = step(0.9965, hash(cell)) * step(length(fract(n * 130.0) - 0.5), 0.3);
@@ -370,6 +373,7 @@ export function createStage(): Stage {
       fog.color.set(look.haze);
       [fog.near, fog.far] = look.reach ?? [25, 230];
       skyMat.uniforms.stars.value = look.stars ? 1 : 0;
+      skyMat.uniforms.soft.value = look.glow ? 1 : 0;
       skyMat.uniforms.glow.value.set(look.glow ?? (look.stars ? '#ffffff' : '#ffe2a6'));
       skyMat.uniforms.low.value.set(look.haze);
       skyMat.uniforms.high.value.set(look.sky);

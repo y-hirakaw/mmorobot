@@ -49,10 +49,11 @@ function water(cutaway: <T extends THREE.Material>(m: T) => T): THREE.Material {
         float net = abs(sin(side * 0.33 + sin(vAt.y * 0.3 + time * 0.6) * 1.3)) + abs(sin(vAt.y * 0.37 - time * 0.4 + sin(side * 0.25) * 1.4));
         wall += vec3(0.05, 0.14, 0.13) * (1.0 - smoothstep(0.1, 0.22, net)) * (0.25 + 0.75 * t);
         // 舳先が突き抜けた所から広がる輪
-        float gap = length(vec2(vAt.z - pierced.z, (vAt.y - pierced.y) * 1.25));
-        float near_ = step(abs(vAt.x - pierced.x), 3.0) * smoothstep(24.0, 9.0, gap);
-        float torn = smoothstep(-0.3, 0.9, sin(atan(vAt.y - pierced.y, vAt.z - pierced.z) * 5.0 + gap * 0.35));
-        wall += vec3(0.17, 0.3, 0.29) * near_ * torn * step(0.82, sin(gap * 1.1 - time * 2.0));
+        vec2 cut_ = abs(vec2(vAt.z - pierced.z, vAt.y - pierced.y)) - vec2(5.0, 4.0);
+        float gap = length(max(cut_, 0.0)) + min(max(cut_.x, cut_.y), 0.0);
+        float near_ = step(abs(vAt.x - pierced.x), 3.0) * smoothstep(11.0, 2.0, gap);
+        float torn = smoothstep(-0.3, 0.9, sin(atan(vAt.y - pierced.y, vAt.z - pierced.z) * 3.0 + gap * 0.25) + 0.5);
+        wall += vec3(0.17, 0.3, 0.29) * near_ * torn * step(0.6, sin(gap * 1.5 - time * 2.0));
         // 丸く張った縁と角に、空が映る
         wall += vec3(0.16, 0.34, 0.33) * smoothstep(0.1, 0.5, face.y) * (1.0 - flat_);
         wall = mix(wall, vec3(0.3, 0.42, 0.42), pow(graze, 3.5) * 0.6);
@@ -108,12 +109,12 @@ function wet(blocks: Block[]): THREE.Mesh {
   const col: number[] = [];
   for (const b of blocks) {
     const ring = (o: number) => Array.from({ length: 32 }, (_, i) => {
-      const a = (i / 32) * Math.PI * 2;
-      const [c, d] = [Math.cos(a), Math.sin(a)];
-      const k = 1 / Math.max(Math.abs(c), Math.abs(d)) ** 0.82;
-      return [b.x + c * k * (b.hx + o) * 0.985, 0.05, b.z + d * k * (b.hz + o) * 0.985];
+      const at = Math.floor(i / 8);
+      const a = (at + (i % 8) / 7) * (Math.PI / 2);
+      const r = 5 + o;
+      return [b.x + (at === 0 || at === 3 ? 1 : -1) * (b.hx - 5) + Math.cos(a) * r, 0.05, b.z + (at < 2 ? 1 : -1) * (b.hz - 5) + Math.sin(a) * r];
     });
-    const [p, q] = [ring(-5), ring(9)];
+    const [p, q] = [ring(-3), ring(9)];
     for (let i = 0; i < 32; i++) {
       const j = (i + 1) % 32;
       for (const [v, t] of [[p[i], 0], [p[j], 0], [q[j], 1], [p[i], 0], [q[j], 1], [q[i], 1]] as [number[], number][]) { pos.push(...v); col.push(t, 0, 0); }
@@ -127,9 +128,9 @@ function wet(blocks: Block[]): THREE.Mesh {
     sh.uniforms.time = time;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGround;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = position.xz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float time; varying vec2 vGround;').replace('#include <color_fragment>', `
-      float ragged = sin(vGround.x * 0.19) * 0.05 + sin(vGround.y * 0.17 + 1.0) * 0.05 + sin((vGround.x + vGround.y) * 0.31) * 0.03;
+      float ragged = (sin(vGround.x * 0.19) + sin(vGround.y * 0.17 + 1.0)) * 0.02 * smoothstep(0.25, 0.6, vColor.r);
       float r = vColor.r + ragged;
-      float shore = 0.47 + 0.03 * sin(time * 0.8 + vGround.x * 0.2 + vGround.y * 0.17);
+      float shore = 0.31 + 0.02 * sin(time * 0.8 + vGround.x * 0.2 + vGround.y * 0.17);
       float foam = smoothstep(0.035, 0.0, abs(r - shore));
       diffuseColor = vec4(mix(vec3(0.07, 0.075, 0.06), vec3(0.72, 0.85, 0.82), foam), max(foam * 0.75, 0.62 * (1.0 - smoothstep(0.5, 0.92, r))));`);
   };
@@ -138,8 +139,31 @@ function wet(blocks: Block[]): THREE.Mesh {
   return mesh;
 }
 
-/** 船。船首は +Z。len は全長、rust で塗りの傷みを変える */
-function ship(len: number, rng: () => number): Geo[] {
+/** 船の塗り。錆は細かい粒で、上から下へ垂れる */
+function hull(): THREE.Material {
+  const m = toon({ side: THREE.DoubleSide });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vAt;
+        float spot(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+        float blur(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(spot(i), spot(i + vec2(1, 0)), f.x), mix(spot(i + vec2(0, 1)), spot(i + vec2(1, 1)), f.x), f.y); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        // 30cmの粒にそろえる
+        vec3 w = floor(vAt / 0.3) * 0.3;
+        float along = w.x + w.z;
+        float drip = blur(vec2(along * 0.9, w.y * 0.1)) * 0.6 + blur(vec2(along * 2.6, w.y * 0.22 + 9.0)) * 0.4;
+        float patch_ = blur(vec2(along * 0.16, w.y * 0.3)) * 0.65 + blur(vec2(along * 0.7, w.y * 0.8)) * 0.35;
+        float rust = drip * 0.55 + patch_ * 0.55;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.27, 0.085, 0.032), smoothstep(0.54, 0.6, rust) * 0.8);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.09, 0.035, 0.02), smoothstep(0.66, 0.7, rust) * 0.85);`);
+  };
+  return m;
+}
+
+/** 船。船首は +Z。len は全長、錆は hull の材質が描く */
+function ship(len: number): Geo[] {
   const W = len * 0.085;
   const H = len * 0.12;
   const n = 30;
@@ -156,22 +180,13 @@ function ship(len: number, rng: () => number): Geo[] {
     g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d], 3));
     return paint(g, tone, 0);
   };
-  const upper = ['#5d6f74', '#6f6a5f', '#8a5235'];
-  const lower = ['#7a3a2c', '#5e2f27', '#9a5636'];
   const out: Geo[] = [];
   for (let i = 0; i < n; i++) {
     const [a, b] = [ring(i), ring(i + 1)];
     for (let k = 0; k < 5; k++) {
-      const set = k === 0 || k === 4 ? upper : lower;
-      // 板1枚を3段に分け、錆は縦に垂れるように続ける
-      const mid = (p: number[], q: number[], t: number) => p.map((v, j) => v + (q[j] - v) * t);
-      let tone = rng() < 0.55 ? 0 : 1 + Math.floor(rng() * 2);
-      for (let t = 0; t < 3; t++) {
-        if (rng() < 0.4) tone = Math.floor(rng() * 3);
-        out.push(quad(mid(a[k], a[k + 1], t / 3), mid(a[k], a[k + 1], (t + 1) / 3), mid(b[k], b[k + 1], (t + 1) / 3), mid(b[k], b[k + 1], t / 3), set[tone]));
-      }
+      out.push(quad(a[k], a[k + 1], b[k + 1], b[k], k === 0 || k === 4 ? '#5d6f74' : '#7a3a2c'));
     }
-    out.push(quad(a[5], a[0], b[0], b[5], rng() < 0.3 ? '#6a4a38' : '#57534a'));
+    out.push(quad(a[5], a[0], b[0], b[5], '#57534a'));
   }
   const back = ring(0);
   for (let k = 1; k < 5; k++) out.push(quad(back[0], back[k + 1], back[k], back[k], '#4f5b5e'));
@@ -202,25 +217,62 @@ function cube(a: number, tone: string, x: number, y: number, z: number): Geo {
   }
   return paint(g.translate(x, y, z), tone, 0.34);
 }
+/** 塩の質感。半ば透けて、面に沿った割れ目の筋と、内側の濁りが見える */
+function salty(): THREE.Material {
+  const m = toon({ color: '#cfc4bc' });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt; varying vec3 vFace;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position; vFace = normal;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vAt, vFace;
+        float speck(vec2 p){ p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 n = abs(vFace);
+        vec2 w = n.y > 0.7 ? vAt.xz : n.x > n.z ? vAt.zy : vAt.xy;
+        float px = length(fwidth(w));
+        float clear_ = 1.0 - smoothstep(0.05, 0.25, px);
+        // 割れ目。面の向きにそろった、長さのまちまちな筋
+        vec2 a = vec2(floor(w.x / 0.9), floor(w.y / 0.42));
+        vec2 b = vec2(floor(w.x / 0.36), floor(w.y / 1.1));
+        float line = step(0.66, speck(a)) * step(0.86, fract(w.y / 0.42)) + step(0.74, speck(b + 7.0)) * step(0.84, fract(w.x / 0.36));
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.72, 0.69, 0.7), min(line, 1.0) * clear_);
+        // 中の濁り。板ごとに濃さが違う
+        float haze = speck(floor(w / vec2(1.7, 1.3)) + 3.0);
+        diffuseColor.rgb *= mix(vec3(0.8, 0.84, 0.86), vec3(1.05, 1.0, 0.97), haze);
+        diffuseColor.rgb *= 0.72 + 0.28 * smoothstep(0.0, 5.0, vAt.y);`);
+  };
+  return m;
+}
 /** 塩の群れ。1つの大きな結晶から、向きのそろった小さな結晶が食い込み合って育つ */
 function crystal(b: Block, rng: () => number): Geo[] {
   const a = b.hx;
   const tones = ['#f3ece4', '#e9d8d0', '#dfe3e0', '#cfc6c0', '#f7f5ef'];
   const tone = () => tones[Math.floor(rng() * tones.length)];
-  const out = [cube(a, tones[0], b.x, a * 0.8, b.z)];
-  const n = 9 + Math.floor(rng() * 7);
+  const out = [cube(a, tones[0], 0, 0, 0).rotateY((rng() - 0.5) * 0.5).rotateZ((rng() - 0.5) * 0.16).translate(b.x, a * 0.72, b.z)];
+  const n = 16 + Math.floor(rng() * 9);
   for (let i = 0; i < n; i++) {
-    const r = a * (0.16 + rng() ** 1.5 * 0.5);
+    const r = a * (0.12 + rng() ** 1.7 * 0.5);
     const turn = Math.floor(rng() * 4) * (Math.PI / 2);
-    // 面の上か、床の近くに食い込ませる
-    const side = a * (0.85 + rng() * 0.35);
+    // 親の面に半分以上食い込ませるか、床に埋める。浮かせない
+    const loose = rng() < 0.45;
+    const side = loose ? a * (1.1 + rng() * 0.7) : a + r * (rng() * 0.5 - 0.15);
     const along = (rng() - 0.5) * a * 2;
-    const y = rng() < 0.3 ? a * 1.75 : rng() * a * 1.2;
-    const [x, z] = y > a * 1.6 ? [(rng() - 0.5) * a * 1.5, (rng() - 0.5) * a * 1.5] : [Math.cos(turn) * side - Math.sin(turn) * along, Math.sin(turn) * side + Math.cos(turn) * along];
-    out.push(cube(r, tone(), b.x + x, y, b.z + z));
+    const top = !loose && rng() < 0.4;
+    const y = loose ? r * (0.25 + rng() * 0.3) : top ? a * 1.8 + r * (rng() * 0.5 - 0.3) : rng() * a * 1.3;
+    const [x, z] = top ? [(rng() - 0.5) * a * 1.6, (rng() - 0.5) * a * 1.6] : [Math.cos(turn) * side - Math.sin(turn) * along, Math.sin(turn) * side + Math.cos(turn) * along];
+    const lean = loose ? 0.9 : 0.22;
+    out.push(cube(r, tone(), 0, 0, 0).rotateX((rng() - 0.5) * lean).rotateY((rng() - 0.5) * lean * 2).rotateZ((rng() - 0.5) * lean).translate(b.x + x, y, b.z + z));
   }
-  // 足元に吹いた、薄い塩の皮
-  out.push(paint(new THREE.CylinderGeometry(a * 2.1, a * 2.6, 0.14, 11).translate(b.x, 0.07, b.z), '#e6e0d6', 0));
+  // 足元に吹いた塩。縁はちぎれ、外ほど薄く低い
+  const skirt = new THREE.CircleGeometry(1, 40, 0, Math.PI * 2).rotateX(-Math.PI / 2);
+  const p = skirt.getAttribute('position');
+  for (let i = 1; i < p.count; i++) {
+    const t = Math.atan2(p.getZ(i), p.getX(i));
+    const q = a * (1.75 + 0.35 * Math.sin(t * 3 + b.z) + 0.25 * Math.sin(t * 7 + b.x) + 0.12 * Math.sin(t * 17));
+    p.setXYZ(i, Math.cos(t) * q, 0.07, Math.sin(t) * q);
+  }
+  p.setXYZ(0, 0, 0.35, 0);
+  out.push(paint(skirt.translate(b.x, 0, b.z), '#d8d2c4', 0));
   return out;
 }
 
@@ -323,24 +375,26 @@ export function buildBrine(world: World, l: Pools, cutaway: <T extends THREE.Mat
   walls.renderOrder = 1;
 
   const hard: Geo[] = [];
+  const ships: Geo[] = [];
   for (const b of world.blocks) if (b.kind === 'salt') hard.push(...crystal(b, rng));
   // 船。1隻は舳先が通りへ突き出し、そこだけ乾いて錆びている。ほかは水の中
   const hero = near.find((b) => b.x > 0 && b.x < l.lane + l.half[0] + l.half[1] + 1 && Math.abs(b.z - (l.wreck + 0.5) * l.pitch[1]) < 1);
   if (hero) {
     pierced.value.set(hero.x - hero.hx, hero.h * 0.42 + 8, hero.z);
-    hard.push(...put(ship(92, rng), hero.x - hero.hx + 18, hero.h * 0.42, hero.z, -Math.PI / 2 - 0.16, 0.1, 0.12));
+    ships.push(...put(ship(92), hero.x - hero.hx + 18, hero.h * 0.42, hero.z, -Math.PI / 2 - 0.16, 0.1, 0.12));
   }
   [...near, ...far].forEach((b, n) => {
     if (b === hero || n % 4 !== 2 || b.hx < 24) return;
     const len = Math.min(b.hz, b.hx) * 1.75;
     // 沈む途中の姿で残る。水平だと、海に浮く船に見えてしまう
     const s = rng() < 0.5 ? -1 : 1;
-    hard.push(...put(ship(len, rng), b.x, b.h * (0.34 + rng() * 0.22), b.z, rng() * 6.3, s * (0.45 + rng() * 0.45), (rng() - 0.5) * 1.5));
+    ships.push(...put(ship(len), b.x, b.h * (0.34 + rng() * 0.22), b.z, rng() * 6.3, s * (0.45 + rng() * 0.45), (rng() - 0.5) * 1.5));
   });
-  const wrecks = solid(hard, toon({ side: THREE.DoubleSide }));
-  wrecks.frustumCulled = false;
+  const crust = solid(hard, salty());
+  const wrecks = solid(ships, hull());
+  for (const m of [crust, wrecks]) m.frustumCulled = false;
   // 薄い板が自分に落とす影は乱れるので、受けない
-  wrecks.receiveShadow = false;
-  group.add(seabed(), wet([...near, ...far]), wrecks, walls, climbing([...near, ...far]));
+  crust.receiveShadow = wrecks.receiveShadow = false;
+  group.add(seabed(), wet([...near, ...far]), crust, wrecks, walls, climbing([...near, ...far]));
   return { group, update: (t) => void (time.value = t) };
 }
