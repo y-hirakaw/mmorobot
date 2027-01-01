@@ -176,7 +176,7 @@ function tuft(color: string, a: V, m: V, b: V, w: number, t = 0.012, seg = 5): G
     const side = new THREE.Vector3().crossVectors(d, out).normalize();
     // 途中がいちばん太く、先は細く流れる
     const k = u < 0.35 ? 0.82 + u * 0.52 : 1 - ((u - 0.35) / 0.65) ** (seg === 4 ? 1.15 : 1.7);
-    const h = t * (0.4 + 0.6 * k);
+    const h = t * (0.14 + 0.86 * k);
     return across.map((q, n) => p.clone().addScaledVector(side, w * k * q).addScaledVector(out, n < 7 ? h * (1 - q * q) * 1.15 : -h * 0.5));
   });
   const pos: number[] = [];
@@ -202,10 +202,10 @@ function tuft(color: string, a: V, m: V, b: V, w: number, t = 0.012, seg = 5): G
   return f;
 }
 
-/** 輪郭。ほおを目の下でいちばん広くし、あごは短く丸く閉じる */
+/** 輪郭。ほおを目の下でいちばん広くし、あごは短く丸く閉じる。横から見たあごの下は、平らにせず耳へ向けて上げる */
 const JAW: Record<Human['shape'], Row[]> = {
-  woman: [[0.003, 0.01, 0.006, 0.02, 0.062], [0.0055, 0.023, 0.02, 0.038, 0.057], [0.009, 0.034, 0.033, 0.048, 0.05], [0.015, 0.048, 0.046, 0.06, 0.043], [0.03, 0.073, 0.068, 0.075, 0.027], [0.05, 0.096, 0.086, 0.088, 0.013], [0.066, 0.107, 0.093, 0.093, 0.007]],
-  man: [[0, 0.012, 0.006, 0.02, 0.064], [0.0025, 0.026, 0.02, 0.04, 0.06], [0.006, 0.037, 0.034, 0.05, 0.052], [0.013, 0.05, 0.048, 0.062, 0.044], [0.03, 0.071, 0.069, 0.077, 0.026], [0.05, 0.088, 0.087, 0.088, 0.013], [0.068, 0.099, 0.094, 0.094, 0.006], [0.085, 0.108, 0.098, 0.099, 0.003]],
+  woman: [[0.003, 0.01, 0.007, 0.012, 0.064], [0.0055, 0.023, 0.021, 0.022, 0.058], [0.009, 0.034, 0.034, 0.02, 0.051], [0.015, 0.048, 0.047, 0.023, 0.043], [0.03, 0.073, 0.068, 0.029, 0.027], [0.05, 0.096, 0.086, 0.036, 0.013], [0.066, 0.107, 0.093, 0.052, 0.007]],
+  man: [[0, 0.012, 0.008, 0.014, 0.066], [0.0025, 0.026, 0.023, 0.026, 0.061], [0.006, 0.037, 0.037, 0.03, 0.053], [0.013, 0.05, 0.05, 0.036, 0.045], [0.03, 0.071, 0.07, 0.042, 0.027], [0.05, 0.088, 0.087, 0.046, 0.013], [0.068, 0.099, 0.094, 0.06, 0.006], [0.085, 0.108, 0.098, 0.099, 0.003]],
 };
 const SKULL: Row[] = [[0.076, 0.116, 0.099, 0.097, 0.003], [0.092, 0.12, 0.102, 0.104, 0.001], [0.12, 0.121, 0.103, 0.112], [0.165, 0.119, 0.105, 0.118], [0.205, 0.108, 0.1, 0.112, -0.004], [0.235, 0.08, 0.076, 0.084, -0.008], [0.25, 0.04, 0.04, 0.045, -0.01]];
 
@@ -247,7 +247,7 @@ function hairOf(h: Human): { fixed: Geo[]; swing: Geo[] } {
   fixed.push(tone(form([[crop ? 0.17 : 0.13, 0.122, 0.02, 0.126, -0.008], [0.178, 0.127, 0.09, 0.13, -0.008], [0.206, 0.124, 0.116, 0.128, -0.008], [0.232, 0.113, 0.11, 0.118, -0.009], [0.262, 0.085, 0.086, 0.092, -0.011], [0.276, 0.055, 0.056, 0.06, -0.012], [0.284, 0.02, 0.021, 0.024, -0.013]], undefined, { n: 84, step: 0.007 }), color));
   const low = back === 'tail' || back === 'twin' ? 0.05 : crop ? 0.045 : 0.03;
   const shaved = crop ? mixed(color, cfg.skin[h.skin].color, 0.18) : color;
-  const k = crop ? 0.98 : 1;
+  const k = crop ? 1.005 : 1;
   fixed.push(tone(form([...([[low - 0.03, 0.03, 0.03, 0.045, -0.026], [low - 0.018, 0.052, 0.055, 0.074, -0.018]] as Row[]), [low, 0.075, 0.08, 0.094, -0.01], [0.075, 0.117, 0.1, 0.118, -0.009], [0.1, 0.1245, 0.112, 0.123, -0.008], [0.13, 0.124 * k, 0.118 * k, 0.127 * k, -0.008], [0.19, 0.127 * k, 0.122 * k, 0.13 * k, -0.008]], undefined, { n: 72, step: 0.012, open: crop ? 1.25 : 1.42 }), shaved, false));
   if (!crop) both((s) => T([s * 0.05, 0.262, 0.04], [s * 0.135, 0.225, 0.085], [s * 0.121, 0.105, 0.05], 0.034));
 
@@ -259,6 +259,12 @@ function hairOf(h: Human): { fixed: Geo[]; swing: Geo[] } {
     const x2 = x1 + s2 * w * 0.72;
     if (Math.abs(x2) < 0.1) T([x0 + s2 * 0.006, 0.262, 0.056 - Math.abs(x0) * 0.2], [x0 * 0.7 + x2 * 0.4, 0.222, 0.144 - Math.abs(x2) * 0.35], [x2 + s2 * 0.004, y + (i % 3 ? 0.012 : -0.006), 0.123 - (Math.abs(x2) / 0.12) ** 2 * 0.05], w * 0.34, 0.008);
   }
+  // もみあげ。前髪と横髪の間に残る肌を、耳の前へ下りる1束で埋める
+  if (!crop) both((s) => {
+    const y = back === 'short' || back === 'wolf' || back === 'curl' ? 0.066 : 0.044;
+    T([s * 0.1, 0.228, 0.036], [s * 0.14, 0.16, 0.034], [s * 0.116, y, 0.03], 0.032, 0.01);
+    T([s * 0.1, 0.228, 0.05], [s * 0.138, 0.17, 0.054], [s * 0.1135, y + 0.036, 0.05], 0.014, 0.008);
+  });
   const lock = SIDE[back];
   if (lock) both((s) => T([s * 0.095, 0.235, 0.03], [s * 0.14, 0.15, 0.062], [s * 0.112, lock[0], 0.06], lock[1], 0.012, 5, lock[0] < -0.06 ? swing : fixed));
 
@@ -334,12 +340,22 @@ function trinkets(h: Human): Geo[] {
   return g;
 }
 
-/** 鼻先、ほお、口元、あご。横顔で分かるだけにし、正面では陰を出さない。正面から見た所ごとの、前への出っ張り（m） */
+/**
+ * 鼻先、ほお、口元、あご。横顔で分かるだけにし、正面では陰を出さない。正面から見た所ごとの、前への出っ張り（m）。
+ * 横顔の線は、額から目の高さでくぼみ、上を向いた鼻先、鼻の下、上くちびる、口、下くちびる、くぼみ、あごの順に波打つ。
+ * 口元は、鼻先とあご先を結ぶ線より前へ出さない。女性は丸く、男性は鼻筋がまっすぐで、あごが前へ出る
+ */
 function featureAt(x: number, y: number, girl: boolean): number {
   const at = (x0: number, y0: number, sx: number, sy: number) => (x0 ? hump(x - x0, sx) + hump(x + x0, sx) : hump(x, sx)) * hump(y - y0, sy);
   const k = girl ? 0.85 : 1.1;
-  return at(0.048, 0.1, 0.03, 0.026) * -0.0035 + at(0, 0.09, 0.008, 0.02) * 0.0025 * k + at(0, 0.064, 0.0075, 0.009) * 0.0085 * k
-    + at(0.056, 0.066, 0.022, 0.016) * 0.003 + at(0, 0.04, 0.02, 0.008) * 0.0015 + at(0, 0.027, 0.016, 0.005) * -0.0015 + at(0, 0.01, 0.014, 0.011) * 0.004 * k;
+  // 目は奥へ下げ、目尻ほど深くする
+  return at(0.056, 0.1, 0.03, 0.028) * -0.008 + at(0, 0.1, 0.014, 0.014) * (girl ? -0.0055 : -0.003)
+    // 鼻。下側は急に戻り、先が少し上を向く
+    + at(0, 0.078, 0.0085, 0.013) * 0.006 * k + at(0, 0.0665, 0.0085, 0.0065) * 0.0095 * k - at(0, 0.0555, 0.011, 0.0045) * 0.002
+    + at(0.056, 0.066, 0.022, 0.016) * 0.004
+    // くちびる、口の切れ目、あごとの間
+    + at(0, 0.0475, 0.016, 0.0046) * 0.0025 - at(0, 0.0415, 0.016, 0.0024) * 0.0013 + at(0, 0.0365, 0.014, 0.0044) * 0.0019 - at(0, 0.0255, 0.018, 0.005) * 0.0032
+    + at(0, 0.011, 0.016, 0.009) * (girl ? 0.0045 : 0.0075);
 }
 /** 位置の同じ頂点の法線をならす */
 function smoothed(g: Geo) {
@@ -368,7 +384,7 @@ export function buildHead(h: Human): Head {
   const skin = cfg.skin[h.skin].color;
   const root = new THREE.Group();
   const swing = new THREE.Group();
-  const face = dye(form([...JAW[h.shape], ...SKULL.filter(([y]) => h.shape === 'woman' || y > 0.09)], undefined, { n: 72, step: 0.0045 }), '#ffffff', 0);
+  const face = dye(form([...JAW[h.shape], ...SKULL.filter(([y]) => h.shape === 'woman' || y > 0.09)], undefined, { n: 96, step: 0.0024 }), '#ffffff', 0);
   const p = face.getAttribute('position');
   const uv: number[] = [];
   const girl = h.shape === 'woman';
@@ -387,11 +403,19 @@ export function buildHead(h: Human): Head {
   m.castShadow = true;
   root.add(m);
   const mat = calm(150, { vertexColors: true, side: THREE.DoubleSide });
-  const cut = h.back === 'crop' ? 0.014 : 0.004;
-  const ears = [-1, 1].flatMap((s) => [
-    paint(new THREE.SphereGeometry(0.02, 12, 10).scale(0.42, 1.3, 0.85).rotateX(-0.15).translate(s * (0.116 + cut), 0.098, -0.014), mixed(skin, '#b0503e', 0.1), 0),
-    paint(new THREE.SphereGeometry(0.012, 10, 8).scale(0.3, 1.35, 0.8).rotateX(-0.15).translate(s * (0.1235 + cut), 0.1, -0.011), mixed(skin, '#a8443c', 0.34), 0),
-  ]);
+  const cut = h.back === 'crop' ? 0.006 : 0.004;
+  // 耳。上が広く下がすぼまり、後ろへ少し寝る。縁を1段高くして、中のくぼみを見せる
+  const lobe = (k: number, t: number, x: number, c: string) => [-1, 1].map((s) => {
+    const shape = new THREE.Shape([[0.0115, -0.004], [0.0125, 0.012], [0.008, 0.024], [-0.003, 0.029], [-0.014, 0.024], [-0.0185, 0.01], [-0.0155, -0.006], [-0.008, -0.018], [-0.001, -0.027], [0.0065, -0.026], [0.009, -0.016]].map(([a, b]) => new THREE.Vector2(a * k, b * k + 0.001)));
+    const g = new THREE.ExtrudeGeometry(new THREE.Shape(new THREE.SplineCurve([...shape.getPoints(), shape.getPoints()[0]]).getPoints(40)), { depth: t, bevelEnabled: false });
+    // 形の x は前、y は上、厚みは外へ
+    const m4 = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0), new THREE.Vector3(s, 0, 0));
+    const p4 = g.applyMatrix4(m4).getAttribute('position');
+    // 後ろの縁ほど、頭から離れる
+    for (let i = 0; i < p4.count; i++) p4.setX(i, p4.getX(i) + s * Math.max(0, -p4.getZ(i)) * 0.45);
+    return paint(g.rotateX(0.12).translate(s * (x + cut), 0.092, -0.016), c, 0);
+  });
+  const ears = [...lobe(1.06, 0.012, 0.1178, mixed(skin, '#b0503e', 0.08)), ...lobe(0.7, 0.0134, 0.1178, mixed(skin, '#a8443c', 0.36)), ...lobe(0.36, 0.0148, 0.1178, mixed(skin, '#b0503e', 0.08))];
   root.add(new THREE.Mesh(mergeGeometries(ears), calm(200, { vertexColors: true })));
   const { fixed, swing: loose } = hairOf(h);
   const part = (g: Geo[], to: THREE.Group) => {
