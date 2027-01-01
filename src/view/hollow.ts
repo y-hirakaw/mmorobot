@@ -30,24 +30,6 @@ function above(y: number, r: number): THREE.Mesh {
   return o;
 }
 
-/** 丸い部屋を囲む水の壁。内側だけを見せる */
-function round(R: number, h: number): Geo {
-  const n = 56;
-  const rows = [0, 1.5, h * 0.25, h * 0.6, h];
-  const [pos, nor, col]: number[][] = [[], [], []];
-  for (let k = 0; k + 1 < rows.length; k++) for (let i = 0; i < n; i++) for (const [q, j] of [[k, i], [k + 1, i + 1], [k + 1, i], [k, i], [k, i + 1], [k + 1, i + 1]]) {
-    const a = (j / n) * Math.PI * 2;
-    // 裾は、重みで内側へわずかにふくらむ
-    const r = R + (q === 0 ? 1 : q === 1 ? -0.5 : q === 2 ? 0.4 : 1);
-    pos.push(Math.sin(a) * r, rows[q], Math.cos(a) * r);
-    nor.push(-Math.sin(a), 0, -Math.cos(a));
-    col.push(1, rows[q] / h, 1);
-  }
-  const g = new THREE.BufferGeometry();
-  for (const [name, list] of [['position', pos], ['normal', nor], ['color', col]] as const) g.setAttribute(name, new THREE.Float32BufferAttribute(list, 3));
-  return g;
-}
-
 /**
  * 積み残し。水の塊の中に残った、四角い隙間。壁も床の上の天井も水で、向こうは暗い。
  * 人の建物ではないので、明かりも扉も無い。上から差す光だけが動く
@@ -58,9 +40,9 @@ export function buildHollow(world: World, seed: number, cutaway: <T extends THRE
   const top = world.ceiling!;
   const blocks = world.blocks.filter((b) => b.kind === 'water');
   const tall = blocks.filter((b) => b.h > top);
-  // 壁に囲まれていない部屋は、まわりを丸い水の壁で閉じる
-  const open = blocks.length < 12;
-  const walls = solid([...blocks.map(slab), ...(open ? [round(world.radius + 2, top + 1)] : [])], water(cutaway));
+  // 主の部屋は、1枚の長い壁4つで囲む。塩は壁の裾に付ける
+  const lair = blocks.length < 12;
+  const walls = solid(blocks.map(slab), water(cutaway));
   walls.name = 'walls';
   walls.castShadow = walls.receiveShadow = walls.frustumCulled = false;
   walls.renderOrder = 1;
@@ -68,16 +50,19 @@ export function buildHollow(world: World, seed: number, cutaway: <T extends THRE
 
   const salt: Geo[] = [];
   const at = (x: number, z: number, a: number) => salt.push(...crystal({ x, z, hx: a, hz: a, h: a * 1.8 }, rng));
-  if (open) {
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * Math.PI * 2 + 0.35;
-      at(Math.sin(a) * (world.radius + 1), Math.cos(a) * (world.radius + 1), 1.2 + rng() * 1.6);
+  if (lair) {
+    const r = blocks[2].x < 0 ? -blocks[2].x - blocks[2].hx : 0;
+    for (let i = 0; i < 12; i++) {
+      const k = (rng() - 0.5) * 1.7 * r;
+      const s = i % 2 ? r : -r;
+      if (i % 4 > 1) at(s, k, 0.9 + rng() * 1.4);
+      else if (Math.abs(k) > 12) at(k, s, 0.9 + rng() * 1.4);
     }
   } else for (const b of tall) if (Math.hypot(b.x, b.z) < 95 && rng() < 0.45) at(b.x + b.hx * (rng() < 0.5 ? 1 : -1), b.z + (rng() - 0.5) * b.hz, 0.7 + rng() * 0.9);
   const crust = solid(salt, salty());
   crust.frustumCulled = crust.receiveShadow = false;
   group.add(crust, climbing(tall));
-  if (!open) {
+  if (!lair) {
     // どかすときに一緒に持ち上がった船。天井の水から、舳先だけが下りてきている
     const wreck = solid([...put(ship(74), 42, 30, -52, 2.4, 0.62, 0.2), ...put(ship(58), -56, 27, 40, 0.5, 0.5, -0.3)], hull());
     wreck.frustumCulled = wreck.receiveShadow = false;

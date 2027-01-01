@@ -212,7 +212,7 @@ export class Hud {
 
   /** 移動ポイントなどの行き先と距離を、光の柱の上に出す */
   private showSigns(g: Game) {
-    const list: { x: number; z: number; text: string; more?: string; y?: number; color?: string; tint?: string }[] = (g.world.portals ?? []).map((p) => ({ x: p.x, z: p.z, text: mapDef(p.to).name + (g.world.safe && mapDef(p.to).deadly ? '（敵がとても強い）' : g.world.safe && mapDef(p.to).power.hp >= TOUGH ? '（敵が強い）' : ''), tint: isLair(p.to) && !g.inv.place.felled ? '#ff8a78' : '' }));
+    const list: { x: number; z: number; text: string; more?: string; y?: number; color?: string; tint?: string; danger?: boolean }[] = (g.world.portals ?? []).map((p) => ({ x: p.x, z: p.z, text: mapDef(p.to).name + (g.world.safe && mapDef(p.to).deadly ? '（敵がとても強い）' : g.world.safe && mapDef(p.to).power.hp >= TOUGH ? '（敵が強い）' : ''), tint: isLair(p.to) && !g.inv.place.felled ? '#ff8a78' : '', danger: !!(g.world.safe && mapDef(p.to).deadly) }));
     if (g.world.safe) for (const id of SHOP_IDS) {
       const { h } = mapDef('town').shops![id];
       list.push({ ...doorOf(id), y: h + (id === 'depot' ? 13.6 : 7.8), text: shopDef(id).name, more: `　${shopDef(id).desc}`, color: shopDef(id).color });
@@ -231,6 +231,7 @@ export class Hud {
       const p = list[i];
       node.style.marginTop = `${p?.more ? 0 : i * -20}px`;
       node.style.color = p?.color ?? p?.tint ?? '';
+      node.classList.toggle('danger', !!p?.danger);
       const d = p ? Math.hypot(p.x - g.player.pos.x, p.z - g.player.pos.z) : 0;
       // 戦っている間は、敵の情報と重なるので出さない
       if (!p || (d < 9 && !p.more) || busy) {

@@ -25,4 +25,12 @@ export const particleDepth = {
 };
 /** 粒のシェーダーの main の先頭に入れる */
 export const PARTICLE_DEPTH_HEAD = 'uniform sampler2D sceneDepth; uniform bool useDepth;';
+/** 透ける水などを、機体のあとから重ねる。MAIN_ONLY の層に置き、手前の物には隠れるようにする */
+export function overlay<T extends THREE.Material>(m: T): T {
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { sceneDepth: particleDepth.map, useDepth: particleDepth.on });
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `${PARTICLE_DEPTH_HEAD}\nvoid main() {\n${PARTICLE_DEPTH_TEST}`);
+  };
+  return m;
+}
 export const PARTICLE_DEPTH_TEST = 'if (useDepth && gl_FragCoord.z > texelFetch(sceneDepth, ivec2(gl_FragCoord.xy) * 2, 0).r) discard;';

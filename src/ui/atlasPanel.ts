@@ -76,7 +76,8 @@ export function atlasPanel(inv: Inventory, icons: Icons): string {
   const floors = rooms.length > 1 ? `<div class="floors">${rooms.map((id) => `<button data-do="land" data-arg="${id}" aria-pressed="${id === here}">${mapDef(id).name}${foesIn(id).some((f) => wanted.includes(foeKey(f))) ? star : ''}</button>`).join('')}</div>` : `<h3>${def.name}</h3>`;
   // 群れごとに印は1つ。いちばん上の階級の絵を出し、押すたびに次の階級へ進む
   const herds = new Map<string, typeof foes>();
-  for (const f of foes) for (const s of f.spots) herds.set(`${f.type},${s.x},${s.z}`, [f, ...(herds.get(`${f.type},${s.x},${s.z}`) ?? [])]);
+  // 熱で気づかれる土地には、ふだん敵が居ない（W36）。場所は示さず、一覧にだけ出す
+  if (!def.heat) for (const f of foes) for (const s of f.spots) herds.set(`${f.type},${s.x},${s.z}`, [f, ...(herds.get(`${f.type},${s.x},${s.z}`) ?? [])]);
   // 近い印どうしは、押し分けられるよう、少しずつ離す
   const gap = def.radius * 0.27;
   const pinned = [...herds].map(([id, list]) => ({ list, x: Number(id.split(',')[1]), z: Number(id.split(',')[2]) }));

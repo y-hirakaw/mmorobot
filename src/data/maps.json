@@ -181,9 +181,9 @@
       { "x": -210, "z": 96, "to": "gap", "at": [-16, -68, 0] }
     ],
     "buildings": [
-      { "kind": "water", "x": -210, "z": 74, "hx": 18, "hz": 8, "h": 26 },
-      { "kind": "water", "x": -210, "z": 118, "hx": 18, "hz": 8, "h": 26 },
-      { "kind": "water", "x": -236, "z": 96, "hx": 8, "hz": 30, "h": 40 }
+      { "kind": "water", "x": -214, "z": 70, "hx": 24, "hz": 12, "h": 72 },
+      { "kind": "water", "x": -214, "z": 122, "hx": 24, "hz": 12, "h": 72 },
+      { "kind": "water", "x": -240, "z": 96, "hx": 12, "hz": 38, "h": 104 }
     ],
     "site": { "x": 0, "z": 60, "cost": 3200 }
   },
@@ -205,7 +205,7 @@
     ],
     "portals": [
       { "x": -16, "z": -88, "to": "brine", "at": [-174, 96, 1.5708] },
-      { "x": 16, "z": 88, "to": "spring", "at": [0, -40, 0] }
+      { "x": 16, "z": 88, "to": "spring", "at": [0, -33, 0] }
     ],
     "buildings": [
       { "kind": "water", "x": -48, "z": -80, "hx": 16, "hz": 16, "h": 38 },
@@ -242,17 +242,21 @@
   },
   "spring": {
     "name": "昇り筋の根元",
-    "music": "lair", "dungeon": "gap", "hollow": true, "ceiling": 46, "seed": 93, "radius": 62,
+    "music": "lair", "dungeon": "gap", "hollow": true, "ceiling": 46, "seed": 93, "radius": 74,
     "clusters": 0, "blocksPerCluster": [0, 0], "blockHalfSize": [1, 1], "blockHeight": [1, 1],
     "power": { "grade": 3, "hp": 1.5, "damage": 1.4, "roll": 0.35 },
     "look": { "haze": "#123036", "sky": "#0b2126", "ground": "#8a8674" },
-    "groups": [{ "type": "bailer", "x": 0, "z": 10, "count": 1, "once": true, "brood": { "type": "stacker", "count": 3 } }],
-    "portals": [{ "x": 0, "z": -54, "to": "gap", "at": [16, 74, 3.1416] }],
+    "groups": [{ "type": "bailer", "x": 0, "z": 6, "count": 1, "once": true, "brood": { "type": "stacker", "count": 3 } }],
+    "portals": [{ "x": 0, "z": -45, "to": "gap", "at": [16, 74, 3.1416] }],
     "buildings": [
-      { "kind": "water", "x": -37, "z": -18, "hx": 6, "hz": 6, "h": 52 },
-      { "kind": "water", "x": 37, "z": -18, "hx": 6, "hz": 6, "h": 52 },
-      { "kind": "water", "x": -37, "z": 36, "hx": 6, "hz": 6, "h": 52 },
-      { "kind": "water", "x": 37, "z": 36, "hx": 6, "hz": 6, "h": 52 }
+      { "kind": "water", "x": 0, "z": -64, "hx": 76, "hz": 12, "h": 52 },
+      { "kind": "water", "x": 0, "z": 64, "hx": 76, "hz": 12, "h": 52 },
+      { "kind": "water", "x": -64, "z": 0, "hx": 12, "hz": 52, "h": 52 },
+      { "kind": "water", "x": 64, "z": 0, "hx": 12, "hz": 52, "h": 52 },
+      { "kind": "water", "x": -30, "z": -22, "hx": 5, "hz": 5, "h": 52 },
+      { "kind": "water", "x": 30, "z": -22, "hx": 5, "hz": 5, "h": 52 },
+      { "kind": "water", "x": -30, "z": 34, "hx": 5, "hz": 5, "h": 52 },
+      { "kind": "water", "x": 30, "z": 34, "hx": 5, "hz": 5, "h": 52 }
     ]
   },
   "works": {

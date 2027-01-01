@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import bailer from '../../data/enemies/bailer.json';
-import { damp } from '../../core/math';
 import type { MechSpec } from '../../core/look';
 import type { Rig, Shape } from '../frame';
 import { held } from '../held';
 import type { Mech, PartId } from '../mechModel';
 import { cable, disc, join, loft, move, nozzle, pair, rod, shell, slab, type Tone } from '../sculpt';
 import { armor } from '../shapes';
+import { MAIN_ONLY, MARKS, overlay } from '../layers';
 import { skeleton } from './skeleton';
 import { Loose } from './titan';
 
@@ -15,9 +15,9 @@ const { special: P, parts: PART } = bailer;
 const FRAMES = ['legs', 'armL', 'armR'] as const satisfies readonly PartId[];
 const WELLS = 6;
 const TIDES = 2;
-/** 枠の半分の幅と、軸の高さ */
-const WIDE = 2.5;
-const TALL = 8.3;
+/** 枠の半分の幅（下、中、上）と、軸の高さ */
+const WIDE = [3.1, 2.4, 1.9];
+const TALL = 8.1;
 
 export interface Bail {
   /** core の mem をそのまま見る。筋の場所と、輪の半径を読む */
@@ -30,19 +30,23 @@ export interface Bail {
 }
 export const bailOf = (m: Mech) => m.root.userData.bail as Bail;
 
-/** 枠1つ。4本の梁を角の金具で留め、内側に水を受ける羽を並べる。どの向きから見ても同じ */
-const frame = () => {
-  const side = () => join([
-    loft('main', [{ y: -WIDE + 0.2, w: 0.62, f: 0.36, e: 7 }, { y: -WIDE * 0.5, w: 0.74, f: 0.42, e: 7 }, { y: WIDE * 0.5, w: 0.74, f: 0.42, e: 7 }, { y: WIDE - 0.2, w: 0.62, f: 0.36, e: 7 }], 12).rotateZ(Math.PI / 2),
-    ...[-1, 0, 1].map((n) => move(slab('sub', [[-0.56, 0.24], [0.56, 0.24], [0.42, -0.2], [-0.42, -0.2]], 0.1), n * 1.25, 0, 0.36)),
-    ...[-1.5, -0.5, 0.5, 1.5].map((n) => move(slab('dark', [[-0.34, 0.3], [0.34, 0.3], [0.16, -0.5], [-0.16, -0.5]], 0.1, [0.5, 0]), n, -0.1, -0.5, 0.5, Math.PI)),
-  ]).translate(0, 0, WIDE);
-  const corner = () => join([
-    loft('sub', [{ y: -0.6, w: 0.9, f: 0.45, e: 5, c: 'dark' }, { y: -0.48, w: 1.16, f: 0.58, e: 5 }, { y: 0.48, w: 1.16, f: 0.58, e: 5 }, { y: 0.6, w: 0.9, f: 0.45, e: 5, c: 'dark' }], 16),
-    move(slab('accent', [[-0.12, 0.34], [0.12, 0.34], [0.12, -0.34], [-0.12, -0.34]], 0.06), 0, 0, 0.58),
-  ]).rotateY(Math.PI / 4).translate(WIDE, 0, WIDE);
-  return [0, 1, 2, 3].flatMap((i) => [side(), corner()].map((g) => g.rotateY((i * Math.PI) / 2)));
-};
+/** 枠1つ。4本の梁を角の金具で留める。W は半分の幅。どの向きから見ても同じ */
+const turned = (...geos: THREE.BufferGeometry[]) => [0, 1, 2, 3].map((i) => join(geos.map((g) => g.clone())).rotateY((i * Math.PI) / 2));
+const beams = (W: number, t = 1) => turned(
+  loft('main', [{ y: -W + 0.2, w: 0.62 * t, f: 0.36 * t, e: 7 }, { y: -W * 0.5, w: 0.8 * t, f: 0.44 * t, e: 7 }, { y: W * 0.5, w: 0.8 * t, f: 0.44 * t, e: 7 }, { y: W - 0.2, w: 0.62 * t, f: 0.36 * t, e: 7 }], 12).rotateZ(Math.PI / 2).translate(0, 0, W),
+  move(slab('sub', [[-W * 0.55, 0.16], [W * 0.55, 0.16], [W * 0.44, -0.16], [-W * 0.44, -0.16]], 0.12), 0, 0, W + 0.34 * t),
+);
+const corners = (W: number, t = 1) => turned(loft('frame', [{ y: -0.66 * t, w: 0.8 * t, f: 0.4 * t, e: 5, c: 'dark' }, { y: -0.5 * t, w: 1.1 * t, f: 0.55 * t, e: 5 }, { y: 0.5 * t, w: 1.1 * t, f: 0.55 * t, e: 5 }, { y: 0.66 * t, w: 0.8 * t, f: 0.4 * t, e: 5, c: 'dark' }], 16).rotateY(Math.PI / 4).translate(W, 0, W));
+/** 枠ごとの役目。下は床を吸う口、中は水を払う長い羽、上は狙って吐く筒 */
+const DUTY = [
+  () => turned(loft('sub', [{ y: -1.15, w: 3.5, f: 0.85, b: 0.5, e: 6, c: 'dark' }, { y: -1.05, w: 3.9, f: 1.0, b: 0.6, e: 6 }, { y: -0.3, w: 2.6, f: 0.55, b: 0.4, e: 6 }, { y: 0.3, w: 2.1, f: 0.42, b: 0.3, e: 6, c: 'main' }], 20).translate(0, 0, 3.35)),
+  () => turned(
+    move(slab('sub', [[-1.5, 0], [1.5, 0], [0.9, 2.5], [-0.3, 2.9], [-1.1, 2.3]], 0.16, [0.2, 0.1]), 0, 0.1, 2.5, Math.PI / 2 - 0.16),
+    move(slab('dark', [[-1.3, 0], [1.3, 0], [0.7, 2.2], [-0.9, 2.1]], 0.1).rotateY(Math.PI), 0, -0.06, 2.5, Math.PI / 2 - 0.16),
+    rod('metal', [-0.2, -0.1, 2.4], [-0.2, -0.5, 4.9], 0.1),
+  ),
+  () => turned(loft('main', [{ y: -0.9, w: 0.66, f: 0.33, e: 4, c: 'dark' }, { y: -0.7, w: 0.86, f: 0.43, e: 4 }, { y: 0.9, w: 0.74, f: 0.37, e: 4 }, { y: 1.3, w: 1.0, f: 0.5, e: 4, c: 'sub' }, { y: 1.62, w: 1.04, f: 0.52, e: 4, c: 'sub' }, { y: 1.5, w: 0.74, f: 0.37, e: 4, c: 'dark' }], 16).rotateX(0.3).translate(0, 0.35, 2.35)),
+];
 
 /** 昇る水。縦の筋が幾本もねじれながら昇り、上の縁はちぎれる */
 function pipe(): THREE.BufferGeometry {
@@ -65,7 +69,7 @@ function pipe(): THREE.BufferGeometry {
 function surge(): THREE.BufferGeometry {
   const n = 72;
   const rows = [[1.0, 0], [1.012, 0.55], [1.0, 1], [0.975, 0.82], [0.93, 0.3], [0.88, 0]];
-  const tones = [0.5, 0.75, 1.15, 0.85, 0.55, 0.35];
+  const tones = [0.5, 0.8, 2.2, 1.1, 0.5, 0.3];
   const pos: number[] = [];
   const col: number[] = [];
   const at = (k: number, i: number) => {
@@ -104,26 +108,58 @@ export function body(spec: MechSpec): Mech {
   const rings = FRAMES.map((id, i) => {
     const o = new THREE.Group();
     parts[id].add(o);
-    const all = frame();
-    k.plate(id, o, ...all.filter((_, n) => n % 2 === 0));
-    k.put(id, o, ...all.filter((_, n) => n % 2 === 1));
-    for (let n = 0; n < 4; n++) k.lamp(o, new THREE.BoxGeometry(0.9, 0.1, 0.08), Math.sin((n * Math.PI) / 2) * (WIDE + 0.5), 0.42, Math.cos((n * Math.PI) / 2) * (WIDE + 0.5), 0, (n * Math.PI) / 2);
+    const W = WIDE[i];
+    k.plate(id, o, ...DUTY[i]());
+    k.plate(id, o, ...beams(W));
+    k.put(id, o, ...corners(W));
+    // 働く番の枠だけが、橙に光る
+    const light = new THREE.MeshBasicMaterial({ color: '#9ff4e6' });
+    for (let n = 0; n < 4; n++) {
+      const lamp = new THREE.Mesh(new THREE.BoxGeometry(W * 1.1, 0.2, 0.12), light);
+      lamp.position.set(Math.sin((n * Math.PI) / 2) * (W + 0.42), 0.34, Math.cos((n * Math.PI) / 2) * (W + 0.42));
+      lamp.rotation.y = (n * Math.PI) / 2;
+      o.add(lamp);
+    }
     o.position.y = PART[id].offset[1];
-    return { id, o, y: PART[id].offset[1], drop: 0, vel: 0, kick: 0, i };
+    return { id, o, y: PART[id].offset[1], drop: 0, vel: 0, work: 0, light, i };
   });
-  // 天辺の受け皿。四方へ開いた、逆さの四角錐
+  // 中の枠の四隅から、四角い水を吊る。長さも大きさもそろっていない
+  const cubeMat = new THREE.MeshBasicMaterial({ color: '#4fc0b9', transparent: true, opacity: 0.82 });
+  const edgeMat = new THREE.MeshBasicMaterial({ color: '#c9fff6' });
+  const pails = [[1.5, 0.75], [0.7, 0.5], [2.1, 0.95], [1.0, 0.6]].map(([drop, h], n) => {
+    const p = new THREE.Group();
+    const a = (n * Math.PI) / 2;
+    const r = WIDE[1] * 1.42;
+    p.position.set(Math.sin(a) * r, -0.3, Math.cos(a) * r);
+    rings[1].o.add(p);
+    const y = -drop - h;
+    k.put('armL', p, rod('dark', [0, 0.2, 0], [0, -drop, 0], 0.07), ...[-1, 1].flatMap((x) => [-1, 1].flatMap((z) => [rod('dark', [0, -drop + 0.35, 0], [x * h, y + h, z * h], 0.05), ...[-1, 1].map((v) => loft('sub', [{ y: -0.2, w: 0.42, f: 0.21, e: 5 }, { y: 0.2, w: 0.42, f: 0.21, e: 5 }], 10).translate(x * h, y + v * h, z * h))])));
+    const water = new THREE.Mesh(new THREE.BoxGeometry(h * 2, h * 2, h * 2), cubeMat);
+    const shine = new THREE.Mesh(new THREE.BoxGeometry(h * 0.16, h * 1.2, h * 2.03), edgeMat);
+    water.position.y = y;
+    shine.position.set(h * 0.55, y + h * 0.1, 0);
+    p.add(water, shine);
+    return p;
+  });
+  // 天辺の受け皿。いちばん大きく張り出し、汲み上げた四角い水を載せる
   const tray = new THREE.Group();
   parts.head.add(tray);
-  k.put('head', tray, loft('frame', [{ y: -0.7, w: 2.2, f: 1.1, e: 7, c: 'dark' }, { y: -0.45, w: 2.6, f: 1.3, e: 7 }, { y: 0.1, w: 3.4, f: 1.7, e: 7 }, { y: 0.2, w: 3.0, f: 1.5, e: 7, c: 'dark' }], 24));
-  k.plate('head', tray, ...[0, 1, 2, 3].map((i) => slab('sub', [[-1.1, -0.5], [1.1, -0.5], [1.9, 0.62], [1.2, 0.95], [-1.2, 0.95], [-1.9, 0.62]], 0.16, [0.14, 0.05]).rotateX(0.62).translate(0, 0.2, 1.9).rotateY((i * Math.PI) / 2)));
+  k.put('head', tray, loft('frame', [{ y: -1.0, w: 2.2, f: 1.1, e: 7, c: 'dark' }, { y: -0.7, w: 2.8, f: 1.4, e: 7 }, { y: 0, w: 4.6, f: 2.3, e: 7 }, { y: 0.16, w: 4.2, f: 2.1, e: 7, c: 'dark' }], 24), ...turned(rod('metal', [1.0, -1.5, 1.0], [2.9, 0.7, 2.9], 0.14)));
+  k.plate('head', tray, ...turned(slab('sub', [[-1.9, -0.7], [1.9, -0.7], [3.5, 0.9], [2.7, 1.45], [-2.7, 1.45], [-3.5, 0.9]], 0.2, [0.16, 0.05]).rotateX(0.8).translate(0, 0.35, 2.75)));
+  k.plate('head', tray, ...turned(slab('main', [[-1.2, 0], [1.2, 0], [1.7, 0.8], [-1.7, 0.8]], 0.2, [0.1, 0.06]).rotateX(0.8).translate(0, 0.3, 3.0)));
+  const pool = new THREE.Mesh(new THREE.BoxGeometry(3.6, 2.2, 3.6), cubeMat);
+  const shine = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.5, 3.64), edgeMat);
+  pool.position.y = 1.3;
+  shine.position.set(1.15, 1.35, 0);
+  tray.add(pool, shine);
   tray.position.y = PART.head.offset[1];
 
   const wetGeo = pipe();
-  const wetMat = () => new THREE.MeshBasicMaterial({ color: '#63cfc7', vertexColors: true, transparent: true, opacity: 0.44, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const wet = (color: string, opacity: number) => overlay(new THREE.MeshBasicMaterial({ color, vertexColors: true, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, fog: false }));
   const ringGeo = new THREE.RingGeometry(0.93, 1, 40).rotateX(-Math.PI / 2);
   const discGeo = new THREE.CircleGeometry(1, 36).rotateX(-Math.PI / 2);
   const flat = (c: string, o: number) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, fog: false });
-  const wells = Array.from({ length: WELLS }, () => ({ out: new Loose(wetGeo, wetMat(), 0), core: new Loose(wetGeo, new THREE.MeshBasicMaterial({ color: '#dffaf4', vertexColors: true, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide, fog: false }), 0), rim: new Loose(ringGeo, flat('#ffb066', 0.9), 0), fill: new Loose(discGeo, flat('#ffb066', 0.4), 0) }));
+  const wells = Array.from({ length: WELLS }, () => ({ out: new Loose(wetGeo, wet('#63cfc7', 0.5), MAIN_ONLY), core: new Loose(wetGeo, wet('#dffaf4', 0.3), MAIN_ONLY), low: new Loose(wetGeo, wet('#ffb066', 0.5), MAIN_ONLY), map: new Loose(discGeo, flat('#a6fff2', 0.9), MARKS), rim: new Loose(ringGeo, flat('#ffb066', 0.9), 0), fill: new Loose(discGeo, flat('#ffb066', 0.4), 0) }));
   const surgeGeo = surge();
   const tides = Array.from({ length: TIDES }, () => new Loose(surgeGeo, new THREE.MeshBasicMaterial({ color: '#8fe6dd', vertexColors: true, transparent: true, opacity: 0.9, side: THREE.DoubleSide, fog: false }), 0));
 
@@ -132,8 +168,8 @@ export function body(spec: MechSpec): Mech {
   const lay = (l: Loose, x: number, y: number, z: number, r: number, h: number, turn = 0) => l.matrix.copy(at.makeRotationY(turn).setPosition(x, y, z)).multiply(size.makeScale(r, h, r));
   const bail: Bail = {
     mem: {}, loose: 0,
-    ready: () => void (rings[0].kick = 1),
-    haul: (i) => void (rings[i].vel = -16),
+    ready: () => void (rings[0].work = P.warn),
+    haul: (i) => void Object.assign(rings[i], { vel: i ? -26 : 24, work: 0.7 }),
   };
   const attached = (o: THREE.Object3D, root: THREE.Object3D) => {
     let p: THREE.Object3D | null = o;
@@ -149,19 +185,20 @@ export function body(spec: MechSpec): Mech {
     const low = mem.phase === 1;
     for (const r of rings) {
       if (!attached(r.o, root)) continue;
-      r.kick *= 1 - damp(2, dt);
+      r.work = Math.max(0, r.work - dt);
+      r.light.color.set(r.work > 0 ? '#ff8a3a' : '#9ff4e6');
       // 桶を手渡すように、下から順に少しずつ上下する。乱れると傾いて落ちる
       const idle = bail.loose ? -0.5 - r.i * 0.25 : 0.5 * Math.sin(mech.breath * 1.9 - r.i * 1.3);
-      const want = idle - (r.i === 0 && low ? 0.8 : 0) - r.kick * 0.4;
-      r.vel += ((want - r.drop) * 60 - r.vel * 9) * dt;
-      r.drop = Math.max(-1.5, Math.min(1, r.drop + r.vel * dt));
+      const want = idle - (r.i === 0 && low ? 0.75 : 0);
+      r.vel += ((want - r.drop) * 60 - r.vel * 6) * dt;
+      r.drop = Math.max(-1.5, Math.min(1.1, r.drop + r.vel * dt));
       r.o.position.y = r.y + r.drop;
       const tilt = bail.loose * 0.16;
-      r.o.rotation.set(tilt * (r.i - 1), 0, tilt * (r.i % 2 ? -1 : 1));
+      r.o.rotation.set(tilt * (r.i - 1), r.i === 1 ? Math.PI / 4 : 0, tilt * (r.i % 2 ? -1 : 1));
     }
     inner.scale.x = inner.scale.z = 0.95 * (1 + 0.05 * Math.sin(mech.breath * 9));
     inner.rotation.y -= dt * 2.4;
-    tray.rotation.y = 0.02 * Math.sin(mech.breath * 1.3);
+    pails.forEach((q, n) => q.rotation.set(0.07 * Math.sin(mech.breath * 1.5 + n * 2), 0.1 * Math.sin(mech.breath * 0.7 + n), rings[1].vel * 0.02));
     // 床の印と、昇る水
     wells.forEach((w, i) => {
       const on = i < (mem.n ?? 0);
@@ -170,18 +207,23 @@ export function body(spec: MechSpec): Mech {
       const [x, z] = [mem[`x${i}`] ?? 0, mem[`z${i}`] ?? 0];
       w.rim.show(warn);
       w.fill.show(warn);
+      w.low.show(warn);
       w.out.show(flow);
       w.core.show(flow);
+      w.map.show(flow);
       if (warn) {
         lay(w.rim, x, 0.13, z, P.well, 1);
+        // 足元の印は自機に隠れるので、縁から腰の高さまで立ち上げる
+        lay(w.low, x, 0, z, P.well * 0.94, 1.6 + 2.6 * (1 - mem.left / P.warn), mech.breath * 2);
         lay(w.fill, x, 0.1, z, Math.max(0.01, P.well * Math.min(1, 1 - mem.left / P.warn)), 1);
       }
       if (flow) {
         const t = P.flow - mem.left;
         const grow = Math.min(1, t / 0.16) * Math.min(1, Math.max(0.02, mem.left / 0.35));
         const r = P.well * (0.86 + 0.06 * Math.sin(mech.breath * 13 + i)) * (0.6 + 0.4 * grow);
-        lay(w.out, x, 0, z, r, 25 * grow, mech.breath * 3 + i);
-        lay(w.core, x, 0, z, r * 0.45, 27 * grow, -mech.breath * 5);
+        lay(w.out, x, 0, z, r, 27 * grow, mech.breath * 3 + i);
+        lay(w.map, x, 30, z, P.well, 1);
+        lay(w.core, x, 0, z, r * 0.45, 29 * grow, -mech.breath * 5);
       }
     });
     tides.forEach((l, i) => {
@@ -191,7 +233,7 @@ export function body(spec: MechSpec): Mech {
     });
     return false;
   });
-  m.root.add(...wells.flatMap((w) => [w.out, w.core, w.rim, w.fill]), ...tides);
+  m.root.add(...wells.flatMap((w) => [w.out, w.core, w.low, w.map, w.rim, w.fill]), ...tides);
   for (const list of Object.values(m.plates)) for (const p of list) p.userData.keep = true;
   m.root.userData.bail = bail;
   return Object.assign(m, { kneels: true, limbs: [], stumps: Object.fromEntries([...FRAMES, 'head' as const].map((id) => [id, [0, PART[id].offset[1], 0]])) as Mech['stumps'] });
@@ -209,38 +251,51 @@ export const gear = {
     // ひざ下を2つの枠が抱え、間を水が昇る
     wellBoots: (r: Rig, S: Shape) => {
       const [L, K] = [S.limb, S.shin];
+      // 内側の辺は作らず、コの字にして、左右の脚がぶつからないようにする
+      const brace = (y: number, w: number, d: number) => join([
+        loft('loot', [{ y: -w * 0.6, w: 0.16, f: 0.09, e: 6 }, { y: w, w: 0.2, f: 0.1, e: 6 }], 8).rotateZ(-Math.PI / 2).translate(0, y, d),
+        loft('loot', [{ y: -d * 0.9, w: 0.2, f: 0.1, e: 6 }, { y: d, w: 0.2, f: 0.1, e: 6 }], 8).rotateX(Math.PI / 2).translate(w, y, 0),
+        ...[1, -0.9].map((z) => loft('dark', [{ y: -0.15, w: 0.24, f: 0.12, e: 5 }, { y: 0.15, w: 0.24, f: 0.12, e: 5 }], 10).translate(w, y, z * d)),
+      ]);
       r.both('shin',
-        shell('loot', [{ y: -K * 0.96, w: 0.94 * L, f: 0.5 * L, b: 0.54 * L, e: 5 }, { y: -K * 0.6, w: 0.8 * L, f: 0.42 * L, b: 0.46 * L, e: 5 }, { y: -K * 0.1, w: 0.62 * L, f: 0.38 * L, b: 0.34 * L, e: 5 }], 18),
-        move(slab('lootMark', [[-0.13, K * 0.3], [0.13, K * 0.3], [0.2, -K * 0.3], [-0.2, -K * 0.3]], 0.09, [0.4, 0]), 0, -K * 0.52, 0.45 * L),
-        hoop(0.52 * L, 0.56 * L, 0.11).translate(0, -K * 0.3, -0.02), hoop(0.6 * L, 0.64 * L, 0.12).translate(0, -K * 0.82, -0.02),
-        nozzle([0, -K * 0.62, -0.56 * L], [0, -0.3, -0.16], 0.17 * L));
+        shell('frame', [{ y: -K * 0.98, w: 0.86 * L, f: 0.46 * L, b: 0.5 * L, e: 4 }, { y: -K * 0.55, w: 0.74 * L, f: 0.4 * L, b: 0.44 * L, e: 4 }, { y: -K * 0.08, w: 0.56 * L, f: 0.34 * L, b: 0.3 * L, e: 4 }], 18),
+        move(slab('loot', [[-0.2, K * 0.46], [0.16, K * 0.52], [0.3, K * 0.1], [0.22, -K * 0.4], [-0.3, -K * 0.3], [-0.26, K * 0.08]], 0.11, [0.35, 0.05]), 0.02, -K * 0.46, 0.46 * L),
+        move(slab('lootMark', [[-0.07, K * 0.26], [0.07, K * 0.3], [0.1, -K * 0.22], [-0.1, -K * 0.18]], 0.14, [0.35, 0]), 0, -K * 0.5, 0.47 * L),
+        brace(-K * 0.34, 0.46 * L, 0.44 * L), brace(-K * 0.8, 0.54 * L, 0.52 * L),
+        nozzle([0.1, -K * 0.62, -0.5 * L], [0.1, -0.34, -0.2], 0.19 * L));
     },
   },
   shoulder: {
-    // 枠をそのまま肩に載せ、中に四角い水を吊る
+    // 上が広く下の細い、外へ傾いた水の塊。枠は前と外の2辺だけが抱える
     frameShoulder: (r: Rig, S: Shape) => r.both('shoulder',
       move(join([
-        hoop(0.62, 0.66, 0.13).translate(0, 0.38, 0), hoop(0.56, 0.6, 0.12).translate(0, -0.3, 0),
-        ...[-1, 1].flatMap((x) => [-1, 1].map((z) => rod('metal', [x * 0.56, -0.3, z * 0.6], [x * 0.62, 0.38, z * 0.66], 0.05))),
-        loft('lootMark', [{ y: -0.24, w: 0.86, f: 0.46, e: 6 }, { y: -0.16, w: 0.96, f: 0.5, e: 6 }, { y: 0.24, w: 0.96, f: 0.5, e: 6 }, { y: 0.34, w: 0.84, f: 0.44, e: 6 }], 18),
-        move(shell('loot', [{ y: -0.08, w: 1.16, f: 0.62, e: 6 }, { y: 0.12, w: 1.0, f: 0.54, e: 6 }, { y: 0.2, w: 0.5, f: 0.28, e: 6 }], 18), 0, 0.5, 0),
-      ]), 0.34 * S.limb, 0.2, 0, 0, 0, -0.16)),
+        loft('lootMark', [{ y: -0.7, w: 0.3, f: 0.2, e: 4 }, { y: -0.1, w: 0.72, f: 0.42, e: 5 }, { y: 0.42, w: 1.02, f: 0.58, e: 5 }, { y: 0.5, w: 0.9, f: 0.5, e: 5 }], 18),
+        move(shell('loot', [{ y: -0.1, w: 1.2, f: 0.66, e: 5 }, { y: 0.1, w: 1.06, f: 0.6, e: 5 }, { y: 0.34, w: 0.36, f: 0.2, e: 4 }], 18), 0.02, 0.5, 0, 0, 0, 0.1),
+        move(slab('loot', [[-0.5, 0.5], [0.56, 0.62], [0.72, 0.1], [0.2, -0.9], [-0.02, -0.96], [0.1, -0.1], [-0.46, 0.14]], 0.13, [0.1, 0.12]), 0.04, 0, 0.56, 0.12),
+        move(slab('loot', [[-0.6, 0.56], [0.6, 0.56], [0.5, 0.2], [0.12, -1.02], [-0.16, -1.02], [-0.5, 0.2]], 0.13, [0.1, 0.12]), 0.6, 0, 0, 0, Math.PI / 2),
+        ...[0.6, -0.56].map((z) => loft('dark', [{ y: -0.2, w: 0.3, f: 0.15, e: 5 }, { y: 0.2, w: 0.34, f: 0.17, e: 5 }], 10).translate(0.58, 0.42, z)),
+      ]), 0.4 * S.limb, 0.24, 0, 0, 0, -0.3)),
   },
   head: {
-    // 受け皿を後ろ頭に背負い、縁を頭の上と左右へのぞかせる
-    trayHead: (r: Rig) => r.add('head',
-      move(join([
-        loft('loot', [{ y: -0.14, w: 0.5, f: 0.26, e: 6, c: 'dark' }, { y: 0, w: 0.62, f: 0.32, e: 6 }, { y: 0.1, w: 0.5, f: 0.26, e: 6, c: 'lootMark' }], 16),
-        ...[0, 1, 2, 3].map((i) => slab('loot', [[-0.24, -0.1], [0.24, -0.1], [0.44, 0.22], [0.26, 0.34], [-0.26, 0.34], [-0.44, 0.22]], 0.05, [0.3, 0.1]).rotateX(0.75).translate(0, 0.08, 0.34).rotateY((i * Math.PI) / 2)),
-      ]), 0, 0.34, -0.34, -1.05)),
+    // 割れた受け皿。2枚は耳の上から後ろへ流れ、1枚は額の庇になる
+    trayHead: (r: Rig) => {
+      const leaf = slab('loot', [[-0.16, -0.16], [0.14, -0.2], [0.3, 0.3], [0.2, 0.78], [0.02, 0.9], [-0.1, 0.4]], 0.07, [0.2, 0.1]);
+      const vein = slab('lootMark', [[-0.02, 0], [0.07, 0], [0.14, 0.42], [0.08, 0.6], [0.05, 0.3]], 0.09, [0.2, 0]);
+      r.add('head',
+        ...pair(move(join([leaf, vein, slab('dark', [[-0.14, -0.14], [0.14, -0.16], [0.24, 0.3], [0.1, 0.78], [-0.04, 0.4]], 0.05).rotateY(Math.PI).translate(0.05, 0, -0.03)]), 0.33, 0.28, -0.1, -0.85, 1.15, 0.1)),
+        move(slab('loot', [[-0.26, 0], [0.26, 0], [0.16, 0.26], [0, 0.36], [-0.16, 0.26]], 0.07, [0.3, 0.1]), 0, 0.44, 0.28, -0.9),
+        move(disc('dark', 0.13, 0.9, 'x', 'lootMark'), 0, 0.3, -0.06));
+    },
   },
   armR: {
     // 雨筒。四角い筒を3つの枠で束ね、口から水がのぞく
     rainTube: (r: Rig, S: Shape) => {
       held(r, S, 'R', join([
-        loft('loot', [{ y: -0.9, w: 0.5, f: 0.26, e: 7, c: 'dark' }, { y: -0.78, w: 0.66, f: 0.34, e: 7 }, { y: 1.7, w: 0.72, f: 0.37, e: 7 }, { y: 1.74, w: 0.56, f: 0.29, e: 7, c: 'dark' }, { y: 1.5, w: 0.5, f: 0.26, e: 7, c: 'lootMark' }], 18),
-        ...[-0.4, 0.5, 1.4].map((y) => hoop(0.42, 0.44, 0.09).translate(0, y, 0)),
-        ...pair(slab('lootMark', [[-0.06, -0.5], [0.06, -0.5], [0.06, 0.5], [-0.06, 0.5]], 0.05).rotateY(Math.PI / 2).translate(0.38, 0.1, 0)),
+        loft('frame', [{ y: -1.0, w: 0.7, f: 0.4, e: 6, c: 'dark' }, { y: -0.86, w: 0.94, f: 0.52, e: 6 }, { y: -0.1, w: 0.9, f: 0.5, e: 6 }, { y: 0.15, w: 0.52, f: 0.27, e: 6 }, { y: 1.3, w: 0.48, f: 0.25, e: 6 }], 18),
+        loft('loot', [{ y: 1.1, w: 0.56, f: 0.29, e: 6, c: 'dark' }, { y: 1.2, w: 0.7, f: 0.36, e: 6 }, { y: 1.9, w: 1.16, f: 0.6, e: 6 }, { y: 1.96, w: 0.96, f: 0.5, e: 6, c: 'dark' }, { y: 1.5, w: 0.6, f: 0.3, e: 6, c: 'dark' }], 18),
+        loft('lootMark', [{ y: -0.72, w: 0.98, f: 0.54, e: 6 }, { y: -0.3, w: 0.97, f: 0.54, e: 6 }], 18), hoop(0.34, 0.34, 0.1).translate(0, 0.75, 0),
+        ...pair(slab('loot', [[-0.3, -0.9], [0.24, -0.9], [0.3, 0.1], [0.1, 0.5], [-0.14, 0.3]], 0.1, [0.2, 0.1]).rotateY(Math.PI / 2).translate(0.47, -0.05, 0)),
+        ...pair(slab('lootMark', [[-0.05, -0.5], [0.05, -0.5], [0.05, 0.5], [-0.05, 0.5]], 0.05).rotateY(Math.PI / 2).translate(0.27, 0.72, 0)),
         cable('dark', [0, -0.8, -0.2], [0, -0.1, -0.62], [0, -0.3, -0.3], 0.07), move(disc('metal', 0.2, 0.24, 'x', 'lootMark'), 0, -0.1, -0.6),
       ]).rotateX(Math.PI / 2), 0.36, 0.3, 1.9);
     },

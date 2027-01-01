@@ -53,7 +53,7 @@ export function cue(s: Scene, e: Cue) {
       spray(70, 30, 20, 1.4, 6);
       fx.ring(e.pos, 40, 26, 4, '#bfeee6');
     });
-    hud.call('枠が落ちた', 'しばらく動けない');
+    hud.call('枠の拍子が乱れた', 'しばらく動けない');
   } else if (e.cue === 'shock') {
     sound.play('zap', { gain: 1.3, at: e.pos });
     for (let i = 0; i < 90; i++) {

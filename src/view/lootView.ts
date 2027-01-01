@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Loot } from '../core/loot';
-import { isLair, PORTAL_RADIUS, SITE_RADIUS, type World } from '../core/world';
+import { isLair, mapDef, PORTAL_RADIUS, SITE_RADIUS, type World } from '../core/world';
 import { dispose } from './debris';
 import { ACTOR, GLOW } from './layers';
 import { disc, move, pair, slab } from './sculpt';
@@ -10,7 +10,7 @@ import { box, paint, solid, toon } from './shapes';
 const RIM_COLOR = { mat: '#ffe08a', part: '#ff9ef0', chip: '#8ff0ff', supply: '#a6f59a' };
 export const LOOT_COLOR = { mat: '#c9b88a', part: '#ff9ef0', chip: '#4fe3ff' };
 
-export const PLACE_COLOR = { portal: '#ffd34d', lair: '#ff3b2a', site: '#5ff0c8', empty: '#c9c4b0' };
+export const PLACE_COLOR = { portal: '#ffd34d', deadly: '#ff6a3a', lair: '#ff3b2a', site: '#5ff0c8', empty: '#c9c4b0' };
 
 /** 光の柱。上にいくほど薄くなる */
 function beam(color: string, radius: number, height: number, strength: number) {
@@ -95,7 +95,7 @@ export class LootView {
       dispose(this.marks);
     }
     this.marks = new THREE.Group();
-    for (const p of world.portals ?? []) isLair(p.to) && !felled ? this.lair(p.x, p.z, PORTAL_RADIUS) : this.pad(p.x, p.z, PORTAL_RADIUS, PLACE_COLOR.portal, true);
+    for (const p of world.portals ?? []) isLair(p.to) && !felled ? this.lair(p.x, p.z, PORTAL_RADIUS) : this.pad(p.x, p.z, PORTAL_RADIUS, world.safe && mapDef(p.to).deadly ? PLACE_COLOR.deadly : PLACE_COLOR.portal, true);
     if (world.site) this.pad(world.site.x, world.site.z, SITE_RADIUS, built ? PLACE_COLOR.site : PLACE_COLOR.empty, built);
     this.scene.add(this.marks);
   }

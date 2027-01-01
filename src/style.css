@@ -355,6 +355,7 @@ button { font: inherit; color: inherit; border: 0; touch-action: none; -webkit-t
   font-size: 13px;
   text-shadow: 0 1px 3px #000, 0 0 8px #0008;
 }
+.signs span.danger { width: max-content; padding: 3px 10px; background: #1d0d0ae0; border-left: 3px solid #ff6a3a; color: #ffb199; }
 .acts-bar {
   position: absolute;
   left: 50%;

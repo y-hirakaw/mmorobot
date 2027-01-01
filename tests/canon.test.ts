@@ -16,7 +16,7 @@ const CODE = import.meta.glob<string>('../src/{ui,play,core}/*.ts', { eager: tru
 const LAWS = new Set([...world.matchAll(/^- (W\d+)【(決|仮|未)】/gm)].map((m) => m[1]));
 const mapIds = Object.keys(maps) as MapId[];
 const foes = canon.foes as Record<string, { make: string; from: string[] }>;
-const lands = canon.lands as Record<string, { stage: string; from: string[] }>;
+const lands = canon.lands as Record<string, { stage: string; from: string[]; within?: string }>;
 const stages = canon.stages as Record<string, { label: string; makes: string[] }>;
 
 /** 画面に出る文。データの日本語と、画面を作るコードの文字（コメントは除く） */
@@ -58,8 +58,8 @@ describe('設定とのずれ', () => {
   /** まだ W38 に届いていない土地と、その理由。届いたら消す */
   const SHORT: Record<string, string> = {};
   it('古い土地を出たら、共通の敵はその土地の姿になり、その土地だけの敵が多数派になる（W38）', () => {
-    // 積み残しは積み潮の中にある。同じ姿（kin）で続く土地は、1つの土地として数える
-    const homes = (type: string) => [...new Set(mapIds.filter((id) => mapDef(id).groups.some((g) => g.type === type)).map((id) => mapDef(id).kin ?? id))];
+    // 積み残しは積み潮の中にある。within の土地は、外側の土地と1つに数える（本人に確認中）
+    const homes = (type: string) => [...new Set(mapIds.filter((id) => mapDef(id).groups.some((g) => g.type === type)).map((id) => lands[id].within ?? id))];
     for (const id of mapIds) {
       const { groups, kin } = mapDef(id);
       if (!groups.length || STAGES.indexOf(lands[id].stage) < STAGES.indexOf('edge')) continue;

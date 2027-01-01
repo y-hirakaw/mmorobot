@@ -139,7 +139,7 @@ export const bail: Special = (f, p) => {
   if (wild && m.hatch <= 0 && f.fallen('stacker') >= p.call) {
     const a = rng() * Math.PI * 2;
     for (let i = 0; i < p.call; i++) {
-      const r = f.world.radius - 12;
+      const r = p.nest;
       const pos = vec(Math.sin(a + i * 0.28) * r, 3, Math.cos(a + i * 0.28) * r);
       if (f.revive('stacker', pos)) f.cue('leap', pos);
     }

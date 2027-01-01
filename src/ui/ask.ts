@@ -32,7 +32,7 @@ export class Ask {
     this.yes = yes;
     this.isOpen = true;
     this.root.setAttribute('aria-label', text);
-    this.root.innerHTML = `<div><small>${place}</small><h2>${text}</h2><p><button data-no>やめる<kbd>Esc</kbd></button><button data-yes>入る<kbd>R</kbd></button></p></div>`;
+    this.root.innerHTML = `<div><small>${place}</small><h2>${text.replace(/。(?=.)/g, '。<br>')}</h2><p><button data-no>やめる<kbd>Esc</kbd></button><button data-yes>入る<kbd>R</kbd></button></p></div>`;
     this.root.hidden = false;
     this.onToggle(true);
   }

@@ -466,8 +466,8 @@ if (mode === 'enemy') {
     await snap(page);
   }
   await page.evaluate(() => { const e = game.enemies.find((k) => k.type === 'bailer'); for (const k of game.enemies) if (k !== e) k.stun = 99; Object.assign(e, { mode: 'fight', provoked: 99 }); game.lock.enemy = game.enemies.indexOf(e); globalThis.foe = e; });
-  for (const test of [() => foe.mem.phase === 1 && foe.mem.left < 0.3, () => foe.mem.phase === 2 && foe.mem.left < 2.1, () => foe.mem.tide0 > 18]) {
-    await page.waitForFunction(test, null, { timeout: 30000, polling: 30 }).catch(() => console.error('撮れなかった', String(test)));
+  for (const test of [() => foe.mem.phase === 1 && foe.mem.left < 1, () => foe.mem.phase === 2 && foe.mem.left < 2.1, () => foe.mem.tide0 > 18]) {
+    await page.waitForFunction(test, null, { timeout: 60000, polling: 30 }).catch((e) => console.error('撮れなかった', String(test), e.message.split('\n')[0]));
     await keep();
     await snap(page);
   }
