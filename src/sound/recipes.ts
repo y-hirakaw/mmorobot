@@ -1,6 +1,6 @@
 import { FOE_SOUNDS } from './foes';
 import { STORY_SOUNDS } from './story';
-import { add, clang, arcing, blast, boom, brown, comb, crack, crackle, creak, decay, drive, filter, fracture, gale, growl, howl, iron, level, loop, lower, noise, plate, RATE, ring, rubble, scatter, scrape, shape, sizzle, swell, thunderclap, turbine, wave, weigh, type Rng, type Wave } from './dsp';
+import { add, anvil, clang, arcing, blast, boom, brown, comb, crack, crackle, creak, decay, drive, filter, fracture, gale, growl, howl, iron, level, loop, lower, noise, plate, RATE, ring, rubble, scatter, scrape, shape, sizzle, swell, thunderclap, turbine, wave, weigh, type Rng, type Wave } from './dsp';
 
 /** 音の作り方。r を変えると、同じ音でも毎回わずかに違う1つができる */
 export interface Recipe {
@@ -192,6 +192,8 @@ const cut = (r: Rng, o: Cut) => {
   return level(drive(out, 1.2), 0.95);
 };
 
+/** 強化で打つ響きの高さ（シ）。成功の音の和音（ミ、シ）に合わせる */
+export const ANVIL = 988;
 const BASE = {
   rifle: { label: '機関砲（標準ライフル）', group: '撃つ', takes: 6, echo: 0.75, make: (r) => level(lower(gun(r, 1.7, { sec: 0.8, snap: 0.8, action: 0.8, body: 1, tail: 0.15 }), 0.92), 0.95) },
   smg: { label: '軽機関銃', group: '撃つ', takes: 6, echo: 0.5, make: (r) => level(lower(gun(r, 1.05, { sec: 0.55, snap: 0.9, action: 1.1, body: 0.8, tail: 0.095 }), 0.94), 0.9) },
@@ -781,14 +783,12 @@ const BASE = {
     add(w, boom(120, 60, 0.05), 0.095, 0.35);
     return level(w, 0.8);
   } },
-  hammer: { label: '強化で打つ', group: '操作', takes: 3, echo: 0.25, make: (r) => {
-    // カン。金床の上で、熱い鋼を打つ
-    const w = wave(0.7);
-    add(w, blast(0.0022), 0, 1.1);
-    add(w, filter(decay(noise(0.06, r), 0.006), 'bp', 2600, 0.7), 0, 1.4);
-    add(w, clang(r, 720 * vary(r, 0.05), 0.12, 0.6), 0, 1);
-    add(w, boom(140, 70, 0.04), 0, 0.9);
-    return level(drive(w, 1.2), 0.8);
+  hammer: { label: '強化で打つ（カン）', group: '操作', takes: 3, echo: 0.12, make: (r) => {
+    // カン。熱い鋼を金床の上で打つ。響きの高さはどの打ちも同じにし、強さだけを変える
+    const w = wave(0.75);
+    add(w, boom(190, 95, 0.028), 0, 0.75);
+    add(w, anvil(r, ANVIL, 0.085, 0.85 + r() * 0.3), 0, 1);
+    return level(w, 0.8);
   } },
   forgeUp: { label: '強化に成功', group: '操作', takes: 1, echo: 0.5, make: (r) => {
     // 澄んだ鋼の響きが、下から上へ3つ重なって伸びる
@@ -796,7 +796,7 @@ const BASE = {
     const bell = (hz: number, tau: number, at: number, g: number) => {
       for (const [k, v] of [[1, 1], [2.01, 0.4], [3.02, 0.16]]) add(w, wave(tau * 5).map((_, i) => Math.sin((i / RATE) * hz * k * Math.PI * 2) * Math.min(1, i / RATE / 0.003) * Math.exp((-i / RATE / tau) * k ** 0.5)), at, g * v);
     };
-    add(w, clang(r, 880, 0.22, 1), 0, 0.5);
+    add(w, anvil(r, ANVIL, 0.12), 0, 0.5);
     bell(659, 0.2, 0, 0.55);
     bell(988, 0.24, 0.085, 0.6);
     bell(1319, 0.34, 0.17, 0.75);

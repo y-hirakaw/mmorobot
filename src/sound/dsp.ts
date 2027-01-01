@@ -169,6 +169,20 @@ export function iron(r: Rng, o: { base: number; top: number; tau: number; sec: n
  * 鋼を打ったときの「カーン」。澄ませると鉄琴になるので、近い高さをいくつも重ねて濁らせ、高い響きから先に消す。
  * base は響きの中心、tau は余韻
  */
+/**
+ * 金床を打つ「カン」。鉄の棒と同じ並びの響き（1、2.76、5.4倍）だけを使い、近い高さを混ぜない。近い高さが並ぶと濁って、不協和音になる。
+ * 高さは打つたびに変えない。hit は打つ強さで、強いほど高い響きが増えて明るくなる
+ */
+export function anvil(r: Rng, hz: number, tau: number, hit = 1): Wave {
+  const sec = tau * 7;
+  const w = wave(sec);
+  for (const [k, t, amp] of [[1, 1, 1], [2.76, 0.42, 0.55 * hit], [5.4, 0.16, 0.3 * hit]]) {
+    add(w, wave(sec).map((_, i) => Math.sin((TAU * hz * k * i) / RATE) * Math.min(1, i / 14) * Math.exp(-i / RATE / (tau * t))), 0, amp);
+  }
+  // 槌が当たった瞬間の、硬くて短い接触
+  return add(w, level(filter(decay(noise(0.012, r), 0.0016), 'bp', 4200, 0.6), 0.9 * hit));
+}
+
 export function clang(r: Rng, base: number, tau: number, sec = tau * 5): Wave {
   const modes = [0.56, 1, 1.09, 1.47, 1.83, 2.21, 2.64, 3.32, 4.18, 5.4].map((k, i): [number, number, number] => [base * k, tau / (0.75 + 0.42 * i), [0.35, 1, 0.75, 0.8, 0.55, 0.6, 0.4, 0.3, 0.2, 0.12][i]]);
   const w = level(filter(ring(modes, sec, r, 0.03), 'lp', (t) => 7500 * Math.exp(-t / (tau * 0.7)) + base * 2.4), 1);

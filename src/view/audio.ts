@@ -14,6 +14,8 @@ interface Play {
   rate?: number;
   /** 音の速さの分だけ遅らせる。遠くの爆発に使う */
   late?: boolean;
+  /** 高さを毎回少しずらすのをやめる。続けて打つ音や、節のある音に使う */
+  steady?: boolean;
   /** 鳴らすのを遅らせる秒数 */
   wait?: number;
 }
@@ -65,7 +67,7 @@ export class Sound {
     Object.assign(this.ear, p, { yaw });
   }
 
-  play(id: SoundId, { gain = 1, at, rate = 1, late = false, wait: hold = 0 }: Play = {}) {
+  play(id: SoundId, { gain = 1, at, rate = 1, late = false, steady = false, wait: hold = 0 }: Play = {}) {
     const c = this.ctx;
     const waves = this.bank_.waves[id];
     if (!c || this.muted || !waves?.length || this.voices >= VOICES) return;
@@ -74,7 +76,7 @@ export class Sound {
     this.last[id] = now;
     const src = c.createBufferSource();
     src.buffer = this.buffer(id, Math.floor(Math.random() * waves.length));
-    src.playbackRate.value = rate * this.pitch * (0.965 + Math.random() * 0.07);
+    src.playbackRate.value = rate * this.pitch * (steady ? 1 : 0.965 + Math.random() * 0.07);
     const vol = c.createGain();
     let node: AudioNode = src;
     let near = 1;
@@ -279,9 +281,9 @@ export class Sound {
   hit(at: Vec3) { this.play('hit', { gain: 0.6, at }); }
   /** 案内が1つ進んだ */
   guide(last: boolean) { this.play(last ? 'jackpot' : 'glint', { gain: last ? 0.8 : 0.7, rate: last ? 1 : 1.15 }); }
-  hammer() { this.play('hammer', { gain: 0.9 }); }
+  hammer() { this.play('hammer', { gain: 0.9, steady: true }); }
   /** 強化の結果 */
-  forge(how: 'up' | 'stay' | 'down') { this.play(({ up: 'forgeUp', stay: 'forgeStay', down: 'forgeDown' } as const)[how], { gain: 1 }); }
+  forge(how: 'up' | 'stay' | 'down') { this.play(({ up: 'forgeUp', stay: 'forgeStay', down: 'forgeDown' } as const)[how], { gain: 1, steady: true }); }
   /** 狙っていた装備が落ちた */
   wanted() {
     this.play('jackpot', { gain: 1.1 });
