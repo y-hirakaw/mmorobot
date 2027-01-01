@@ -1,0 +1,40 @@
+{
+  "name": "黄色い機体",
+  "story": true,
+  "weak": { "thunder": 0.3 },
+  "scale": 1.1,
+  "size": "medium",
+  "radius": 2.1,
+  "parts": {
+    "core": { "label": "胴体", "hp": 11000, "offset": [0, 5.0, 0.1], "radius": 1.5 }
+  },
+  "aimOrder": ["core"],
+  "breakCoreDamage": 0.1,
+  "repair": 1,
+  "respawn": 99999,
+  "exp": 590,
+  "sense": { "aggroRange": 200, "giveUpRange": 900, "leash": 900 },
+  "move": { "armed": "perch", "unarmed": "perch", "range": 42, "speed": 19, "speedNoLegs": 12, "turnRate": 5, "turnRateNoLegs": 3, "wander": 0, "hover": 0.01 },
+  "attacks": { "range": 140, "spread": 0, "spreadNoHead": 0, "ram": { "range": 1, "cooldown": 9, "damage": 1 } },
+  "special": {
+    "id": "ranger", "label": "線で狙って撃つ 75、寄られると跳んで離れる。4発で装填",
+    "first": 1.4, "wait": 0.9, "hurry": 0.55,
+    "shells": 4, "load": 2.2,
+    "aim": 1.05, "again": 0.6, "lock": 0.28, "beam": 170, "speed": 300, "damage": 75, "size": 1.1,
+    "muzzleX": -1.1, "muzzleY": 5.6, "muzzleZ": 5,
+    "near": 17, "hop": 3.4, "step": 2.1, "hopTime": 0.36, "hopPace": 62
+  },
+  "material": { "names": ["曲がった集音板", "張り直した集音板", "澄んだ集音板"], "price": 200, "count": 1 },
+  "drops": { "chips": ["keen"], "partRate": 0, "parts": {}, "rareRate": 0, "rare": [] },
+  "look": {
+    "wear": {
+      "body": { "head": "twin", "build": "slim", "arms": "plain", "legs": "human", "scheme": "ink" },
+      "gear": { "head": "ears", "armR": "longRifle", "shoulder": "fan", "chest": "lapel", "waist": "flare", "legs": "boots" },
+      "accent": "#4fd6bd", "metal": "#c4c3bd"
+    },
+    "colors": { "main": "#39405a", "sub": "#edb431", "frame": "#565b66", "dark": "#1b1e2a", "glow": "#7ff2b8" },
+    "legLength": 3.9, "legWidth": 0.85, "footLength": 2.2, "hipWidth": 1.0,
+    "torso": [2.3, 2.1, 1.8], "shoulderWidth": 2.0, "shoulderSize": 1.3, "armLength": 2.9, "armWidth": 0.7, "headSize": 0.85,
+    "armR": "none", "armL": "none", "back": "none"
+  }
+}

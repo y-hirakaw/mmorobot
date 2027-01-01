@@ -24,7 +24,7 @@ import { createPlayer, spend, stepPlayer, type Player } from './player';
 import { leadPoint, sweepSphere, velocityTo, type Shot } from './shots';
 import { createLock, defaultPart, enemyInDirection, partInDirection, turnAbout, updateLock, type Lock } from './targeting';
 import { SUPPLY_IDS, useSupply, type SupplyId } from './supplies';
-import { setDuel, stepDuel, taleAt, tower, type Duel, type TaleId } from './story';
+import { BOUTS, setDuel, stepDuel, taleAt, tower, type Duel, type TaleId } from './story';
 import { blocked, createWorld, isLair, doorOf, towerDoor, roofAt, SHOP_IDS, type ShopId, floorAt, mapDef, PORTAL_HOLD, PORTAL_RADIUS, SITE_RADIUS, type MapId, type World, hitBlock, wallBetween } from './world';
 
 /** 少しあとに爆発する場所 */
@@ -112,7 +112,7 @@ function enter(g: Game, place: Inventory['place']) {
   if (felled) for (const e of g.enemies) if (e.once || g.enemies.some((k) => k.once && k.id === e.nest)) Object.assign(e, { mode: 'dead', respawn: Infinity });
   g.heat = createHeat();
   if (feelsHeat(g)) hush(g.enemies);
-  g.duel = setDuel(g.inv, place.map, g.enemies, place.at);
+  g.duel = setDuel(g.inv, place.map, g.enemies, place.at, g.world);
   g.shots = [];
   g.zones = [];
   g.swing = createSwings();
@@ -128,6 +128,8 @@ function enter(g: Game, place: Inventory['place']) {
   p.vel = vec();
   p.yaw = yaw;
   p.pitch = 0;
+  // 話の始まる所が決まっていれば、どこから来てもそこに立つ
+  if (g.duel) Object.assign(p, { pos: vec(g.duel.at.x, 0, g.duel.at.z), yaw: g.duel.at.yaw });
 }
 
 /** 案内つきで始める。練習相手のいる場所に立たせる */
@@ -325,7 +327,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   if (g.duel && g.duel.phase !== 'fight') {
     if (g.duel.phase === 'meet') {
       g.duel.phase = 'talk';
-      events.push({ type: 'story', id: 'valley' });
+      events.push({ type: 'story', id: BOUTS[g.duel.bout].tale });
     }
     return events;
   }

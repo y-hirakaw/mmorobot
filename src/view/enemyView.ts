@@ -251,7 +251,7 @@ export class EnemyView {
   update(dt: number, time: number, aimed: PartId | null, playerPos: Vec3): boolean {
     const e = this.enemy;
     const m = this.mech;
-    if (e.mode === 'dead') {
+    if (e.mode === 'dead' && !e.aside) {
       // 倒したあとに部屋へ入り直したときも、立ったままの姿を残さない
       this.going.left = Math.max(0, this.going.left - dt);
       m.root.visible = this.going.left > 0;

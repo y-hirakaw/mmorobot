@@ -89,7 +89,7 @@ export class Person {
     this.neck.position.set(0, 0.6, 0);
     const head = look.face ? buildHead(look.face).root : solid(face, mat);
     if (look.face) {
-      head.scale.setScalar(HEAD);
+      head.scale.multiplyScalar(HEAD);
       head.position.y = -0.02;
     }
     this.neck.add(head);

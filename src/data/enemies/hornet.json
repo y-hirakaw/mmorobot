@@ -34,6 +34,7 @@
   },
   "look": {
     "shape": "hornet",
+    "ranks": { "elite": { "main": "#e6b02a", "sub": "#f3ead2" } },
     "colors": { "main": "#2f343c", "sub": "#e0a21c", "frame": "#4a4f55", "dark": "#15171a", "glow": "#8ff4ff" },
     "legLength": 4.2,
     "legWidth": 0.6,

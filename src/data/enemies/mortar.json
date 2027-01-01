@@ -34,6 +34,7 @@
   },
   "look": {
     "shape": "mortar",
+    "ranks": { "elite": { "main": "#c0922f", "sub": "#39352c" } },
     "colors": {"main": "#59684a", "sub": "#c9622c", "frame": "#34372f", "dark": "#1c1e1a", "glow": "#ffa03a"},
     "legLength": 4,
     "legWidth": 1,

@@ -33,9 +33,10 @@
     "leveler": { "make": "new", "from": ["W10", "W23", "W25", "W29", "W31", "W36"] },
     "wringer": { "make": "new", "from": ["W10", "W34", "W35", "W37"] },
     "graft": { "make": "old", "from": ["W10", "W11", "W32"] },
-    "rival": { "make": "human", "from": ["W17", "W18"] }
+    "rival": { "make": "human", "from": ["W17", "W18"] },
+    "hinano": { "make": "human", "from": ["W41", "W42"] }
   },
-  "tales": { "tower": "left", "rest1": "left", "rest2": "left", "valley": "left", "valleyEnd": "left" },
+  "tales": { "tower": "left", "rest1": "left", "rest2": "left", "valley": "left", "valleyEnd": "left", "rest3": "left", "same": "left", "sameMid": "left", "sameEnd": "left" },
   "words": {
     "術甲": "マガネ",
     "魔導アーマー": "マガネ",

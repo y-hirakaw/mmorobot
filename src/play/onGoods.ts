@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { chipLines } from '../core/describe';
 import { STEPS } from '../core/guide';
 import { chipDef, itemDef, type Cargo } from '../core/inventory';
@@ -18,11 +19,24 @@ export function onGoods(s: Scene) {
       s.tell(e.id);
     },
     duelWord(e) {
-      hud.call(`「${e.text}」`, '？？？');
+      hud.call(`「${e.text}」`, e.who, true);
+    },
+    duelAid(e) {
+      // 一緒に戦う人の1発。見えている銃口から、弾道に残る光を引く
+      const { mech } = s.enemies[e.by];
+      const p = mech.muzzleR.getWorldPosition(new THREE.Vector3());
+      const d = new THREE.Vector3(e.to.x - p.x, e.to.y - p.y, e.to.z - p.z);
+      const n = Math.ceil(d.length() / 1.6);
+      sound.play('sniperShot', { gain: e.last ? 1.1 : 0.55, rate: 1.1, at: p });
+      mech.recoilR = 1;
+      fx.light(p, 4);
+      for (let i = 0; i < n; i++) fx.sparks.emit({ x: p.x + (d.x * i) / n, y: p.y + (d.y * i) / n, z: p.z + (d.z * i) / n, size: e.last ? 1.1 : 0.7, grow: 0.1, life: 0.1 + 0.12 * (i / n), color: i % 3 ? '#8ff5c0' : '#f4fff4' });
+      d.normalize();
+      fx.hit(e.to, { x: d.x, y: d.y, z: d.z }, e.last);
     },
     duelEnd(e) {
-      track('duel_end', { how: e.how, torn: e.torn });
-      s.tell('valleyEnd', [e.how, ...(e.torn ? ['torn' as const] : [])]);
+      track('duel_end', { how: e.how, torn: e.torn, tale: e.id });
+      s.tell(e.id, [e.how, ...(e.torn ? ['torn' as const] : [])]);
     },
     gateAsk(e) {
       s.askGate(e.to);

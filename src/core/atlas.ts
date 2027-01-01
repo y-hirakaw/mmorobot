@@ -46,8 +46,8 @@ export function foesIn(map: MapId): Foe[] {
     }
     if (g.brood) at(g.brood.type as EnemyType);
   }
-  const order = (f: Foe) => enemyDef(f).exp * (rankOf(f)?.exp ?? 1);
-  return [...out.values()].sort((a, b) => order(a) - order(b));
+  // 型の弱い順。同じ型は、ふつう、精鋭、リーダーと続ける
+  return [...out.values()].sort((a, b) => enemyDef(a).exp - enemyDef(b).exp || (a.type < b.type ? -1 : a.type > b.type ? 1 : 0) || (rankOf(a)?.might ?? 0) - (rankOf(b)?.might ?? 0));
 }
 
 type Who = { type: EnemyType; power?: Power };
