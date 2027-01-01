@@ -86,7 +86,7 @@ export class Booth {
     camera.updateProjectionMatrix();
     sun.position.set(Math.sin(this.angle + 0.8) * 14, 20, Math.cos(this.angle + 0.8) * 14);
     const { cellScale } = painter;
-    painter.cellScale = this.person ? 1.9 : 0.95;
+    painter.cellScale = this.person ? 2.4 : 0.95;
     painter.render(this.scene, camera);
     painter.cellScale = cellScale;
   }

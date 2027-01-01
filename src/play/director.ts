@@ -161,6 +161,6 @@ export class Director {
     if (this.shot) film.aim(this.shot(), dt, this.view.bands);
     s.fx.layered = painter.layered;
     // 人の顔が主役なので、ドットを細かくする
-    painter.render(this.set!.scene, film.camera, 1.8);
+    painter.render(this.set!.scene, film.camera, 2.1);
   }
 }

@@ -69,7 +69,7 @@ function fine(rows: Row[], step: number): Required<Row>[] {
   return [...out, full[n - 1]] as Required<Row>[];
 }
 /** skinOf のなめらか版。起伏を付け、面をまたいで法線をならす */
-export function form(rows: Row[], relief: Relief = () => 0, { n = 30, open = 0, step = 0.016 }: { n?: number; open?: number; step?: number } = {}): Geo {
+export function form(rows: Row[], relief: Relief = () => 0, { n = 44, open = 0, step = 0.011 }: { n?: number; open?: number; step?: number } = {}): Geo {
   const list = fine(rows, step);
   const cols = open ? n + 1 : n;
   const pos: number[] = [];
@@ -415,8 +415,8 @@ export const buildBust = (h: Human) => buildHead(h).root;
 
 /** 体の寸法（m）。中くらいの身長のとき */
 const BODY = {
-  woman: { thigh: 0.415, shin: 0.4, neck: 0.45, shoulder: 0.132, upper: 0.215, arm: 0.86, leg: 1, throat: [0.036, 0.04] },
-  man: { thigh: 0.435, shin: 0.415, neck: 0.495, shoulder: 0.17, upper: 0.236, arm: 1.06, leg: 1.06, throat: [0.044, 0.051] },
+  woman: { thigh: 0.42, shin: 0.405, neck: 0.45, shoulder: 0.124, upper: 0.212, arm: 0.78, leg: 1, throat: [0.033, 0.036], seat: 0.152, stand: 0.072 },
+  man: { thigh: 0.435, shin: 0.415, neck: 0.495, shoulder: 0.175, upper: 0.24, arm: 1.14, leg: 1.08, throat: [0.049, 0.058], seat: 0.13, stand: 0.079 },
 };
 /** 身長の差は、7割を脚、3割を胴で付ける。頭の大きさは変えないので、高いほど大人びて見える */
 const sizeOf = (h: Human) => {
@@ -427,16 +427,18 @@ const sizeOf = (h: Human) => {
 const SOLE = 0.07;
 const FORE = 0.2;
 const CHEST: Record<Human['shape'], Row[]> = {
-  woman: [[0.07, 0.104, 0.074, 0.08], [0.14, 0.092, 0.07, 0.068, 0.004], [0.2, 0.1, 0.075, 0.072, 0.004], [0.27, 0.114, 0.08, 0.082, 0.002], [0.33, 0.124, 0.08, 0.088], [0.375, 0.122, 0.066, 0.08, -0.004], [0.405, 0.088, 0.05, 0.06, -0.008], [0.43, 0.042, 0.038, 0.044, -0.008]],
-  man: [[0.07, 0.118, 0.084, 0.086], [0.15, 0.12, 0.084, 0.08], [0.24, 0.144, 0.096, 0.09, 0.002], [0.33, 0.166, 0.098, 0.1], [0.39, 0.168, 0.084, 0.094, -0.002], [0.43, 0.136, 0.066, 0.078, -0.006], [0.455, 0.084, 0.054, 0.062, -0.008], [0.475, 0.052, 0.044, 0.048, -0.008]],
+  // くびれを深く、あばらから肩へは細いまま。腰で背が反り、胸が少し前へ出る
+  woman: [[0.07, 0.102, 0.072, 0.078, 0.002], [0.14, 0.082, 0.064, 0.06, 0.01], [0.2, 0.089, 0.07, 0.066, 0.009], [0.27, 0.107, 0.078, 0.08, 0.003], [0.33, 0.117, 0.077, 0.088, -0.002], [0.375, 0.114, 0.062, 0.081, -0.007], [0.405, 0.08, 0.047, 0.06, -0.01], [0.43, 0.039, 0.035, 0.042, -0.009]],
+  // 肩から腰へ逆三角に絞る。首の付け根は盛り上がる
+  man: [[0.07, 0.113, 0.082, 0.086], [0.15, 0.115, 0.082, 0.08], [0.24, 0.147, 0.099, 0.093, 0.002], [0.33, 0.177, 0.103, 0.108], [0.39, 0.181, 0.088, 0.103, -0.002], [0.43, 0.15, 0.071, 0.088, -0.008], [0.455, 0.1, 0.06, 0.073, -0.01], [0.475, 0.06, 0.05, 0.056, -0.008]],
 };
-/** 胸、鎖骨、肩甲骨、背すじ。k は、重ねた服ほど小さく */
-const torsoRelief = (girl: boolean, stretch: number, k = 1): Relief => (a, y0) => {
+/** 胸、鎖骨、肩甲骨、背すじ。k は、重ねた服ほど小さく、m は女性の胸の大きさ */
+const torsoRelief = (girl: boolean, stretch: number, k = 1, m = 1): Relief => (a, y0) => {
   const y = y0 / stretch;
-  const back = -0.007 * hump(turnOf(a, Math.PI), 0.22) * hump(y - 0.24, 0.13) + 0.006 * twin(a, y, Math.PI - 0.6, girl ? 0.33 : 0.35, 0.34, 0.05);
+  const back = -0.01 * hump(turnOf(a, Math.PI), 0.22) * hump(y - 0.24, 0.13) + 0.006 * twin(a, y, Math.PI - 0.6, girl ? 0.33 : 0.35, 0.34, 0.05);
   const front = girl
-    ? 0.03 * twin(a, y, 0.47, 0.292, 0.36, 0.04) + 0.008 * twin(a, y, 0.5, 0.25, 0.32, 0.024) - 0.004 * twin(a, y, 0.45, 0.215, 0.5, 0.018) + 0.003 * twin(a, y, 0.75, 0.388, 0.5, 0.008)
-    : 0.012 * twin(a, y, 0.5, 0.345, 0.42, 0.042) - 0.005 * hump(a > Math.PI ? a - Math.PI * 2 : a, 0.13) * hump(y - 0.3, 0.11) - 0.004 * twin(a, y, 0.5, 0.285, 0.5, 0.014) + 0.007 * twin(a, y, 1.5, 0.29, 0.4, 0.06) + 0.004 * twin(a, y, 0.8, 0.422, 0.5, 0.009);
+    ? m * (0.031 * twin(a, y, 0.48, 0.288, 0.4, 0.045) + 0.011 * twin(a, y, 0.5, 0.258, 0.32, 0.022)) - 0.006 * twin(a, y, 0.45, 0.212, 0.5, 0.018) + 0.005 * twin(a, y, 0.75, 0.39, 0.5, 0.007) - 0.003 * hump(turnOf(a, 0), 0.12) * hump(y - 0.17, 0.05)
+    : 0.018 * twin(a, y, 0.52, 0.342, 0.42, 0.038) - 0.007 * hump(turnOf(a, 0), 0.13) * hump(y - 0.3, 0.11) - 0.006 * twin(a, y, 0.5, 0.286, 0.5, 0.013) + 0.011 * twin(a, y, 1.55, 0.3, 0.42, 0.06) + 0.006 * twin(a, y, 0.8, 0.425, 0.5, 0.009) + 0.003 * (twin(a, y, 0.22, 0.235, 0.16, 0.015) + twin(a, y, 0.22, 0.19, 0.16, 0.015) + twin(a, y, 0.22, 0.145, 0.16, 0.015));
   return (front + back) * k;
 };
 /** 布のしわ。高さ y0 のまわりへ寄る、斜めの細いうね */
@@ -446,9 +448,35 @@ export const folds = (at: number, reach: number, deep: number, seed = 0): Relief
   return deep * w * (Math.sin(a * 4 + y * 62 + seed) * 0.6 + Math.sin(a * 6 - y * 88 + seed * 2.3) * 0.4);
 };
 const all = (...list: Relief[]): Relief => (a, y) => list.reduce((n, f) => n + f(a, y), 0);
+/** 当てはまる所だけ、別の色に塗る。境目の面は細かく割って、なめらかな線にする。襟ぐりの肌や、胸の下の陰に使う */
+function stain(g: Geo, c: string, is: (x: number, y: number, z: number, down: number) => boolean): Geo {
+  const names = ['position', 'normal', 'color'] as const;
+  const from = names.map((k) => g.getAttribute(k));
+  const k = new THREE.Color(c).toArray();
+  const out: number[][] = [[], [], []];
+  const on = (v: number[]) => is(v[0], v[1], v[2], -v[4]);
+  const half = (a: number[], b: number[]) => a.map((q, i) => (q + b[i]) / 2);
+  const put = (t: number[][], depth: number) => {
+    const n = t.filter(on).length;
+    if (n % 3 && depth) {
+      const [a, b, d] = t;
+      const [ab, bd, da] = [half(a, b), half(b, d), half(d, a)];
+      for (const q of [[a, ab, da], [ab, b, bd], [da, bd, d], [ab, bd, da]]) put(q, depth - 1);
+      return;
+    }
+    for (const v of t) {
+      out[0].push(...v.slice(0, 3));
+      out[1].push(...v.slice(3, 6));
+      out[2].push(...(n > 1 ? k : v.slice(6, 9)));
+    }
+  };
+  for (let i = 0; i < from[0].count; i += 3) put([i, i + 1, i + 2].map((j) => from.flatMap((a) => [a.getX(j), a.getY(j), a.getZ(j)])), 2);
+  names.forEach((name, i) => g.setAttribute(name, new THREE.Float32BufferAttribute(out[i], 3)));
+  return g;
+}
 /** 布。角だけ立てて、筒の縦縞を消す */
 export const cloth = (g: Geo, c: string, shade = 0.1) => (g.userData.smooth ? dye(g, c, shade) : toCreasedNormals(paint(g, c, shade), 0.9));
-const tube = (list: Row[], c: string, n = 20, shade = 0.1, relief?: Relief) => cloth(form(list, relief, { n, step: 0.02 }), c, shade);
+const tube = (list: Row[], c: string, n = 30, shade = 0.1, relief?: Relief) => cloth(form(list, relief, { n, step: 0.012 }), c, shade);
 const round = (y: number, r: number, z = 0): Row => [y, r, r * 1.04, r * 1.04, z];
 
 /** 手。甲と、少し曲げた4本の指、親指。手のひらは体の側を向く */
@@ -509,8 +537,8 @@ export class HumanView {
   private pace = 0;
   private sway = 0;
   private readonly beat = Math.random() * 6;
-  /** 腰に手を当てる立ち方か、手を前で重ねる立ち方か */
-  private readonly stance: 'hip' | 'front' | 'easy';
+  /** 腰に手を当てる、手を前で重ねる、片手をポケットの口に掛ける、腕を下ろす */
+  private readonly stance: 'hip' | 'front' | 'pocket' | 'easy';
 
   constructor(private readonly h: Human, phones = false) {
     const { shape, wear } = h;
@@ -525,25 +553,41 @@ export class HumanView {
     const suit = wear === 'suit';
     const over = wear === 'over';
     const loose = wear === 'hoodie' || over;
-    this.stance = loose && girl ? 'front' : girl ? 'hip' : 'easy';
+    this.stance = loose && girl ? 'front' : girl ? 'hip' : loose ? 'easy' : 'pocket';
     const pants = suit ? main : over ? '#2f3340' : h.cloth === 'ink' || h.cloth === 'navy' ? '#5b6278' : '#383f54';
     const mat = calm(150, { vertexColors: true, side: THREE.DoubleSide });
     const N = B.neck;
     const chest = CHEST[shape].map(([y, ...r]) => [y * stretch, ...r] as Row);
-    const bare = torsoRelief(girl, stretch, 0.92);
-    const over2 = torsoRelief(girl, stretch, 0.55);
+    // 背の低い人は、体つきも控えめにする
+    const m = h.tall === 'low' ? 0.6 : 1;
+    const bare = torsoRelief(girl, stretch, 0.95, m);
+    const over2 = torsoRelief(girl, stretch, 0.6, m);
+    const { seat } = B;
+    /** 前の合わせの縁取り。open は開いている角度 */
+    const hem = (g: Geo, open: number) => stain(g, trim, (x, _, z) => z > 0 && Math.abs(x) < 0.16 && Math.abs(Math.atan2(x, z)) < open + 0.11);
+    /** ズボンの脇の縫い目 */
+    const seam = (g: Geo, s: number) => stain(g, deep(pants, 0.74), (x, _, z) => x * s > 0.02 && Math.abs(z + 0.006) < 0.0028);
+    /** 胸の下と、わきに入る1段の陰 */
+    const shadow = (g: Geo, c: string) => stain(g, deep(c, 0.8), (_, y, z, down) => down > 0.34 && z > 0.02 && y > 0.17 * stretch && y < 0.31 * stretch);
     const fat = (d: number, lo: number, hi: number): Row[] => chest.filter(([y]) => y >= lo && y <= hi).map(([y, w, f, b, z]) => [y, w + d, f + d, b + d, z]);
     const waist = chest[1][1];
 
-    const hip: Geo[] = [cloth(form(girl ? [[-0.075, 0.1, 0.07, 0.085], [-0.03, 0.142, 0.084, 0.108], [0.01, 0.143, 0.088, 0.106], [0.09, 0.106, 0.077, 0.082]] : [[-0.07, 0.1, 0.08, 0.09], [-0.01, 0.13, 0.09, 0.104], [0.09, 0.12, 0.086, 0.088]], all((a, y) => 0.008 * twin(a, y, Math.PI - 0.5, -0.03, 0.45, 0.035) - 0.006 * hump(turnOf(a, Math.PI), 0.14) * hump(y + 0.03, 0.04), folds(-0.02, 0.03, 0.0016))), over ? trim : pants)];
-    const up: Geo[] = [cloth(form(chest, torsoRelief(girl, stretch)), suit ? main : under)];
-    const belt = (c: string) => hip.push(cloth(skinOf([[0.052, girl ? 0.132 : 0.135, 0.095, 0.096], [0.088, 0.126, 0.092, 0.092]]), c, 0), paint(new THREE.BoxGeometry(0.036, 0.034, 0.014).translate(0, 0.07, 0.096), accent, 0));
+    const hip: Geo[] = [cloth(form(girl ? [[-0.085, 0.1, 0.068, 0.09], [-0.04, 0.15, 0.082, 0.107], [0, seat, 0.087, 0.109], [0.045, 0.13, 0.082, 0.096], [0.09, 0.101, 0.073, 0.079]] : [[-0.07, 0.1, 0.082, 0.09], [-0.01, seat, 0.092, 0.104], [0.09, 0.115, 0.084, 0.087]], all((a, y) => (girl ? 0.008 : 0.006) * twin(a, y, Math.PI - 0.5, -0.03, 0.5, 0.05) - 0.008 * hump(turnOf(a, Math.PI), 0.14) * hump(y + 0.03, 0.04), folds(-0.02, 0.03, 0.0016))), over ? trim : pants)];
+    const inner = suit ? main : under;
+    const shirt = shadow(cloth(form(chest, torsoRelief(girl, stretch, 1, m)), inner), inner);
+    // 襟ぐり。女性は鎖骨が見えるまで広く、男性は首に沿って開ける
+    const [dip, rim] = girl ? [0.074, 0.62] : [0.058, 0.5];
+    const tan = mixed(skin, '#8a3f38', 0.08);
+    const scoop = (d: number) => (x: number, y: number, z: number) => z > -0.02 && y > N - dip - d + rim * Math.abs(x) ** 1.35;
+    if (!suit) stain(stain(shirt, deep(under, 0.86), scoop(0.011)), tan, scoop(0));
+    const up: Geo[] = [shirt];
+    const belt = (c: string) => hip.push(cloth(skinOf([[0.052, girl ? 0.134 : 0.13, 0.094, 0.099], [0.088, girl ? 0.113 : 0.123, girl ? 0.084 : 0.092, girl ? 0.086 : 0.093]], 28), c, 0), paint(new THREE.BoxGeometry(0.036, 0.034, 0.014).translate(0, 0.07, 0.096), accent, 0));
     const collar = (lo: number, hi: number, d: number, open: number, c: string) => up.push(cloth(skinOf([[N + lo, 0.092 + d, 0.075 + d, 0.085 + d, -0.01], [N + (lo + hi) / 2, 0.098 + d, 0.082 + d, 0.098 + d, -0.014], [N + hi, 0.088 + d, 0.07 + d, 0.1 + d, -0.02]], 18, open), c, 0));
     if (wear === 'jacket') {
       // 丈を腰骨より上で切り、脚を長く見せる
       const lo = girl ? 0.2 : 0.14;
       belt('#23262d');
-      up.push(cloth(form([[lo - 0.03, waist + 0.016, 0.09, 0.09], ...fat(0.026, lo, N - 0.05), [N - 0.02, 0.09, 0.07, 0.08, -0.012]], all(bare, folds(lo + 0.03, 0.05, 0.004), folds(N - 0.1, 0.05, 0.002, 2)), { open: 0.5 }), main));
+      up.push(hem(shadow(cloth(form([[lo - 0.03, waist + 0.018, 0.088, 0.09], ...fat(girl ? 0.016 : 0.022, lo, N - 0.05), [N - 0.02, 0.09, 0.07, 0.08, -0.012]], all(bare, folds(lo + 0.03, 0.05, 0.004), folds(N - 0.1, 0.05, 0.002, 2)), { open: 0.5 }), main), main), 0.5));
       up.push(cloth(skinOf([[lo - 0.055, waist + 0.006, 0.084, 0.088], [lo - 0.02, waist + 0.022, 0.095, 0.099]], 18, 0.5), trim), cloth(skinOf([[lo - 0.024, waist + 0.024, 0.097, 0.101], [lo - 0.01, waist + 0.026, 0.099, 0.103]], 18, 0.5), accent, 0));
       collar(-0.045, 0.035, 0, 0.75, trim);
     } else if (wear === 'over') {
@@ -551,37 +595,39 @@ export class HumanView {
       up.push(cloth(form([[-0.075, 0.172, 0.13, 0.142], [0, 0.18, 0.136, 0.146], [0.13, waist + 0.076, 0.132, 0.132], ...fat(0.046, 0.25, N - 0.07), [N - 0.025, 0.1, 0.078, 0.088, -0.012]], all(over2, folds(0.02, 0.07, 0.006), folds(0.2, 0.06, 0.004, 1.5)), { open: 0.36 }), main));
       up.push(cloth(skinOf([[-0.09, 0.172, 0.131, 0.143], [-0.045, 0.179, 0.136, 0.147]], 18, 0.36), accent, 0));
       collar(-0.05, 0.05, 0.016, 0.7, trim);
-      up.push(paint(new THREE.BoxGeometry(0.15, 0.03, 0.012).translate(0, 0.27, girl ? -0.137 : -0.152), accent, 0));
+      up.push(paint(new THREE.BoxGeometry(0.15, 0.03, 0.012).translate(0, 0.27, girl ? -0.13 : -0.148), accent, 0));
     } else if (wear === 'hoodie') {
-      up.push(cloth(form([[0.012, 0.14, 0.104, 0.112], [0.05, 0.154, 0.118, 0.124], ...fat(0.034, 0.13, N - 0.06), [N - 0.03, 0.088, 0.07, 0.08, -0.008], [N + 0.002, 0.066, 0.054, 0.064, -0.008]], all(torsoRelief(girl, stretch, 0.75), folds(0.06, 0.05, 0.005), folds(0.2, 0.05, 0.003, 1))), main));
-      up.push(cloth(skinOf([[-0.012, 0.137, 0.102, 0.11], [0.03, 0.146, 0.11, 0.117]], 18), trim));
+      up.push(cloth(form([[0.012, seat + 0.006, 0.104, 0.12], [0.05, seat + 0.014, 0.116, 0.126], ...fat(girl ? 0.03 : 0.034, 0.13, N - 0.06), [N - 0.03, 0.088, 0.07, 0.08, -0.008], [N + 0.002, 0.066, 0.054, 0.064, -0.008]], all(torsoRelief(girl, stretch, 0.85, m), folds(0.06, 0.05, 0.005), folds(0.2, 0.05, 0.003, 1))), main));
+      up.push(cloth(skinOf([[-0.012, seat + 0.003, 0.102, 0.118], [0.03, seat + 0.01, 0.11, 0.125]], 28), trim));
       // 前の袋と、首の後ろに落ちたフード、差し色のひも
       up.push(cloth(new THREE.CylinderGeometry(0.125, 0.15, 0.085, 7, 1, false, -0.62, 1.24).translate(0, 0.095, -0.018), trim));
       up.push(cloth(skinOf([[N - 0.07, 0.115, 0.05, 0.12, -0.01], [N - 0.02, 0.138, 0.06, 0.148, -0.012], [N + 0.028, 0.105, 0.045, 0.125, -0.014]], 18, 0.85), trim, 0));
       for (const s of [-1, 1]) up.push(paint(new THREE.CylinderGeometry(0.007, 0.007, 0.12 + s * 0.012, 5).rotateX(-0.12).translate(s * 0.034, N - 0.11, girl ? 0.118 : 0.122), accent, 0));
     } else if (wear === 'coat') {
       belt('#23262d');
-      up.push(cloth(form([[0.03, waist + 0.05, 0.118, 0.12], ...fat(0.026, 0.13, N - 0.05), [N - 0.02, 0.092, 0.072, 0.082, -0.012]], all(bare, folds(0.13, 0.04, 0.004)), { open: 0.42 }), main));
+      up.push(hem(cloth(form([[0.03, seat + (girl ? 0.008 : 0.03), girl ? 0.112 : 0.13, 0.124], [0.08, waist + 0.04, 0.098, 0.1], ...fat(girl ? 0.016 : 0.022, 0.13, N - 0.05), [N - 0.02, 0.092, 0.072, 0.082, -0.012]], all(bare, folds(0.13, 0.04, 0.004)), { open: 0.42 }), main), 0.42));
       collar(-0.05, 0.075, 0.012, 0.62, trim);
-      for (const s of [-1, 1]) up.push(paint(new THREE.BoxGeometry(0.02, 0.02, 0.014).translate(s * 0.075, 0.24, girl ? 0.098 : 0.118), accent, 0), paint(new THREE.BoxGeometry(0.02, 0.02, 0.014).translate(s * 0.07, 0.15, girl ? 0.09 : 0.106), accent, 0));
+      for (const s of [-1, 1]) up.push(paint(new THREE.BoxGeometry(0.02, 0.02, 0.014).translate(s * 0.075, 0.24, girl ? 0.09 : 0.112), accent, 0), paint(new THREE.BoxGeometry(0.02, 0.02, 0.014).translate(s * 0.07, 0.15, girl ? 0.08 : 0.1), accent, 0));
       // 膝下まで届くすそ。歩くと後ろへなびく
-      this.tails.add(solid([cloth(form([[-0.52, girl ? 0.235 : 0.23, 0.17, 0.215, -0.02], [-0.26, 0.196, 0.142, 0.17, -0.008], [0, waist + 0.05, 0.118, 0.12]], (a, y) => 0.013 * Math.sin(a * 7 + 0.6) * clamp(-y / 0.45, 0, 1), { open: 0.42, n: 44, step: 0.04 }), main), cloth(form([[-0.535, girl ? 0.241 : 0.236, 0.175, 0.221, -0.021], [-0.5, girl ? 0.237 : 0.233, 0.172, 0.217, -0.019]], (a) => 0.013 * Math.sin(a * 7 + 0.6), { open: 0.42, n: 44 }), accent, 0)], mat));
+      this.tails.add(solid([cloth(form([[-0.52, girl ? 0.235 : 0.24, girl ? 0.17 : 0.198, 0.215, -0.02], [-0.26, girl ? 0.2 : 0.21, girl ? 0.146 : 0.168, 0.17, -0.008], [0, seat + (girl ? 0.014 : 0.038), girl ? 0.114 : 0.134, 0.126]], (a, y) => 0.013 * Math.sin(a * 7 + 0.6) * clamp(-y / 0.45, 0, 1), { open: 0.42, n: 44, step: 0.04 }), main), cloth(form([[-0.535, girl ? 0.241 : 0.246, girl ? 0.175 : 0.203, 0.221, -0.021], [-0.5, girl ? 0.237 : 0.243, girl ? 0.172 : 0.2, 0.217, -0.019]], (a) => 0.013 * Math.sin(a * 7 + 0.6), { open: 0.42, n: 44 }), accent, 0)], mat));
       this.tails.position.y = 0.045;
       this.tails.scale.y = (B.thigh + B.shin) / (BODY[shape].thigh + BODY[shape].shin);
     } else {
       // 操縦服。体に沿う一枚に、濃い当て布と固定帯
-      up.push(cloth(form(fat(0.008, 0, N - 0.05), all(torsoRelief(girl, stretch), folds(0.15, 0.035, 0.0022))), main), cloth(skinOf([[0.055, waist + 0.02, 0.09, 0.09], [0.095, waist + 0.012, 0.085, 0.084]], 18), '#262932', 0));
-      up.push(cloth(skinOf([[N - 0.085, chest[4][1] + 0.014, 0.088, 0.096], [N - 0.045, 0.1, 0.074, 0.084, -0.006], [N - 0.005, 0.064, 0.056, 0.064, -0.008], [N + 0.03, 0.06, 0.052, 0.062, -0.01]], 18), '#2f3340'));
-      up.push(cloth(skinOf([[N + 0.016, 0.064, 0.056, 0.066, -0.01], [N + 0.034, 0.064, 0.056, 0.066, -0.01]], 18), accent, 0));
+      up.push(shadow(cloth(form(fat(0.008, 0, N - 0.05), all(torsoRelief(girl, stretch, 1, m), folds(0.15, 0.035, 0.0022))), main), main), cloth(skinOf([[0.055, girl ? 0.128 : waist + 0.02, 0.09, 0.096], [0.095, girl ? 0.106 : waist + 0.012, 0.085, 0.084]], 28), '#262932', 0));
+      const ring = girl ? 0 : 0.019;
+      up.push(cloth(form([...fat(0.016, N - 0.09, N - 0.015), [N + 0.002, 0.062 + ring, 0.056 + ring, 0.064 + ring, -0.008], [N + 0.03, 0.058 + ring, 0.052 + ring, 0.062 + ring, -0.01]], torsoRelief(girl, stretch, 0.8, m)), '#2f3340'));
+      up.push(cloth(skinOf([[N + 0.016, 0.062 + ring, 0.056 + ring, 0.066 + ring, -0.01], [N + 0.034, 0.062 + ring, 0.056 + ring, 0.066 + ring, -0.01]], 28), accent, 0));
       for (const s of [-1, 1]) {
-        const strap = new THREE.CatmullRomCurve3([[0.05, N - 0.05, 0.08], [0.075, 0.28, girl ? 0.098 : 0.116], [0.055, 0.17, 0.094], [0.06, 0.08, 0.092]].map(([x, y, z]) => new THREE.Vector3(s * x, y, z)));
-        up.push(paint(new THREE.TubeGeometry(strap, 8, 0.011, 4), accent, 0));
+        const strap = new THREE.CatmullRomCurve3([[0.05, N - 0.05, girl ? 0.072 : 0.082], [0.07, N * 0.78, girl ? 0.096 : 0.116], [0.075, N * 0.64, girl ? 0.116 : 0.122], [0.055, 0.17, 0.094], [0.06, 0.08, 0.092]].map(([x, y, z]) => new THREE.Vector3(s * x, y, z)));
+        up.push(paint(new THREE.TubeGeometry(strap, 24, 0.011, 6), accent, 0));
       }
       up.push(paint(new THREE.BoxGeometry(0.06, 0.05, 0.02).translate(0, 0.2, girl ? 0.096 : 0.108), '#c9ccd2', 0), paint(new THREE.BoxGeometry(0.12, 0.17, 0.05).translate(0, 0.27, -0.105), '#2f3340', 0), paint(new THREE.BoxGeometry(0.03, 0.1, 0.02).translate(0, 0.27, -0.135), accent, 0));
       belt('#262932');
     }
-    const [th0, th1] = B.throat;
-    up.push(cloth(form([[N - 0.06, th1 * 1.1, th1 * 0.95, th1 * 1.05, -0.004], [N - 0.02, th1 * 1.08, th1, th1 * 1.05], [N + 0.03, th0 * 1.02, th0, th0 * 1.05], [N + 0.1, th0 * 1.06, th0, th0 * 1.1]], (a, y) => 0.0035 * twin(a, y, 0.55 + (y - N) * 5, N + 0.01, 0.22, 0.06) + (girl ? 0 : 0.005) * hump(turnOf(a, 0), 0.25) * hump(y - N - 0.045, 0.014), { n: 24 }), mixed(skin, '#8a3f38', 0.2), 0));
+    // 詰襟の操縦服では、首の付け根が襟から出ないよう細くする
+    const [th0, th1] = suit ? [B.throat[0], B.throat[0] * 0.92] : B.throat;
+    up.push(cloth(form([[N - 0.06, th1 * 1.1, th1 * 0.95, th1 * 1.05, -0.004], [N - 0.02, th1 * 1.08, th1, th1 * 1.05], [N + 0.03, th0 * 1.02, th0, th0 * 1.05], [N + 0.1, th0 * 1.06, th0, th0 * 1.1]], (a, y) => 0.0035 * twin(a, y, 0.55 + (y - N) * 5, N + 0.01, 0.22, 0.06) + (girl || suit ? 0 : 0.007) * hump(turnOf(a, 0), 0.25) * hump(y - N - 0.045, 0.014), { n: 24 }), mixed(skin, '#8a3f38', 0.2), 0));
     const bulk = solid(up, mat);
     // 襟や腕の影が、服に四角く落ちるのを防ぐ
     bulk.receiveShadow = false;
@@ -604,33 +650,36 @@ export class HumanView {
       return { a: p, b: q };
     };
     const t = B.arm;
-    const wide = over ? 1.42 : wear === 'hoodie' ? 1.18 : suit ? 0.88 : 1.02;
+    const wide = over ? 1.42 : wear === 'hoodie' ? (girl ? 1.18 : 1.06) : suit ? 0.88 : 1.02;
     const glove = suit || wear === 'jacket' ? '#2b2d35' : skin;
     this.arms = [-1, 1].map((s) => {
       const q = t * wide;
       // 肩の丸み、二の腕、ひじのしわ
       const out = s > 0 ? Math.PI / 2 : Math.PI * 1.5;
-      const meat = loose ? 0.4 : 1;
+      const meat = (loose ? 0.4 : 1) * (girl ? 0.5 : 1.35);
+      // 手首へ向けて細くする。男性は前腕のひじ側が張る
+      const wrist = loose ? 1 : girl ? 0.84 : 0.94;
+      const brawn = loose || girl ? 1 : 1.1;
       const upper: Geo[] = [tube([round(-B.upper - 0.02, 0.039 * q), round(-B.upper * 0.5, 0.046 * q), round(-0.03, 0.053 * (1 + (q - 1) * 0.5)), round(-0.004, 0.05 * (1 + (q - 1) * 0.4)), round(0.018, 0.038 * t), round(0.029, 0.018 * t), round(0.032, 0.003)], main, 20, 0.1, all((a, y) => meat * t * (0.006 * hump(turnOf(a, out), 0.9) * hump(y + 0.03, 0.05) + 0.005 * hump(turnOf(a, 0), 0.8) * hump(y + B.upper * 0.5, 0.05) + 0.004 * hump(turnOf(a, Math.PI), 0.8) * hump(y + B.upper * 0.42, 0.05)), folds(-B.upper, 0.045, loose ? 0.007 : 0.0035, s), folds(-0.05, 0.03, 0.002, s * 2)))];
       if (suit) upper.push(tube([round(-0.075, 0.059 * t), round(-0.02, 0.062 * t), round(0.006, 0.054 * t), round(0.026, 0.034 * t), round(0.036, 0.003)], '#2f3340'));
       const cuff = loose ? 0.02 : 0;
       const fore: Geo[] = [
-        tube([round(-FORE - cuff, 0.037 * q), round(-FORE * 0.35, 0.046 * q), round(0, 0.041 * q), round(0.03, 0.02)], main, 20, 0.1, all(folds(-0.02, 0.035, loose ? 0.006 : 0.003, s + 1), folds(-FORE - cuff + 0.03, 0.035, loose ? 0.006 : 0.0015, s + 3))),
-        tube([round(-FORE - cuff - 0.022, 0.037 * q), round(-FORE - cuff + 0.006, 0.041 * q)], over ? accent : trim),
+        tube([round(-FORE - cuff, 0.037 * q * wrist), round(-FORE * 0.3, 0.046 * q * brawn), round(0, 0.041 * q), round(0.03, 0.02)], main, 20, 0.1, all(folds(-0.02, 0.035, loose ? 0.006 : 0.003, s + 1), folds(-FORE - cuff + 0.03, 0.035, loose ? 0.006 : 0.0015, s + 3))),
+        tube([round(-FORE - cuff - 0.022, 0.037 * q * wrist), round(-FORE - cuff + 0.006, 0.041 * q * wrist)], over ? accent : trim),
         ...handOf(s, t, glove),
       ];
-      if (glove !== skin) fore.push(tube([round(-FORE - 0.03, 0.034 * t), round(-FORE + 0.012, 0.047 * q)], glove, 12, 0));
+      if (glove !== skin) fore.push(tube([round(-FORE - 0.03, 0.034 * t), round(-FORE + 0.012, 0.047 * q * wrist)], glove, 20, 0));
       return joint(this.torso, s * (B.shoulder + (over ? 0.012 : 0)), N - 0.09, B.upper, upper, fore);
     });
     const k = B.leg * (loose ? 0.88 : suit ? 0.92 : 0.97);
-    const big = loose ? 1.14 : 1;
+    const big = (loose ? 1.14 : 1) * (girl ? 0.95 : 1.07);
     const { thigh: TH, shin: SH } = B;
     const sole = -SH - SOLE;
     const shoe = loose ? '#f0ebdf' : '#2b2c33';
     this.legs = [-1, 1].map((s) => {
-      const upper: Geo[] = [tube([[-TH, 0.05 * k, 0.052 * k, 0.05 * k], [-TH * 0.6, 0.063 * k, 0.066 * k, 0.062 * k], [-0.08, 0.075 * k, 0.078 * k, 0.086 * k], [0.02, 0.066 * k, 0.07 * k, 0.082 * k]], pants, 22, 0.1, all((a, y) => (loose ? 0.5 : 1) * (0.006 * hump(turnOf(a, 0), 0.9) * hump(y + TH * 0.45, 0.1) + 0.004 * hump(turnOf(a, s > 0 ? Math.PI / 2 : Math.PI * 1.5), 0.7) * hump(y + 0.1, 0.08)), folds(-TH + 0.01, 0.05, 0.0035, s), folds(-0.04, 0.04, 0.003, s + 2)))];
+      const upper: Geo[] = [seam(tube(girl ? [[-TH, 0.045 * k, 0.048 * k, 0.046 * k], [-TH * 0.6, 0.061 * k, 0.065 * k, 0.062 * k], [-0.16, 0.077 * k, 0.078 * k, 0.085 * k], [-0.08, 0.08 * k, 0.08 * k, 0.1 * k], [0.02, 0.068 * k, 0.07 * k, 0.096 * k]] : [[-TH, 0.052 * k, 0.054 * k, 0.052 * k], [-TH * 0.55, 0.067 * k, 0.07 * k, 0.066 * k], [-0.08, 0.075 * k, 0.08 * k, 0.085 * k], [0.02, 0.064 * k, 0.07 * k, 0.08 * k]], pants, 30, 0.1, all((a, y) => (loose ? 0.5 : 1) * (girl ? 0.8 : 1.5) * (0.006 * hump(turnOf(a, 0), 0.9) * hump(y + TH * 0.45, 0.1) + 0.004 * hump(turnOf(a, s > 0 ? Math.PI / 2 : Math.PI * 1.5), 0.7) * hump(y + 0.1, 0.08)), folds(-TH + 0.01, 0.05, 0.0035, s), folds(-0.04, 0.04, 0.003, s + 2))), s)];
       if (suit) upper.push(tube([[-TH - 0.03, 0.053 * k, 0.058 * k, 0.045 * k], [-TH + 0.06, 0.058 * k, 0.066 * k, 0.05 * k]], '#2f3340'), tube([round(-0.2, 0.082 * k), round(-0.165, 0.084 * k)], accent, 20, 0));
-      const lower: Geo[] = [tube([[-SH + 0.02, 0.036 * k, 0.04 * k, 0.042 * k], [-SH * 0.62, 0.042 * k, 0.045 * k, 0.05 * k], [-SH * 0.25, 0.05 * k, 0.046 * k, 0.062 * k, -0.004], [0, 0.047 * k, 0.051 * k, 0.048 * k], [0.03, 0.04 * k, 0.045 * k, 0.04 * k]], pants, 22, 0.1, all((a, y) => 0.005 * hump(turnOf(a, 0), 0.5) * hump(y + 0.005, 0.03) + 0.009 * hump(turnOf(a, Math.PI), 0.8) * hump(y + SH * 0.28, 0.07), folds(0, 0.04, 0.0022, s + 4), folds(-SH + 0.07, 0.05, loose ? 0.006 : 0.002, s + 5)))];
+      const lower: Geo[] = [seam(tube([[-SH + 0.02, (girl ? 0.033 : 0.038) * k, (girl ? 0.036 : 0.042) * k, (girl ? 0.037 : 0.044) * k], [-SH * 0.62, (girl ? 0.039 : 0.044) * k, 0.045 * k, 0.05 * k], [-SH * 0.25, 0.05 * k, 0.046 * k, 0.062 * k, -0.004], [0, (girl ? 0.043 : 0.049) * k, (girl ? 0.047 : 0.053) * k, (girl ? 0.045 : 0.05) * k], [0.03, 0.04 * k, 0.045 * k, 0.04 * k]], pants, 30, 0.1, all((a, y) => 0.005 * hump(turnOf(a, 0), 0.5) * hump(y + 0.005, 0.03) + (girl ? 0.009 : 0.013) * hump(turnOf(a, Math.PI), 0.8) * hump(y + SH * 0.28, 0.07), folds(0, 0.04, 0.0022, s + 4), folds(-SH + 0.07, 0.05, loose ? 0.006 : 0.002, s + 5))), s)];
       const shoes: Geo[] = [];
       const foot = (rows: Row[], c: string) => shoes.push(cloth(skinOf(rows.map(([y, w, f, b, z, e]) => [y, w * big, f * big, b * big, z, e]), 16), c, 0));
       if (loose) {
@@ -644,7 +693,7 @@ export class HumanView {
         foot([[sole, 0.05, 0.135, 0.062, 0.01, 2.6], [sole + 0.025, 0.051, 0.14, 0.062, 0.01, 2.6], [sole + 0.05, 0.046, 0.1, 0.058, 0.008, 2.4], [sole + 0.1, 0.042, 0.052, 0.05]], shoe);
         foot([[sole - 0.002, 0.053, 0.14, 0.066, 0.01, 2.6], [sole + 0.018, 0.053, 0.143, 0.066, 0.01, 2.6]], '#efe9da');
       }
-      const limb = joint(this.root, s * 0.074, 0, TH, upper, lower);
+      const limb = joint(this.root, s * B.stand, 0, TH, upper, lower);
       const c = new THREE.Group();
       c.position.y = -SH;
       c.add(solid(shoes.map((g) => g.translate(0, SH, 0)), mat));
@@ -711,7 +760,8 @@ export class HumanView {
       if (stance === 'hip' && s === lead) add(0.12, 0.8, -0.1, -1.62);
       else if (stance === 'hip') add(0.1, -0.14, -0.3, 0.08);
       else if (stance === 'front') add(-0.32, s * 0.16, -1.02, -s * 0.5);
-      else add(0.08, s * 0.2, -0.3, -s * 0.08);
+      else if (stance === 'pocket' && s === lead) add(0.3, s * 0.24, -0.62, -s * 0.75);
+      else add(0.06, s * 0.13, -0.26, -s * 0.1);
       if (pose === 'sit' || pose === 'desk') {
         still = { thigh: -Math.PI / 2 + 0.04, knee: Math.PI / 2 - 0.04, foot: 0 };
         [out, turn] = [s * 0.09, 0];
