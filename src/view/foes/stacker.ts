@@ -114,8 +114,6 @@ export function body(spec: MechSpec): Mech {
   });
   m.root.add(edge, sweep);
   m.root.userData.stack = stack;
-  // 転がると上下が入れ替わるので、頭の飾りは付けず、大きさと金具の色で階級を見せる
-  m.root.userData.bare = true;
   for (const list of Object.values(m.plates)) for (const p of list) p.userData.keep = true;
   return Object.assign(m, { kneels: true, limbs: corners.map((c) => c.o) });
 }
