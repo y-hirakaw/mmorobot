@@ -135,7 +135,7 @@
     "power": { "grade": 3, "hp": 4, "damage": 2.5, "roll": 0.3 },
     "look": { "haze": "#0b0a14", "sky": "#020308", "ground": "#4b4f63", "reach": [90, 820], "stars": true },
     "lattice": { "pitch": [52, 84], "half": [0.9, 30], "height": [90, 110], "steps": 5, "lane": 38, "relic": { "z": 470, "r": 62, "h": 150 } },
-    "groups": [], "portals": []
+    "groups": [{ "type": "leveler", "x": 0, "z": -30, "count": 1 }, { "type": "leveler", "x": 0, "z": 90, "count": 1 }, { "type": "leveler", "x": 0, "z": 155, "count": 1 }], "portals": []
   },
   "works": {
     "name": "無人工廠", "chart": [29, 58],

@@ -1,6 +1,7 @@
 /**
  * 見た目を確かめる画像を撮る。1回の撮影を1枚にまとめて shots/ に出す。
  *   npm run shot -- enemy hornet     敵を4方向から。続けて戦っている所を4枚
+ *                                    後ろに long を付けると、攻撃がひと回りするまで長く撮り、続けて部位を2つもいでから撮る
  *   npm run shot -- tree tuner       そのタイプのスキルツリーを、PCとスマホの大きさで
  *   npm run shot -- art bulwark      そのタイプのスキルを1つずつ使った瞬間
  *   npm run shot -- loot kiln        その敵が落とす新しい装備を1つずつ着て、前と後ろから
@@ -84,17 +85,28 @@ const stageUp = (page, type, map, gap) => page.evaluate(async ([type, map, gap])
 }, [type, map, gap]);
 
 if (mode === 'enemy') {
-  const { size } = read(`enemies/${name}.json`);
+  const { size: bulk } = read(`enemies/${name}.json`);
   const page = await open(720, 520);
-  await stageUp(page, name, Object.entries(read('maps.json')).find(([, m]) => m.groups.some((g) => g.type === name))[0], { large: 44, tiny: 16 }[size] ?? 24);
+  await stageUp(page, name, Object.entries(read('maps.json')).find(([, m]) => m.groups.some((g) => g.type === name))[0], { large: 44, tiny: 16 }[bulk] ?? 24);
   for (const yaw of [Math.PI, 0.8, -Math.PI / 2, 0]) {
     await page.evaluate((y) => { Object.assign(foe, { yaw: y, stun: 0.8 }); foe.vel.x = foe.vel.z = 0; }, yaw);
     await page.waitForTimeout(250);
     await snap(page);
   }
   await page.evaluate(() => Object.assign(foe, { stun: 0, mode: 'fight', provoked: 99 }));
-  for (let i = 0; i < 4; i++) {
-    await page.waitForTimeout(700);
+  const long = size === 'long';
+  for (let i = 0; i < (long ? 30 : 4); i++) {
+    if (long && i === 12) {
+      // 部位を2つ、自分の銃でもぐ
+      const torn = await page.evaluate(() => Object.keys(foe.parts).filter((k) => k !== 'core' && foe.parts[k] > 0).slice(0, 2));
+      await page.keyboard.down('j');
+      for (const p of torn) {
+        await page.evaluate((p) => { foe.parts[p] = 1; game.lock.part = p; }, p);
+        await page.waitForTimeout(700);
+      }
+      await page.keyboard.up('j');
+    }
+    await page.waitForTimeout(long ? 500 : 700);
     await snap(page);
   }
 } else if (mode === 'tree') {

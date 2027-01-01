@@ -8,7 +8,7 @@ import { holdEnemy } from './cast';
 import type { Attr } from './damage';
 import type { GameEvent } from './events';
 import type { ChipId, ItemId } from './inventory';
-import { clamp, damp, distXZ, toWorld, turnToward, vec, type Vec3 } from './math';
+import { clamp, damp, distXZ, toWorld, turnToward, vec, wrapAngle, type Vec3 } from './math';
 import type { Shot } from './shots';
 import { wayTo } from './path';
 import { blocked, collide, floorAt, hitBlock, wallBetween, type World } from './world';
@@ -47,7 +47,7 @@ export interface EnemyDef {
   /** 気づく距離、あきらめる距離、持ち場から離れてよい距離 */
   sense: { aggroRange: number; giveUpRange: number; leash: number };
   /** 動き方（attacks.ts の STEERS）と、保つ距離、速さ */
-  move: { armed: SteerId; unarmed: SteerId; range: number; speed: number; speedNoLegs: number; turnRate: number; turnRateNoLegs: number; wander: number; /** 飛ぶ高さ（m）。書くと宙に浮いて動く */ hover?: number };
+  move: { armed: SteerId; unarmed: SteerId; range: number; speed: number; speedNoLegs: number; turnRate: number; turnRateNoLegs: number; wander: number; /** 飛ぶ高さ（m）。書くと宙に浮いて動く */ hover?: number; /** 前後の区別が無い体。近いほうの面を向け、見つかる前は土地の升目に向きをそろえる */ twoFaced?: boolean };
   attacks: {
     range: number;
     spread: number;
@@ -78,6 +78,8 @@ export interface EnemyDef {
     rare: ItemId[];
   };
   look: MechSpec;
+  /** 画面に出す部位の図（60×66 の中の線）。省くと人の形 */
+  doll?: Partial<Record<PartId, string>>;
   /** 話の中だけに出る敵。土地には置かず、強さの表にも載せない */
   story?: boolean;
 }
@@ -176,7 +178,7 @@ export function createEnemy(id: number, type: EnemyType, x: number, z: number, g
     home: vec(x, 0, z),
     pos: vec(x, 0, z),
     vel: vec(),
-    yaw: Math.atan2(-x, -z),
+    yaw: def.move.twoFaced ? 0 : Math.atan2(-x, -z),
     mode: 'idle',
     parts: Object.fromEntries(PART_IDS.map((p) => [p, (def.parts[p]?.hp ?? 0) * power.hp])) as Enemy['parts'],
     strafe: 1,
@@ -288,6 +290,9 @@ export interface EnemyTarget {
   active: boolean;
 }
 
+/** 向きたい方角。前後の無い体は、近いほうの面を向ければよい */
+const facing = (e: Enemy, def: EnemyDef, yaw: number) => (def.move.twoFaced && Math.abs(wrapAngle(yaw - e.yaw)) > Math.PI / 2 ? yaw + Math.PI : yaw);
+
 export function stepEnemy(
   e: Enemy, t: EnemyTarget, dt: number, world: World, rng: () => number,
   shoot: (s: Omit<Shot, 'id'>) => void, events: GameEvent[], reach: Partial<Reach> = {},
@@ -358,7 +363,7 @@ export function stepEnemy(
     // 大きな敵は迂回せず、建物を踏み潰して進む
     const way = def.size === 'large' || (sees && armed) ? null : wayTo(world, e.pos, t.pos, def.radius * def.scale);
     const face = way && !sees && e.hidden < ruins.patience ? way : { x: nx, z: nz };
-    e.yaw = turnToward(e.yaw, Math.atan2(face.x, face.z), turn * dt);
+    e.yaw = turnToward(e.yaw, facing(e, def, Math.atan2(face.x, face.z)), turn * dt);
     e.strafeTime -= dt;
     if (e.strafeTime <= 0) {
       e.strafe = rng() < 0.5 ? -1 : 1;
@@ -383,10 +388,13 @@ export function stepEnemy(
     const to = e.mode === 'return' ? e.home : e.goal;
     const pace = e.mode === 'return' ? speed : speed * 0.45;
     if (distXZ(e.pos, to) > 3) {
-      e.yaw = turnToward(e.yaw, Math.atan2(to.x - e.pos.x, to.z - e.pos.z), turn * dt);
-      vx = Math.sin(e.yaw) * pace;
-      vz = Math.cos(e.yaw) * pace;
-    }
+      const way = Math.atan2(to.x - e.pos.x, to.z - e.pos.z);
+      e.yaw = turnToward(e.yaw, facing(e, def, way), turn * dt);
+      // 前後の無い体は、向きを変えずに下がっても進める
+      const s = def.move.twoFaced && Math.cos(way - e.yaw) < 0 ? -1 : 1;
+      vx = Math.sin(e.yaw) * pace * s;
+      vz = Math.cos(e.yaw) * pace * s;
+    } else if (def.move.twoFaced) e.yaw = turnToward(e.yaw, facing(e, def, 0), turn * dt);
     e.goalWait -= dt;
     if (e.mode === 'idle' && e.goalWait <= 0) {
       const a = rng() * Math.PI * 2;

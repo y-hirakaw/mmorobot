@@ -6,6 +6,8 @@ export interface MechSpec {
   wear?: { body: Body; gear: Partial<Record<Slot, string>>; accent: string; metal: string };
   /** 2本脚で済まない体。view/foes の名前。省くと2本脚 */
   shape?: string;
+  /** 1体ずつの色むら、大きさの差、初めから欠けた外装を付けない。作り替えの終わった土地の、同じ物が並ぶ機械に使う */
+  same?: boolean;
   colors: { main: string; sub: string; frame: string; dark: string; glow: string };
   legLength: number;
   legWidth: number;

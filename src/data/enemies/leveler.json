@@ -1,0 +1,37 @@
+{
+  "name": "均し",
+  "weak": { "fire": 0.4 },
+  "scale": 1.6,
+  "size": "medium",
+  "radius": 5,
+  "parts": {
+    "core": { "label": "渡し梁", "hp": 2400, "offset": [0, 3.3, 0], "radius": 1.3 },
+    "armR": { "label": "一の列", "hp": 420, "offset": [-6.6, 3.7, 0], "radius": 2.0, "lost": "床を走る熱が1列消えた" },
+    "head": { "label": "二の列", "hp": 420, "offset": [-2.2, 3.7, 0], "radius": 2.0, "lost": "床を走る熱が1列消えた" },
+    "armL": { "label": "三の列", "hp": 420, "offset": [2.2, 3.7, 0], "radius": 2.0, "lost": "床を走る熱が1列消えた" },
+    "legs": { "label": "四の列", "hp": 420, "offset": [6.6, 3.7, 0], "radius": 2.0, "lost": "床を走る熱が1列消えた" }
+  },
+  "aimOrder": ["head", "armL", "armR", "legs", "core"],
+  "breakCoreDamage": 0.2,
+  "repair": 0.4,
+  "respawn": 45,
+  "exp": 90,
+  "sense": { "aggroRange": 75, "giveUpRange": 140, "leash": 120 },
+  "move": { "armed": "level", "unarmed": "close", "range": 32, "speed": 9, "speedNoLegs": 9, "turnRate": 0.8, "turnRateNoLegs": 0.8, "wander": 0, "hover": 1.2, "twoFaced": true },
+  "attacks": { "range": 75, "spread": 0.01, "spreadNoHead": 0.01, "ram": { "range": 14, "cooldown": 2.4, "damage": 40 } },
+  "special": {
+    "id": "level", "label": "溜めた熱を床へ流す 60×列の数", "arms": "armR head armL legs",
+    "first": 2.2, "wait": 3.6, "warn": 1.15, "half": 3.52, "length": 78, "front": 52, "damage": 60, "low": 2.6, "rest": 0.9,
+    "sky": 7, "patience": 1.2, "glow": 0.8, "gap": 0.22, "speed": 75, "sting": 34, "life": 2, "size": 0.8
+  },
+  "material": { "names": ["冷えた薄板", "ぬるい薄板", "熱の残る薄板"], "price": 90, "count": 2 },
+  "drops": { "chips": ["leveler", "finisher"], "partRate": 0, "parts": {}, "rareRate": 0, "rare": [] },
+  "doll": { "core": "M2 29h56v8H2z", "armR": "M3 14l4-4 4 4v42H3z", "head": "M18 14l4-4 4 4v42h-8z", "armL": "M34 14l4-4 4 4v42h-8z", "legs": "M49 14l4-4 4 4v42h-8z" },
+  "look": {
+    "shape": "leveler",
+    "same": true,
+    "colors": { "main": "#8d97ad", "sub": "#c9dcf2", "frame": "#3a4157", "dark": "#171a28", "glow": "#ff6a2c" },
+    "legLength": 1, "legWidth": 1, "footLength": 1, "hipWidth": 1, "torso": [2, 2, 2], "shoulderWidth": 1, "shoulderSize": 1,
+    "armLength": 1, "armWidth": 1, "headSize": 0, "armR": "none", "armL": "none", "back": "none"
+  }
+}

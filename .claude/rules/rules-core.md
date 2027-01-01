@@ -8,7 +8,7 @@ paths:
 
 # ゲームのルールと数値（src/core、src/data）
 
-- 敵は `src/data/enemies/<種類>.json` に1種類ずつ書く（強さ、見た目、動き、攻撃、落とし物、素材、経験）。足すときは `npm run foes` で登録し、`maps.json` で置く。動き方は `core/attacks.ts` の STEERS から選び、新しい動きや攻撃はそこに部品として足す。
+- 敵は `src/data/enemies/<種類>.json` に1種類ずつ書く（強さ、見た目、動き、攻撃、落とし物、素材、経験）。足すときは `npm run foes` で登録し、`maps.json` で置く。動き方は `core/attacks.ts` の STEERS から選び、新しい動きや攻撃はそこに部品として足す。その敵だけの物は `core/foes/`、`play/foes/`、`view/foes/` の同じ名前のファイルに書く。話に出る敵のほかは、`data/loot/<種類>.json` に自分のチップが要る。前後の無い体は `move.twoFaced`、色むらの無い機械は `look.same`、人の形でない敵の部位の図は `doll`。
 - 部品を足すには `items.json` に1件書き、`src/data/enemies/` の落とす敵の `drops.parts`（部位）か `drops.rare` につなぐ。`gear` に書いた名前の形を `view/gear.ts` の同じ場所に作る（`tests/machine.test.ts` が確かめる）。
 - スキル（乗り手の技。コードの中では art）は `arts.json` と `core/arts.ts`（覚える、持ち込む）、`core/cast.ts`（効き目）、見た目は `view/artView.ts`。`from` と `need` で派生元とそのレベルを書くとスキルツリーになる。`passive` を書くと、持ち込まずに覚えるだけで効くスキルになる（1レベルごとの値。`core/arts.ts` の `passives` が足し合わせる）。`max: 10` を書くと10レベルまで伸びる（省くと5）。1タイプを全部取るのに75〜85点かかる量を保つ（`tests/arts.test.ts`）。装備とは独立させる。機体の総称は「マガネ」（`arts.json` の `machine` と `main.ts` の説明文）。
 - 敵へのダメージは必ず `core/damage.ts` の `deal` を通す。属性（弾・爆・重・斬・雷・炎・氷）と状態（浮遊・重圧・不具合・高温・低温・損傷）は `damage.json`、敵の弱点は敵ごとのファイルの `weak`。同じ種類の効果は足し算、状態・属性・弱点・部位は互いに掛け算。

@@ -13,7 +13,7 @@ import { storyOf, tower } from '../core/story';
 import { towerDoor, doorOf, isLair, mapDef, shopDef, SHOP_IDS } from '../core/world';
 import { clamp, wrapAngle, type Vec3 } from '../core/math';
 
-// 敵を正面から見た図。敵の右腕は画面の左にくる
+// 敵を正面から見た図。敵の右腕は画面の左にくる。人の形でない敵は、敵のデータの doll で替える
 const SHAPES: Record<PartId, string> = {
   head: 'M25 3h10l3 9H22z',
   core: 'M20 15h20l-3 21H23z',
@@ -405,6 +405,8 @@ export class Hud {
     for (const id of PART_IDS) {
       const r = partRatio(target, id);
       const n = this.shapes[id];
+      const shape = def.doll?.[id] ?? SHAPES[id];
+      if (n.getAttribute('d') !== shape) n.setAttribute('d', shape);
       n.style.display = def.parts[id] ? '' : 'none';
       n.classList.toggle('sel', id === part);
       n.classList.toggle('gone', r <= 0);

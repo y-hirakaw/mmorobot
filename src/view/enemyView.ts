@@ -69,7 +69,11 @@ export class EnemyView {
     const rng = makeRng(this.enemy.id * 7919 + this.enemy.group * 131 + 5);
     this.mech.root.scale.setScalar(this.scale * (0.96 + rng() * 0.08));
     this.tint.setHSL(0.02 + rng() * 0.13, 0.1 + rng() * 0.28, 0.74 + rng() * 0.22);
-    for (const list of Object.values(this.mech.plates)) for (const m of list) if (rng() < WORN && !m.userData.keep) m.removeFromParent();
+    const { same } = enemyDef(this.enemy).look;
+    if (same) {
+      this.mech.root.scale.setScalar(this.scale);
+      this.tint.set('#ffffff');
+    } else for (const list of Object.values(this.mech.plates)) for (const m of list) if (rng() < WORN && !m.userData.keep) m.removeFromParent();
     this.mech.root.rotation.order = 'YXZ';
     this.stumps = [];
     this.sag = this.gush = 0;
@@ -235,7 +239,7 @@ export class EnemyView {
       m.root.visible = false;
       return false;
     }
-    if (e.arrive > 0 && Math.hypot(playerPos.x - e.pos.x, playerPos.z - e.pos.z) < FAR) {
+    if (e.arrive > 0 && !enemyDef(e).look.same && Math.hypot(playerPos.x - e.pos.x, playerPos.z - e.pos.z) < FAR) {
       // 足元から噴射して降りてくる
       const k = Math.min(1, e.arrive * 1.6);
       for (let i = 0; i < 2; i++) this.fx.sparks.emit({ x: e.pos.x + this.r(this.scale), y: e.pos.y + 0.5, z: e.pos.z + this.r(this.scale), vx: this.r(2), vy: -18 - 22 * k, vz: this.r(2), size: (0.9 + Math.random() * 0.6) * this.scale, grow: 0.2, life: 0.12 + 0.16 * k, color: i ? '#ffb45a' : '#fff0c0' });

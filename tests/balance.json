@@ -44,6 +44,11 @@
   "time": 8.8,
   "hurt": 0
  },
+ "leveler": {
+  "win": 1,
+  "time": 8.5,
+  "hurt": 0
+ },
  "carrier": {
   "win": 1,
   "time": 34.5,

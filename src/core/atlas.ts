@@ -5,8 +5,8 @@ import drops from '../data/drops.json';
 import { tornBonus } from './loot';
 import { mapDef, type MapId } from './world';
 
-/** 地図の手帳。どの土地に何がいて、何を落とすか。落とす物は、その敵を1回倒すと分かる */
-export const LANDS = (Object.keys(maps) as MapId[]).filter((id) => mapDef(id).groups.length > 0);
+/** 地図の手帳。試しの土地は載せない。どの土地に何がいて、何を落とすか。落とす物は、その敵を1回倒すと分かる */
+export const LANDS = (Object.keys(maps) as MapId[]).filter((id) => mapDef(id).groups.length > 0 && !mapDef(id).trial);
 
 /** 全体の地図の印。ダンジョンは、つながった部屋を1つの印にまとめる */
 export const AREAS = (Object.keys(maps) as MapId[]).flatMap((id) => {

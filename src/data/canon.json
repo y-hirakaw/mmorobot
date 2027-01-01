@@ -29,6 +29,7 @@
     "strider": { "make": "old", "from": ["W11"] },
     "carrier": { "make": "old", "from": ["W11"] },
     "kiln": { "make": "old", "from": ["W11"] },
+    "leveler": { "make": "new", "from": ["W1", "W10", "W23"] },
     "rival": { "make": "human", "from": ["W17", "W18"] }
   },
   "tales": { "tower": "left", "rest1": "left", "rest2": "left", "valley": "left", "valleyEnd": "left" },

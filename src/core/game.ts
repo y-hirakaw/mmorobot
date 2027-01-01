@@ -463,7 +463,8 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
       scatter(g, e.pos, dropFromPart(g.enemies[e.enemy], e.part, g.inv, g.rng, mapDef(g.map).power.roll), events);
     } else if (e.type === 'enemyDown') {
       const enemy = g.enemies[e.enemy];
-      if (recordFoe(g.inv, enemy.type)) events.push({ type: 'foeKnown', enemy: enemy.id });
+      // 試しの土地は地図に載せないので、落とし物が載ったとも知らせない
+      if (!mapDef(g.map).trial && recordFoe(g.inv, enemy.type)) events.push({ type: 'foeKnown', enemy: enemy.id });
       if (enemy.once) {
         enemy.respawn = Infinity;
         g.inv.place.felled = true;
