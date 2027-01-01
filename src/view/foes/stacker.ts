@@ -5,13 +5,15 @@ import type { MechSpec } from '../../core/look';
 import type { Rig, Shape } from '../frame';
 import { held } from '../held';
 import type { Mech } from '../mechModel';
-import { cable, disc, join, loft, move, pair, slab } from '../sculpt';
+import { cable, join, loft, move, pair, shell, slab, type Tone } from '../sculpt';
 import { armor } from '../shapes';
 import { skeleton } from './skeleton';
 import { Loose } from './titan';
 import stacker from '../../data/enemies/stacker.json';
 
 const H = SIDE / 2;
+const calmTone = new THREE.Color('#4aa9a8');
+const keyTone = new THREE.Color('#ff9a3c');
 export interface Stack {
   /** core の mem をそのまま見る。塔の傾きと、乗っているかを読む */
   mem: Record<string, number>;
@@ -37,11 +39,12 @@ function water(): THREE.BufferGeometry {
   return g;
 }
 /** 角の金具。3枚の板が直角に合わさり、水の角をつまむ。(+,+,+) の角に作り、向きを変えて8つ置く */
-const clamp = () => {
-  const leaf = () => slab('main', [[-1.5, 0.12], [-0.75, -0.62], [-0.1, -1.5], [0.12, -1.5], [0.12, 0.12], [-1.5, 0.12]], 0.14);
-  const mark = () => move(slab('sub', [[-0.84, -0.06], [-0.5, -0.4], [-0.06, -0.84], [-0.06, -0.06]], 0.08), 0, 0, 0.1);
+const clamp = (skin: Tone = 'main', tip: Tone = 'sub') => {
+  const leaf = () => slab(skin, [[-1.5, 0.12], [-0.75, -0.62], [-0.1, -1.5], [0.12, -1.5], [0.12, 0.12], [-1.5, 0.12]], 0.14);
+  const mark = () => move(slab(tip, [[-0.84, -0.06], [-0.5, -0.4], [-0.06, -0.84], [-0.06, -0.06]], 0.08), 0, 0, 0.1);
   const face = () => join([leaf(), mark()]);
-  return join([face(), face().rotateY(Math.PI / 2).scale(1, 1, -1), face().rotateX(-Math.PI / 2).scale(1, 1, -1), loft('dark', [{ y: -0.2, w: 0.44, f: 0.22, e: 6 }, { y: 0.16, w: 0.44, f: 0.22, e: 6 }, { y: 0.24, w: 0.3, f: 0.15, e: 6 }], 8)]);
+  // 水から張り出す大きさにして、つまんでいる所だと分かるようにする
+  return join([face(), face().rotateY(Math.PI / 2).scale(1, 1, -1), face().rotateX(-Math.PI / 2).scale(1, 1, -1), loft('dark', [{ y: -0.2, w: 0.44, f: 0.22, e: 6 }, { y: 0.16, w: 0.44, f: 0.22, e: 6 }, { y: 0.24, w: 0.3, f: 0.15, e: 6 }], 8)]).scale(1.3, 1.3, 1.3);
 };
 
 /** 積み子。四角い水を、8つの角の金具だけで持っている。脚は無く、1面ずつ転がって進む */
@@ -65,7 +68,7 @@ export function body(spec: MechSpec): Mech {
   // 倒れ込む所の床に、出る前から帯を引く。塔の下の1体だけが出す
   const bar = new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5);
   const edge = new Loose(bar, new THREE.MeshBasicMaterial({ color: '#ffb066', transparent: true, opacity: 0.34, depthWrite: false, fog: false }), 0);
-  const sweep = new Loose(bar, new THREE.MeshBasicMaterial({ color: '#8ff4e8', transparent: true, opacity: 0.55, depthWrite: false, fog: false }), 0);
+  const sweep = new Loose(bar, new THREE.MeshBasicMaterial({ color: '#ffd08a', transparent: true, opacity: 0.55, depthWrite: false, fog: false }), 0);
   const P = stacker.special;
   const at4 = new THREE.Matrix4();
   const size4 = new THREE.Matrix4();
@@ -97,18 +100,23 @@ export function body(spec: MechSpec): Mech {
     wob = Math.max(-0.3, Math.min(0.3, wob + vel * dt));
     const puff = 0.03 * Math.sin(mech.breath * 4.2);
     cube.scale.set(H * 0.93 * (1 + wob * 0.5 + puff), H * 0.93 * (1 - wob + puff), H * 0.93 * (1 + wob * 0.5 - puff));
-    for (const c of corners) c.o.position.copy(c.at).multiplyScalar(H * (0.97 + wob * 0.25));
+    for (const c of corners) c.o.position.copy(c.at).multiplyScalar(H * (1.01 + wob * 0.25));
     const warn = mem.phase === 2 && mem.slot === 0 && mem.pile === 1;
-    edge.show(warn);
-    sweep.show(warn);
-    if (warn) {
+    // 倒れきるまで消さない
+    const band = warn || (mem.phase === 3 && mem.slot === 0);
+    edge.show(band);
+    sweep.show(band);
+    if (band) {
       const wide = SIDE * s * P.width * 2;
-      const t = Math.min(1, 1 - mem.left / P.stand);
+      const t = warn ? Math.min(1, 1 - mem.left / P.stand) : 1;
       at4.makeRotationY(mem.aim).setPosition(mem.x, mem.ground + 0.1, mem.z);
       edge.matrix.copy(at4).multiply(size4.makeScale(wide, 0.02, mem.high));
       // 満ちきったら倒れる
       sweep.matrix.copy(at4).setPosition(mem.x, mem.ground + 0.14, mem.z).multiply(size4.makeScale(wide * 0.9, 0.02, Math.max(0.01, mem.high * t)));
     }
+    // 塔のいちばん下は、撃つと崩れる所。倒れきるまで橙のまま脈打つ（マガネが重ねて見せる印）
+    const key = mem.slot === 0 && mem.pile === 1 && mem.phase >= 1 && mem.phase <= 3 ? 0.85 + 0.15 * Math.sin(mech.breath * 16) : 0;
+    wet.color.copy(calmTone).lerp(keyTone, key);
     wet.opacity = 0.8 + Math.min(0.2, Math.abs(wob));
     return false;
   });
@@ -118,23 +126,44 @@ export function body(spec: MechSpec): Mech {
   return Object.assign(m, { kneels: true, limbs: corners.map((c) => c.o) });
 }
 
-/** 角の金具で留めた、小さな四角い水。装備に使う */
-const block = (s: number) => join([
-  loft('accent', [{ y: -s, w: s * 2, f: s, e: 14 }, { y: s, w: s * 2, f: s, e: 14 }], 16),
-  ...[-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => loft('loot', [{ y: -s * 0.3, w: s * 0.62, f: s * 0.31, e: 12 }, { y: s * 0.3, w: s * 0.62, f: s * 0.31, e: 12 }], 8).translate(x * s * 0.84, y * s * 0.84, z * s * 0.84)))),
+/** 爪で抱えた水。水は角を落とした塊で、外から曲がった爪がつかむ */
+const gripped = (w: number, h: number, claws: number[]) => join([
+  loft('lootMark', [{ y: -h * 0.5, w: w * 0.62, f: w * 0.31, e: 4 }, { y: -h * 0.34, w, f: w * 0.5, e: 5 }, { y: h * 0.3, w, f: w * 0.5, e: 5 }, { y: h * 0.5, w: w * 0.6, f: w * 0.3, e: 4 }], 20),
+  ...claws.flatMap((a) => {
+    // 根元、外へ張る所、先で内へ曲がる所の3枚
+    const g = join([
+      move(slab('loot', [[-0.16, -0.3], [0.16, -0.3], [0.2, 0.3], [-0.2, 0.3]].map(([x, y]) => [x * w, y * h] as [number, number]), 0.12 * w, [0.4, 0.05]), 0, -h * 0.28, w * 0.5),
+      move(slab('loot', [[-0.2, -0.28], [0.2, -0.28], [0.12, 0.3], [0, 0.46], [-0.12, 0.3]].map(([x, y]) => [x * w, y * h] as [number, number]), 0.1 * w, [0.4, 0.05]), 0, h * 0.24, w * 0.46, -0.34),
+      move(slab('dark', [[-0.05, -0.2], [0.05, -0.2], [0.03, 0.34], [-0.03, 0.34]].map(([x, y]) => [x * w, y * h] as [number, number]), 0.06 * w), 0, h * 0.1, w * 0.6, -0.16),
+    ]);
+    return [g.rotateY(a)];
+  }),
+]);
+/** 四角い水と、外を向いた角の金具。敵の体をそのまま小さくした物 */
+const pinched = (h: number) => join([
+  loft('lootMark', [{ y: -h * 0.94, w: h * 1.7, f: h * 0.85, e: 6 }, { y: -h * 0.8, w: h * 1.9, f: h * 0.95, e: 7 }, { y: h * 0.8, w: h * 1.9, f: h * 0.95, e: 7 }, { y: h * 0.94, w: h * 1.7, f: h * 0.85, e: 6 }], 20),
+  // 鏡写しにすると面が裏返るので、縦の軸で回して外側の4つの角へ
+  ...[0, -Math.PI / 2].flatMap((a) => [0, Math.PI].map((z) => {
+    const g = clamp('loot', 'dark').scale(h * 0.46, h * 0.46, h * 0.46).translate(h, h, h);
+    if (z) g.rotateX(Math.PI / 2);
+    return a ? (z ? g.rotateX(Math.PI / 2) : g.rotateX(-Math.PI / 2)) : g;
+  })),
 ]);
 export const gear = {
   armL: {
-    // 角水投げ。短い筒の先で、四角い水を3本の爪がつかむ
+    // 角水投げ。短い筒の先で、4本の爪が水の塊をつかむ
     cubeHurler: (r: Rig, S: Shape) => held(r, S, 'L', join([
-      loft('loot', [{ y: -0.7, w: 0.5, f: 0.25, e: 5 }, { y: -0.5, w: 0.8, f: 0.4, e: 5 }, { y: 0.2, w: 0.86, f: 0.43, e: 5 }, { y: 0.24, w: 0.66, f: 0.33, e: 5, c: 'dark' }, { y: 0.5, w: 0.62, f: 0.31, e: 5, c: 'dark' }, { y: 0.54, w: 0.94, f: 0.47, e: 5, c: 'lootMark' }, { y: 0.66, w: 0.94, f: 0.47, e: 5, c: 'lootMark' }], 16),
-      move(block(0.5), 0, 1.3, 0, 0, 0.5),
-      ...pair(cable('dark', [0.3, -0.5, -0.2], [0.42, 0.5, -0.3], [0.16, 0, -0.12], 0.06)),
-      ...pair(move(disc('metal', 0.1, 1.1, 'y'), 0.46, 0.1, 0.1)),
-    ]).rotateX(Math.PI / 2), 0.36, 0.3, 2.1),
+      loft('loot', [{ y: -0.8, w: 0.5, f: 0.25, e: 5 }, { y: -0.6, w: 0.76, f: 0.38, e: 5 }, { y: -0.1, w: 0.8, f: 0.4, e: 5 }, { y: -0.06, w: 0.6, f: 0.3, e: 5, c: 'dark' }, { y: 0.2, w: 0.6, f: 0.3, e: 5, c: 'dark' }, { y: 0.24, w: 0.84, f: 0.42, e: 5, c: 'lootMark' }, { y: 0.34, w: 0.84, f: 0.42, e: 5, c: 'lootMark' }], 16),
+      move(gripped(0.74, 0.9, [0.785, 2.356, 3.927, 5.498]), 0, 0.82, 0),
+      ...pair(cable('dark', [0.3, -0.6, -0.2], [0.38, 0.2, -0.26], [0.14, 0, -0.1], 0.06)),
+    ]).rotateX(Math.PI / 2), 0.5, 0.2, 1.6),
   },
   shoulder: {
-    cornerGuard: (r: Rig, S: Shape) => r.both('shoulder', move(block(0.42), 0.44 * S.limb, 0.3, 0, 0, 0, -0.16), move(loft('loot', [{ y: -0.2, w: 0.5, f: 0.4 }, { y: 0.1, w: 0.46, f: 0.36 }]), 0.16, 0.1, 0)),
+    // 角留めの肩。肩の外へ張り出した四角い水を、敵と同じ角の金具で留める
+    cornerGuard: (r: Rig, S: Shape) => r.both('shoulder',
+      move(shell('loot', [{ y: -0.2, w: 0.6, f: 0.46 }, { y: 0.12, w: 0.58, f: 0.44 }, { y: 0.3, w: 0.34, f: 0.26 }], 18), 0.16, 0.14, 0, 0, 0, -0.1),
+      move(pinched(0.42), 0.5 * S.limb, 0.3, 0, 0, 0, -0.3),
+    ),
   },
 };
 

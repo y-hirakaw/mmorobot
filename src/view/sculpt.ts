@@ -26,7 +26,7 @@ export interface Scheme {
   glow: string;
 }
 /** 土地や階級で色の決まる装備の、外装と印の色 */
-const TINTS = { leader: ['#3a3038', '#c9352c'], salt: ['#e4ddd0', '#6fb3ac'], strong: ['#4a4f63', '#d9a63a'] } as const;
+const TINTS = { leader: ['#3a3038', '#c9352c'], salt: ['#e4ddd0', '#6fb3ac'], strong: ['#4a4f63', '#d9a63a'], water: ['#c3d0cc', '#3b9a9b'] } as const;
 export type Tint = keyof typeof TINTS;
 /** 塗りの番号。役割の番号の続きに、塗りごとに2色ずつ置く */
 const TINT_IDS = Object.keys(TINTS) as Tint[];

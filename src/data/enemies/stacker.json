@@ -15,9 +15,9 @@
   "attacks": { "range": 0, "spread": 0, "spreadNoHead": 0, "ram": { "range": 6.5, "cooldown": 1.6, "damage": 24 } },
   "special": {
     "id": "stack", "label": "塔に積み上がって倒れ込む 46〜（3体から。多いほど重い）",
-    "first": 2.2, "wait": 4.5, "least": 3, "most": 5, "call": 46, "near": 6, "far": 21,
+    "first": 2.2, "wait": 4.5, "least": 3, "most": 4, "call": 46, "near": 6, "far": 21,
     "gather": 3.2, "hop": 0.3, "stand": 1.15, "lock": 0.4, "track": 1.9, "fall": 0.55, "width": 0.85, "damage": 46, "rest": 1.7,
-    "crumble": 2.4, "shock": 2.6
+    "fling": 900, "crumble": 2.4, "shock": 2.6
   },
   "material": { "names": ["濁った角水", "澄んだ角水", "底光りする角水"], "price": 60, "count": 1 },
   "drops": { "chips": ["stacker", "edge"], "partRate": 0, "parts": {}, "rareRate": 0.03, "rare": ["cubeHurler", "cornerGuard"] },

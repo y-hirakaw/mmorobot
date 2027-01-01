@@ -448,6 +448,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
         return true;
       },
       fallen: (type) => same(type).length,
+      shove: (v) => push(p, v, 1),
       mates: () => g.enemies.filter((m) => m.group === e.group && m.type === e.type && m.mode !== 'dead'),
     });
     if (ram) hurt(g, enemyDef(e).attacks.ram.damage * e.power.damage, vec(Math.sin(e.yaw), 0, Math.cos(e.yaw)), events);

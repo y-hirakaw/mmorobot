@@ -31,7 +31,7 @@ export const tumble: Steer = (f) => {
 };
 
 /**
- * 積み子。群れの3体から5体が1か所へ集まり、いちばん大きい1体を下にして塔に積み上がり、相手へ倒れ込む。
+ * 積み子。群れの3体か4体が1か所へ集まり、塔に積み上がり、相手へ倒れ込む。
  * 下の1体を倒すか止めると、上に居た分が崩れ落ちて動けなくなる。塔に雷が当たると、水を伝って全部に回る。
  * 倒れる向きは途中で決まるので、横へよければ当たらない。塔の高さより遠くにも届かない。
  * mem の中身：phase と left（段と残り秒数）、wait（次に積むまで）、base と slot（塔の番号と、下から何番めか）、x と z（積み場）、
@@ -85,8 +85,8 @@ export const stack: Special = (f, p) => {
       m.many = free.length >= p.least || mates.some((k) => k.mem.phase) ? 1 : 0;
       m.wait -= dt;
       if (m.wait > 0 || !f.sees || d > p.far || d < p.near || free.length < p.least || mates.some((k) => k.mem.phase && k.mem.phase !== REST)) break;
-      // 大きい順に、下から積む
-      const crew = [...free].sort((a, b) => sideOf(b) - sideOf(a) || Number(b === e) - Number(a === e)).slice(0, p.most);
+      // 呼んだ1体が、いちばん下になる
+      const crew = [e, ...free.filter((k) => k !== e)].slice(0, p.most);
       const [low] = crew;
       let under = 0;
       crew.forEach((k, slot) => {
@@ -171,6 +171,9 @@ export const stack: Special = (f, p) => {
         if (!m.hit && along > -m.half && across < side * p.width && far < m.high + 1 && tilt - wide < m.th && tilt + wide > was) {
           m.hit = 1;
           f.hurt(p.damage * (tower.length / p.least), vec(sx, 0, sz));
+          // 下敷きにはせず、近いほうの横へはじき出す
+          const off = x * sz - z * sx >= 0 ? 1 : -1;
+          f.shove(vec(sz * off * p.fling, 0, -sx * off * p.fling));
         }
       }
       if (m.left > 0) break;

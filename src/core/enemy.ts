@@ -421,6 +421,7 @@ export function stepEnemy(
       zone: reach.zone ?? (() => {}),
       revive: reach.revive ?? (() => false),
       fallen: reach.fallen ?? (() => 0),
+      shove: reach.shove ?? (() => {}),
       mates: reach.mates ?? (() => [e]),
       cue: (cue, pos, to, size) => events.push({ type: 'foe', enemy: e.id, cue, pos, to, size }),
       spread: !e.glitch.head && e.dull <= 0 && (!def.parts.head || alive(e, 'head')) ? spread : spreadNoHead,
