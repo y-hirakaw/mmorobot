@@ -89,6 +89,8 @@ export interface Power {
   grade?: number;
   hp: number;
   damage: number;
+  /** 倒したときの経験の倍率。書かなければ hp と同じ */
+  exp?: number;
 }
 
 export interface Enemy {

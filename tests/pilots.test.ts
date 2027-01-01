@@ -9,7 +9,7 @@ import { deal, type Attr } from '../src/core/damage';
 import { createEnemy } from '../src/core/enemy';
 import type { GameEvent } from '../src/core/events';
 import { mapDef } from '../src/core/world';
-import { addPilot, berths, expRate, PILOT_SLOTS, pilotAt, removePilot, renamePilot, setHuman, swapPilot } from '../src/core/pilots';
+import { addPilot, berths, PILOT_SLOTS, pilotAt, removePilot, renamePilot, setHuman, swapPilot } from '../src/core/pilots';
 import { leftovers, sellLeftovers, tidy } from '../src/core/storage';
 
 const two = () => {
@@ -25,18 +25,6 @@ const two = () => {
 const uids = (inv: ReturnType<typeof two>) => [...inv.parts, ...inv.cargo.parts, ...inv.bench.flatMap((p) => (p ? [...p.parts, ...p.cargo.parts] : []))].map((p) => p.uid);
 
 describe('乗り手', () => {
-  it('先に育てた人に追いつくまで、あとの人には経験が多く入る', () => {
-    const inv = two();
-    expect(expRate(inv)).toBe(1);
-    inv.bench[0]!.arts.level = 20;
-    expect(expRate(inv)).toBeGreaterThan(2);
-    inv.arts.level = 20;
-    expect(expRate(inv)).toBe(1);
-    // いちばん育っている本人には付かない
-    swapPilot(inv, 0);
-    inv.arts.level = 30;
-    expect(expRate(inv)).toBe(1);
-  });
   it('新しい乗り手はタイプのスキルを持ち、倉庫とお金は共有、所持品は別', () => {
     const inv = two();
     expect(inv.type).toBe('thunder');

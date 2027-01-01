@@ -194,7 +194,7 @@ export interface Hunt { kills: Record<string, number>; downs: number; mats: numb
 /** 実際の場所で、一撃でやられる相手を避けながら狩り続ける */
 export function hunt(build: Build, map: MapId, minutes: number, seed: number, arts = true): Hunt {
   const g = start(build, seed);
-  const from = map === 'waste' ? [0, 4, 0] : mapDef('waste').portals.find((p) => p.to === map)?.at ?? mapDef('valley').portals.find((p) => p.to === map)?.at ?? [0, 0, 0];
+  const from = mapDef('town').portals.find((p) => p.to === map)?.at ?? mapDef('waste').portals.find((p) => p.to === map)?.at ?? mapDef('valley').portals.find((p) => p.to === map)?.at ?? [0, 0, 0];
   const enter = () => {
     g.leaving = { map, at: [...from] };
     stepGame(g, emptyInput(), DT);

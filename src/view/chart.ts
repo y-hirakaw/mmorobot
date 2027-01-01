@@ -40,6 +40,7 @@ const SOIL = ['#6b5f43', '#85754f', '#9c8a5e', '#b3a071'].map(rgb);
 const TINT: Partial<Record<MapId, string[]>> = {
   valley: ['#3f4850', '#59646c', '#7b868c', '#a3abad'],
   graveyard: ['#4a332f', '#6b463d', '#87594a', '#a67560'],
+  brine: ['#6f6a5e', '#8b8576', '#aaa390', '#cfcaba'],
   works: ['#4a4f45', '#5f6355', '#777a67', '#8f907b'],
 };
 

@@ -12,7 +12,7 @@ import type { GameEvent } from './events';
 import ruins from '../data/ruins.json';
 import { climb, grab, FOOT_RADIUS, nearMech, stepDown, stepFoot, type Foot } from './human';
 import { createHeat, feelsHeat, hush, stepHeat, type Heat } from './heat';
-import { berths, swapPilot, expRate } from './pilots';
+import { berths, swapPilot } from './pilots';
 import { bulky, cargoCount, createInventory, deriveStats, equipped, fits, itemDef, loseCargo, totalMass, townPlace, type Inventory, type ItemId, type Slot, type Stats } from './inventory';
 import { guideFoes, stepGuide } from './guide';
 import { createSwings, mayUse, startSwing, stepSwings, type Swing } from './melee';
@@ -479,7 +479,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
         for (const k of g.enemies) if (k.nest === enemy.id && k.mode !== 'dead') damagePart(k, 'core', Infinity, vec(0, 1, 0), events);
         events.push({ type: 'cleared', map: g.map });
       }
-      if (gainExp(g.inv.arts, enemyDef(enemy).exp * enemy.power.hp * expRate(g.inv))) {
+      if (gainExp(g.inv.arts, enemyDef(enemy).exp * (enemy.power.exp ?? enemy.power.hp))) {
         // 魔導力が上がるので、その場で効くように計算し直す
         g.stats = deriveStats(g.inv);
         events.push({ type: 'levelUp', level: g.inv.arts.level });

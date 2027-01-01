@@ -79,3 +79,10 @@ export function salts(l: Pools, water: Block[]): Block[] {
     return [[big, 0, 0], [mid, 4.4, 4.6], [small, 1, -5.2]].map(([a, dx, dz]) => ({ kind: 'salt', x: x - s * dx, z: z + dz, hx: a, hz: a, h: a * 1.8 }));
   });
 }
+/** 舳先を通りへ突き出した船のある塊 */
+export const wreckOf = (l: Pools, water: Block[]) => water.find((b) => b.x > 0 && b.x < l.lane + l.half[0] + l.half[1] + 1 && Math.abs(b.z - (l.wreck + 0.5) * l.pitch[1]) < 1);
+/** その舳先。宙にあるので、下はくぐれる */
+export function prow(l: Pools, water: Block[]): Block[] {
+  const b = wreckOf(l, water);
+  return b ? [{ kind: 'prow', x: b.x - b.hx - 13, z: b.z - 2, hx: 13, hz: 5, base: b.h * 0.42, h: b.h * 0.42 + 15 }] : [];
+}

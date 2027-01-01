@@ -33,6 +33,7 @@ function navOf(world: World, r: number): Nav {
   const shut = new Uint8Array(n * n);
   const at = (i: number) => i * cfg.cell - world.radius;
   for (const b of world.blocks) {
+    if (b.base) continue;
     const lo = (v: number) => Math.max(0, Math.floor((v + world.radius) / cfg.cell));
     const hi = (v: number) => Math.min(n - 1, Math.ceil((v + world.radius) / cfg.cell));
     for (let j = lo(b.z - b.hz - r); j <= hi(b.z + b.hz + r); j++) for (let i = lo(b.x - b.hx - r); i <= hi(b.x + b.hx + r); i++) if (inside(b, at(i), at(j), r)) shut[j * n + i] = 1;
@@ -114,6 +115,7 @@ export function clearWalk(world: World, a: { x: number; z: number }, b: { x: num
   const [x0, x1] = dx < 0 ? [b.x, a.x] : [a.x, b.x];
   const [z0, z1] = dz < 0 ? [b.z, a.z] : [a.z, b.z];
   for (const k of world.blocks) {
+    if (k.base) continue;
     const hx = k.hx + r;
     const hz = k.hz + r;
     // 線分を囲む四角の外にある建物は、当たりようがない

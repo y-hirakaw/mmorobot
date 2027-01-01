@@ -58,8 +58,9 @@ describe('設定とのずれ', () => {
   it('仕上がった土地には空気が無い', () => {
     for (const id of mapIds) if (lands[id].stage === 'done') expect(mapDef(id).look.stars, `${id} の空`).toBe(true);
   });
-  it('移動ポイントは、作り替えの段を飛ばさない', () => {
+  it('移動ポイントは、作り替えの段を飛ばさない。街から4つの方角へ出る門だけは別（W33）', () => {
     for (const id of mapIds) for (const p of mapDef(id).portals) {
+      if (id === 'town' || p.to === 'town') continue;
       expect(Math.abs(STAGES.indexOf(lands[id].stage) - STAGES.indexOf(lands[p.to].stage)), `${id} から ${p.to}`).toBeLessThanOrEqual(1);
     }
   });

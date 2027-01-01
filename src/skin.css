@@ -179,7 +179,8 @@
 .tag { padding: 4px 10px 7px; }
 .status .bar, .boss .bar, .tag .bar, .aim .bar { background: #0c1514b8; }
 .status .bar { clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); box-shadow: none; }
-.status .bar i { background: linear-gradient(#0000 60%, #0003 0), repeating-linear-gradient(90deg, #0000 0 calc(10% - 2px), #0c1514 calc(10% - 2px) 10%), var(--fluid, var(--mint)); }
+/* 区切りは動かさず、1区切りずつ消す。--n は区切りの数、--full は満ちた数、--part は減り始めて暗くなった数（0か1） */
+.status .bar i { --one: calc(100% / var(--n, 10)); background: linear-gradient(#0000 60%, #0003 0), repeating-linear-gradient(90deg, #0000 0 calc(var(--one) - 2px), #0c1514 calc(var(--one) - 2px) var(--one)), linear-gradient(90deg, #0000 calc(var(--one) * var(--full, 10)), #0c1514a6 0 calc(var(--one) * (var(--full, 10) + var(--part, 0))), #0c1514 0), var(--fluid, var(--mint)); }
 .status .hp { --fluid: linear-gradient(90deg, #d8ccb0, #fff8e6); }
 .status .energy.hot { --fluid: var(--hot); }
 .boss .bar { clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 100%, 0 100%); box-shadow: none; }

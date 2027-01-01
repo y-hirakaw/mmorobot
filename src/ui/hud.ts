@@ -31,6 +31,20 @@ const FINGERS: [string, string][] = [['移動', '左半分をなぞる'], ['狙�
 const WANT_FAR = 230;
 const HELP_KEY = 'mmorobot.help';
 
+/** 敵の硬さがこれ以上の土地は、街の門の前で知らせる */
+const TOUGH = 3;
+
+/** 区切りのある残量。減り始めた区切りは暗くなり、使い切ると消える */
+function gauge(bar: HTMLElement, rate: number, n: number) {
+  const left = Math.max(0, Math.min(1, rate)) * n;
+  // 満タンの近くの小さな揺れで、最後の区切りがちらつかないようにする
+  const full = Math.floor(left + 0.02);
+  const set = (k: string, v: number) => bar.style.getPropertyValue(k) !== String(v) && bar.style.setProperty(k, String(v));
+  set('--n', n);
+  set('--full', full);
+  set('--part', left - full > 0.02 ? 1 : 0);
+}
+
 /** 部位の札の大きさ（px） */
 const TAG_W = 126;
 const TAG_H = 40;
@@ -198,7 +212,7 @@ export class Hud {
 
   /** 移動ポイントなどの行き先と距離を、光の柱の上に出す */
   private showSigns(g: Game) {
-    const list: { x: number; z: number; text: string; more?: string; y?: number; color?: string; tint?: string }[] = (g.world.portals ?? []).map((p) => ({ x: p.x, z: p.z, text: mapDef(p.to).name, tint: isLair(p.to) && !g.inv.place.felled ? '#ff8a78' : '' }));
+    const list: { x: number; z: number; text: string; more?: string; y?: number; color?: string; tint?: string }[] = (g.world.portals ?? []).map((p) => ({ x: p.x, z: p.z, text: mapDef(p.to).name, ...(g.world.safe && mapDef(p.to).power.hp >= TOUGH ? { more: '敵がとても強い' } : {}), tint: isLair(p.to) && !g.inv.place.felled ? '#ff8a78' : '' }));
     if (g.world.safe) for (const id of SHOP_IDS) {
       const { h } = mapDef('town').shops![id];
       list.push({ ...doorOf(id), y: h + (id === 'depot' ? 13.6 : 7.8), text: shopDef(id).name, more: `　${shopDef(id).desc}`, color: shopDef(id).color });
@@ -365,11 +379,11 @@ export class Hud {
     this.showSigns(g);
     this.showWants(g);
     e.speed.textContent = String(Math.round(Math.hypot(p.vel.x, p.vel.y, p.vel.z) * 3.6));
-    e.energy.style.scale = `${p.energy / p.maxEnergy} 1`;
+    gauge(e.energy, p.energy / p.maxEnergy, Math.max(3, Math.round((p.maxEnergy / cfg.energy.max) * 10)));
     e.energyBar.style.width = `${(p.maxEnergy / cfg.energy.max) * 100}%`;
     e.energyBar.classList.toggle('hot', p.overheated);
     e.lift.hidden = !p.overheated;
-    e.hp.style.scale = `${p.hp / p.maxHp} 1`;
+    gauge(e.hp, p.hp / p.maxHp, 10);
     this.root.querySelector('[data-a=lock]')!.classList.toggle('off', !g.lock.enabled);
     if (this.callTimer > 0 && (this.callTimer -= dt) <= 0) e.call.classList.remove('show');
 

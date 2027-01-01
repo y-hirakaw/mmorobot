@@ -9,7 +9,7 @@
   "radiusPerLevel": 0.07,
   "reach": 26,
   "range": 70,
-  "exp": { "first": 50, "growth": 1.2, "follow": 2.2 },
+  "exp": { "first": 50, "growth": 1.2 },
   "types": {
     "gravity": { "name": "ホシヨセ", "kind": "重力", "lore": "星を引くほどの重さを、背の輪で手繰る", "attr": "gravity", "color": "#c78bff", "glow": "#c78bff", "ready": true, "desc": "敵を集め、浮かせ、叩き落とす。群れも大物も、まとめて崩す", "start": { "pull": 2, "lift": 1, "press": 1, "shards": 1 } },
     "thunder": { "name": "イナズマ", "kind": "雷", "lore": "荒れた空の雷を、背の放電板に飼う", "attr": "thunder", "color": "#ffe14d", "glow": "#fff4a6", "ready": true, "desc": "狙った部位に不具合を起こし、狂っているうちに大電流を流す", "start": { "bolt": 2, "bind": 2, "surge": 1, "chain": 1 } },

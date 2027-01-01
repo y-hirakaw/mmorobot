@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { makeRng } from '../core/math';
-import { pools, type Pools } from '../core/lattice';
+import { pools, wreckOf, type Pools } from '../core/lattice';
 import type { Block, World } from '../core/world';
 import { box, paint, solid, toon } from './shapes';
 import type { Still } from './still';
@@ -378,7 +378,7 @@ export function buildBrine(world: World, l: Pools, cutaway: <T extends THREE.Mat
   const ships: Geo[] = [];
   for (const b of world.blocks) if (b.kind === 'salt') hard.push(...crystal(b, rng));
   // 船。1隻は舳先が通りへ突き出し、そこだけ乾いて錆びている。ほかは水の中
-  const hero = near.find((b) => b.x > 0 && b.x < l.lane + l.half[0] + l.half[1] + 1 && Math.abs(b.z - (l.wreck + 0.5) * l.pitch[1]) < 1);
+  const hero = wreckOf(l, near);
   if (hero) {
     pierced.value.set(hero.x - hero.hx, hero.h * 0.42 + 8, hero.z);
     ships.push(...put(ship(92), hero.x - hero.hx + 18, hero.h * 0.42, hero.z, -Math.PI / 2 - 0.16, 0.1, 0.12));

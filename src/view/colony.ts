@@ -211,11 +211,11 @@ function spire(k: Kit, b: Block, top: number) {
 }
 
 /** 外周の壁と、幕を持ち上げる支え。門の所だけ空ける */
-function rim(k: Kit, R: number) {
+function rim(k: Kit, R: number, doors: Door[]) {
   const n = 44;
   for (let i = 0; i < n; i++) {
     const a = ((i + 0.5) / n) * Math.PI * 2;
-    if (Math.min(a, Math.PI * 2 - a) < 0.2) continue;
+    if (doors.some((d) => Math.cos(a - d.turn) > Math.cos(0.2))) continue;
     const w = ((R + 6) * Math.PI * 2) / n + 0.8;
     k.hard.push(
       armor(i % 2 ? WHITE : PALE, w, 9, 4, 0, 4.5, R + 6, 1, 0.8, 0.8).rotateY(a),
@@ -227,14 +227,19 @@ function rim(k: Kit, R: number) {
   }
 }
 
-/** 外へ出る門。幕が波打つ */
-function gate(k: Kit, z: number) {
+/** 外へ出る門の向きと、街の真ん中からの距離。移動ポイントごとに1つ */
+interface Door { turn: number; far: number }
+/** 外へ出る門。幕が波打つ。+Z 向きに組んでから回す */
+function gate(to: Kit, { turn, far: z }: Door) {
+  const k: Kit = { hard: [], lit: [] };
   for (const s of [-1, 1]) {
     k.hard.push(at(cutout(WHITE, [[0, 0], [6, 0], [5, 13], [1.4, 19], [-1.6, 19], [0.4, 12]].map(([x, y]) => [s * x, y]), 5), s * 9, 0, z), armor(DEEP, 7, 2.4, 7, s * 12, 1.2, z), box(STEEL, 1, 10, 5.4, s * 13, 6, z));
     k.lit.push(box('#9ff3e2', 0.3, 11, 0.3, s * 9.2, 6.4, z - 2.7), box(WARM, 1.6, 0.5, 0.3, s * 12, 3.2, z - 3.3));
   }
   k.hard.push(armor(PALE, 17, 2.4, 4.4, 0, 18.4, z), box(DEEP, 12, 1, 5, 0, 19.8, z));
   k.lit.push(box('#9ff3e2', 13, 0.35, 0.3, 0, 17.6, z - 2.3));
+  to.hard.push(...k.hard.map((g) => g.rotateY(turn)));
+  to.lit.push(...k.lit.map((g) => g.rotateY(turn)));
 }
 
 /** 六角の升目。x に縁からの近さ、yz に升の中心 */
@@ -333,7 +338,9 @@ export function buildColony(world: World, seed: number, cutaway: <T extends THRE
   const group = new THREE.Group();
   const k: Kit = { hard: [], lit: [] };
   const R = world.radius;
-  const gateZ = (world.portals?.[0]?.z ?? 62) + 5;
+  const doors: Door[] = (world.portals ?? []).map((p) => ({ turn: Math.atan2(p.x, p.z), far: Math.hypot(p.x, p.z) + 5 }));
+  // 施設へ導く線は、最初の門から引く
+  const gateZ = doors[0].far;
   const { base, rise } = mapDef('town').roof!;
   const TOP = base + rise;
   const signs: THREE.Object3D[] = [];
@@ -359,8 +366,8 @@ export function buildColony(world: World, seed: number, cutaway: <T extends THRE
       group.add(sign);
     }
   }
-  rim(k, R);
-  gate(k, gateZ);
+  rim(k, R, doors);
+  for (const d of doors) gate(k, d);
   guides(k, gateZ);
   // 塔から町へ渡した管と、通りをまたぐ灯り
   const roof = (id: ShopId) => world.blocks.find((b) => b.kind === id)!;
@@ -380,7 +387,7 @@ export function buildColony(world: World, seed: number, cutaway: <T extends THRE
     // 外周の並木
     const a = (i / 26) * Math.PI * 2 + 0.12;
     const [x, z] = [Math.sin(a) * (R - 3), Math.cos(a) * (R - 3)];
-    if (z > 40 && Math.abs(x) < 20) continue;
+    if (doors.some((d) => Math.cos(a - d.turn) > Math.cos(0.27))) continue;
     if (world.blocks.some((b) => Math.abs(x - b.x) < b.hx + 2 && Math.abs(z - b.z) < b.hz + 2)) continue;
     k.hard.push(pole('#6b5a45', 0.35, 3.4, x, 0, z, 0.25, 6), bush(rng, 2, x, 4.4, z), bush(rng, 1.4, x + 1, 5.6, z + 0.6));
   }
@@ -434,9 +441,14 @@ export function buildColony(world: World, seed: number, cutaway: <T extends THRE
     float line = 1.0 - smoothstep(0.03, 0.09, h.x);
     float edge = smoothstep(9.0, 7.0, abs(at.x));
     gl_FragColor = vec4(mix(vec3(0.36, 0.42, 0.33), vec3(0.62, 1.0, 0.92), line * 0.6 + wave * 0.35), (0.22 + line * 0.35 + wave * 0.2) * edge);`, { from: { value: new THREE.Vector2() } });
-  const door = new THREE.Mesh(new THREE.PlaneGeometry(18.4, 17.4).translate(0, 8.7, 0), curtain);
-  door.position.z = gateZ + 0.6;
-  for (const m of [veil, door]) {
+  const sheet = new THREE.PlaneGeometry(18.4, 17.4).translate(0, 8.7, 0);
+  const sheets = doors.map((d) => {
+    const m = new THREE.Mesh(sheet, curtain);
+    m.position.set(Math.sin(d.turn) * (d.far + 0.6), 0, Math.cos(d.turn) * (d.far + 0.6));
+    m.rotation.y = d.turn;
+    return m;
+  });
+  for (const m of [veil, ...sheets]) {
     m.layers.set(MAIN_ONLY);
     m.frustumCulled = false;
     m.renderOrder = 2;

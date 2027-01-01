@@ -3,7 +3,7 @@ import {
   type ItemId, type Body, type ChipId, type Inventory, type Part, type Slot, type Stats,
 } from '../core/inventory';
 import { currency, matName, matPrice, matValue, money } from '../core/materials';
-import { armsOf, expRate, pilotAt, PILOT_SLOTS, removePilot, renamePilot, swapPilot, type Pilot } from '../core/pilots';
+import { armsOf, pilotAt, PILOT_SLOTS, removePilot, renamePilot, swapPilot, type Pilot } from '../core/pilots';
 import { abilityLeft } from '../core/abilities';
 import { freePoints, pilotType } from '../core/arts';
 import { abilityAct, abilityPanel } from './abilityPanel';
@@ -599,7 +599,7 @@ export class Menu {
       const t = pilotType(p.type);
       const on = i === inv.slot;
       return `<article class="pilot ${i === this.seat ? 'on' : ''}" style="--c:${t.color}">
-        <button class="who" data-do="seat" data-arg="${i}"><i><img src="${this.icons.face(humanOf(p, i))}" alt=""></i><span><b>${esc(p.name)}</b><em>${t.name} Lv ${p.arts.level}</em>${on ? `<u>搭乗中${expRate(inv) > 1 ? `　経験 ${expRate(inv)}倍` : ''}</u>` : ''}<small>${armsOf(p).join('・')}</small></span></button>
+        <button class="who" data-do="seat" data-arg="${i}"><i><img src="${this.icons.face(humanOf(p, i))}" alt=""></i><span><b>${esc(p.name)}</b><em>${t.name} Lv ${p.arts.level}</em>${on ? `<u>搭乗中</u>` : ''}<small>${armsOf(p).join('・')}</small></span></button>
         ${i === this.seat ? `<p>${t.desc}</p><div class="naming"><input name="pilot" type="text" value="${esc(p.name)}" maxlength="${NAME_MAX}" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="乗り手の名前"><button data-do="rename" data-arg="${i}">名前を変える</button></div><div class="acts"><button data-do="mirror" data-arg="${i}" ${lock}>見た目を変える</button></div>${on ? '' : `<div class="acts"><button class="go" data-do="swap" data-arg="${i}" ${lock}>この人に替える</button><button data-do="retire" data-arg="${i}" ${lock}>${this.sure === i ? 'もう一度押すと消えます' : '引退させる'}</button></div>`}` : ''}
       </article>`;
     }).join('');

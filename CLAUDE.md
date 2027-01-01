@@ -37,7 +37,7 @@
 - `npm run dev` / `npm run dev:lan`（同じWi-Fiのスマホから開く）
 - `npm test` / `npm run build`
 - `npm run build:workshop` で、装備をすべて試着できるページを作る
-- `npm run build:land` で、本編につながない試しの土地に直接立つページを作る（`LAND=brine` を前に付けると積み潮。省くと `still`）
+- `npm run build:land` で、本編につながない試しの土地に直接立つページを作る（`LAND=名前` で選ぶ。省くと `still`）
 - `npm run build:single` で `dist/single.html`（1ファイル版）を作る
 - `npm run build:site` で、公開用の `site/` を作る。手元で見るためのもので、コミットしない。公開は本人が GitHub の Actions で「site を公開」を動かしたときだけ起き、テストとビルドも GitHub の上で行う
 - `npm run check` で型検査とテスト（25秒ほど）。push の前に必ず通す。`npm run hooks` を1回動かすと、push のたびに自動で確かめる

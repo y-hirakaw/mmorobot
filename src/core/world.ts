@@ -3,7 +3,7 @@ import ruins from '../data/ruins.json';
 import shops from '../data/shops.json';
 import type { GameEvent } from './events';
 import playerCfg from '../data/player.json';
-import { plates, pools, salts, type Lattice, type Pools } from './lattice';
+import { plates, pools, prow, salts, type Lattice, type Pools } from './lattice';
 import { clamp, makeRng, type Vec3 } from './math';
 
 /** 軸に沿った直方体の障害物。上に乗れる */
@@ -21,6 +21,8 @@ export interface Block {
   /** 街の建物の種類。見た目を選ぶ */
   kind?: string;
   scarred?: boolean;
+  /** 宙に浮いた物の、下の面の高さ。下はくぐれる */
+  base?: number;
 }
 
 export type MapId = keyof typeof maps;
@@ -53,7 +55,7 @@ export interface MapDef {
   blockHalfSize: number[];
   blockHeight: number[];
   /** この場所の敵の強さと、部品の個体差への上乗せ */
-  power: { grade: number; hp: number; damage: number; roll: number };
+  power: { grade: number; hp: number; damage: number; roll: number; /** 倒したときの経験の倍率。書かなければ hp と同じ */ exp?: number };
   /** reach は霧の始まりと終わり。stars を書くと、空気の無い黒い空になる */
   look: { haze: string; sky: string; ground: string; reach?: number[]; stars?: boolean; /** 太陽のまわりの色 */ glow?: string };
   /** 景色を試しているだけの土地。地図に載せず、どこからもつながない */
@@ -142,7 +144,7 @@ export function createWorld(id: MapId): World {
   if (cfg.lattice) blocks.push(...plates(cfg.lattice, 0, cfg.radius));
   if (cfg.pools) {
     const water = pools(cfg.pools, 0, cfg.radius);
-    blocks.push(...water, ...salts(cfg.pools, water));
+    blocks.push(...water, ...salts(cfg.pools, water), ...prow(cfg.pools, water));
   }
   for (const id of SHOP_IDS) if (cfg.shops) blocks.push({ ...cfg.shops[id], kind: id });
   // 決まった場所の建物が、散らばった建物に埋もれないようにする
@@ -187,12 +189,14 @@ export function floorAt(world: World, p: Vec3): number {
   return floor;
 }
 
+/** 宙の物をくぐれるかを見る、機体のおよその高さ */
+const BODY = 16;
 /** 壁と外周から押し戻す。pos と vel を書き換える */
 /** under は、その高さより低い建物を無視する（飛んでいる敵） */
 export function collide(world: World, pos: Vec3, vel: Vec3, radius: number, under = -Infinity): void {
   for (const b of world.blocks) {
     if (Math.abs(pos.x - b.x) >= b.hx + radius || Math.abs(pos.z - b.z) >= b.hz + radius) continue;
-    if (pos.y >= b.h - STEP || b.h <= under) continue;
+    if (pos.y >= b.h - STEP || b.h <= under || pos.y + BODY < (b.base ?? 0)) continue;
     const nx = clamp(pos.x, b.x - b.hx, b.x + b.hx);
     const nz = clamp(pos.z, b.z - b.hz, b.z + b.hz);
     let dx = pos.x - nx;
@@ -261,7 +265,7 @@ export function wallBetween(world: World, a: Vec3, b: Vec3): { block: Block; t: 
     t0 = 0;
     t1 = 1;
     cut(a.x, dx, k.x - k.hx, k.x + k.hx);
-    cut(a.y, dy, 0, k.h);
+    cut(a.y, dy, k.base ?? 0, k.h);
     cut(a.z, dz, k.z - k.hz, k.z + k.hz);
     if (t0 <= t1 && (!first || t0 < first.t)) first = { block: k, t: t0 };
   }

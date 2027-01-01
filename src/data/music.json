@@ -132,6 +132,17 @@
       "pad": 0,
       "drums": { "pulse": 1, "tick": 0.9, "clank": 1, "kick": 1, "snare": 1, "hat": 1, "smash": 1, "toms": 1, "riser": 1 }
     },
+    "brine": {
+      "label": "積み潮",
+      "bpm": 116,
+      "stab": "cello",
+      "shift": 24,
+      "gain": 1.3,
+      "growl": 0.4,
+      "bass": 0.45,
+      "pad": 0.3,
+      "drums": { "pulse": 1, "tick": 1, "clank": 0.6, "kick": 1, "snare": 0.7, "hat": 0.7, "smash": 1, "toms": 1.2, "riser": 1 }
+    },
     "valley": {
       "label": "灰の谷",
       "bpm": 126,

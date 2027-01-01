@@ -1,4 +1,3 @@
-import arts from '../data/arts.json';
 import { createBook, type ArtBook, type PilotType } from './arts';
 import type { Human } from './human';
 import { mapDef } from './world';
@@ -47,12 +46,6 @@ function seat(inv: Inventory, slot: number, p: Pilot) {
   inv.bench[slot] = null;
   Object.assign(inv, { slot, type: p.type, name: p.name, arts: p.arts, body: p.body, equip: p.equip, cargo: p.cargo, human: p.human, place: { map: 'town', at: [...berthAt(slot), 0] } });
 }
-
-/**
- * 経験の倍率。先に育てた乗り手のレベルまでは、あとの乗り手に多く入る。
- * 後半は1人目も装備がそろっているので、装備を渡すだけでは育つ時間がほとんど縮まない
- */
-export const expRate = (inv: Inventory): number => (inv.bench.some((p, i) => p && i !== inv.slot && p.arts.level > inv.arts.level) ? arts.exp.follow : 1);
 
 /** 街で乗り手を替える */
 export function swapPilot(inv: Inventory, slot: number): boolean {

@@ -6,7 +6,10 @@
     "power": { "grade": 0, "hp": 1, "damage": 1, "roll": 0 },
     "look": { "haze": "#a9bdb6", "sky": "#2f535c", "ground": "#8f988c" },
     "groups": [],
-    "portals": [{ "x": 0, "z": 62, "to": "waste", "at": [0, 4, 0] }],
+    "portals": [
+      { "x": 0, "z": 62, "to": "waste", "at": [0, 4, 0] },
+      { "x": 0, "z": -62, "to": "brine", "at": [10, -198, 0] }
+    ],
     "arrive": [0, 40, 3.1416],
     "berth": { "at": [[-10, 11], [10, 11], [-14, 1], [14, 1], [-11, -11]], "reach": 8, "size": 2.6 },
     "shops": {
@@ -33,8 +36,8 @@
       { "kind": "home", "x": -50, "z": 41, "hx": 8, "hz": 8, "h": 18 },
       { "kind": "home", "x": 30, "z": 55, "hx": 8, "hz": 7, "h": 11 },
       { "kind": "home", "x": -30, "z": 56, "hx": 8, "hz": 7, "h": 14 },
-      { "kind": "home", "x": 18, "z": -60, "hx": 8, "hz": 7, "h": 14 },
-      { "kind": "home", "x": -19, "z": -61, "hx": 8, "hz": 7, "h": 18 }
+      { "kind": "home", "x": 28, "z": -58, "hx": 8, "hz": 7, "h": 14 },
+      { "kind": "home", "x": -29, "z": -59, "hx": 8, "hz": 7, "h": 18 }
     ]
   },
   "waste": {
@@ -142,13 +145,38 @@
     "groups": [{ "type": "leveler", "x": 0, "z": -30, "count": 1 }, { "type": "leveler", "x": 0, "z": 90, "count": 1 }, { "type": "leveler", "x": 0, "z": 155, "count": 1 }], "portals": []
   },
   "brine": {
-    "name": "積み潮", "trial": true,
+    "name": "積み潮", "chart": [70, 48],
+    "music": "brine",
     "seed": 78, "radius": 250,
     "clusters": 0, "blocksPerCluster": [0, 0], "blockHalfSize": [1, 1], "blockHeight": [1, 1],
-    "power": { "grade": 2, "hp": 3.2, "damage": 2.1, "roll": 0.25 },
+    "power": { "grade": 2, "hp": 3.2, "damage": 2.1, "roll": 0.25, "exp": 6 },
     "look": { "haze": "#9fb3b0", "sky": "#1f3140", "ground": "#b6b09c", "glow": "#b9cac6", "reach": [70, 560] },
     "pools": { "pitch": [104, 96], "half": [20, 20], "height": [34, 62], "steps": 4, "lane": 34, "salt": [1.6, 2.4, 3.4], "wreck": 0 },
-    "groups": [], "portals": []
+    "groups": [
+      { "type": "hound", "x": 0, "z": -96, "count": 3 },
+      { "type": "warden", "x": -104, "z": -98, "count": 2 },
+      { "type": "howitzer", "x": 108, "z": -98, "count": 2 },
+      { "type": "hornet", "x": -190, "z": -94, "count": 6 },
+      { "type": "hound", "x": 112, "z": -192, "count": 3 },
+      { "type": "graft", "x": 0, "z": -34, "count": 2 },
+      { "type": "colossus", "x": -120, "z": 0, "count": 1 },
+      { "type": "strider", "x": -176, "z": -34, "count": 1 },
+      { "type": "sniper", "x": 216, "z": 0, "count": 1 },
+      { "type": "mortar", "x": 0, "z": 14, "count": 2 },
+      { "type": "warden", "x": -84, "z": 100, "count": 2 },
+      { "type": "graft", "x": 96, "z": 100, "count": 2 },
+      { "type": "carrier", "x": 0, "z": 104, "count": 1, "brood": { "type": "crawler", "count": 6 } },
+      { "type": "hornet", "x": 192, "z": 98, "count": 6 },
+      { "type": "sniper", "x": -196, "z": 104, "count": 1 },
+      { "type": "jammer", "x": -20, "z": 70, "count": 1 },
+      { "type": "mortar", "x": -110, "z": 192, "count": 2 },
+      { "type": "colossus", "x": 0, "z": 196, "count": 1 },
+      { "type": "hound", "x": 96, "z": 190, "count": 4 },
+      { "type": "sniper", "x": 50, "z": 192, "count": 1 },
+      { "type": "howitzer", "x": -30, "z": 160, "count": 2 }
+    ],
+    "portals": [{ "x": 10, "z": -222, "to": "town", "at": [12, -46, 0] }],
+    "site": { "x": 0, "z": 60, "cost": 3200 }
   },
   "works": {
     "name": "無人工廠", "chart": [29, 58],
