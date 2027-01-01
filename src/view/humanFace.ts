@@ -46,7 +46,9 @@ function draw(N: number, h: Human, shut: boolean, mood: Mood): HTMLCanvasElement
   const ink = mix(cfg.tint[h.tint].color, LINE, 0.62);
   const far = N < 64;
   /** 線の太さの倍率 */
-  const fat = N >= 128 ? 1 : N === 64 ? 1.15 : N === 32 ? 1.6 : 2.2;
+  const fat = N >= 256 ? 1 : N === 128 ? 1.1 : N === 64 ? 1.4 : N === 32 ? 1.9 : 2.4;
+  /** 前髪で隠れる側の目とまゆ。毛の間から切れ端が出ないよう、描かない */
+  const hidden = (side: number) => h.front === 'veil' && side < 0;
   g.scale(N / 64, N / 64);
   g.lineCap = g.lineJoin = 'round';
   const fill = (c: string, f: () => void) => {
@@ -114,6 +116,7 @@ function draw(N: number, h: Human, shut: boolean, mood: Mood): HTMLCanvasElement
   };
   const closed = shut || mood === 'sorry' || mood === 'glad';
   both((side) => {
+    if (hidden(side)) return;
     if (closed) {
       // 笑った目は上へ、つぶった目は下へふくらむ弧。真ん中ほど太い
       const up = mood === 'glad';
@@ -228,6 +231,7 @@ function draw(N: number, h: Human, shut: boolean, mood: Mood): HTMLCanvasElement
   const by = (closed ? FLOOR - 13 : low - high) - (manly ? 4.4 : 5.6);
   const w = B[3] * (girl ? 0.85 : 1.1) * (far ? fat * 0.8 : 1);
   both((side) => {
+    if (hidden(side)) return;
     // 疑うときは、片方の眉だけを上げる
     const lift = mood === 'doubt' && side > 0 ? -2.6 : 0;
     const [a, b, c] = [by + B[0] + M[0] + lift, by + B[1] + M[1] + lift, by + B[2] + M[2] + lift * 0.6];
@@ -237,7 +241,7 @@ function draw(N: number, h: Human, shut: boolean, mood: Mood): HTMLCanvasElement
       g.quadraticCurveTo(mid + 0.5, b + w * 0.35, x0 + 0.6, a + w * 0.6);
     });
   });
-  const ink2 = dusky ? mix(skin, '#2a0c12', 0.8) : mix(skin, '#7a2c30', 0.82);
+  const ink2 = dusky ? mix(skin, '#2a0c12', 0.8) : mix(skin, '#7a2c30', N > 64 ? 0.82 : 0.96);
   const y = girl ? 52.2 : 51.8;
   if (N >= 64) {
     // 鼻は、先の下に小さな影を1つ

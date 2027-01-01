@@ -204,8 +204,8 @@ function tuft(color: string, a: V, m: V, b: V, w: number, t = 0.012, seg = 5): G
 
 /** 輪郭。ほおを目の下でいちばん広くし、あごは短く丸く閉じる */
 const JAW: Record<Human['shape'], Row[]> = {
-  woman: [[0.003, 0.013, 0.014, 0.03, 0.058], [0.0058, 0.026, 0.027, 0.042, 0.054], [0.015, 0.048, 0.046, 0.06, 0.043], [0.03, 0.073, 0.068, 0.075, 0.027], [0.05, 0.096, 0.086, 0.088, 0.013], [0.066, 0.107, 0.093, 0.093, 0.007]],
-  man: [[0, 0.017, 0.015, 0.032, 0.061], [0.003, 0.031, 0.028, 0.045, 0.056], [0.013, 0.05, 0.048, 0.062, 0.044], [0.03, 0.071, 0.069, 0.077, 0.026], [0.05, 0.088, 0.087, 0.088, 0.013], [0.068, 0.099, 0.094, 0.094, 0.006], [0.085, 0.108, 0.098, 0.099, 0.003]],
+  woman: [[0.003, 0.01, 0.006, 0.02, 0.062], [0.0055, 0.023, 0.02, 0.038, 0.057], [0.009, 0.034, 0.033, 0.048, 0.05], [0.015, 0.048, 0.046, 0.06, 0.043], [0.03, 0.073, 0.068, 0.075, 0.027], [0.05, 0.096, 0.086, 0.088, 0.013], [0.066, 0.107, 0.093, 0.093, 0.007]],
+  man: [[0, 0.012, 0.006, 0.02, 0.064], [0.0025, 0.026, 0.02, 0.04, 0.06], [0.006, 0.037, 0.034, 0.05, 0.052], [0.013, 0.05, 0.048, 0.062, 0.044], [0.03, 0.071, 0.069, 0.077, 0.026], [0.05, 0.088, 0.087, 0.088, 0.013], [0.068, 0.099, 0.094, 0.094, 0.006], [0.085, 0.108, 0.098, 0.099, 0.003]],
 };
 const SKULL: Row[] = [[0.076, 0.116, 0.099, 0.097, 0.003], [0.092, 0.12, 0.102, 0.104, 0.001], [0.12, 0.121, 0.103, 0.112], [0.165, 0.119, 0.105, 0.118], [0.205, 0.108, 0.1, 0.112, -0.004], [0.235, 0.08, 0.076, 0.084, -0.008], [0.25, 0.04, 0.04, 0.045, -0.01]];
 
@@ -248,7 +248,7 @@ function hairOf(h: Human): { fixed: Geo[]; swing: Geo[] } {
   const low = back === 'tail' || back === 'twin' ? 0.05 : crop ? 0.045 : 0.03;
   const shaved = crop ? mixed(color, cfg.skin[h.skin].color, 0.18) : color;
   const k = crop ? 0.98 : 1;
-  fixed.push(tone(form([[low, 0.075, 0.08, 0.094, -0.01], [0.075, 0.108 * k, 0.1, 0.116 * k, -0.01], [0.13, 0.124 * k, 0.118 * k, 0.127 * k, -0.008], [0.19, 0.127 * k, 0.122 * k, 0.13 * k, -0.008]], undefined, { n: 72, step: 0.012, open: crop ? 1 : 1.42 }), shaved, false));
+  fixed.push(tone(form([...([[low - 0.03, 0.03, 0.03, 0.045, -0.026], [low - 0.018, 0.052, 0.055, 0.074, -0.018]] as Row[]), [low, 0.075, 0.08, 0.094, -0.01], [0.075, 0.117, 0.1, 0.118, -0.009], [0.1, 0.1245, 0.112, 0.123, -0.008], [0.13, 0.124 * k, 0.118 * k, 0.127 * k, -0.008], [0.19, 0.127 * k, 0.122 * k, 0.13 * k, -0.008]], undefined, { n: 72, step: 0.012, open: crop ? 1.25 : 1.42 }), shaved, false));
   if (!crop) both((s) => T([s * 0.05, 0.262, 0.04], [s * 0.135, 0.225, 0.085], [s * 0.121, 0.105, 0.05], 0.034));
 
   if (front === 'up') for (const [x, tx, y, w] of [[-0.085, -0.115, 0.268, 0.03], [-0.045, -0.07, 0.318, 0.034], [0, -0.012, 0.334, 0.036], [0.045, 0.052, 0.326, 0.034], [0.085, 0.112, 0.276, 0.03]]) T([x, 0.194, 0.1 - Math.abs(x) * 0.55], [x * 1.05, y + 0.012, 0.15 - Math.abs(x) * 0.5], [tx, y, 0.005], w, 0.02);
@@ -270,7 +270,8 @@ function hairOf(h: Human): { fixed: Geo[]; swing: Geo[] } {
   } else if (back === 'curl') {
     // 外へ巻く短い束を、頭じゅうに
     const N = 30;
-    for (let i = 0; i < N; i++) {
+    // 真上の1つは、向きが決まらず形が崩れるので作らない
+    for (let i = 1; i < N; i++) {
       const y = 1 - (i / (N - 1)) * 1.5;
       const r = Math.sqrt(Math.max(0, 1 - y * y));
       const a = i * 2.4;
@@ -328,7 +329,7 @@ function trinkets(h: Human): Geo[] {
       cup(0.046, 0.042, 0.146, '#2b2d35');
       cup(0.03, 0.05, 0.15, accent);
     }
-    g.push(paint(new THREE.TorusGeometry(0.152, 0.012, 5, 18, Math.PI).scale(1, h.back === 'curl' ? 1.32 : 1.18, 1).translate(0, 0.128, -0.01), '#2b2d35', 0));
+    g.push(paint(new THREE.TorusGeometry(0.152, 0.012, 5, 18, Math.PI).scale(1, h.back === 'curl' ? 1.31 : 1.18, 1).translate(0, 0.128, -0.01), '#2b2d35', 0));
   }
   return g;
 }
@@ -386,9 +387,10 @@ export function buildHead(h: Human): Head {
   m.castShadow = true;
   root.add(m);
   const mat = calm(150, { vertexColors: true, side: THREE.DoubleSide });
+  const cut = h.back === 'crop' ? 0.014 : 0.004;
   const ears = [-1, 1].flatMap((s) => [
-    paint(new THREE.SphereGeometry(0.02, 12, 10).scale(0.42, 1.3, 0.85).rotateX(-0.15).translate(s * 0.116, 0.098, -0.014), mixed(skin, '#b0503e', 0.1), 0),
-    paint(new THREE.SphereGeometry(0.012, 10, 8).scale(0.3, 1.35, 0.8).rotateX(-0.15).translate(s * 0.1235, 0.1, -0.011), mixed(skin, '#a8443c', 0.34), 0),
+    paint(new THREE.SphereGeometry(0.02, 12, 10).scale(0.42, 1.3, 0.85).rotateX(-0.15).translate(s * (0.116 + cut), 0.098, -0.014), mixed(skin, '#b0503e', 0.1), 0),
+    paint(new THREE.SphereGeometry(0.012, 10, 8).scale(0.3, 1.35, 0.8).rotateX(-0.15).translate(s * (0.1235 + cut), 0.1, -0.011), mixed(skin, '#a8443c', 0.34), 0),
   ]);
   root.add(new THREE.Mesh(mergeGeometries(ears), calm(200, { vertexColors: true })));
   const { fixed, swing: loose } = hairOf(h);
@@ -556,7 +558,7 @@ export class HumanView {
       // 前の袋と、首の後ろに落ちたフード、差し色のひも
       up.push(cloth(new THREE.CylinderGeometry(0.125, 0.15, 0.085, 7, 1, false, -0.62, 1.24).translate(0, 0.095, -0.018), trim));
       up.push(cloth(skinOf([[N - 0.07, 0.115, 0.05, 0.12, -0.01], [N - 0.02, 0.138, 0.06, 0.148, -0.012], [N + 0.028, 0.105, 0.045, 0.125, -0.014]], 18, 0.85), trim, 0));
-      for (const s of [-1, 1]) up.push(paint(new THREE.CylinderGeometry(0.007, 0.007, 0.12 + s * 0.012, 5).rotateX(-0.12).translate(s * 0.034, N - 0.11, girl ? 0.122 : 0.138), accent, 0));
+      for (const s of [-1, 1]) up.push(paint(new THREE.CylinderGeometry(0.007, 0.007, 0.12 + s * 0.012, 5).rotateX(-0.12).translate(s * 0.034, N - 0.11, girl ? 0.118 : 0.122), accent, 0));
     } else if (wear === 'coat') {
       belt('#23262d');
       up.push(cloth(form([[0.03, waist + 0.05, 0.118, 0.12], ...fat(0.026, 0.13, N - 0.05), [N - 0.02, 0.092, 0.072, 0.082, -0.012]], all(bare, folds(0.13, 0.04, 0.004)), { open: 0.42 }), main));

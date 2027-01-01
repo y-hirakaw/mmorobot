@@ -190,10 +190,10 @@ export function wreck(s: Scene, painter: Painter, film: Film): StorySet {
       hatch: () => ({ from: his(5.6, SEAT[1] - 0.9, floor + 1.7), to: his(0.3, SEAT[1] + 0.3, floor + 0.85), fov: 36 }),
       ignore: () => ({ from: mine(13, 16, 8), to: mine(22, -3, 3.4), drift: [-0.05, 0.02, 0], fov: 48 }),
       face,
-      graft: () => ({ from: its(9, -8, 3.4), to: its(0.4, -0.2, 5.4), fov: 42 }),
-      turn: () => ({ from: mine(19, 9, 2.4), to: mine(36, 16, 5), fov: 42 }),
+      graft: () => ({ from: its(12, -11, 3.2), to: its(0.4, -0.2, 7), fov: 50 }),
+      turn: () => ({ from: mine(19, 9, 2.4), to: mine(36, 16, 6), fov: 52 }),
       away: () => ({ from: mine(10, -2, 3), to: [graft.pos.x, 4.6, graft.pos.z], fov: 42 }),
-      both: () => ({ from: camp(0.4, 10.5, 1.5), to: camp(0.4, -2, 3.3), drift: [0, 0, 0], fov: 50 }),
+      both: () => ({ from: camp(-6.4, 7.2, 4.4), to: camp(1.4, -0.6, 1.1), drift: [0, 0, 0], fov: 46 }),
       girl: () => ({ from: camp(-2.35, -0.95, 1.6), to: camp(0.75, 0.05, 1.2), drift: [0.01, 0, 0], fov: 34 }),
       girlNear: () => ({ from: camp(-0.75, 0.5, 1.5), to: camp(0.8, -0.1, 1.42), drift: [0.005, 0, 0.005], fov: 32 }),
       // 返事を選ぶ間の、主人公の顔。降りる前は、機体を写す
