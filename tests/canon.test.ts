@@ -58,7 +58,7 @@ describe('設定とのずれ', () => {
   /** まだ W38 に届いていない土地と、その理由。届いたら消す */
   const SHORT: Record<string, string> = {};
   it('古い土地を出たら、共通の敵はその土地の姿になり、その土地だけの敵が多数派になる（W38）', () => {
-    // 積み残しは積み潮の中にある。within の土地は、外側の土地と1つに数える（本人に確認中）
+    // 積み残しは積み潮の中にある。within の土地は、外側の土地と1つに数える（W38）
     const homes = (type: string) => [...new Set(mapIds.filter((id) => mapDef(id).groups.some((g) => g.type === type)).map((id) => lands[id].within ?? id))];
     for (const id of mapIds) {
       const { groups, kin } = mapDef(id);
