@@ -107,7 +107,7 @@
     {"shape": "man", "tall": "mid", "front": "side", "back": "crop", "tint": "red", "eyes": "noble", "iris": "green", "skin": "s1", "wear": "jacket", "cloth": "ink", "accent": "orange", "extra": "none"}
   ],
   "cast": {
-    "hinano": {"shape": "woman", "tall": "mid", "front": "side", "back": "wolf", "tint": "red", "eyes": "cat", "iris": "green", "skin": "s3", "wear": "jacket", "cloth": "mustard", "accent": "mint", "extra": "phones"}
+    "hinano": {"shape": "woman", "tall": "mid", "front": "side", "back": "wolf", "tint": "red", "eyes": "cat", "iris": "green", "skin": "s2", "wear": "jacket", "cloth": "mustard", "accent": "mint", "extra": "phones"}
   },
   "sets": [
     {"tint": "brown", "iris": "amber", "cloth": "cream", "accent": "red"},

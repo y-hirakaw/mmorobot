@@ -89,7 +89,8 @@ export function wreck(s: Scene, painter: Painter, film: Film): StorySet {
   const props = new THREE.Group();
   stage.scene.add(props);
 
-  const coat = { main: colors.main, sub: colors.sub, frame: '#d09a28' };
+  // ササメの機体の色。腕は小さく写るので、黄色を主にして見分けられるようにする
+  const coat = { main: colors.sub, sub: colors.main, frame: '#d09a28' };
   dye(graftView, coat);
   line.forEach((e, i) => {
     const { mech } = s.enemies[e.id];
@@ -171,7 +172,7 @@ export function wreck(s: Scene, painter: Painter, film: Film): StorySet {
   /** 足で立っている所のまわり。前は機体の向き */
   const camp = (far: number, side: number, y: number): P3 => mine(7.9 + far, 3 + side, y);
   const face = (): Shot => ({ from: his(SEAT[0] + 2.7, SEAT[1] - 0.5, floor + 1.55), to: his(SEAT[0], SEAT[1] + 0.12, floor + 1.18), drift: [0, 0.008, 0], fov: 34 });
-  // 照準器がヒナノの顔にかぶらないよう、機体の顔をよそへ向けておく
+  // 長い耳がヒナノの顔にかぶらないよう、機体の顔をよそへ向けておく
   const aside = () => void (herView.mech.parts.head.rotation.y = 0.75);
   return {
     scene: stage.scene,
