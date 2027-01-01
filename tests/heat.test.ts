@@ -93,16 +93,16 @@ describe('熱で気づかれる', () => {
     expect(g.heat.gather).toBeNull();
     expect(awake(g)).toEqual([]);
   });
-  it('走りながら撃っていても、後ろや足元には組み上がらない', () => {
-    for (const boost of [false, true]) {
+  it('まっすぐでも曲がりながらでも、走っている相手の後ろや足元には組み上がらない', () => {
+    for (const input of [{ moveY: 1 }, { moveY: 1, boost: true }, { moveX: 1, boost: true }, { moveY: 1, boost: true, lookX: 0.03 }]) {
       const g = land();
       Object.assign(g.world, { blocks: [], radius: 1e5 });
-      run(g, 2, () => ({ moveY: 1, boost }));
+      run(g, 2, () => input);
       Object.assign(g.heat, { level: 1, still: 0 });
-      run(g, cfg.gather.time + cfg.rising, () => ({ moveY: 1, boost }));
+      run(g, cfg.gather.time + cfg.rising, () => input);
       const foe = awake(g)[0];
       const { pos, yaw } = g.player;
-      expect((foe.pos.x - pos.x) * Math.sin(yaw) + (foe.pos.z - pos.z) * Math.cos(yaw)).toBeGreaterThan(20);
+      expect((foe.pos.x - pos.x) * Math.sin(yaw) + (foe.pos.z - pos.z) * Math.cos(yaw), JSON.stringify(input)).toBeGreaterThan(12);
     }
   });
   it('ほかの土地では、熱は溜まらず、敵も初めから居る', () => {

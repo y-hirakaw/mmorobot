@@ -272,7 +272,7 @@ button { font: inherit; color: inherit; border: 0; touch-action: none; -webkit-t
   font-size: 14px;
   text-shadow: 0 1px 3px #000c;
 }
-.log i { font-style: normal; animation: note 2.6s both; padding: 1px 10px; background: rgb(28 32 27 / 0.45); border-radius: 3px; }
+.log i { font-style: normal; animation: note 2.6s both; padding: 1px 10px; background: rgb(28 32 27 / 0.62); border-radius: 3px; }
 .log .warn { color: #ffc27a; background: rgb(28 32 27 / 0.8); }
 .log .part { color: #ffc4f6; font-size: 17px; }
 .log .chip { color: #8ff0ff; font-size: 20px; }
@@ -468,7 +468,7 @@ body.in-garage .art-bar { visibility: hidden; }
 @media (max-width: 760px) and (orientation: portrait) {
   .uses-touch .art-bar { display: grid; grid-template-columns: repeat(2, 58px); }
   /* ボタンの左、機体の足元より下に出す */
-  .uses-touch .log { left: calc(12px + env(safe-area-inset-left)); translate: 0; justify-items: start; bottom: calc(196px + env(safe-area-inset-bottom)); max-width: calc(100vw - 172px); }
+  .uses-touch .log { left: calc(12px + env(safe-area-inset-left)); translate: 0; justify-items: start; bottom: calc(184px + env(safe-area-inset-bottom)); max-width: calc(100vw - 172px); }
 }
 
 /* 縁は黒でなく、荒野の影に近い焦げ茶を透かす。細くした分は、ぼかした影で読みやすさを補う */

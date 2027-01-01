@@ -4,7 +4,7 @@ import { artDef } from './arts';
 import { createEnemy, type Enemy } from './enemy';
 import type { GameEvent } from './events';
 import type { Game } from './game';
-import { clamp, distXZ, vec, type Vec3 } from './math';
+import { clamp, distXZ, vec, wrapAngle, type Vec3 } from './math';
 import { mapDef } from './world';
 
 /** 作り替えの終わった土地で、自機がどれだけ熱を出しているか。人ではなく熱に反応する土地なので、気づかれるかはこれだけで決まる */
@@ -19,9 +19,12 @@ export interface Heat {
   gap: number;
   noticed: boolean;
   /** 床に集まりかけている所 */
-  gather: { enemy: number; pos: Vec3; left: number } | null;
+  gather: { enemy: number; pos: Vec3; left: number; side: number; far: number } | null;
+  /** 相手の向きと、1秒に曲がる角度 */
+  face: number;
+  turn: number;
 }
-export const createHeat = (): Heat => ({ level: 0, still: 9, calm: 0, gap: 0, noticed: false, gather: null });
+export const createHeat = (): Heat => ({ level: 0, still: 9, calm: 0, gap: 0, noticed: false, gather: null, face: 0, turn: 0 });
 export const feelsHeat = (g: Pick<Game, 'map'>) => !!mapDef(g.map).heat;
 
 /** 土地に入ったとき。片付ける機械は、要るときにしか組み上がらない */
@@ -29,22 +32,45 @@ export function hush(enemies: Enemy[]) {
   for (const e of enemies) Object.assign(e, { mode: 'dead', respawn: Infinity });
 }
 
-/** 組み上がる所。相手の前のほうで、板に埋もれない所を探す。組み上がるころに相手が居る所から測るので、走っていても後ろに出ない */
-function spot(g: Game): Vec3 | null {
-  const { near, far, room } = cfg.gather;
-  const p = g.player;
-  const ahead = cfg.gather.time + cfg.rising;
+/** いまの速さと曲がり方のまま進んだとき、seconds 秒後に相手が居る所と向き */
+function ahead(g: Game, seconds: number) {
+  const { pos, vel, yaw } = g.player;
+  const turn = g.heat.turn * seconds;
+  // 曲がりながら進むと円を描く。速度を回しながら足し合わせた分だけ進む
+  const [s, c] = Math.abs(turn) < 0.01 ? [1, 0] : [Math.sin(turn) / turn, (1 - Math.cos(turn)) / turn];
+  return { x: pos.x + (vel.x * s + vel.z * c) * seconds, z: pos.z + (vel.z * s - vel.x * c) * seconds, yaw: yaw + turn };
+}
+/** 組み上がる所の候補。組み上がるころの相手から見た、向きと距離で決める。板に埋もれるなら null */
+function place(g: Game, side: number, far: number, seconds: number): Vec3 | null {
+  const { room } = cfg.gather;
+  const to = ahead(g, seconds);
+  const at = vec(to.x + Math.sin(to.yaw + side) * far, 0, to.z + Math.cos(to.yaw + side) * far);
+  if (Math.hypot(at.x, at.z) > g.world.radius - room) return null;
+  if (g.world.blocks.some((b) => Math.abs(at.x - b.x) < b.hx + room && Math.abs(at.z - b.z) < b.hz + room)) return null;
+  if (g.enemies.some((e) => e.mode !== 'dead' && distXZ(e.pos, at) < room * 2)) return null;
+  return at;
+}
+function spot(g: Game) {
+  const { near, far, time } = cfg.gather;
   for (let i = 0; i < 24; i++) {
     // 探すほど、正面から離れた向きも許す
-    const a = p.yaw + (g.rng() - 0.5) * (0.8 + i * 0.25);
+    const side = (g.rng() - 0.5) * (0.8 + i * 0.25);
     const r = near + g.rng() * (far - near);
-    const at = vec(p.pos.x + p.vel.x * ahead + Math.sin(a) * r, 0, p.pos.z + p.vel.z * ahead + Math.cos(a) * r);
-    if (Math.hypot(at.x, at.z) > g.world.radius - room) continue;
-    if (g.world.blocks.some((b) => Math.abs(at.x - b.x) < b.hx + room && Math.abs(at.z - b.z) < b.hz + room)) continue;
-    if (g.enemies.some((e) => e.mode !== 'dead' && distXZ(e.pos, at) < room * 2)) continue;
-    return at;
+    const pos = place(g, side, r, time + cfg.rising);
+    if (pos) return { pos, side, far: r };
   }
   return null;
+}
+
+/** 光を相手の前へ動かす。よける所も無ければ、その場で待つ */
+function follow(g: Game, gather: NonNullable<Heat['gather']>) {
+  for (const slip of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05]) {
+    const pos = place(g, gather.side + slip, gather.far, gather.left + cfg.rising);
+    if (!pos) continue;
+    gather.side += slip;
+    gather.pos = pos;
+    return;
+  }
 }
 
 /** 熱を足し引きし、上がりきったら機械を組み上げ、冷えたままなら床へ戻す。events はこのコマに起きたこと */
@@ -52,6 +78,8 @@ export function stepHeat(g: Game, dt: number, events: GameEvent[]) {
   if (!feelsHeat(g)) return;
   const h = g.heat;
   const p = g.player;
+  h.turn += (clamp(wrapAngle(p.yaw - h.face) / dt, -4, 4) - h.turn) * Math.min(1, dt * 8);
+  h.face = p.yaw;
   let add = 0;
   // 刃を振るのは熱くない。撃つ、噴かす、炎と雷のスキルが熱い。
   // 弾の熱は撃つ間隔に合わせ、連射する武器だけが損をしないようにする
@@ -80,7 +108,10 @@ export function stepHeat(g: Game, dt: number, events: GameEvent[]) {
 
   if (p.down > 0) h.gather = null;
   if (h.gather) {
-    if ((h.gather.left -= dt) <= 0) {
+    h.gather.left -= dt;
+    // 光は相手の前を追いかけ、せり上がる少し前に止まる。板に掛かるときは、左右へよける
+    if (h.gather.left > cfg.gather.fix) follow(g, h.gather);
+    if (h.gather.left <= 0) {
       const { enemy, pos } = h.gather;
       const was = g.enemies[enemy];
       Object.assign(was, createEnemy(was.id, was.type, pos.x, pos.z, was.group, was.power), { mode: 'fight', provoked: ruins.grudge, arrive: cfg.rising, under: cfg.depth });
@@ -94,9 +125,9 @@ export function stepHeat(g: Game, dt: number, events: GameEvent[]) {
     const idle = g.enemies.find((e) => e.mode === 'dead');
     const at = idle && spot(g);
     if (idle && at) {
-      h.gather = { enemy: idle.id, pos: at, left: cfg.gather.time };
+      h.gather = { enemy: idle.id, ...at, left: cfg.gather.time };
       h.level = cfg.gather.left;
-      events.push({ type: 'heatGather', pos: at, time: cfg.gather.time });
+      events.push({ type: 'heatGather', pos: at.pos, time: cfg.gather.time });
     }
   }
   // 冷えた物と、動かなくなった物は、もう片付ける相手ではない
