@@ -113,6 +113,7 @@
     "music": "graveyard", "seed": 4419, "radius": 260,
     "clusters": 14, "blocksPerCluster": [1, 3], "blockHalfSize": [5, 14], "blockHeight": [4, 20],
     "power": { "grade": 2, "hp": 2.8, "damage": 1.9, "roll": 0.2 },
+    "buildings": [{ "kind": "wreck", "x": -16, "z": -146, "hx": 24, "hz": 4.5, "h": 8.8 }],
     "look": { "haze": "#9c7468", "sky": "#40303c", "ground": "#b58f86" },
     "groups": [
       { "type": "howitzer", "x": 60, "z": -110, "count": 2, "elite": 1 },

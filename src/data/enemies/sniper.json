@@ -34,6 +34,7 @@
   },
   "look": {
     "shape": "sniper",
+    "ranks": { "elite": { "main": "#c9a041", "sub": "#3a3f4a" } },
     "colors": {"main": "#5f7d9c", "sub": "#e6dec9", "frame": "#3a3d42", "dark": "#1b1d21", "glow": "#ff2a4a"},
     "legLength": 6.4,
     "legWidth": 1,

@@ -48,7 +48,8 @@ function encrust(mech: Mech, c: { size: number[]; tones: string[] }, count: numb
 
 /** 頭の上では隠れるか、大きすぎる型の、印を付ける所。part の、前後の at（-1 が後ろの端）に、大きさ size、後ろへの倒れ back で立てる */
 const MOUNT: Partial<Record<EnemyType, { part?: 'core'; at?: number; size?: number; back?: number }>> = {
-  mortar: { part: 'core', at: 0.62, size: 1.25 },
+  // 砲身の陰に隠れるので、印の代わりに車体の色だけで見せる
+  mortar: { size: 0 },
   sniper: { size: 0.8, back: 0.5 },
   graft: { size: 0.62, back: 0.35 },
   warden: { size: 0.85, back: 0.3 },
@@ -56,6 +57,7 @@ const MOUNT: Partial<Record<EnemyType, { part?: 'core'; at?: number; size?: numb
 };
 /** 階級の印。いちばん高い所に、後ろへ流れる板を立てる。精鋭は1枚、リーダーは3枚 */
 function crest(mech: Mech, count: number, mark: string, dark: string, { part = undefined, at, size: grow = 1, back = 0 }: NonNullable<(typeof MOUNT)[EnemyType]> = {}) {
+  if (!grow) return;
   const { root } = mech;
   root.updateMatrixWorld(true);
   const k = root.scale.x;

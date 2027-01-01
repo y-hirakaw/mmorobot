@@ -6,8 +6,8 @@ import { dispose } from '../debris';
 import { asActor, GLOW } from '../layers';
 import { buildStatue, outfitOf } from '../machine';
 import { armor, axle, box, paint, solid, toon } from '../shapes';
-import type { StorySet } from './film';
-import { humanOf } from '../../core/human';
+import type { Shot, StorySet } from './film';
+import { CAST, humanOf } from '../../core/human';
 import { HumanView } from '../human';
 import { Person, type Look } from './people';
 
@@ -99,6 +99,9 @@ export function buildHall(inv: Inventory): StorySet {
   hero.pose = 'sit';
   const keeper = new Person(KEEPER, 'stand', 'front').at(0.15, -2.7, 0);
   const tester = new Person(TESTER, 'stand', 'front').at(-1.95, -1.75, 0.05);
+  /** 話を聞きに来たときだけ居る、ヒナノ */
+  const guest = new HumanView(CAST.hinano, true).at(1.75, -1.9, -0.55);
+  guest.root.visible = false;
   const crowd: Person[] = [];
   for (const [r, n, off] of [[5.2, 11, 0], [6.7, 14, 0.12], [8.8, 17, 0.05]] as const) for (let i = 0; i < n; i++) {
     const a = off + (i / n) * Math.PI * 2 + (rng() - 0.5) * 0.1;
@@ -128,7 +131,7 @@ export function buildHall(inv: Inventory): StorySet {
   const lamps = solid(lit, new THREE.MeshBasicMaterial({ vertexColors: true }));
   lamps.castShadow = false;
   const shell = solid(g, toon());
-  scene.add(shell, lid, lamps, beam, eye, stand, world, mech, hero.root, keeper.root, tester.root, ...crowd.map((p) => p.root), sun, sun.target, fill, side);
+  scene.add(shell, lid, lamps, beam, eye, stand, world, mech, hero.root, guest.root, keeper.root, tester.root, ...crowd.map((p) => p.root), sun, sun.target, fill, side);
 
   let power = 0;
   let want = 0;
@@ -138,6 +141,19 @@ export function buildHall(inv: Inventory): StorySet {
   const dim = new THREE.Color('#4d6a68');
   const bright = new THREE.Color(hue);
   // 寝たまま見上げる場面では、自分の体を写さない
+  const chat = () => {
+    talk = true;
+    crowd.forEach((p) => (p.root.visible = false));
+    hero.pose = 'stand';
+    hero.at(-0.2, 0, Math.PI, 0);
+    hero.root.visible = false;
+  };
+  const near = (mood: 'smile' | 'oh' | 'glad', act: 'none' | 'wave' | 'fists' = 'none') => {
+    guest.feel(mood);
+    guest.act = act;
+    hero.root.visible = false;
+    return { from: [0.62, 1.5, 0.05], to: [1.66, 1.36, -1.8], drift: [0.01, 0, -0.008], fov: 33 } as Shot;
+  };
   const see = (on: boolean) => (hero.root.visible = on && !talk && !map);
   return {
     scene,
@@ -148,6 +164,10 @@ export function buildHall(inv: Inventory): StorySet {
       // 返事を選ぶ間の、主人公の顔
       you: () => ((hero.root.visible = true), talk ? { from: [0.55, 1.5, -2.1], to: [-0.22, 1.36, 0], drift: [-0.012, 0, 0], fov: 30 } : { from: [0.62, 1.2, -1.15], to: [-0.02, 0.98, 0.45], drift: [-0.012, 0, 0], fov: 34 }),
       tester: () => ({ from: [-2.75, 1.58, 0.05], to: [-1.97, 1.42, -1.78], drift: [0.01, 0, 0.008], fov: 32 }),
+      guest: () => near('smile'),
+      guestHi: () => near('glad', 'wave'),
+      guestOh: () => near('oh'),
+      guestGlad: () => near('glad', 'fists'),
       back: () => ({ from: [1.25, 1.35, 3.1], to: [-0.25, 1.25, -2.6], drift: [-0.02, 0.01, -0.02], fov: 40 }),
       mech: () => ({ from: [2.1, 1.25, -0.9], to: [-0.1, 4.7, -9], drift: [-0.05, 0.03, 0], fov: 52 }),
       ring: () => ({ from: [-0.35, 1.62, 0.5], to: [-1.42, 1.24, -0.78], drift: [-0.012, -0.004, -0.012], fov: 42 }),
@@ -174,16 +194,15 @@ export function buildHall(inv: Inventory): StorySet {
         [keeper, tester, ...crowd].forEach((p) => p.bow(1));
       },
       // 話を聞きに来ただけのとき。ひざまずく人はいない
-      talk: () => {
-        talk = true;
-        crowd.forEach((p) => (p.root.visible = false));
-        hero.pose = 'stand';
-        hero.at(-0.2, 0, Math.PI, 0);
-        hero.root.visible = false;
+      talk: chat,
+      guest: () => {
+        chat();
+        guest.root.visible = true;
       },
     },
     update(dt, time) {
       hero.update(dt, time);
+      if (guest.root.visible) guest.update(dt, time);
       for (const p of [keeper, tester]) p.update(dt, time);
       if (!talk) for (const p of crowd) p.update(dt, time);
       power += (want - power) * damp(2.4, dt);

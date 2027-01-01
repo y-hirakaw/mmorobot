@@ -27,6 +27,8 @@ export const HUMAN_OPTIONS: Record<keyof Human, Record<string, { name?: string; 
 export const statureOf = (h: Human) => cfg.stature[h.shape] + cfg.tall[h.tall].add;
 /** お手本。すぐ始めた人と、まだ選んでいない人には、この中から当てる */
 export const PRESETS = cfg.start as Human[];
+/** 話に出てくる人の見た目 */
+export const CAST = cfg.cast as Record<keyof typeof cfg.cast, Human>;
 /** 足りない所や、無くなった選択肢は、置き場ごとのお手本で補う */
 export const humanOf = (p: { human?: Human }, slot: number): Human => {
   // 身長を選べる前に作った人は、中くらいのまま引き継ぐ

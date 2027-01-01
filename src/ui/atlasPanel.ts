@@ -75,8 +75,17 @@ export function atlasPanel(inv: Inventory, icons: Icons): string {
   // 群れごとに印は1つ。いちばん上の階級の絵を出し、押すたびに次の階級へ進む
   const herds = new Map<string, typeof foes>();
   for (const f of foes) for (const s of f.spots) herds.set(`${f.type},${s.x},${s.z}`, [f, ...(herds.get(`${f.type},${s.x},${s.z}`) ?? [])]);
-  const pins = [...herds].map(([id, list]) => {
-    const [, x, z] = id.split(',').map(Number);
+  // 近い印どうしは、押し分けられるよう、少しずつ離す
+  const gap = def.radius * 0.27;
+  const pinned = [...herds].map(([id, list]) => ({ list, x: Number(id.split(',')[1]), z: Number(id.split(',')[2]) }));
+  for (let n = 0; n < 30; n++) for (const a of pinned) for (const b of pinned) {
+    const d = Math.hypot(a.x - b.x, a.z - b.z);
+    if (a === b || d >= gap) continue;
+    const push = (gap - d) / 4 / (d || 1);
+    const [x, z] = d ? [(a.x - b.x) * push, (a.z - b.z) * push] : [gap / 8, 0];
+    a.x += x; a.z += z; b.x -= x; b.z -= z;
+  }
+  const pins = pinned.map(({ list, x, z }) => {
     const now = list.findIndex((f) => foeKey(f) === foe);
     const [f] = now < 0 ? list : [list[now]];
     const next = list[(now + 1) % list.length];
@@ -84,7 +93,7 @@ export function atlasPanel(inv: Inventory, icons: Icons): string {
   }).join('');
   // 出入り口の名前は、外へはみ出さないよう中央へ寄せる
   const gates = def.portals.map((p) => `<button data-do="land" data-arg="${LANDS.includes(p.to) ? p.to : ''}" class="exit ${p.x < -def.radius * 0.5 ? 'end' : p.x > def.radius * 0.5 ? 'start' : ''}" style="${at(p.x, p.z)}"><i></i>${mapDef(p.to).name}</button>`).join('');
-  const list = foes.map((f) => `<button class="cell ${isBeaten(inv, f) ? '' : 'dark'}" data-do="foe" data-arg="${foeKey(f)}" aria-pressed="${foeKey(f) === foe}"><img alt="" src="${icons.foe(f)}">${wanted.includes(foeKey(f)) ? star : ''}<span>${enemyDef(f).name}</span></button>`).join('');
+  const list = foes.map((f) => `<button class="cell ${isBeaten(inv, f) ? '' : 'dark'}" data-do="foe" data-arg="${foeKey(f)}" aria-pressed="${foeKey(f) === foe}"><img alt="" src="${icons.foe(f)}">${wanted.includes(foeKey(f)) ? star : ''}<span>${enemyDef(f).name.replace(' ', '<br>')}</span></button>`).join('');
   return `${goal(inv, icons)}
     <div class="where"><button data-do="land" data-arg="">‹ 全体の地図</button>${floors}</div>
     <div class="atlas">
