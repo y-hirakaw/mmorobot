@@ -1,0 +1,31 @@
+{
+  "name": "積み子",
+  "weak": { "thunder": 0.5 },
+  "scale": 0.8,
+  "size": "tiny",
+  "radius": 2.9,
+  "parts": { "core": { "label": "水の角", "hp": 190, "offset": [0, 2.5, 0], "radius": 2.6 } },
+  "aimOrder": ["core"],
+  "breakCoreDamage": 0,
+  "repair": 0.04,
+  "respawn": 26,
+  "exp": 14,
+  "sense": { "aggroRange": 62, "giveUpRange": 120, "leash": 120 },
+  "move": { "armed": "tumble", "unarmed": "tumble", "range": 15, "speed": 17, "speedNoLegs": 17, "turnRate": 3, "turnRateNoLegs": 3, "wander": 14, "twoFaced": true },
+  "attacks": { "range": 0, "spread": 0, "spreadNoHead": 0, "ram": { "range": 6.5, "cooldown": 1.6, "damage": 24 } },
+  "special": {
+    "id": "stack", "label": "塔に積み上がって倒れ込む 46〜（3体から。多いほど重い）",
+    "first": 2.2, "wait": 4.5, "least": 3, "most": 5, "call": 46, "near": 6, "far": 21,
+    "gather": 3.2, "hop": 0.3, "stand": 1.15, "lock": 0.4, "track": 1.9, "fall": 0.55, "width": 0.85, "damage": 46, "rest": 1.7,
+    "crumble": 2.4, "shock": 2.6
+  },
+  "material": { "names": ["濁った角水", "澄んだ角水", "底光りする角水"], "price": 60, "count": 1 },
+  "drops": { "chips": ["stacker", "edge"], "partRate": 0, "parts": {}, "rareRate": 0.03, "rare": ["cubeHurler", "cornerGuard"] },
+  "look": {
+    "shape": "stacker",
+    "same": true,
+    "colors": { "main": "#8b9c9e", "sub": "#dfe7df", "frame": "#37484b", "dark": "#141f22", "glow": "#9ff4e6" },
+    "legLength": 1, "legWidth": 1, "footLength": 1, "hipWidth": 1, "torso": [2, 2, 2], "shoulderWidth": 1, "shoulderSize": 1,
+    "armLength": 1, "armWidth": 1, "headSize": 0, "armR": "none", "armL": "none", "back": "none"
+  }
+}

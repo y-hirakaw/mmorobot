@@ -32,6 +32,7 @@
     "kiln": { "make": "old", "from": ["W11"] },
     "leveler": { "make": "new", "from": ["W10", "W23", "W25", "W29", "W31", "W36"] },
     "wringer": { "make": "new", "from": ["W10", "W34", "W35", "W37"] },
+    "stacker": { "make": "new", "from": ["W10", "W34", "W35", "W38", "W47"] },
     "graft": { "make": "old", "from": ["W10", "W11", "W32"] },
     "rival": { "make": "human", "from": ["W17", "W18"] },
     "hinano": { "make": "human", "from": ["W41", "W42"] }

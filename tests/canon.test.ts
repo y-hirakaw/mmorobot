@@ -56,7 +56,7 @@ describe('設定とのずれ', () => {
     }
   });
   /** まだ W38 に届いていない土地と、その理由。届いたら消す */
-  const SHORT: Record<string, string> = { brine: '固有の敵が絞りだけ。docs/next.md に置いた' };
+  const SHORT: Record<string, string> = {};
   it('古い土地を出たら、共通の敵はその土地の姿になり、その土地だけの敵が多数派になる（W38）', () => {
     const homes = (type: string) => mapIds.filter((id) => mapDef(id).groups.some((g) => g.type === type));
     for (const id of mapIds) {

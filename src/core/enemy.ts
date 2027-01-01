@@ -356,6 +356,11 @@ export function stepEnemy(
     return { ram: false };
   }
 
+  // 仲間の上に乗っている敵は、止められるか戦いをやめると落ちる
+  if (e.mem.pile && (e.float > 0 || e.stun > 0 || e.mode !== 'fight')) {
+    e.air = Math.max(e.air, e.mem.lift);
+    Object.assign(e.mem, { pile: 0, lift: 0 });
+  }
   // 飛んでいる敵は、止められると落ちる
   if (e.alt > 0.1 && (e.float > 0 || e.stun > 0)) {
     e.air = Math.max(e.air, e.alt);
@@ -416,6 +421,7 @@ export function stepEnemy(
       zone: reach.zone ?? (() => {}),
       revive: reach.revive ?? (() => false),
       fallen: reach.fallen ?? (() => 0),
+      mates: reach.mates ?? (() => [e]),
       cue: (cue, pos, to, size) => events.push({ type: 'foe', enemy: e.id, cue, pos, to, size }),
       spread: !e.glitch.head && e.dull <= 0 && (!def.parts.head || alive(e, 'head')) ? spread : spreadNoHead,
     };
@@ -459,7 +465,8 @@ export function stepEnemy(
     // 水の塊の中を泳ぐ敵は、壁に押し戻されない
     if (!e.mem.wet) collide(world, e.pos, e.vel, def.radius * def.scale, e.alt - 1);
     e.pos.y = e.alt;
-  } else {
+  } else if (e.mem.pile) e.pos.y = e.mem.ground + e.mem.lift;
+  else {
     collide(world, e.pos, e.vel, def.radius * def.scale);
     e.pos.y = floorAt(world, e.pos);
   }
@@ -490,7 +497,7 @@ export function jamAt(enemies: Enemy[], pos: Vec3): number {
 
 /** 敵どうしが重ならないように押し分ける */
 export function separate(enemies: Enemy[]) {
-  const live = enemies.filter((e) => e.mode !== 'dead');
+  const live = enemies.filter((e) => e.mode !== 'dead' && !e.mem.pile);
   for (let i = 0; i < live.length; i++) {
     for (let j = i + 1; j < live.length; j++) {
       const a = live[i];

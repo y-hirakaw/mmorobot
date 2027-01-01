@@ -1,6 +1,7 @@
 /** 敵ごとに足した装備とチップ。loot/<敵>.json に { items, chips } を書く */
 // ここから下は npm run foes が書く。手で直さない
 import hornet from './hornet.json';
+import stacker from './stacker.json';
 import hound from './hound.json';
 import sniper from './sniper.json';
 import mortar from './mortar.json';
@@ -13,5 +14,5 @@ import strider from './strider.json';
 import kiln from './kiln.json';
 import rival from './rival.json';
 
-export const items = { ...hornet.items, ...hound.items, ...sniper.items, ...mortar.items, ...warden.items, ...graft.items, ...leveler.items, ...wringer.items, ...carrier.items, ...strider.items, ...kiln.items, ...rival.items };
-export const chips = { ...hornet.chips, ...hound.chips, ...sniper.chips, ...mortar.chips, ...warden.chips, ...graft.chips, ...leveler.chips, ...wringer.chips, ...carrier.chips, ...strider.chips, ...kiln.chips, ...rival.chips };
+export const items = { ...hornet.items, ...stacker.items, ...hound.items, ...sniper.items, ...mortar.items, ...warden.items, ...graft.items, ...leveler.items, ...wringer.items, ...carrier.items, ...strider.items, ...kiln.items, ...rival.items };
+export const chips = { ...hornet.chips, ...stacker.chips, ...hound.chips, ...sniper.chips, ...mortar.chips, ...warden.chips, ...graft.chips, ...leveler.chips, ...wringer.chips, ...carrier.chips, ...strider.chips, ...kiln.chips, ...rival.chips };

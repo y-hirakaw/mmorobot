@@ -2,6 +2,7 @@
 // ここから下は npm run foes が書く。手で直さない
 import crawler from './crawler.json';
 import hornet from './hornet.json';
+import stacker from './stacker.json';
 import watcher from './watcher.json';
 import hound from './hound.json';
 import jammer from './jammer.json';
@@ -19,4 +20,4 @@ import kiln from './kiln.json';
 import hinano from './hinano.json';
 import rival from './rival.json';
 
-export default { crawler, hornet, watcher, hound, jammer, sniper, mortar, howitzer, warden, graft, leveler, wringer, carrier, strider, colossus, kiln, hinano, rival };
+export default { crawler, hornet, stacker, watcher, hound, jammer, sniper, mortar, howitzer, warden, graft, leveler, wringer, carrier, strider, colossus, kiln, hinano, rival };

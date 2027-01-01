@@ -37,11 +37,13 @@ export interface Fight {
   revive: (type: EnemyType, pos: Vec3) => boolean;
   /** 同じ群れの、出せる仲間の数 */
   fallen: (type: EnemyType) => number;
+  /** 同じ群れの、生きている同じ型の仲間。自分も入る */
+  mates: () => Enemy[];
   /** play/foes の演出を起こす */
   cue: (cue: string, pos: Vec3, to?: Vec3, size?: number) => void;
 }
 /** 攻撃が外の世界へ及ぼすこと。試すときは一部だけ渡せばよい */
-export type Reach = Pick<Fight, 'hurt' | 'zone' | 'revive' | 'fallen'>;
+export type Reach = Pick<Fight, 'hurt' | 'zone' | 'revive' | 'fallen' | 'mates'>;
 
 /** 詰める強さ（-1 で下がる、1 で寄る）と、横へ回る強さ */
 export type Steer = (f: Fight) => { near: number; side: number };
