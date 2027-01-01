@@ -7,6 +7,7 @@ import { matName, matOf, matPrice, money } from '../core/materials';
 import { allParts } from '../core/storage';
 import drops from '../data/drops.json';
 import kins from '../data/kin.json';
+import spoils from '../data/spoils.json';
 import { createWorld, mapDef, type MapId } from '../core/world';
 import { chart } from '../view/chart';
 import { focusText, plain, sheet, SLOT_NAME } from './itemSheet';
@@ -95,6 +96,7 @@ function goal(inv: Inventory, icons: Icons): string {
 /** ほしい物を落とす敵を、出やすい順に並べて比べる。場所を押すと、その敵のページへ移る */
 function hunt(inv: Inventory, icons: Icons): string {
   const list = chances(inv);
+  if (inv.want && (spoils.common.items as string[]).includes(inv.want)) return `<section class="hunt"><h4>落とす敵</h4><p class="fig">どの敵も、まれに落とします（1体につき ${rateText(spoils.common.rate / spoils.common.items.length)}）。</p></section>`;
   if (!inv.want || !list.length) return '';
   const rows = list.map((c) => {
     const d = enemyDef(c);
@@ -110,7 +112,7 @@ function hunt(inv: Inventory, icons: Icons): string {
 /** 落とす物の分類の見出し */
 const FROM: Record<Source, (k?: Drop) => string> = {
   type: () => 'この型の敵が落とす',
-  own: (k) => (k?.kin ? `${kins[k.kin].name}敵が落とす` : 'この敵だけが落とす'),
+  own: (k) => (k?.kin ? `${kins[k.kin].name}敵が落とす` : 'この敵が落とす'),
   strong: (k) => `強さ${k?.might}以上の敵が落とす`,
   common: () => 'どの敵も、まれに落とす',
 };
@@ -144,10 +146,11 @@ function page(inv: Inventory, icons: Icons, key: string, map: MapId): string {
     return [...new Set(mine.map((k) => FROM[from](k)))].map((title) => ({ from, title, items: mine.filter((k) => FROM[from](k) === title) }));
   });
   const shared = list.filter((k) => k.from === 'common');
+  const every = rateText(shared.reduce((n, k) => n + k.rate, 0));
   return `<aside class="foe-page">${head}
     ${torn.length ? `<h4>もいだ部位から落ちる</h4><ul class="drops">${torn.map(row).join('')}</ul>` : ''}
     ${kinds.map((k) => `<h4 class="from ${k.from}">${k.title}</h4><ul class="drops">${k.items.map(row).join('')}</ul>`).join('')}
-    <h4 class="from">${FROM.common()}</h4><p class="fig">${shared.map((k) => itemDef(k.item).name).join('、')}（どれか1つが ${rateText(shared.reduce((n, k) => n + k.rate, 0))}）</p>
+    <h4 class="from">${FROM.common()}</h4><p class="fig">どれか1つが ${every}。</p><ul class="drops">${shared.map(row).join('')}</ul>
     <p class="fig">部位をもいでから倒すほど出やすくなります。〜の右は、全部もいでから倒したときの確率です。</p>
     <h4>ほかに落とす物</h4>
     <ul class="lines"><li>${matName(mat)}（1個 ${money(matPrice(mat))}）</li>${chipsOf(f.type).map((c) => `<li>${chipDef(c.chip).name} ${rateText(c.rate)}　${chipLines(c.chip).join('、')}</li>`).join('')}</ul>

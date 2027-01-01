@@ -453,9 +453,38 @@ for (const list of FOE_GEAR) for (const [slot, shapes] of Object.entries(list) a
 
 /** 装備の名前の @ より後ろは塗り。同じ形でも、どの敵から取った物かを色で見分ける */
 export const gearBase = (gear: string) => gear.split('@')[0];
+/** 塗りと一緒に大きくする形。[関節の名前の頭, 横, 縦, 前後]。手に持つ物は、握りを残して最後に足した形だけを伸ばす */
+const GROW: Record<string, [string, number, number, number]> = {
+  'claw@leader': ['grip', 1.3, 1.3, 1.03],
+  'longRifle@leader': ['grip', 1.08, 1.08, 1.32],
+  'graftBlade@leader': ['grip', 1.7, 1.45, 1.12],
+  'ward@leader': ['shoulder', 1.22, 1.24, 1.22],
+  'greave@strong': ['shin', 1.12, 1, 1.14],
+};
+/** 塩の結晶。どれも同じ向きの立方体で、根元が埋まる */
+const crystals = (at: [number, number, number, number][]) => at.map(([x, y, z, s]) => loft('main', [{ y: -s / 2, w: s, f: s / 2, e: 12 }, { y: s / 2, w: s, f: s / 2, e: 12 }], 12).translate(x, y, z));
+/** 塗りのほかに足す形 */
+const EXTRA: Record<string, (r: Rig, S: Shape) => void> = {
+  'lames@salt': (r) => r.both('shoulder', ...crystals([[0.34, 0.5, 0.08, 0.34], [0.55, 0.4, -0.14, 0.26], [0.5, 0.34, 0.24, 0.2], [0.18, 0.56, -0.14, 0.2], [0.74, 0.12, 0.06, 0.2], [0.72, -0.16, -0.16, 0.15]])),
+  'tails@salt': (r, S) => {
+    for (const [a, out] of [[1.25, 0.1], [1.8, 0.14], [2.35, 0.12]]) {
+      const at = crystals([[0, 0, 0, 0.32], [0.18, -0.16, 0.03, 0.2], [-0.15, 0.13, 0.02, 0.18]]).map((g) => g.translate(Math.sin(a) * (0.62 + out) * S.W, -0.16, Math.cos(a) * (0.5 + out)));
+      r.add('skirt', ...at, ...at.map((g) => flip(g)));
+    }
+  },
+  // 1枚めの外へ、もう1束
+  'cooler@strong': (r, S) => r.add('chest', ...[0, 1, 2].flatMap((i) => pair(move(slab(i % 2 ? 'metal' : 'sub', [[-0.24, -0.7], [0.2, -0.56], [0.36, 0.64], [-0.12, 0.9], [-0.3, 0.4]], 0.05), (0.3 + i * 0.16) * S.W, 0.95 + i * 0.07, -1.62, 0, Math.PI / 2 - 0.2 - i * 0.14, 0.08))), move(loft('frame', [{ y: -0.3, w: 0.34, f: 0.3 }, { y: 0.3, w: 0.4, f: 0.34 }]), 0, 0.8, -1.3)),
+};
 export function wear(r: Rig, S: Shape, slot: Slot, gear: string) {
   const [shape, tint] = gear.split('@') as [string, Tint?];
   const before = new Set(Object.values(r.geo).flat());
-  GEAR[slot][shape]?.(r, S);
+  (GEAR[slot][gear] ?? GEAR[slot][shape])?.(r, S);
+  EXTRA[gear]?.(r, S);
+  const big = GROW[gear];
+  if (big) for (const [j, list] of Object.entries(r.geo)) if (j.startsWith(big[0])) {
+    const added = list.filter((g) => !before.has(g));
+    for (const g of big[0] === 'grip' ? added.slice(-1) : added) g.scale(big[1], big[2], big[3]);
+  }
+  if (big?.[0] === 'grip' && r.hold.R === 'long') r.muzzles.R[2] *= big[3];
   if (tint) for (const g of Object.values(r.geo).flat()) if (!before.has(g)) retint(g, tint);
 }

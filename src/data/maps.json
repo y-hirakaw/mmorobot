@@ -48,10 +48,10 @@
     "look": { "haze": "#bdb089", "sky": "#4a6c78", "ground": "#ffffff" },
     "buildings": [{ "kind": "hatch", "x": 261, "z": -10, "hx": 7, "hz": 13, "h": 11 }],
     "groups": [
-      { "type": "watcher", "x": -8, "z": 78, "count": 1, "elite": 1 },
+      { "type": "watcher", "x": -8, "z": 78, "count": 1 },
       { "type": "jammer", "x": 132, "z": 22, "count": 1 },
       { "type": "watcher", "x": 100, "z": 8, "count": 1 },
-      { "type": "watcher", "x": -88, "z": 25, "count": 1 },
+      { "type": "watcher", "x": -88, "z": 25, "count": 1, "elite": 1 },
       { "type": "watcher", "x": -45, "z": -85, "count": 1 },
       { "type": "crawler", "x": 65, "z": 135, "count": 6, "elite": 1 },
       { "type": "crawler", "x": -170, "z": -20, "count": 7, "elite": 1 },

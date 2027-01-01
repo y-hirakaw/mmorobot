@@ -196,7 +196,8 @@ export function enemyDef(e: { type: EnemyType; power?: Power }): EnemyDef {
     const k = e.power!.kin && !base.look.same ? kin[e.power!.kin] : null;
     const r = rankOf(e);
     const colors = { ...base.look.colors, ...k?.colors, ...r?.colors };
-    if (r) colors.main = blend(colors.main, r.main[0] as string, r.main[1] as number);
+    // 土地の姿をした敵は、体の色を土地に合わせたまま、差し色と飾りだけで階級を見せる（W38）
+    if (r) colors.main = blend(colors.main, r.main[0] as string, (r.main[1] as number) * (k ? 0.25 : 1));
     d = { ...base, name: `${k?.name ?? ''}${base.name}${r ? ` ${r.name}` : ''}`, scale: base.scale * (r?.scale ?? 1), respawn: base.respawn * (r?.respawn ?? 1), look: { ...base.look, colors } };
     kins.set(key, d);
   }

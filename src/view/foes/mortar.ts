@@ -211,10 +211,11 @@ function roll(m: Mech, s: Motion, dt: number): boolean {
 }
 
 /** 3本の短い砲身を束ねた臼砲。太さで重く見せ、後ろに弾倉を背負う */
-const triple = () => {
+/** 砲身の束。3本と、リーダーの5本 */
+const bundle = (at: [number, number][]) => {
   const tube = () => loft('main', [{ y: -0.2, w: 0.5, f: 0.25, e: 2, c: 'frame' }, { y: 0.2, w: 0.52, f: 0.26, e: 2, c: 'loot' }, { y: 0.95, w: 0.5, f: 0.25, e: 2, c: 'metal' }, { y: 1.0, w: 0.6, f: 0.3, e: 2, c: 'lootMark' }, { y: 1.2, w: 0.62, f: 0.31, e: 2, c: 'metal' }, { y: 1.24, w: 0.56, f: 0.28, e: 2, c: 'dark' }, { y: 1.23, w: 0.38, f: 0.19, e: 2, c: 'dark' }, { y: 0.9, w: 0.34, f: 0.17, e: 2, c: 'dark' }], 14);
   return join([
-    ...[[0, 0.28], [-0.29, -0.2], [0.29, -0.2]].map(([x, z]) => move(tube(), x, 0, -z)),
+    ...at.map(([x, z]) => move(tube(), x, 0, -z)),
     shell('loot', [{ y: -0.85, w: 1.0, f: 0.46, b: 0.56, e: 4 }, { y: -0.3, w: 1.26, f: 0.56, b: 0.68, e: 4 }, { y: -0.26, w: 1.18, f: 0.52, b: 0.64, e: 4, c: 'dark' }, { y: -0.22, w: 1.26, f: 0.56, b: 0.68, e: 4 }, { y: 0.24, w: 1.16, f: 0.5, b: 0.6, e: 4 }], 20),
     disc('lootMark', 0.64, 0.12, 'y', 'metal').translate(0, 0.62, 0.05),
     move(disc('metal', 0.42, 0.5, 'x', 'dark'), 0, -0.86, -0.1), ...pair(rod('metal', [0.52, -0.5, -0.3], [0.56, 0.7, -0.24], 0.06)),
@@ -222,7 +223,8 @@ const triple = () => {
 };
 
 export const gear = {
-  armL: { mortar: (r: Rig, S: Shape) => held(r, S, 'L', triple(), 0.42, 0.25, 1.5) },
+  armL: { mortar: (r: Rig, S: Shape) => held(r, S, 'L', bundle([[0, 0.28], [-0.29, -0.2], [0.29, -0.2]]), 0.42, 0.25, 1.5),
+    'mortar@leader': (r: Rig, S: Shape) => held(r, S, 'L', bundle([0, 1, 2, 3, 4].map((i) => [Math.sin(i * 1.2566) * 0.5, Math.cos(i * 1.2566) * 0.5])).scale(1.12, 1.12, 1.12), 0.5, 0.25, 1.7) },
   legs: {
     // すねの外側に吊った小さな履帯。後ろで車輪をつなぐ
     track: (r: Rig, S: Shape) => {

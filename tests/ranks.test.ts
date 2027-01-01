@@ -63,7 +63,10 @@ describe('落とし物の分類', () => {
       expect(Object.keys(items)).toContain(i);
       expect(got.has(i as ItemId), i).toBe(true);
     }
-    for (const t of ENEMY_TYPES) for (const i of ENEMIES[t].drops.rare) expect(spoils.common.items, `${t} の ${i}`).not.toContain(i);
+    for (const m of LANDS) for (const f of foesIn(m)) {
+      const list = dropsOf(f).filter((d) => !d.part).map((d) => d.item);
+      expect(list.filter((i, n) => list.indexOf(i) !== n), foeKey(f)).toEqual([]);
+    }
   });
   it('載せる確率は、実際に落ちる割合と合う', () => {
     const inv = createInventory();

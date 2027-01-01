@@ -1,25 +1,25 @@
 {
-  "common": { "rate": 0.012, "items": ["pods", "harness", "lames", "skirt", "cowl", "heelJets", "rack", "mantle", "tails", "jetShoulder"] },
+  "common": {"rate": 0.012, "items": ["pods", "harness", "lames", "skirt", "heelJets", "rack", "mantle", "tails", "jetShoulder"]},
   "strong": [
-    { "from": 3, "rate": 0.03, "items": ["greatBlade", "slabHeavy", "greatConduit", "twinCooler"] },
-    { "from": 4, "rate": 0.05, "items": ["warGreave", "twinCooler"] }
+    {"from": 3, "rate": 0.03, "items": ["twinCooler"]},
+    {"from": 4, "rate": 0.05, "items": ["warGreave"]}
   ],
   "own": [
-    { "kin": "salt", "rate": 0.04, "items": ["saltShoulder", "saltTails"] },
-    { "type": "hound", "rank": "leader", "rate": 0.35, "items": ["alphaClaw"] },
-    { "type": "hornet", "rank": "leader", "rate": 0.35, "items": ["queenWing"] },
-    { "type": "warden", "rank": "leader", "rate": 0.35, "items": ["bulwark"] },
-    { "type": "sniper", "rank": "leader", "rate": 0.35, "items": ["deepRifle"] },
-    { "type": "mortar", "rank": "leader", "rate": 0.35, "items": ["fiveMortar"] },
-    { "type": "graft", "rank": "leader", "rate": 0.35, "items": ["greatGraft"] },
-    { "type": "crawler", "rank": "elite", "rate": 0.12, "items": ["bitHook"] },
-    { "type": "hornet", "rank": "elite", "rate": 0.12, "items": ["hornLong"] },
-    { "type": "watcher", "rank": "elite", "rate": 0.15, "items": ["bitLens"] },
-    { "type": "howitzer", "rank": "elite", "rate": 0.15, "items": ["slabRam"] },
-    { "type": "hound", "rank": "elite", "rate": 0.15, "items": ["cooler"] },
-    { "type": "warden", "rank": "elite", "rate": 0.15, "items": ["ventCrack"] },
-    { "type": "mortar", "rank": "elite", "rate": 0.15, "items": ["feeder"] },
-    { "type": "sniper", "rank": "elite", "rate": 0.15, "items": ["reservoir"] },
-    { "type": "graft", "rank": "elite", "rate": 0.15, "items": ["ringEcho"] }
+    {"kin": "salt", "rate": 0.04, "items": ["saltShoulder", "saltTails"]},
+    {"type": "hound", "rank": "leader", "rate": 0.35, "items": ["alphaClaw"]},
+    {"type": "hornet", "rank": "leader", "rate": 0.35, "items": ["queenWing"]},
+    {"type": "warden", "rank": "leader", "rate": 0.35, "items": ["bulwark"]},
+    {"type": "sniper", "rank": "leader", "rate": 0.35, "items": ["deepRifle"]},
+    {"type": "mortar", "rank": "leader", "rate": 0.35, "items": ["fiveMortar"]},
+    {"type": "graft", "rank": "leader", "rate": 0.35, "items": ["greatGraft"]},
+    {"type": "crawler", "rank": "elite", "rate": 0.12, "items": ["bitHook"]},
+    {"type": "hornet", "rank": "elite", "rate": 0.12, "items": ["hornLong"]},
+    {"type": "watcher", "rank": "elite", "rate": 0.15, "items": ["bitLens"]},
+    {"type": "howitzer", "rank": "elite", "rate": 0.15, "items": ["slabRam"]},
+    {"type": "hound", "rank": "elite", "rate": 0.15, "items": ["cooler"]},
+    {"type": "warden", "rank": "elite", "rate": 0.15, "items": ["ventCrack"]},
+    {"type": "mortar", "rank": "elite", "rate": 0.15, "items": ["feeder"]},
+    {"type": "sniper", "rank": "elite", "rate": 0.15, "items": ["reservoir"]},
+    {"type": "graft", "rank": "elite", "rate": 0.15, "items": ["ringEcho"]}
   ]
 }
