@@ -149,7 +149,7 @@
     "music": "brine", "kin": "salt",
     "seed": 78, "radius": 250,
     "clusters": 0, "blocksPerCluster": [0, 0], "blockHalfSize": [1, 1], "blockHeight": [1, 1],
-    "power": { "grade": 2, "hp": 3.2, "damage": 2.1, "roll": 0.25, "exp": 6 },
+    "power": { "grade": 2, "hp": 3.2, "damage": 2.1, "roll": 0.25, "exp": 5 },
     "look": { "haze": "#9fb3b0", "sky": "#1f3140", "ground": "#b6b09c", "glow": "#b9cac6", "reach": [70, 560] },
     "pools": { "pitch": [104, 96], "half": [20, 20], "height": [34, 62], "steps": 4, "lane": 34, "salt": [1.6, 2.4, 3.4], "wreck": 0 },
     "groups": [
