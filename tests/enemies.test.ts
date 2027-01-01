@@ -80,7 +80,7 @@ it('敵と落とし物の一覧が、データと合っている', async () => {
       `- 素材：${e.material.names.join(' / ')}（${e.material.price}〜、倒すと${e.material.count}個）`,
       `- 部位を壊すと${pct(e.drops.partRate)}：${parts(t) || 'なし'}`,
       `- 倒すと${pct(e.drops.rareRate)}でどれか1つ：${e.drops.rare.map((i) => itemDef(i).name).join('、') || 'なし'}`,
-      `- その敵だけ：${own(t) || 'なし'}`,
+      `- この敵が落とす：${own(t) || 'なし'}`,
       `- チップ：${e.drops.chips.map((c) => chipDef(c).name).join('、')}`);
   }
   await expect(out.join('\n') + '\n').toMatchFileSnapshot('../docs/enemies.md');
