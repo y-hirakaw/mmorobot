@@ -141,6 +141,15 @@
     "lattice": { "pitch": [52, 84], "half": [0.9, 30], "height": [90, 110], "steps": 5, "lane": 38, "relic": { "z": 470, "r": 62, "h": 150 } },
     "groups": [{ "type": "leveler", "x": 0, "z": -30, "count": 1 }, { "type": "leveler", "x": 0, "z": 90, "count": 1 }, { "type": "leveler", "x": 0, "z": 155, "count": 1 }], "portals": []
   },
+  "brine": {
+    "name": "積み潮", "trial": true,
+    "seed": 78, "radius": 250,
+    "clusters": 0, "blocksPerCluster": [0, 0], "blockHalfSize": [1, 1], "blockHeight": [1, 1],
+    "power": { "grade": 2, "hp": 3.2, "damage": 2.1, "roll": 0.25 },
+    "look": { "haze": "#9fb3b0", "sky": "#1f3140", "ground": "#b6b09c", "reach": [70, 560] },
+    "pools": { "pitch": [104, 96], "half": [20, 20], "height": [34, 62], "steps": 4, "lane": 34, "salt": [1.6, 2.4, 3.4], "wreck": 0 },
+    "groups": [], "portals": []
+  },
   "works": {
     "name": "無人工廠", "chart": [29, 58],
     "music": "works", "dungeon": "works", "ceiling": 24, "seed": 41, "radius": 78,

@@ -3,7 +3,7 @@ import ruins from '../data/ruins.json';
 import shops from '../data/shops.json';
 import type { GameEvent } from './events';
 import playerCfg from '../data/player.json';
-import { plates, type Lattice } from './lattice';
+import { plates, pools, salts, type Lattice, type Pools } from './lattice';
 import { clamp, makeRng, type Vec3 } from './math';
 
 /** 軸に沿った直方体の障害物。上に乗れる */
@@ -60,6 +60,8 @@ export interface MapDef {
   trial?: boolean;
   /** 作り替えの終わった土地の、板の並べ方 */
   lattice?: Lattice;
+  /** 海の水を積み上げた土地の、塊の並べ方 */
+  pools?: Pools;
   /** brood は、その敵（母機）が送り出す仲間。同じ群れになる */
   /** once は、倒したら、同じダンジョンにいる間は出直さない主 */
   groups: { type: string; x: number; z: number; count: number; once?: boolean; brood?: { type: string; count: number } }[];
@@ -136,6 +138,10 @@ export function createWorld(id: MapId): World {
     }
   }
   if (cfg.lattice) blocks.push(...plates(cfg.lattice, 0, cfg.radius));
+  if (cfg.pools) {
+    const water = pools(cfg.pools, 0, cfg.radius);
+    blocks.push(...water, ...salts(cfg.pools, water));
+  }
   for (const id of SHOP_IDS) if (cfg.shops) blocks.push({ ...cfg.shops[id], kind: id });
   // 決まった場所の建物が、散らばった建物に埋もれないようにする
   for (const b of cfg.buildings ?? []) {

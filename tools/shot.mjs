@@ -30,7 +30,7 @@ const SHOPS = Object.keys(read('shops.json'));
 /** 立つ所 [x, z, 向き, 見上げる角度, 高さ] */
 const SPOTS = { gate: [0, 40, 3.14, 0.12, 0], plaza: [0, 14, 3.14, 0.3, 0], trade: [10, 28, 1.57, 0.12, 0], forge: [-10, 28, -1.57, 0.12, 0], depot: [14, -7, 1.57, 0.16, 0], hangar: [-13, -7, -1.57, 0.16, 0], back: [0, -20, 0, 0.2, 0], sky: [0, 50, 3.14, -0.35, 42] };
 const ROOMS = { hatch: ['waste', 216, -10, 1.57, 0.05, 0], hall: ['works', 0, -48, 0, 0.1, 0], press: ['works', -13, -22, 0, 0.1, 0], deep: ['works', 17, 10, 0, 0.1, 0], gate: ['works', -7, 30, 0.28, 0.1, 0], top: ['works', 0, -5, 0, -0.5, 14], core: ['foundry', 0, -36, 0, 0.18, 0], side: ['foundry', 38, 6, -1.57, 0.15, 0] };
-const names = { enemy: Object.values(read('maps.json')).flatMap((m) => m.groups.map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)), land: ['still'], town: ['all', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], dungeon: ['all', 'fight', 'boss', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight'] }[mode];
+const names = { enemy: Object.values(read('maps.json')).flatMap((m) => m.groups.map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)), land: ['still', 'brine'], town: ['all', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], dungeon: ['all', 'fight', 'boss', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight'] }[mode];
 if (!names?.includes(name)) {
   console.error(names ? `${mode} に使える名前：${[...new Set(names)].join(' ')}` : '使い方：npm run shot -- enemy|tree|art|focus|page|town|dungeon|loot|nums 名前');
   process.exit(1);
@@ -319,7 +319,12 @@ if (mode === 'enemy') {
   await page.evaluate((map) => void (game.leaving = { map, at: [0, -150, 0] }), name);
   await page.waitForTimeout(2500);
   // 通りの先、板のあいだ、見上げる、飛んで見渡す、炉の前、板の端
-  for (const [x, z, yaw, pitch, y] of [[0, -150, 0, 0, 0], [11, -60, 1.35, 0.06, 0], [0, -40, 0.5, 0.75, 0], [0, -100, 0.25, -0.12, 120], [0, 225, 0, 0.12, 0], [37, 20, 0.02, 0.1, 30]]) {
+  const VIEWS = {
+    still: [[0, -150, 0, 0, 0], [11, -60, 1.35, 0.06, 0], [0, -40, 0.5, 0.75, 0], [0, -100, 0.25, -0.12, 120], [0, 225, 0, 0.12, 0], [37, 20, 0.02, 0.1, 30]],
+    // 通りの先、突き出た船、水の壁の前、飛んで見渡す、塩と筋、見上げる
+    brine: [[0, -150, 0, 0.02, 0], [-14, -12, 0.5, 0.32, 0], [18, -62, 1.3, 0.15, 0], [0, -190, 0.15, -0.16, 130], [-22, 90, -0.9, 0.05, 0], [6, 30, 0.9, 0.5, 0]],
+  };
+  for (const [x, z, yaw, pitch, y] of VIEWS[name]) {
     await page.evaluate(([x, z, yaw, pitch, y]) => {
       Object.assign(player.pos, { x, z, y });
       Object.assign(player, { yaw, pitch, hp: 1e7, maxHp: 1e7, energy: 999, maxEnergy: 999 });

@@ -13,6 +13,7 @@
     "graveyard": { "stage": "left", "from": ["W11"] },
     "works": { "stage": "left", "from": ["W11"] },
     "foundry": { "stage": "left", "from": ["W11"] },
+    "brine": { "stage": "edge", "from": ["W4", "W34", "W35"] },
     "still": { "stage": "done", "from": ["W4", "W24", "W25", "W26", "W29"] }
   },
   "foes": {

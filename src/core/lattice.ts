@@ -34,3 +34,48 @@ export function plates(l: Lattice, from: number, to: number): Block[] {
   }
   return out;
 }
+
+/** 壁の無い水の塊が並ぶ土地の寸法。half は塊の半分の幅の下限と幅、salt は塩の塊の1辺 */
+export interface Pools {
+  pitch: number[];
+  half: number[];
+  height: number[];
+  steps: number;
+  lane: number;
+  salt: number[];
+  /** 水から舳先が突き出た船のある塊。通りの右側の、手前からの番号 */
+  wreck: number;
+}
+
+const wave = (i: number, k: number) => (Math.sin(i * 1.3 + k * 0.7) + Math.sin(i * 0.6 - k * 1.1) + 2) / 4;
+/** 中心から from〜to の間に積まれた水。ところどころを空けて、通り抜けられるようにする */
+export function pools(l: Pools, from: number, to: number): Block[] {
+  const out: Block[] = [];
+  const step = (i: number, k: number) => Math.round(wave(i, k) * l.steps) / l.steps;
+  const nx = Math.ceil(to / l.pitch[0]);
+  const nz = Math.ceil(to / l.pitch[1]);
+  for (let i = -nx; i <= nx; i++) for (let k = -nz; k <= nz; k++) {
+    if (!i) continue;
+    const s = Math.sign(i);
+    const wreck = i === 1 && k === l.wreck;
+    if (!wreck && (((i * 2 + k * 3) % 7) + 7) % 7 === 0) continue;
+    const half = l.half[0] + step(k, i) * l.half[1];
+    const x = s * (l.lane + half + (Math.abs(i) - 1) * l.pitch[0]);
+    const z = (k + 0.5) * l.pitch[1];
+    const r = Math.hypot(x, z);
+    if (r < from || r >= to) continue;
+    out.push({ kind: 'water', x, z, hx: half, hz: l.half[0] + step(i, k) * l.half[1], h: l.height[0] + (wreck ? 1 : step(i + 3, k)) * l.height[1] });
+  }
+  return out;
+}
+/** 固めて並べた塩。水の塊の、通り側の足元に置く */
+export function salts(l: Pools, water: Block[]): Block[] {
+  return water.flatMap((b, n) => {
+    if (n % 2 || Math.abs(b.x) > l.lane + l.pitch[0]) return [];
+    const s = Math.sign(b.x);
+    return [0, 1, 2].map((i) => {
+      const a = l.salt[(n + i) % l.salt.length];
+      return { kind: 'salt', x: b.x - s * (b.hx + 6), z: b.z + b.hz + 8 + i * (l.salt[l.salt.length - 1] * 2 + 1.5), hx: a, hz: a, h: a * 2 };
+    });
+  });
+}
