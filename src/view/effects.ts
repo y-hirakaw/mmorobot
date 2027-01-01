@@ -107,9 +107,17 @@ export class Effects {
     if (kind === 'rifle') {
       this.puffs(p, 1, 2, 0.8, '#8f7d58', 0.5);
       this.sparks.emit({ ...p, size: 0.9, grow: 0.3, life: 0.07, color: '#ffcf80' });
+    } else if (kind === 'water') {
+      this.splash(p, 2);
     } else {
       this.burst(p, { x: 0, y: 1, z: 0 }, kind === 'shell' ? 0.45 : 0.22);
     }
+  }
+
+  /** 水しぶき。細かい粒が跳ね、薄い霧が残る */
+  splash(p: Vec3, n: number, force = 9) {
+    for (let i = 0; i < n * 2; i++) this.sparks.emit({ ...p, vx: rnd(force), vy: Math.random() * force, vz: rnd(force), size: 0.24 + Math.random() * 0.22, grow: 0.4, life: 0.22 + Math.random() * 0.25, color: i % 3 ? '#9fe6dc' : '#f2fffb', gravity: 32 });
+    if (Math.random() < n * 0.2) this.smoke.emit({ ...p, vx: rnd(2), vy: 1, vz: rnd(2), size: 0.8, grow: 2.4, life: 0.5, color: '#cfe6e0', alpha: 0.35 });
   }
 
   muzzle(p: THREE.Vector3, yaw: number, heavy: boolean) {

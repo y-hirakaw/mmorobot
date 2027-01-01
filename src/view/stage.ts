@@ -4,6 +4,7 @@ import { mapDef, type Block, type MapId, type World } from '../core/world';
 import { buildColony, type Colony } from './colony';
 import { dispose } from './debris';
 import { buildBrine } from './brine';
+import { Edge } from './edge';
 import { buildStill, type Still } from './still';
 import { buildFactory, hatch, type Factory } from './factory';
 import { GLOW, MAIN_ONLY, PARTICLE_DEPTH_HEAD, PARTICLE_DEPTH_TEST, particleDepth } from './layers';
@@ -350,6 +351,8 @@ export function createStage(): Stage {
   let place: THREE.Group | null = null;
   let colony: Colony | Factory | Still | null = null;
   const ruins = new Ruins();
+  const edge = new Edge();
+  scene.add(edge.mesh);
   let last = 0;
   return {
     scene,
@@ -368,6 +371,7 @@ export function createStage(): Stage {
       ruins.pos = geometry.getAttribute('position') as THREE.BufferAttribute;
       ruins.color = geometry.getAttribute('color') as THREE.BufferAttribute;
       scene.add(place);
+      edge.load(world.radius, !world.safe && !world.ceiling);
       (scene.background as THREE.Color).set(look.haze);
       const fog = scene.fog as THREE.Fog;
       fog.color.set(look.haze);
@@ -391,6 +395,7 @@ export function createStage(): Stage {
       ruins.update(Math.max(0, Math.min(0.05, time - last)));
       last = time;
       colony?.update(time);
+      edge.update(player, time);
       cutTo.value.set(player.x, player.y + 4.5, player.z);
       // 影の範囲を格子に合わせて動かし、縁のちらつきを抑える
       const g = 96 / 1024 * 8;

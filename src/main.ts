@@ -678,6 +678,8 @@ const AIM_HOLD = 1.6;
 let aimLeft = 0;
 /** 体にかかる重さ。浮揚が止まると 1 に近づく */
 let burden = 0;
+/** 土地の端に触れていて、もう知らせた */
+let stopped = false;
 /** 前のコマの噴射の強さ。点いた瞬間を見つけるため */
 let thrustWas = 0;
 let last = performance.now();
@@ -824,6 +826,9 @@ function frame(now: number) {
   const up = gather ? undefined : game.enemies.find((e) => (e.under ?? 0) > 0 && e.arrive > 0 && e.mode !== 'dead');
   feelHeat(game.heat.level, gather?.pos ?? up?.pos ?? null, gather ? 1 - gather.left / heatCfg.gather.time : up ? up.arrive / heatCfg.rising : 0, dt);
   stage.update(rig.camera.position, time, painter.height, player.pos);
+  const rest = game.world.radius - Math.hypot(player.pos.x, player.pos.z);
+  if (rest < 0.5 && !stopped && !game.world.safe && !game.world.ceiling) hud.note('ここから先へは進めない', 'warn');
+  stopped = rest < 0.5 || (stopped && rest < 12);
   nums.update(rig.camera, dt);
   hud.update(game, game.enemies.find((e) => e.id === game.lock.enemy) ?? null, rig.camera, real);
   fx.layered = painter.layered;

@@ -263,7 +263,8 @@ export function onFight(s: Scene) {
     fire(e) {
       const heavy = e.arm === 'armL';
       const v = muzzle[e.arm];
-      if (rig.mode === 'chase') fx.muzzle(v, player.yaw, heavy);
+      if (e.kind === 'water') fx.splash(v, 1, 3);
+      else if (rig.mode === 'chase') fx.muzzle(v, player.yaw, heavy);
       else fx.light(v, heavy ? 5 : 1);
       if (heavy) {
         sound.gun(equipped(game.inv, 'armL')!.item);
@@ -285,7 +286,8 @@ export function onFight(s: Scene) {
     },
     hit(e) {
       const { heavy } = e;
-      fx.hit(e.pos, e.dir, heavy);
+      if (!heavy && game.stats.armR.kind === 'water') fx.splash(e.pos, 2 + Math.round(3 * (game.bore?.deep ?? 0)), 8 + 8 * (game.bore?.deep ?? 0));
+      else fx.hit(e.pos, e.dir, heavy);
       s.enemies[e.enemy].hit(e.part, heavy);
       s.enemies[e.enemy].wound(e.part, e.pos, e.dir, e.damage);
       if (heavy) {

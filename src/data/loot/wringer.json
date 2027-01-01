@@ -1,0 +1,25 @@
+{
+  "items": {
+    "waterCutter": {
+      "name": "水刃銃",
+      "slot": "armR",
+      "weight": 5.5,
+      "desc": "圧し縮めた水を、糸の細さで噴き続ける銃。弾ではなく斬るので、剣のチップが効く。同じ部位に当て続けるほど深く切れる。50mほどで霧に戻る",
+      "sell": 1300,
+      "weapon": { "kind": "water", "damage": 9, "interval": 0.06, "speed": 560, "spread": 0.002, "life": 0.09, "homing": 0, "blast": 0, "size": 1, "attr": "slash", "bore": { "time": 2.2, "max": 0.7 } },
+      "gear": "waterCutter"
+    },
+    "pressTank": {
+      "name": "圧縮水槽",
+      "slot": "back",
+      "weight": 9,
+      "desc": "部屋1つ分の水を、背負える大きさまで縮めた槽。機体をよく冷やし、エネルギーが長くもつ。縮めても、重さは減っていない",
+      "sell": 1400,
+      "armor": { "energy": 60, "hp": 90 },
+      "gear": "pressTank"
+    }
+  },
+  "chips": {
+    "wringer": { "name": "絞りのチップ", "bonus": { "slash": 0.14, "part": 0.16 } }
+  }
+}

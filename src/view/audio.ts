@@ -264,6 +264,7 @@ export class Sound {
   /** 奪った砲ほど重く鳴る */
   gun(item: string) {
     if (/wand|conduit/i.test(item)) this.play('orb', { gain: item === 'wand' || item === 'jamWand' ? 0.4 : 0.7, rate: item === 'wand' || item === 'jamWand' ? 1.15 : 0.8 });
+    else if (item === 'waterCutter') this.play('waterGun', { gain: 0.5 });
     else if (item === 'smg') this.play('smg', { gain: 0.5 });
     else if (item === 'hornetGun') this.play('smg', { gain: 0.34, rate: 1.35 });
     else if (item === 'howitzerArm') this.play('howitzer', { gain: 0.85, rate: 1.18 });

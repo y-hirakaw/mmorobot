@@ -54,6 +54,11 @@
   "time": 8.5,
   "hurt": 0
  },
+ "wringer": {
+  "win": 1,
+  "time": 14.4,
+  "hurt": 52
+ },
  "carrier": {
   "win": 1,
   "time": 34.5,

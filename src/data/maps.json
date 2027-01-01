@@ -153,6 +153,10 @@
     "look": { "haze": "#9fb3b0", "sky": "#1f3140", "ground": "#b6b09c", "glow": "#b9cac6", "reach": [70, 560] },
     "pools": { "pitch": [104, 96], "half": [20, 20], "height": [34, 62], "steps": 4, "lane": 34, "salt": [1.6, 2.4, 3.4], "wreck": 0 },
     "groups": [
+      { "type": "wringer", "x": 0, "z": -66, "count": 1 },
+      { "type": "wringer", "x": 104, "z": 2, "count": 1 },
+      { "type": "wringer", "x": -60, "z": 100, "count": 1 },
+      { "type": "wringer", "x": 8, "z": 130, "count": 1 },
       { "type": "hound", "x": 0, "z": -96, "count": 3 },
       { "type": "warden", "x": -104, "z": -98, "count": 2 },
       { "type": "howitzer", "x": 108, "z": -98, "count": 2 },

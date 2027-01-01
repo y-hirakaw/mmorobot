@@ -7,10 +7,11 @@ import mortar from './mortar.json';
 import warden from './warden.json';
 import graft from './graft.json';
 import leveler from './leveler.json';
+import wringer from './wringer.json';
 import carrier from './carrier.json';
 import strider from './strider.json';
 import kiln from './kiln.json';
 import rival from './rival.json';
 
-export const items = { ...hornet.items, ...hound.items, ...sniper.items, ...mortar.items, ...warden.items, ...graft.items, ...leveler.items, ...carrier.items, ...strider.items, ...kiln.items, ...rival.items };
-export const chips = { ...hornet.chips, ...hound.chips, ...sniper.chips, ...mortar.chips, ...warden.chips, ...graft.chips, ...leveler.chips, ...carrier.chips, ...strider.chips, ...kiln.chips, ...rival.chips };
+export const items = { ...hornet.items, ...hound.items, ...sniper.items, ...mortar.items, ...warden.items, ...graft.items, ...leveler.items, ...wringer.items, ...carrier.items, ...strider.items, ...kiln.items, ...rival.items };
+export const chips = { ...hornet.chips, ...hound.chips, ...sniper.chips, ...mortar.chips, ...warden.chips, ...graft.chips, ...leveler.chips, ...wringer.chips, ...carrier.chips, ...strider.chips, ...kiln.chips, ...rival.chips };

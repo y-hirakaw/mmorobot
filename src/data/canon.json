@@ -31,6 +31,7 @@
     "carrier": { "make": "old", "from": ["W11"] },
     "kiln": { "make": "old", "from": ["W11"] },
     "leveler": { "make": "new", "from": ["W10", "W23", "W25", "W29", "W31", "W36"] },
+    "wringer": { "make": "new", "from": ["W10", "W34", "W35", "W37"] },
     "graft": { "make": "old", "from": ["W10", "W11", "W32"] },
     "rival": { "make": "human", "from": ["W17", "W18"] }
   },

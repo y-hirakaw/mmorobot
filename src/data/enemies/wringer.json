@@ -1,0 +1,39 @@
+{
+  "name": "絞り",
+  "weak": { "thunder": 0.4 },
+  "scale": 1.6,
+  "size": "medium",
+  "radius": 4,
+  "parts": {
+    "core": { "label": "締め枠", "hp": 3400, "offset": [0, 3.7, 0], "radius": 1.5 },
+    "head": { "label": "圧し板", "hp": 760, "offset": [0, 3.5, 2.7], "radius": 1.7, "lost": "両隣の水の刃が消えた" },
+    "armL": { "label": "圧し板", "hp": 760, "offset": [2.7, 3.5, 0], "radius": 1.7, "lost": "両隣の水の刃が消えた" },
+    "legs": { "label": "圧し板", "hp": 760, "offset": [0, 3.5, -2.7], "radius": 1.7, "lost": "両隣の水の刃が消えた" },
+    "armR": { "label": "圧し板", "hp": 760, "offset": [-2.7, 3.5, 0], "radius": 1.7, "lost": "両隣の水の刃が消えた" }
+  },
+  "aimOrder": ["head", "armL", "armR", "legs", "core"],
+  "breakCoreDamage": 0.2,
+  "repair": 0.4,
+  "respawn": 40,
+  "exp": 150,
+  "sense": { "aggroRange": 75, "giveUpRange": 140, "leash": 120 },
+  "move": { "armed": "wring", "unarmed": "close", "range": 24, "speed": 15, "speedNoLegs": 15, "turnRate": 1.1, "turnRateNoLegs": 1.1, "wander": 10, "hover": 1.4, "twoFaced": true },
+  "attacks": { "range": 70, "spread": 0.01, "spreadNoHead": 0.01, "ram": { "range": 12, "cooldown": 2.4, "damage": 40 } },
+  "special": {
+    "id": "wring", "label": "圧し縮めた水の刃 52×4本（回りながら薙ぐ）", "arms": "head armL legs armR",
+    "first": 1.6, "draw": 2.8, "press": 1.35, "spin": 1.25, "turn": 3.7, "length": 46, "width": 1.5, "low": 2.3, "damage": 52, "again": 0.5, "rest": 1.1,
+    "sky": 6, "patience": 0.8, "lift": 1.4, "rise": 1.1, "lock": 0.4, "track": 2.4,
+    "seek": 55, "seekTime": 4, "swim": 55, "swimMin": 0.7, "bulge": 0.8, "leap": 0.25, "outNear": 17, "outFar": 42, "shock": 2, "zap": 7,
+    "burst": 2.4, "spill": 11, "spillWarn": 0.95, "spillDamage": 46
+  },
+  "material": { "names": ["濁った締め水", "澄んだ締め水", "底光りする締め水"], "price": 210, "count": 2 },
+  "drops": { "chips": ["wringer", "edge", "keen"], "partRate": 0.16, "parts": { "head": "waterCutter", "armL": "pressTank", "legs": "waterCutter", "armR": "pressTank" }, "rareRate": 0, "rare": [] },
+  "doll": { "core": "M24 20h16v24H24z", "head": "M14 48h36l-5 10H19z", "armL": "M44 14l10-5v46l-10-5z", "legs": "M19 6h26l5 10H14z", "armR": "M20 14L10 9v46l10-5z" },
+  "look": {
+    "shape": "wringer",
+    "same": true,
+    "colors": { "main": "#8b9c9e", "sub": "#dfe7df", "frame": "#37484b", "dark": "#141f22", "glow": "#9ff4e6" },
+    "legLength": 1, "legWidth": 1, "footLength": 1, "hipWidth": 1, "torso": [2, 2, 2], "shoulderWidth": 1, "shoulderSize": 1,
+    "armLength": 1, "armWidth": 1, "headSize": 0, "armR": "none", "armL": "none", "back": "none"
+  }
+}

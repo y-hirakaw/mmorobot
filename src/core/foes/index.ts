@@ -14,10 +14,11 @@ import * as mortar from './mortar';
 import * as warden from './warden';
 import * as graft from './graft';
 import * as leveler from './leveler';
+import * as wringer from './wringer';
 import * as carrier from './carrier';
 import * as strider from './strider';
 import * as kiln from './kiln';
 import * as rival from './rival';
 
-export const SPECIALS: Record<string, Special> = { ...hornet.specials, ...hound.specials, ...sniper.specials, ...mortar.specials, ...warden.specials, ...graft.specials, ...leveler.specials, ...carrier.specials, ...strider.specials, ...kiln.specials, ...rival.specials };
-export const FOE_STEERS: Record<string, Steer> = { ...hornet.steers, ...hound.steers, ...sniper.steers, ...mortar.steers, ...warden.steers, ...graft.steers, ...leveler.steers, ...carrier.steers, ...strider.steers, ...kiln.steers, ...rival.steers };
+export const SPECIALS: Record<string, Special> = { ...hornet.specials, ...hound.specials, ...sniper.specials, ...mortar.specials, ...warden.specials, ...graft.specials, ...leveler.specials, ...wringer.specials, ...carrier.specials, ...strider.specials, ...kiln.specials, ...rival.specials };
+export const FOE_STEERS: Record<string, Steer> = { ...hornet.steers, ...hound.steers, ...sniper.steers, ...mortar.steers, ...warden.steers, ...graft.steers, ...leveler.steers, ...wringer.steers, ...carrier.steers, ...strider.steers, ...kiln.steers, ...rival.steers };

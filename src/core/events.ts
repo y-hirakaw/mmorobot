@@ -132,4 +132,4 @@ export type GameEvent =
   | { type: 'levelUp'; level: number };
 
 /** blade は近接武器で、弾にはならない */
-export type ShotKind = 'rifle' | 'cannon' | 'shell' | 'missile' | 'shard' | 'blade' | 'orb';
+export type ShotKind = 'rifle' | 'cannon' | 'shell' | 'missile' | 'shard' | 'blade' | 'orb' | 'water';

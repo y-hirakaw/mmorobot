@@ -421,7 +421,8 @@ export function stepEnemy(
   if (hover) {
     // 低い建物は飛び越える
     e.alt += (hover - e.alt) * damp(1.6, dt);
-    collide(world, e.pos, e.vel, def.radius * def.scale, e.alt - 1);
+    // 水の塊の中を泳ぐ敵は、壁に押し戻されない
+    if (!e.mem.wet) collide(world, e.pos, e.vel, def.radius * def.scale, e.alt - 1);
     e.pos.y = e.alt;
   } else {
     collide(world, e.pos, e.vel, def.radius * def.scale);

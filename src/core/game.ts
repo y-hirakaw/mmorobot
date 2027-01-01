@@ -36,6 +36,8 @@ export interface Game {
   enemies: Enemy[];
   /** 熱に反応する土地での、自機の熱 */
   heat: Heat;
+  /** 水刃銃が当て続けている部位と、切り込みの深さ（0〜1）、途切れてからの秒数 */
+  bore: { enemy: number; part: PartId; deep: number; idle: number } | null;
   shots: Shot[];
   lock: Lock;
   wait: { armR: number; armL: number };
@@ -80,6 +82,7 @@ export function createGame(seed = 1, inv = createInventory()): Game {
     player: createPlayer(stats.maxHp, stats.speed, stats.energy),
     enemies: [],
     heat: createHeat(),
+    bore: null,
     shots: [],
     zones: [],
     lock: createLock(stats.lock),
@@ -454,6 +457,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   g.shots = g.shots.filter((s) => stepShot(g, s, dt, events));
   g.loot = stepLoot(g.loot, p, g.inv, g.stats.capacity, dt, events);
 
+  if (g.bore && (g.bore.idle += dt) > 0.6) g.bore = null;
   stepHeat(g, dt, events);
   // events は途中で増えるので、数を先に決めずに回す
   for (const e of events) {
@@ -566,7 +570,7 @@ function stepShot(g: Game, s: Shot, dt: number, events: GameEvent[]): boolean {
     if (hit && !blocked(g.world, a, at(hit.t))) {
       events.push({ type: 'hit', enemy: hit.e.id, part: hit.part, heavy: s.damage >= weapons.heavyDamage, damage: s.damage, pos: at(hit.t), dir });
       alert(hit.e, events);
-      deal(g, hit.e, hit.part, s.damage, shotAttr(s), dir, events, at(hit.t));
+      deal(g, hit.e, hit.part, s.damage * (s.arm === 'art' ? 1 : bore(g, s.arm, hit.e.id, hit.part)), shotAttr(s), dir, events, at(hit.t));
       if (s.arm !== 'art') enchantHit(g, hit.e, hit.part, s.arm, 1 / (g.stats[s.arm].pellets ?? 1), events);
       if (s.blast > 0) explode(g, at(hit.t), s.blast, s.damage * weapons.blastRate, hit.e.id, events);
       return false;
@@ -590,6 +594,16 @@ function stepShot(g: Game, s: Shot, dt: number, events: GameEvent[]): boolean {
   s.pos = b;
   if (s.life <= 0 && s.kind === 'missile') events.push({ type: 'spark', pos: b, kind: s.kind });
   return s.life > 0;
+}
+
+/** 当て続けた部位ほど深く切れる武器の、いまの倍率。ほかの部位に当てると、切り込みは初めからになる */
+function bore(g: Game, arm: 'armR' | 'armL', enemy: number, part: PartId): number {
+  const w = g.stats[arm];
+  if (!w.bore) return 1;
+  if (g.bore?.enemy !== enemy || g.bore.part !== part) g.bore = { enemy, part, deep: 0, idle: 0 };
+  const now = 1 + w.bore.max * g.bore.deep;
+  Object.assign(g.bore, { deep: Math.min(1, g.bore.deep + w.interval / w.bore.time), idle: 0 });
+  return now;
 }
 
 /** 誘導弾の向きを、曲がれる分だけ相手へ寄せる */

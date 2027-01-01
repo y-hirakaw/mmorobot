@@ -68,6 +68,8 @@ export interface Weapon {
   /** 杖の弾が、魔導力の何倍を威力に足すか。属性は乗り手のタイプで決まる */
   magic?: number;
   attr?: Attr;
+  /** 同じ部位に当て続けると深く切れる。time 秒で、ダメージが max だけ増える */
+  bore?: { time: number; max: number };
   /** 近接武器。reach は刃の届く距離、lunge は踏み込める距離、arc は巻き込む角度（度）、windup は振り始めから届くまで、recover は振ったあとにもう片方の腕を使えるまで（秒）。pair は、両手とも近接武器のときの振り方 */
   melee?: { /** 刃がなく、叩いて潰す武器。属性は斬ではなく重になる */ blunt?: boolean; reach: number; lunge: number; arc: number; windup: number; recover: number; combo: Blow[]; pair?: Blow[]; /** 残像を引く、刃の根元と先。省くと腕ごとの標準（右は剣、左は斧） */ span?: [number, number]; /** 両手で振る、加速器付きの大剣。左腕は使えない。energy は1振りで使うエネルギー。切れると tired の振りになり、wind（溜め）、slow（次までの間に足す秒数）、recover が延びて、self（最大耐久に対する割合）だけ自分の腕が傷む */ great?: { energy: number; tired: Blow; wind: number; slow: number; recover: number; self: number } };
 }

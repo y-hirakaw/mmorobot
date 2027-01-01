@@ -11,10 +11,11 @@ import howitzer from './howitzer.json';
 import warden from './warden.json';
 import graft from './graft.json';
 import leveler from './leveler.json';
+import wringer from './wringer.json';
 import carrier from './carrier.json';
 import strider from './strider.json';
 import colossus from './colossus.json';
 import kiln from './kiln.json';
 import rival from './rival.json';
 
-export default { crawler, hornet, watcher, hound, jammer, sniper, mortar, howitzer, warden, graft, leveler, carrier, strider, colossus, kiln, rival };
+export default { crawler, hornet, watcher, hound, jammer, sniper, mortar, howitzer, warden, graft, leveler, wringer, carrier, strider, colossus, kiln, rival };

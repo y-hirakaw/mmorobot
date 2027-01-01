@@ -11,6 +11,7 @@ const LOOK: Record<ShotKind, { size: [number, number]; color: string }> = {
   shell: { size: [0.95, 4.5], color: '#ff4a4a' },
   missile: { size: [0.45, 1.8], color: '#ff9a5a' },
   orb: { size: [0.62, 1.5], color: '#ffffff' },
+  water: { size: [0.11, 9], color: '#d6fff6' },
   blade: { size: [0, 0], color: '#ffffff' }, shard: { size: [1.1, 1.3], color: '#7d6f5a' },
 };
 
@@ -25,7 +26,7 @@ export class ShotsView {
   private readonly live = new Map<number, THREE.Mesh>();
   private readonly fading: { m: THREE.Mesh; left: number }[] = [];
   private readonly rayMat = new THREE.MeshBasicMaterial({ color: RAY.color, fog: false });
-  private readonly pool: Record<ShotKind | 'ray', THREE.Mesh[]> = { ray: [], rifle: [], cannon: [], shell: [], missile: [], shard: [], blade: [], orb: [] };
+  private readonly pool: Record<ShotKind | 'ray', THREE.Mesh[]> = { ray: [], rifle: [], cannon: [], shell: [], missile: [], shard: [], blade: [], orb: [], water: [] };
   private readonly geo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5);
   private readonly mats = Object.fromEntries(
     Object.entries(LOOK).map(([k, v]) => [k, new THREE.MeshBasicMaterial({ color: v.color, fog: false })]),
