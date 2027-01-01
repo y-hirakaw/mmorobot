@@ -142,6 +142,12 @@ export class EnemyView {
     }
   }
 
+  /** 羽などの飾りだけを残して、脚と腰と右肩の外装もはがす */
+  strip() {
+    const { legR, legL, parts } = this.mech;
+    for (const o of [legR.thigh, legR.shin, legL.thigh, legL.shin, parts.armR]) for (const p of this.wounds.batter(7, 0.85 * this.scale, o).slice(0, 2)) this.debris.chips(p, { x: 0, y: 1, z: 0 }, this.mech.spec.colors.main, 2, 0.8);
+  }
+
   private r(a: number) {
     return (Math.random() - 0.5) * 2 * a;
   }

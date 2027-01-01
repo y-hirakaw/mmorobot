@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { hipAt, legAt, strideOf, type Leg } from './gait';
 import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import cfg from '../data/people.json';
-import type { Human } from '../core/human';
+import { tintOf, type Human } from '../core/human';
 import { clamp, damp } from '../core/math';
 import { faceMap, type Mood } from './humanFace';
 import { asActor } from './layers';
@@ -230,7 +230,7 @@ const NAPE: number[][] = [[-0.05, 0.11, -0.09, -0.055, 0.03, -0.105, 0.036], [0.
 
 /** 髪。swing は、歩くと遅れて揺れる長い束 */
 function hairOf(h: Human): { fixed: Geo[]; swing: Geo[] } {
-  const color = cfg.tint[h.tint].color;
+  const color = tintOf(h);
   const { front, back } = h;
   const fixed: Geo[] = [];
   const swing: Geo[] = [];

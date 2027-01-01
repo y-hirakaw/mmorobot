@@ -351,7 +351,10 @@ export function onFight(s: Scene) {
     },
     damageStage(e) {
       if (s.severed.has(e.enemy)) return;
-      s.enemies[e.enemy].shed(e.part, e.stage, e.dir);
+      const v = s.enemies[e.enemy];
+      v.shed(e.part, e.stage, e.dir);
+      // 胴しか狙えない話の相手は、手足の外装も一緒に傷める
+      if (e.stage === 2 && v.enemy.spare && Object.keys(enemyDef(v.enemy).parts).length === 1) v.strip();
       sound.shed(s.enemies[e.enemy].enemy.pos);
     },
     partBreak(e) {

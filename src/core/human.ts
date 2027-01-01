@@ -23,6 +23,8 @@ export interface Human {
 }
 export const HUMAN_KEYS = ['shape', 'tall', 'front', 'back', 'tint', 'eyes', 'iris', 'skin', 'wear', 'cloth', 'accent', 'extra'] as const;
 export const HUMAN_OPTIONS: Record<keyof Human, Record<string, { name?: string; color?: string; add?: number }>> = cfg;
+/** 髪の色。話に出てくる人は、選べる色に無い色を hair に持てる */
+export const tintOf = (h: Human & { hair?: string }) => h.hair ?? cfg.tint[h.tint].color;
 /** 身長（cm） */
 export const statureOf = (h: Human) => cfg.stature[h.shape] + cfg.tall[h.tall].add;
 /** お手本。すぐ始めた人と、まだ選んでいない人には、この中から当てる */

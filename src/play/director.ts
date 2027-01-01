@@ -111,6 +111,8 @@ export class Director {
       requestAnimationFrame(() => requestAnimationFrame(() => this.active && this.view.veil('none', 2.4)));
     }
     if (id.startsWith('gauge')) sound.play('storyGauge', { gain: id === 'gaugeMax' ? 1 : 0.6, rate: { gauge: 0.8, gaugeMore: 1, gaugeMax: 1.25 }[id] });
+    // 機体に付いた煙の、ジリジリという音
+    if (id === 'buzz') sound.play('storyBuzz', { gain: 0.9 });
     if (id === 'map') sound.play('glint', { gain: 0.5, rate: 0.7 });
     if (id === 'run') sound.play('dash', { gain: 0.7 });
     this.set!.cues[id]?.();

@@ -178,11 +178,13 @@ export function wreck(s: Scene, painter: Painter, film: Film): StorySet {
     scene: stage.scene,
     shots: {
       gate: () => ({ from: mine(-13, 6, 7), to: mine(40, 0, 8.5), drift: [0, -0.04, 0], fov: 38 }),
-      scope: () => ({ from: his(14, -2.6, 3.6), to: his(0, 0, 5.9), fov: 32 }),
+      scope: () => ({ from: his(14, 2.4, 3.2), to: his(0, -0.5, 5.8), fov: 32 }),
       her: () => ({ from: his(8.6, 4.2, 5.2), to: his(0, 0.5, 6.5), drift: [0.02, 0, 0], fov: 38 }),
       low: () => ({ from: his(15, 6, -7), to: his(0, 0.4, 4.6), drift: [0, 0.03, 0], fov: 46 }),
       land: () => ({ from: mine(20, 9, 2.2), to: [her.pos.x, her.pos.y + 4.6, her.pos.z], fov: 46 }),
       near: () => ({ from: his(9.4, 3.4, 4.6), to: his(0, 0.5, 6.5), drift: [0.02, 0, 0], fov: 38 }),
+      // 外装の飛んだ機体を、頭から足まで
+      ruin: () => ({ from: his(15, 5, 3.4), to: his(0, 0, 4.4), drift: [0.03, 0, 0], fov: 40 }),
       me: () => ({ from: mine(10, -3.4, 3.4), to: mine(0, 0, 6), fov: 38 }),
       line: () => ({ from: mine(6, -3, 2), to: mine(30, 25, 3), drift: [0, 0.03, 0], fov: 34 }),
       nearR: () => ({ from: his(8.4, -3.6, 3), to: his(0, 0.3, 6.2), drift: [-0.02, 0, 0], fov: 40 }),

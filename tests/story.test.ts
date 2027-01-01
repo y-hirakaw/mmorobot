@@ -150,6 +150,29 @@ it('手合わせの相手は倒れず、続けて継ぎ武者と戦う。ヒナ�
   expect(events.some((e) => e.type === 'duelAid')).toBe(true);
 });
 
+it('手合わせで外装が無くなるまで削ると、専用の掛け声と台詞が加わる', () => {
+  const tags = (left: number) => {
+    const g = grave();
+    step(g);
+    afterTale(g, 'same');
+    g.player.hp = g.player.maxHp = 1e6;
+    g.enemies[g.duel!.foe].parts.core *= left;
+    const first = step(g, 1);
+    g.duel!.left = 0.01;
+    return [...first, ...step(g, 2)];
+  };
+  const bare = (ev: GameEvent[]) => ev.filter((e) => e.type === 'duelWord' && e.text === data.bouts.spar.bare).length;
+  expect(bare(tags(0.2))).toBe(1);
+  expect(tags(0.2).find((e) => e.type === 'duelEnd')).toMatchObject({ worn: true });
+  expect(bare(tags(0.8))).toBe(0);
+  expect(tags(0.8).find((e) => e.type === 'duelEnd')).toMatchObject({ worn: false });
+  const lines = (t: ('time' | 'worn')[]) => {
+    const teller = new Teller('sameMid', 'gravity', t);
+    return [teller.now!.text, teller.next()!.text];
+  };
+  expect(lines(['time', 'worn'])[1]).not.toBe(lines(['time'])[1]);
+});
+
 it('右腕をもぐと第3話が終わり、継ぎ太刀が1本と、手帳の絞りが手に入る', () => {
   const g = grave();
   rescue(g);

@@ -36,7 +36,7 @@ export function onGoods(s: Scene) {
     },
     duelEnd(e) {
       track('duel_end', { how: e.how, torn: e.torn, tale: e.id });
-      s.tell(e.id, [e.how, ...(e.torn ? ['torn' as const] : [])]);
+      s.tell(e.id, [e.how, ...(e.torn ? ['torn' as const] : []), ...(e.worn ? ['worn' as const] : [])]);
     },
     gateAsk(e) {
       s.askGate(e.to);

@@ -29,7 +29,7 @@
   "look": {
     "wear": {
       "body": { "head": "twin", "build": "slim", "arms": "plain", "legs": "human", "scheme": "ink" },
-      "gear": { "head": "ears", "armR": "longRifle", "shoulder": "fan", "chest": "lapel", "waist": "flare", "legs": "boots" },
+      "gear": { "head": "ears", "armR": "longRifle@strong", "shoulder": "fan", "chest": "lapel", "waist": "flare", "legs": "boots" },
       "accent": "#4fd6bd", "metal": "#c4c3bd"
     },
     "colors": { "main": "#39405a", "sub": "#edb431", "frame": "#565b66", "dark": "#1b1e2a", "glow": "#7ff2b8" },

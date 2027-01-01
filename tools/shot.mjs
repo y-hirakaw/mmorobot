@@ -305,7 +305,7 @@ if (mode === 'enemy') {
 } else if (mode === 'story') {
   const [w, h] = { tate: [390, 844], yoko: [844, 390] }[size] ?? [800, 500];
   const page = await open(w, h);
-  if (size) await page.evaluate(() => document.body.classList.add('uses-touch'));
+  if (size && size !== 'worn') await page.evaluate(() => document.body.classList.add('uses-touch'));
   await page.evaluate((id) => {
     game.inv.story = { rest1: 1, valley: 1, valleyEnd: 1, fight: 1, rest2: 2, rest3: 3, same: 2, spar: 2, sameMid: 2, rescue: 2, sameEnd: 2 }[id] ?? 0;
     game.leaving = game.inv.story === 2 && id !== 'rest2' ? { map: 'graveyard', at: [0, -206, 0] } : ['valley', 'valleyEnd', 'fight'].includes(id) ? { map: 'valley', at: [0, -226, 0] } : { map: 'town', at: [0, -30, Math.PI] };
@@ -341,6 +341,11 @@ if (mode === 'enemy') {
       await bout(20, 9);
     }
     else {
+      // 外装が無くなるまで削ってから終える
+      if (size === 'worn') {
+        await page.evaluate(() => { game.enemies[game.duel.foe].parts.core *= 0.345; });
+        for (let i = 0; i < 14; i++) await page.evaluate(() => { const e = game.enemies[game.duel.foe]; Object.assign(e.pos, { x: player.pos.x + Math.sin(player.yaw) * 14, z: player.pos.z + Math.cos(player.yaw) * 14 }); }).then(() => bout(40, i % 7 ? 0 : 1, true)).then(() => page.waitForTimeout(250));
+      }
       await finish();
       if (name !== 'sameMid') await skip();
       if (name === 'rescue') {

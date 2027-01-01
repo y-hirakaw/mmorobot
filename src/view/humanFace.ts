@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import cfg from '../data/people.json';
-import type { Human } from '../core/human';
+import { tintOf, type Human } from '../core/human';
 
 const mix = (c: string, d: string, k: number) => `#${new THREE.Color(c).lerp(new THREE.Color(d), k).getHexString()}`;
 const LINE = '#2a1c22';
@@ -43,7 +43,7 @@ function draw(N: number, h: Human, shut: boolean, mood: Mood): HTMLCanvasElement
   const iris = cfg.iris[h.iris].color;
   const dusky = h.skin === 's5' || h.skin === 's6';
   const shade = mix(skin, '#a8443c', dusky ? 0.24 : 0.27);
-  const ink = mix(cfg.tint[h.tint].color, LINE, 0.62);
+  const ink = mix(tintOf(h), LINE, 0.62);
   const far = N < 64;
   /** 線の太さの倍率 */
   const fat = N >= 256 ? 1 : N === 128 ? 1.1 : N === 64 ? 1.4 : N === 32 ? 1.9 : 2.4;
@@ -325,7 +325,7 @@ function draw(N: number, h: Human, shut: boolean, mood: Mood): HTMLCanvasElement
 const made = new Map<string, THREE.Texture>();
 /** 同じ見た目の絵は使い回す */
 export function faceMap(h: Human, shut: boolean, mood: Mood = 'calm'): THREE.Texture {
-  const key = [h.shape, h.eyes, h.iris, h.skin, h.tint, h.front, h.extra === 'glasses' ? h.accent : '', shut, mood].join();
+  const key = [h.shape, h.eyes, h.iris, h.skin, tintOf(h), h.front, h.extra === 'glasses' ? h.accent : '', shut, mood].join();
   let t = made.get(key);
   if (!t) {
     const levels = [256, 128, 64, 32, 16].map((n) => draw(n, h, shut, mood));

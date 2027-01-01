@@ -27,6 +27,14 @@ export const STORY_SOUNDS = {
     add(w, shape(filter(noise(2.6, r), 'lp', (t) => 2600 * Math.exp(-t / 0.5) + 90), (t) => Math.exp(-t / 0.7) * Math.min(1, (2.6 - t) / 0.5)), up, 0.9);
     return level(drive(w, 1.1), 0.9);
   } },
+  storyBuzz: { label: '煙が付いた機体のジリジリ', group: '話', takes: 2, echo: 0.15, make: (r) => {
+    // 細かい火花が途切れず続き、下で低くうなる
+    const sec = 2.6;
+    const w = wave(sec);
+    add(w, filter(arcing(r, sec, (t) => 0.35 + 0.3 * Math.sin(t * 9) ** 2), 'hp', 900), 0, 1);
+    add(w, filter(brown(sec, r), 'bp', 118, 6), 0, 0.5);
+    return level(shape(w, (t) => Math.min(1, t / 0.35) * Math.min(1, (sec - t) / 0.9)), 0.5);
+  } },
   storyGauge: { label: '適性を測る輪', group: '話', takes: 1, echo: 0.5, make: (r) => {
     const w = wave(2.4);
     add(w, shape(turbine(r, 2.4, (t) => 90 + 130 * Math.min(1, t / 1.6), 0.6), (t) => Math.min(1, t / 0.7) * Math.min(1, (2.4 - t) / 0.6)), 0, 1);

@@ -12,7 +12,10 @@ import { collide, floorAt, mapDef, type MapId, type World } from './world';
 export type TaleId = keyof typeof data.tales;
 /** 戦いの終わり方。どれでも話は続き、台詞だけが変わる */
 export type Outcome = 'win' | 'lose' | 'time';
-export type Tag = Outcome | 'torn';
+/** torn は腕をもいだとき、worn は外装がほとんど残らないほど削ったとき */
+export type Tag = Outcome | 'torn' | 'worn';
+/** 胴の耐久がこの割合を切ると、外装が無くなって中身が見えている */
+const BARE = 0.33;
 
 /** 台詞1つ。who を省くと地の文。shot はカメラ、cue は同時に起きる動きの名前（play/director.ts） */
 export interface Say {
@@ -114,6 +117,8 @@ export interface Bout {
   next?: BoutId;
   /** もぐまで続く部位。時間が切れるか、こちらが倒れかけると、一緒に戦う人が撃ち落とす */
   tear?: 'armR';
+  /** 外装がほとんど無くなったときの掛け声 */
+  bare?: string;
   /** 終わってから話に移るまでの秒数 */
   linger?: number;
   /** 相手の動く前ぶれ（play/foes の cue）ごとの掛け声と、もげかけ、もげたとき */
@@ -260,7 +265,7 @@ export function stepDuel(g: Game, dt: number, events: GameEvent[]) {
     d.phase = 'over';
     g.shots = [];
     g.zones = [];
-    events.push({ type: 'duelEnd', id: cfg.end, how: d.how!, torn: !alive(foe, 'armR') || !alive(foe, 'armL') });
+    events.push({ type: 'duelEnd', id: cfg.end, how: d.how!, torn: !alive(foe, 'armR') || !alive(foe, 'armL'), worn: partRatio(foe, 'core') <= BARE });
   };
   if (d.rest > 0) {
     // もげた瞬間を見せてから、話に移る
@@ -277,9 +282,13 @@ export function stepDuel(g: Game, dt: number, events: GameEvent[]) {
   foe.mem.hot = d.left < cfg.hot ? 1 : 0;
   const word = cfg.words[d.said];
   // 手合わせでは、早く追い込んだ分だけ、掛け声も早く進む
-  if (word && (cfg.next ? Math.min(d.left, cfg.time * partRatio(foe, 'core')) : d.left) < word.at) {
+  if (word && !(cfg.bare && d.hush > 0) && (cfg.next ? Math.min(d.left, cfg.time * partRatio(foe, 'core')) : d.left) < word.at) {
     d.said++;
     say(word.text);
+  }
+  if (cfg.bare && !foe.mem.bare && partRatio(foe, 'core') <= BARE) {
+    foe.mem.bare = 1;
+    say(cfg.bare, 1.6);
   }
   if (cfg.shouts) {
     // 踏み込みの前ぶれだけは、ほかの掛け声に重ねてでも知らせる
