@@ -148,7 +148,8 @@ export function buildHall(inv: Inventory): StorySet {
     hero.at(-0.2, 0, Math.PI, 0);
     hero.root.visible = false;
   };
-  const near = (mood: 'smile' | 'oh' | 'glad', act: 'none' | 'wave' | 'fists' = 'none') => {
+  const near = (mood: 'smile' | 'sorry' | 'glad', act: 'easy' | 'wave' | 'fists' | 'sorry' = 'easy') => {
+    keeper.root.visible = false;
     guest.feel(mood);
     guest.act = act;
     hero.root.visible = false;
@@ -160,13 +161,13 @@ export function buildHall(inv: Inventory): StorySet {
     shots: {
       up: () => (see(false), { from: [0, 0.75, 0.6], to: [0.4, 12, -1.2], drift: [0, 0.02, 0], fov: 62 }),
       crowd: () => (see(true), { from: [4.6, 3.1, 6.6], to: [-0.4, 0.9, -1.6], drift: [-0.08, 0.02, -0.04], fov: 42 }),
-      keeper: () => (talk && (hero.root.visible = false), { from: [0.95, 1.5, -0.55], to: [0.12, 1.32, -2.75], drift: [-0.012, 0, -0.01], fov: 32 }),
+      keeper: () => ((keeper.root.visible = true), talk && (hero.root.visible = false), { from: [0.95, 1.5, -0.55], to: [0.12, 1.32, -2.75], drift: [-0.012, 0, -0.01], fov: 32 }),
       // 返事を選ぶ間の、主人公の顔
       you: () => ((hero.root.visible = true), talk ? { from: [0.55, 1.5, -2.1], to: [-0.22, 1.36, 0], drift: [-0.012, 0, 0], fov: 30 } : { from: [0.62, 1.2, -1.15], to: [-0.02, 0.98, 0.45], drift: [-0.012, 0, 0], fov: 34 }),
-      tester: () => ({ from: [-2.75, 1.58, 0.05], to: [-1.97, 1.42, -1.78], drift: [0.01, 0, 0.008], fov: 32 }),
+      tester: () => ((keeper.root.visible = true), { from: [-2.75, 1.58, 0.05], to: [-1.97, 1.42, -1.78], drift: [0.01, 0, 0.008], fov: 32 }),
       guest: () => near('smile'),
       guestHi: () => near('glad', 'wave'),
-      guestOh: () => near('oh'),
+      guestSorry: () => near('sorry', 'sorry'),
       guestGlad: () => near('glad', 'fists'),
       back: () => ({ from: [1.25, 1.35, 3.1], to: [-0.25, 1.25, -2.6], drift: [-0.02, 0.01, -0.02], fov: 40 }),
       mech: () => ({ from: [2.1, 1.25, -0.9], to: [-0.1, 4.7, -9], drift: [-0.05, 0.03, 0], fov: 52 }),

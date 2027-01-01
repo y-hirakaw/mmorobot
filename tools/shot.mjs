@@ -332,7 +332,14 @@ if (mode === 'enemy') {
   const fights = ['fight', 'spar', 'rescue'].includes(name);
   if (['spar', 'sameMid', 'rescue', 'sameEnd'].includes(name)) {
     await skip();
-    if (name === 'spar') await bout(47, 16);
+    if (name === 'spar') {
+      await bout(47, 6);
+      // 掛け声が出た瞬間
+      await page.evaluate(() => { game.duel.left = 30.3; });
+      await page.waitForFunction(() => document.querySelector('.call.voice.show')?.textContent.startsWith('「え'), null, { timeout: 60000, polling: 30 });
+      await snap(page);
+      await bout(20, 9);
+    }
     else {
       await finish();
       if (name !== 'sameMid') await skip();
@@ -340,7 +347,12 @@ if (mode === 'enemy') {
         await bout(60, 12);
         // 右腕をもぐ所
         await page.evaluate(() => { game.enemies[game.duel.foe].parts.armR *= 0.1; game.lock.part = 'armR'; });
-        await bout(30, 10, true);
+        await bout(30, 3, true);
+        await page.keyboard.down('j');
+        await page.evaluate(() => { game.enemies[game.duel.foe].parts.armR = Math.min(1, game.enemies[game.duel.foe].parts.armR); });
+        await page.waitForFunction(() => document.querySelector('.call.voice.show')?.textContent.startsWith('「もげたー'), null, { timeout: 60000, polling: 30 });
+        await snap(page);
+        await page.keyboard.up('j');
       } else if (name === 'sameEnd') await finish();
     }
     if (!fights) await page.waitForTimeout(900);

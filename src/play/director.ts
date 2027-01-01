@@ -35,7 +35,7 @@ export class Director {
     // 返事を選ぶ間は、主人公を正面から写す
     view.onAsk = () => {
       const you = this.set?.shots.you;
-      if (!you) return;
+      if (!you || this.teller!.now?.keep) return;
       this.back = this.shot;
       this.shot = you;
       this.film.cut();
