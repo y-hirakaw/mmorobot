@@ -3,7 +3,7 @@ import type { Vec3 } from '../core/math';
 import cfg from '../data/music.json';
 import { Band, type Mood } from '../sound/band';
 import { Bank } from '../sound/bank';
-import { RATE } from '../sound/dsp';
+import { RATE, resample } from '../sound/dsp';
 import { gainOf, type Part } from '../sound/volume';
 import { RECIPES, SOUND_IDS, type SoundId } from '../sound/recipes';
 
@@ -45,6 +45,9 @@ export class Sound {
   master: AudioNode | null = null;
   private echo: ConvolverNode | null = null;
   private room: ConvolverNode | null = null;
+  /** 反響だけが通る所。聴き比べのページで入れ切りする */
+  private wet: GainNode | null = null;
+  private wetOn = true;
   private readonly ear = { x: 0, y: 0, z: 0, yaw: 0 };
   private readonly loops: Partial<Record<SoundId, { vol: GainNode; tone: BiquadFilterNode; src: AudioBufferSourceNode }>> = {};
 
@@ -155,17 +158,40 @@ export class Sound {
     const e = this.bank_.echo;
     if (!e || !this.ctx || this.echo) return;
     const c = this.ctx;
-    const space = (ir: [Float32Array, Float32Array], normalize: boolean) => {
-      const b = c.createBuffer(2, ir[0].length, RATE);
-      ir.forEach((w, i) => b.copyToChannel(w as Float32Array<ArrayBuffer>, i));
-      const n = c.createConvolver();
-      n.normalize = normalize;
-      n.buffer = b;
-      n.connect(this.out);
-      return n;
-    };
-    this.echo = space(e, true);
-    this.room = space(this.bank_.room!, false);
+    // 反響が作れなくても、ほかの音とゲームは続ける。起きたことは js_error に残す
+    try {
+      const wet = c.createGain();
+      wet.gain.value = this.wetOn ? 1 : 0;
+      const space = (ir: [Float32Array, Float32Array], normalize: boolean) => {
+        // ConvolverNode は、AudioContext と同じサンプルレートのバッファしか受け付けない。点が増えた分だけ大きくなるので、その分を割る
+        const list = ir.map((w) => resample(w, c.sampleRate).map((v) => (v * RATE) / c.sampleRate));
+        const b = c.createBuffer(2, list[0].length, c.sampleRate);
+        list.forEach((w, i) => b.copyToChannel(w, i));
+        const n = c.createConvolver();
+        n.normalize = normalize;
+        n.buffer = b;
+        n.connect(wet);
+        return n;
+      };
+      const [echo, room] = [space(e, true), space(this.bank_.room!, false)];
+      wet.connect(this.out);
+      Object.assign(this, { wet, echo, room });
+    } catch (err) {
+      // 古いブラウザには reportError が無い
+      if (typeof reportError === 'function') reportError(err);
+      else setTimeout(() => { throw err; });
+    }
+  }
+
+  /** 反響を入れる、切る。聴き比べのページで使う */
+  reverb(on: boolean) {
+    this.wetOn = on;
+    if (this.wet) this.wet.gain.setTargetAtTime(on ? 1 : 0, this.ctx!.currentTime, 0.02);
+  }
+
+  /** この端末のサンプルレート。始まる前は 0 */
+  get rate() {
+    return this.ctx?.sampleRate ?? 0;
   }
 
   /** 用意できている音の種類。試聴のページで使う */
@@ -212,11 +238,11 @@ export class Sound {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.band!.stop(cfg.fade.cut);
     });
-    this.bank_.onEcho = () => this.setEcho();
-    this.setEcho();
     this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    this.bank_.onEcho = () => this.setEcho();
+    this.setEcho();
   }
 
   /** 設定の大きさを、鳴っている音にすぐ掛ける */

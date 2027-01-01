@@ -65,6 +65,6 @@ Google アナリティクス（GA4）を使います。測定ID（`G-` で始ま
 | `mech_walked` | 街で機体を降りて、また乗った |
 | `pilot_new` / `pilot_swap` | 2人目からの乗り手を作った／乗り手を替えた。タイプも付ける |
 | `save_unread` | 昔の保存が読めなかった |
-| `no_webgl` / `js_error` | 3Dが使えなかった／不具合が起きた |
+| `no_webgl` / `js_error` | 3Dが使えなかった／不具合が起きた（同じ文面は開くたびに1回、5種類まで） |
 
 告知ごとに分けて数えたいときは、URLの後ろに `?utm_source=x&utm_medium=social&utm_campaign=名前` を付けます。

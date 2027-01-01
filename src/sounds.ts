@@ -108,6 +108,8 @@ app.innerHTML = `
     <p>ボタンを押すと鳴ります。音ごとに数種類あり、押すたびに少し変わります。低い音はイヤホンで分かりやすくなります。</p>
     <div class="far" role="radiogroup" aria-label="距離">${[[0, 'すぐ近く'], [35, '35m先'], [90, '90m先']].map(([d, l]) => `<button role="radio" aria-checked="${d === 0}" data-far="${d}">${l}</button>`).join('')}</div>
     <div class="far" role="radiogroup" aria-label="音の高さ">${[[1, 'いまの高さ'], [0.85, '少し低く'], [0.7, 'かなり低く']].map(([d, l]) => `<button role="radio" aria-checked="${d === 1}" data-pitch="${d}">${l}</button>`).join('')}</div>
+    <div class="far" role="radiogroup" aria-label="反響">${[[1, '反響あり'], [0, '反響なし']].map(([d, l]) => `<button role="radio" aria-checked="${d === 1}" data-reverb="${d}">${l}</button>`).join('')}</div>
+    <p class="rate"></p>
   </header>
   <section><h2>BGM</h2>
     <p>狩り場は、戦うとキックと低音が入ります。場所ごとに速さと、合間に刺す音が変わります。流したまま下の「場面で聴く」を押すと、戦闘の音との釣り合いを確かめられます。</p>
@@ -121,11 +123,20 @@ const timer = setInterval(() => {
   if (ready.length === SOUND_IDS.length) clearInterval(timer);
 }, 150);
 
+/** 直す前は、44100Hz でない端末では反響が付いていなかった。どちらの端末で聴いているかを出す */
+const tell = () => {
+  const hz = sound.rate;
+  app.querySelector('.rate')!.textContent = !hz ? '反響の入れ切りは、効果音だけに効きます。BGMには初めから反響が掛かりません。'
+    : `この端末の音は ${hz}Hz です。${hz === 44100 ? '直す前から、反響が付いていました。' : '直す前は反響が付いていなかったので、「反響なし」がいままでの音です。'}反響はBGMには掛かりません。`;
+};
+tell();
+
 let busy = false;
 app.addEventListener('click', async (e) => {
   const b = (e.target as HTMLElement).closest('button');
   if (!b) return;
   sound.start();
+  tell();
   if (b.dataset.far) {
     far = Number(b.dataset.far);
     app.querySelectorAll('[data-far]').forEach((k) => k.setAttribute('aria-checked', String(k === b)));
@@ -144,6 +155,9 @@ app.addEventListener('click', async (e) => {
   } else if (b.dataset.pitch) {
     sound.pitch = Number(b.dataset.pitch);
     app.querySelectorAll('[data-pitch]').forEach((k) => k.setAttribute('aria-checked', String(k === b)));
+  } else if (b.dataset.reverb) {
+    sound.reverb(b.dataset.reverb === '1');
+    app.querySelectorAll('[data-reverb]').forEach((k) => k.setAttribute('aria-checked', String(k === b)));
   } else if (b.dataset.scene && !busy) {
     busy = true;
     b.classList.add('on');

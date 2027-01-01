@@ -134,6 +134,38 @@ export function lower(w: Wave, k: number): Wave {
 }
 
 /**
+ * 波形を、別のサンプルレートへ作り替える。長さ（秒）と高さは変わらない。
+ * 直線でつなぐと高い音が削れるので、前後の点に sinc の重みを掛けて足す。下げるときは、入りきらない高さを先に落とす
+ */
+export function resample(w: Wave, to: number, from = RATE): Wave {
+  if (to === from) return w.slice();
+  const step = from / to;
+  const cut = Math.min(1, to / from);
+  const reach = Math.ceil(12 / cut);
+  const gcd = (a: number, b: number): number => (b >= 1 ? gcd(b, a % b) : a);
+  // 点と点のあいだの位置は、決まった数を繰り返す（48000 なら160通り）。重みは位置ごとに1度だけ作る
+  const steps = Number.isInteger(to) ? Math.min(1024, to / gcd(from, to)) : 1024;
+  const size = reach * 2;
+  const table = new Float32Array((steps + 1) * size);
+  for (let p = 0; p <= steps; p++) for (let k = 0; k < size; k++) {
+    const x = k - reach + 1 - p / steps;
+    const s = Math.PI * x * cut;
+    table[p * size + k] = Math.abs(x) >= reach ? 0 : cut * (s ? Math.sin(s) / s : 1) * (0.5 + 0.5 * Math.cos((Math.PI * x) / reach));
+  }
+  const out = new Float32Array(Math.max(1, Math.round(w.length / step)));
+  for (let i = 0; i < out.length; i++) {
+    const x = i * step;
+    const n = Math.floor(x);
+    const row = Math.round((x - n) * steps) * size;
+    const first = n - reach + 1;
+    let v = 0;
+    for (let k = Math.max(0, -first), end = Math.min(size, w.length - first); k < end; k++) v += w[first + k] * table[row + k];
+    out[i] = v;
+  }
+  return out;
+}
+
+/**
  * 厚い鉄の塊がぶつかる音。澄んだ音を並べると鉄琴になるので、
  * 近い高さの響きを何十も詰め、ざらついた接触の雑音で叩く。高い響きほど早く詰まる。
  * base は一番低い響き、top は一番高い響き、tau は低い響きの余韻

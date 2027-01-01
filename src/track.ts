@@ -71,7 +71,14 @@ export function trackPlay(dt: number, params: () => Params) {
 }
 
 load();
-addEventListener('error', (e) => trackOnce('js_error', { message: String(e.message).slice(0, 90) }));
+/** 送った不具合の文面。同じ物は1回、1回開く間に5種類まで */
+const errors = new Set<string>();
+addEventListener('error', (e) => {
+  const message = String(e.message).slice(0, 90);
+  if (errors.has(message) || errors.size >= 5) return;
+  errors.add(message);
+  track('js_error', { message });
+});
 // 感想のリンクは、最初の画面と設定の両方にある
 addEventListener('click', (e) => {
   const to = (e.target as HTMLElement).closest?.<HTMLElement>('a[data-feedback]')?.dataset.feedback;
