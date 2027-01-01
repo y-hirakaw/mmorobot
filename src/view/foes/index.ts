@@ -16,6 +16,7 @@ import * as sniper from './sniper';
 import * as mortar from './mortar';
 import * as warden from './warden';
 import * as graft from './graft';
+import * as cutter from './cutter';
 import * as leveler from './leveler';
 import * as wringer from './wringer';
 import * as carrier from './carrier';
@@ -26,5 +27,5 @@ import * as rival from './rival';
 import * as bailer from './bailer';
 
 export const FOE_BODIES: Record<string, (spec: MechSpec) => Mech> = { hornet: hornet.body, stacker: stacker.body, hound: hound.body, sniper: sniper.body, mortar: mortar.body, warden: warden.body, leveler: leveler.body, wringer: wringer.body, carrier: carrier.body, strider: strider.body, kiln: kiln.body, bailer: bailer.body };
-export const FOE_GEAR: Partial<Record<Slot, Record<string, (r: Rig, S: Shape) => void>>>[] = [hornet.gear, stacker.gear, hound.gear, sniper.gear, mortar.gear, warden.gear, graft.gear, wringer.gear, carrier.gear, strider.gear, kiln.gear, hinano.gear, rival.gear, bailer.gear];
-export const FOE_MATS: Record<string, (c: string[]) => THREE.BufferGeometry[]> = { hornet: hornet.mat, stacker: stacker.mat, hound: hound.mat, sniper: sniper.mat, mortar: mortar.mat, warden: warden.mat, graft: graft.mat, leveler: leveler.mat, wringer: wringer.mat, carrier: carrier.mat, strider: strider.mat, kiln: kiln.mat, hinano: hinano.mat, rival: rival.mat, bailer: bailer.mat };
+export const FOE_GEAR: Partial<Record<Slot, Record<string, (r: Rig, S: Shape) => void>>>[] = [hornet.gear, stacker.gear, hound.gear, sniper.gear, mortar.gear, warden.gear, graft.gear, cutter.gear, wringer.gear, carrier.gear, strider.gear, kiln.gear, hinano.gear, rival.gear, bailer.gear];
+export const FOE_MATS: Record<string, (c: string[]) => THREE.BufferGeometry[]> = { hornet: hornet.mat, stacker: stacker.mat, hound: hound.mat, sniper: sniper.mat, mortar: mortar.mat, warden: warden.mat, graft: graft.mat, cutter: cutter.mat, leveler: leveler.mat, wringer: wringer.mat, carrier: carrier.mat, strider: strider.mat, kiln: kiln.mat, hinano: hinano.mat, rival: rival.mat, bailer: bailer.mat };

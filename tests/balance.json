@@ -54,6 +54,11 @@
   "time": 6.1,
   "hurt": 70
  },
+ "cutter": {
+  "win": 0.8,
+  "time": 32.1,
+  "hurt": 488
+ },
  "leveler": {
   "win": 1,
   "time": 8.5,

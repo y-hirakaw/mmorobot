@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { ACTOR, MAIN_ONLY, PARTICLE_DEPTH_HEAD, PARTICLE_DEPTH_TEST, particleDepth } from './layers';
-import { JETS, JET_ROOT } from './gear';
+import { JETS, JET_ROOT } from './jets';
 import { blendArm, bothHands } from './hold';
 import type { Mech } from './mechModel';
 import { between, bodies, during, MOVES, type Body, type MoveId } from './moves';
@@ -315,6 +315,8 @@ export class Fencer {
     if (this.sweep.visible) this.draw();
   }
 
+  /** 炎の強さの上限。0.45 までに抑えると、青くならず橙のまま噴く */
+  most = 1;
   /** 左手で荷を抱えているので、柄に添えられない */
   oneHand = false;
   /** 溜めの後半で火が入り、振り抜くまで噴く */
@@ -322,7 +324,7 @@ export class Fencer {
     const { jets, wind = 0.3 } = this.stroke;
     const want = !jets || this.state === 'off' ? 0 : this.state === 'ready' ? (this.t > wind * 0.45 ? 0.75 : 0.12) : this.t < time * 1.1 ? 1 : 0;
     this.clock.value += dt;
-    this.power += (want - this.power) * (1 - Math.exp(-dt * (want > this.power ? 26 : 14)));
+    this.power += (want * this.most - this.power) * (1 - Math.exp(-dt * (want > this.power ? 26 : 14)));
     this.heat.value = this.power;
     this.jets.visible = this.power > 0.04 && mech.arms!.R.hold === 'great';
     if (!this.jets.visible) return;

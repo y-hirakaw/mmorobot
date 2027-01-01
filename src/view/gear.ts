@@ -1,3 +1,4 @@
+import { JETS, JET_ROOT } from './jets';
 import type * as THREE from 'three';
 import { cable, disc, flip, join, loft, move, nozzle, pair, retint, rod, shell, slab, along, type Tint, type V } from './sculpt';
 import type { Slot } from '../core/inventory';
@@ -20,10 +21,6 @@ const leaf = (tone: Parameters<typeof slab>[0], pts: [number, number][], thick: 
   return join([g, flip(g.clone().rotateY(Math.PI))]);
 };
 
-/** 大剣の峰に並ぶ加速器の、つばからの距離 */
-export const JETS = [3.0, 4.6, 6.2, 7.8];
-/** 噴き出し口の付け根。ここから1m先が口になる */
-export const JET_ROOT = -0.52;
 
 /** 装備の形。付けると素体に部品を足し、必要なら元の部品を外す */
 export const GEAR: Record<Slot, Record<string, (r: Rig, S: Shape) => void>> = {

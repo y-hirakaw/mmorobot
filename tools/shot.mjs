@@ -53,7 +53,7 @@ const save = readFileSync(new URL('./screens-save.json', import.meta.url), 'utf8
 const shots = [];
 
 async function open(width, height) {
-  const page = await browser.newPage({ viewport: { width, height } });
+  const page = await browser.newPage({ viewport: { width, height }, locale: process.env.SAY ?? 'ja' });
   page.on('pageerror', (e) => console.error('エラー', e.message));
   await page.addInitScript((t) => localStorage.setItem('mmorobot.save', t), save);
   await page.goto(url);
@@ -99,15 +99,31 @@ const stageUp = (page, type, map, gap) => page.evaluate(async ([type, map, gap])
 if (mode === 'enemy') {
   const { size: bulk } = read(`enemies/${name}.json`);
   const page = await open(720, 520);
-  await stageUp(page, name, Object.entries(read('maps.json')).find(([, m]) => m.groups.some((g) => g.type === name))[0], { large: 44, tiny: 16 }[bulk] ?? 24);
+  await stageUp(page, name, Object.entries(read('maps.json')).find(([, m]) => m.groups.some((g) => g.type === name))[0], { large: 44, small: 13, tiny: 16 }[bulk] ?? 24);
   for (const yaw of [Math.PI, 0.8, -Math.PI / 2, 0]) {
     await page.evaluate((y) => { Object.assign(foe, { yaw: y, stun: 0.8 }); foe.vel.x = foe.vel.z = 0; }, yaw);
     await page.waitForTimeout(250);
     await snap(page);
   }
   await page.evaluate(() => Object.assign(foe, { stun: 0, mode: 'fight', provoked: 99 }));
+  // 決まった段（core/foes の mem.phase）に入った瞬間から、短い間で撮る。後ろに部位を書くと、先にもいでおく
+  //   npm run shot -- enemy cutter phase 6,7 armR
+  if (size === 'phase') {
+    const [want, ...torn] = process.argv.slice(5);
+    await page.evaluate((list) => { player.hp = player.maxHp = 1e7; for (const p of list) foe.parts[p] = Math.min(foe.parts[p], 1); }, torn);
+    for (const p of torn) {
+      await page.keyboard.down('j');
+      for (let i = 0; i < 40 && await page.evaluate((p) => { foe.parts[p] = Math.min(foe.parts[p], 1); game.lock.part = p; return foe.parts[p] > 0; }, p); i++) await page.waitForTimeout(100);
+      await page.keyboard.up('j');
+    }
+    for (const k of want.split(',').map(Number)) for (let n = 0; n < 2; n++) {
+      await page.waitForFunction((k) => { Object.assign(foe, { provoked: 99 }); game.heat.level = 0.9; return foe.mem.phase !== k; }, k, { timeout: 60000 });
+      await page.waitForFunction((k) => { Object.assign(foe, { provoked: 99 }); game.heat.level = 0.9; return foe.mem.phase === k; }, k, { timeout: 60000, polling: 16 });
+      for (let i = 0; i < 4; i++) { await snap(page); await page.waitForTimeout(60); }
+    }
+  }
   const long = size === 'long';
-  for (let i = 0; i < (long ? 30 : 4); i++) {
+  for (let i = 0; i < (size === 'phase' ? 0 : long ? 30 : 4); i++) {
     if (long && i === 12) {
       // 部位を2つ、自分の銃でもぐ
       const torn = await page.evaluate(() => Object.keys(foe.parts).filter((k) => k !== 'core' && foe.parts[k] > 0).slice(0, 2));

@@ -1,0 +1,42 @@
+{
+  "name": "裁ち手",
+  "weak": { "ice": 0.35 },
+  "scale": 0.58,
+  "size": "small",
+  "radius": 2.6,
+  "parts": {
+    "core": { "label": "胴の板", "hp": 1150, "offset": [0, 5.0, 0.1], "radius": 1.75 },
+    "head": { "label": "測りの板", "hp": 260, "offset": [0, 6.9, 0.2], "radius": 1.1, "lost": "先読みをされなくなった" },
+    "armR": { "label": "噴進の刃", "hp": 480, "offset": [-2.0, 5.0, 0.8], "radius": 1.5, "lost": "光の銃を開いた" },
+    "armL": { "label": "畳んだ銃", "hp": 380, "offset": [2.0, 5.0, 0.5], "radius": 1.4, "lost": "もう撃てない" },
+    "legs": { "label": "脚の板", "hp": 420, "offset": [0, 2.3, 0], "radius": 1.6, "lost": "床へもぐれなくなった" }
+  },
+  "aimOrder": ["armR", "armL", "core"],
+  "breakCoreDamage": 0.22,
+  "repair": 0.4,
+  "respawn": 45,
+  "exp": 80,
+  "sense": { "aggroRange": 80, "giveUpRange": 150, "leash": 130 },
+  "move": { "armed": "circle", "unarmed": "close", "range": 26, "speed": 27, "speedNoLegs": 15, "turnRate": 6, "turnRateNoLegs": 3.5, "wander": 0, "hover": 0.4 },
+  "attacks": { "range": 90, "spread": 0.006, "spreadNoHead": 0.05, "ram": { "range": 6, "cooldown": 2.0, "damage": 26 } },
+  "special": {
+    "id": "shear", "label": "刃を噴かして踏み込む 48、光の銃 20×3発、床へもぐって近くへ出る", "arms": "armR armL",
+    "first": 1.1, "wait": 1.15, "near": 46,
+    "wind": 0.7, "pace": 92, "over": 6, "short": 0.14, "long": 0.55, "read": 0.7, "reach": 8, "tall": 7, "climb": 18, "blade": 48, "rest": 1.0, "again": 0.5, "chance": 0.35,
+    "draw": 0.9, "aim": 0.62, "lock": 0.2, "gap": 0.34, "burst": 3, "speed": 320, "beam": 110, "shot": 20, "size": 0.7,
+    "blink": 7, "most": 30, "high": 20, "fade": 0.42, "show": 0.5, "far": 17, "ready": 0.45
+  },
+  "material": { "names": ["冷えた裁ち屑", "ぬるい裁ち屑", "熱の残る裁ち屑"], "price": 110, "count": 2 },
+  "drops": { "chips": ["cutter", "edge", "finisher"], "partRate": 0.2, "parts": { "armR": "shearBlade", "armL": "foldRay" }, "rareRate": 0, "rare": [] },
+  "look": {
+    "wear": {
+      "body": { "head": "mask", "build": "slim", "arms": "bare", "legs": "human", "scheme": "ink" },
+      "gear": { "head": "gauge", "armR": "shearArm", "armL": "foldRay", "shoulder": "evenPlate", "chest": "evenChest", "legs": "evenShin", "back": "fins" },
+      "accent": "#ff6a2c", "metal": "#c9dcf2"
+    },
+    "colors": { "main": "#c3cde0", "sub": "#eef4ff", "frame": "#727d9a", "dark": "#2b3044", "glow": "#ff6a2c" },
+    "same": true,
+    "legLength": 3.9, "legWidth": 0.8, "footLength": 2.0, "hipWidth": 0.95, "torso": [2.1, 2.1, 1.6], "shoulderWidth": 1.9, "shoulderSize": 1.1, "armLength": 2.9, "armWidth": 0.7, "headSize": 0.8,
+    "armR": "none", "armL": "none", "back": "none"
+  }
+}

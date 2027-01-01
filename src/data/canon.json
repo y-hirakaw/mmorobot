@@ -33,6 +33,7 @@
     "carrier": { "make": "old", "from": ["W11"] },
     "kiln": { "make": "old", "from": ["W11"] },
     "leveler": { "make": "new", "from": ["W10", "W23", "W25", "W29", "W31", "W36", "W49"] },
+    "cutter": { "make": "new", "from": ["W10", "W25", "W30", "W31", "W36", "W49", "W50"] },
     "wringer": { "make": "new", "from": ["W10", "W34", "W35", "W37"] },
     "stacker": { "make": "new", "from": ["W10", "W34", "W35", "W38", "W47"] },
     "bailer": { "make": "new", "from": ["W10", "W34", "W35", "W48"] },

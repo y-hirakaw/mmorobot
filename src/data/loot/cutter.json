@@ -1,0 +1,20 @@
+{
+  "items": {
+    "shearBlade": {
+      "name": "裁ち刃", "slot": "armR", "weight": 5, "sell": 4200,
+      "desc": "裁ち手の右腕だった、継ぎ目の無い刃に、柄を付けた物。背の噴き口で、遠くから一息に踏み込む。3回目がいちばん重い",
+      "weapon": { "kind": "blade", "damage": 158, "interval": 0.62, "speed": 0, "spread": 0, "life": 0, "homing": 0, "blast": 0, "size": 1,
+        "melee": { "reach": 11, "lunge": 38, "arc": 130, "windup": 0.15, "recover": 0.3, "span": [1, 7],
+          "combo": [{ "move": "sweep", "rate": 0.9, "tilt": 0.06 }, { "move": "back", "rate": 1, "tilt": 0.36 }, { "move": "kesa", "rate": 1.9, "tilt": 0.75 }],
+          "pair": [{ "move": "sweep", "rate": 1, "tilt": 0.06 }, { "move": "kesa", "rate": 1.6, "tilt": 0.75 }] } },
+      "gear": "shear"
+    },
+    "foldRay": {
+      "name": "畳み光銃", "slot": "armL", "weight": 4, "sell": 4000,
+      "desc": "裁ち手が腕に畳んでいた光の銃。撃った瞬間に届き、光条砲より軽くて間が短い。そのぶん1発の威力は低く、エネルギーを少し割く",
+      "weapon": { "kind": "cannon", "damage": 172, "interval": 1.3, "speed": 620, "spread": 0, "life": 0.28, "homing": 0, "blast": 0, "size": 0.7, "attr": "fire" },
+      "armor": { "energy": -12 }, "gear": "foldRay"
+    }
+  },
+  "chips": { "cutter": { "name": "裁ち手のチップ", "bonus": { "slash": 0.25, "part": 0.15 } } }
+}
