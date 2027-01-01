@@ -205,7 +205,7 @@
     ],
     "portals": [
       { "x": -16, "z": -88, "to": "brine", "at": [-174, 96, 1.5708] },
-      { "x": 16, "z": 88, "to": "spring", "at": [0, -33, 0] }
+      { "x": 16, "z": 88, "to": "spring", "at": [0, -34, 0] }
     ],
     "buildings": [
       { "kind": "water", "x": -48, "z": -80, "hx": 16, "hz": 16, "h": 38 },
@@ -246,8 +246,8 @@
     "clusters": 0, "blocksPerCluster": [0, 0], "blockHalfSize": [1, 1], "blockHeight": [1, 1],
     "power": { "grade": 3, "hp": 1.5, "damage": 1.4, "roll": 0.35 },
     "look": { "haze": "#123036", "sky": "#0b2126", "ground": "#8a8674" },
-    "groups": [{ "type": "bailer", "x": 0, "z": 6, "count": 1, "once": true, "brood": { "type": "stacker", "count": 3 } }],
-    "portals": [{ "x": 0, "z": -45, "to": "gap", "at": [16, 74, 3.1416] }],
+    "groups": [{ "type": "bailer", "x": 0, "z": 12, "count": 1, "once": true, "brood": { "type": "stacker", "count": 3 } }],
+    "portals": [{ "x": 0, "z": -46, "to": "gap", "at": [16, 74, 3.1416] }],
     "buildings": [
       { "kind": "water", "x": 0, "z": -64, "hx": 76, "hz": 12, "h": 52 },
       { "kind": "water", "x": 0, "z": 64, "hx": 76, "hz": 12, "h": 52 },

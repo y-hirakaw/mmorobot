@@ -460,7 +460,7 @@ if (mode === 'enemy') {
   const page = await open(960, 600);
   const go = async (map, at) => { await page.evaluate((to) => void (game.leaving = to), { map, at }); await page.waitForTimeout(2500); };
   const keep = () => page.evaluate(() => void Object.assign(player, { hp: 1e7, maxHp: 1e7 }));
-  for (const [map, at] of [['brine', [-150, 96, -1.5708]], ['gap', [-16, -68, 0]], ['gap', [-46, -40, 0.2]], ['gap', [16, 66, 0]], ['spring', [0, -32, 0]]]) {
+  for (const [map, at] of [['brine', [-150, 96, -1.5708]], ['gap', [-16, -68, 0]], ['gap', [-46, -40, 0.2]], ['gap', [16, 66, 0]], ['spring', [0, -34, 0]]]) {
     await go(map, at);
     await keep();
     await snap(page);

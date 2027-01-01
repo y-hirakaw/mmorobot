@@ -160,6 +160,20 @@ export function body(spec: MechSpec): Mech {
   const discGeo = new THREE.CircleGeometry(1, 36).rotateX(-Math.PI / 2);
   const flat = (c: string, o: number) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, fog: false });
   const wells = Array.from({ length: WELLS }, () => ({ out: new Loose(wetGeo, wet('#63cfc7', 0.5), MAIN_ONLY), core: new Loose(wetGeo, wet('#dffaf4', 0.3), MAIN_ONLY), low: new Loose(wetGeo, wet('#ffb066', 0.5), MAIN_ONLY), map: new Loose(discGeo, flat('#a6fff2', 0.9), MARKS), rim: new Loose(ringGeo, flat('#ffb066', 0.9), 0), fill: new Loose(discGeo, flat('#ffb066', 0.4), 0) }));
+  // 目の前をふさぐ水は薄くする。カメラから16m先までの線に近い筋が当たる
+  const [eye, way, spot] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  for (const w of wells) for (const l of [w.out, w.core]) {
+    const m = l.material as THREE.MeshBasicMaterial;
+    const full = m.opacity;
+    l.onBeforeRender = (_r, _s, cam) => {
+      eye.setFromMatrixPosition(cam.matrixWorld).setY(0);
+      cam.getWorldDirection(way).setY(0).normalize();
+      spot.setFromMatrixPosition(l.matrixWorld).setY(0).sub(eye);
+      const along = Math.max(0, Math.min(16, spot.dot(way)));
+      const off = spot.addScaledVector(way, -along).length();
+      m.opacity = full * (0.28 + 0.72 * Math.max(0, Math.min(1, (off - P.well * 0.9) / 3)));
+    };
+  }
   const surgeGeo = surge();
   const tides = Array.from({ length: TIDES }, () => new Loose(surgeGeo, new THREE.MeshBasicMaterial({ color: '#8fe6dd', vertexColors: true, transparent: true, opacity: 0.9, side: THREE.DoubleSide, fog: false }), 0));
 
