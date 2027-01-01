@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { deal } from '../src/core/damage';
+import { stepHeat } from '../src/core/heat';
 import cfg from '../src/data/heat.json';
 import type { GameEvent } from '../src/core/events';
 import { createGame, stepGame, type Game } from '../src/core/game';
@@ -64,6 +66,44 @@ describe('熱で気づかれる', () => {
     for (let t = 0; t < 90; t += 1 / 60) for (const e of stepGame(g, { ...emptyInput(), ...loud(t) }, 1 / 60)) if (e.type === 'heatGather') gathers.push(t);
     expect(awake(g).length).toBeLessThanOrEqual(3);
     for (let i = 1; i < gathers.length; i++) expect(gathers[i] - gathers[i - 1]).toBeGreaterThan(cfg.gather.gap);
+  });
+  it('戦っている間は、冷えても帰らない。倒すと、代わりは降りてこない', () => {
+    const g = land();
+    run(g, 20, loud);
+    const foe = awake(g)[0];
+    for (const e of awake(g)) if (e !== foe) Object.assign(e, { mode: 'dead' });
+    Object.assign(g.heat, { level: 0, gather: null });
+    // 冷えきって12秒、斬り続ける
+    for (let t = 0; t < 12; t += 1 / 60) {
+      const events: GameEvent[] = [];
+      deal(g, foe, 'core', 0.01, 'slash', { x: 0, y: 0, z: 1 }, events);
+      stepHeat(g, 1 / 60, events);
+    }
+    expect(foe.mode).not.toBe('dead');
+    Object.assign(foe, { mode: 'dead', respawn: 1 });
+    run(g, 60);
+    expect(awake(g)).toEqual([]);
+  });
+  it('大破すると、集まりかけの光も消えて、何も組み上がらない', () => {
+    const g = land();
+    Object.assign(g.heat, { level: 1, still: 0 });
+    expect(run(g, 0.5).some((e) => e.type === 'heatGather')).toBe(true);
+    g.player.down = 2;
+    run(g, 1);
+    expect(g.heat.gather).toBeNull();
+    expect(awake(g)).toEqual([]);
+  });
+  it('走りながら撃っていても、後ろや足元には組み上がらない', () => {
+    for (const boost of [false, true]) {
+      const g = land();
+      Object.assign(g.world, { blocks: [], radius: 1e5 });
+      run(g, 2, () => ({ moveY: 1, boost }));
+      Object.assign(g.heat, { level: 1, still: 0 });
+      run(g, cfg.gather.time + cfg.rising, () => ({ moveY: 1, boost }));
+      const foe = awake(g)[0];
+      const { pos, yaw } = g.player;
+      expect((foe.pos.x - pos.x) * Math.sin(yaw) + (foe.pos.z - pos.z) * Math.cos(yaw)).toBeGreaterThan(20);
+    }
   });
   it('ほかの土地では、熱は溜まらず、敵も初めから居る', () => {
     const g = land('graveyard');

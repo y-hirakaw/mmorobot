@@ -2,6 +2,7 @@ import { NEAR } from '../view/artView';
 import { FOE_CUES } from './foes';
 import { pilotType } from '../core/arts';
 import * as THREE from 'three';
+import { sinkInto } from '../view/still';
 import { enemyDef, isBig, isDeadly, partLabel, type Enemy } from '../core/enemy';
 import { attrName } from '../core/damage';
 import type { Crush, Cut } from '../core/events';
@@ -400,7 +401,8 @@ export function onFight(s: Scene) {
     },
     enemySink(e) {
       s.enemies[e.enemy].sink(e.time);
-      hud.note('熱を見失い、床へ戻っていく');
+      sinkInto(s.enemies[e.enemy].enemy.pos, e.time);
+      if (e.tell) hud.note(`冷えて、${enemyDef(s.enemies[e.enemy].enemy).name}が床へ戻る`);
     },
     enemyAlert(e) {
       if (!e.quiet) sound.alert();

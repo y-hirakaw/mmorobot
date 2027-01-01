@@ -16,9 +16,17 @@ const time = { value: 0 };
 /** 自機の熱（0〜1）と、床に機械が集まっている所（x、z、進み具合。0 なら無し） */
 const heat = { value: 0 };
 const gather = { value: new THREE.Vector3() };
-export function feelHeat(level: number, at: { x: number; z: number } | null, k: number) {
+export function feelHeat(level: number, at: { x: number; z: number } | null, k: number, dt: number) {
   heat.value = level;
+  // 床へ戻る所にも、しばらく光を残す
+  if (!at && ebb.left > 0) { at = ebb; k = ebb.left / ebb.time; }
+  ebb.left -= dt;
   gather.value.set(at?.x ?? 0, at?.z ?? 0, at ? Math.max(0.01, k) : 0);
+}
+const ebb = { x: 0, z: 0, left: 0, time: 1 };
+/** 機械が床へ戻り始めた */
+export function sinkInto(pos: { x: number; z: number }, time: number) {
+  Object.assign(ebb, { x: pos.x, z: pos.z, left: time, time });
 }
 /** 板の並びを続ける先と、宙の塊の置き方 */
 const REACH = 760;
@@ -111,10 +119,10 @@ function floorOf(cutTo: { value: THREE.Vector3 }): THREE.Mesh {
         float flow = 0.45 + 0.55 * smoothstep(0.5, 1.0, sin((vGround.x + vGround.y) * 0.05 - time * 0.9));
         diffuseColor.rgb *= (0.82 + 0.18 * odd(id) * (1.0 - smoothstep(0.1, 0.5, px))) * (1.0 - seam * 0.55);
         totalEmissiveRadiance += vec3(0.42, 0.09, 0.06) * vein * flow;
-        // 自機の熱に気づいた升。高く飛べば届かない
+        // 自機の熱に気づいた升。冷えていれば、高く飛ぶと届かない
         float gap = length((id + 0.5) * 4.0 - cutTo.xz);
         // 熱いほど広く、明るく、速く波打つ。冷えていれば足元の数升だけ
-        float reach = 10.0 + 62.0 * heat * heat;
+        float reach = 10.0 + 62.0 * pow(heat, 1.5);
         float warm = smoothstep(reach, reach * 0.25, gap + odd(id + 3.0) * 9.0) * mix(smoothstep(26.0, 6.0, cutTo.y), 1.0, heat);
         float wave = sin(gap * 0.32 - time * (1.2 + heat * 7.0) + odd(id) * 2.2);
         totalEmissiveRadiance += mix(vec3(0.34, 0.08, 0.04), vec3(1.0, 0.36, 0.1), heat * heat) * warm * (0.62 + 0.38 * wave) * (1.0 - seam);

@@ -61,12 +61,13 @@ export type GameEvent =
   | { type: 'damageStage'; enemy: number; part: PartId; stage: number; dir: Vec3 }
   | { type: 'partBreak'; enemy: number; part: PartId; pos: Vec3; dir: Vec3 }
   | { type: 'enemyDown'; enemy: number; pos: Vec3; cut?: Cut; crush?: Crush }
-  /** 倒した敵の代わりが上空から降り始めた。着くと enemyArrive */
+  /** 倒した敵の代わりが上空から降り始めた。熱で組み上がる敵は、床からせり上がり始めた。着くと enemyArrive */
   | { type: 'enemySpawn'; enemy: number }
   /** 熱に気づかれかけている、床に機械が集まり始めた、冷えたので床へ戻っていく */
   | { type: 'heatNotice' }
   | { type: 'heatGather'; pos: Vec3; time: number }
-  | { type: 'enemySink'; enemy: number; time: number }
+  /** 床へ戻る。何体同時でも、知らせるのは1体だけ */
+  | { type: 'enemySink'; enemy: number; time: number; tell: boolean }
   | { type: 'enemyArrive'; enemy: number }
   | { type: 'enemyAlert'; enemy: number; quiet: boolean }
   | { type: 'enemyGiveUp'; enemy: number }

@@ -819,7 +819,10 @@ function frame(now: number) {
   setRim(painter.dot * RIM, rig.camera.aspect);
   lootView.update(game.loot, player.pos, dt, time);
   fx.update(dt, painter.height);
-  feelHeat(game.heat.level, game.heat.gather?.pos ?? null, game.heat.gather ? 1 - game.heat.gather.left / heatCfg.gather.time : 0);
+  // 集まりきった光は、せり上がる間に引いていく
+  const { gather } = game.heat;
+  const up = gather ? undefined : game.enemies.find((e) => (e.under ?? 0) > 0 && e.arrive > 0 && e.mode !== 'dead');
+  feelHeat(game.heat.level, gather?.pos ?? up?.pos ?? null, gather ? 1 - gather.left / heatCfg.gather.time : up ? up.arrive / heatCfg.rising : 0, dt);
   stage.update(rig.camera.position, time, painter.height, player.pos);
   nums.update(rig.camera, dt);
   hud.update(game, game.enemies.find((e) => e.id === game.lock.enemy) ?? null, rig.camera, real);

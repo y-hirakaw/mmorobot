@@ -21,7 +21,7 @@ paths:
 - 店で売る装備は `items.json` に `price`（値段）を書く。敵の落とし物には入れない。強化の成功率は `drops.json` の `level`（`safe` までは必ず成功、`rates` がその先、`slip` は失敗したときに下がる割合）。
 - 重さは `core/weight.ts` と `weight.json`。重さ ÷ 浮揚力を負荷と呼び、負荷ごとの倍率を表で決める。装備を足すときは `weight`（トン）も書く。
 - 建物は `ruins.json` の耐久を持ち、撃たれたり体当たりされたりすると崩れる（`core/world.ts` の `hitBlock`、見た目は `view/stage.ts` の Ruins）。敵は `core/path.ts` の `wayTo` で建物を迂回し、隠れられると見えなくても撃ち込む。大きな敵は踏み潰して進む。一方的に攻撃できる場所を作らないためなので、敵を足すときも近づけない相手への手立てを持たせる。
-- 熱で気づかれる土地は `maps.json` に `heat: true` を書く。自機の熱、敵が床から組み上がる所、冷えて戻る所は `core/heat.ts`、数値は `heat.json`、床の反応は `view/still.ts` の `feelHeat`。その土地の敵は最初は居らず、倒しても代わりは降りてこない（`tests/heat.test.ts`）。`npm run shot -- land heat` で撮れる。
+- 熱で気づかれる土地は `maps.json` に `heat: true` を書く。自機の熱、敵が床から組み上がる所、冷えて戻る所は `core/heat.ts`、数値は `heat.json`、床の反応は `view/still.ts` の `feelHeat`（`lattice` の土地だけ。ほかの土地で使うなら見た目も作る）。その土地の敵は最初は居らず、倒しても代わりは降りてこない（`tests/heat.test.ts`）。`npm run shot -- land heat` で撮れる。
 - マップは `maps.json` に書く。移動ポイントは行きと帰りを対で置く（`tests/maps.test.ts` が確かめる）。
 - 屋内のダンジョンは `maps.json` に `dungeon`（同じ名前の土地で1つ）と `ceiling`（天井の高さ）を書き、壁と機械を `buildings` に並べる。見た目は `view/factory.ts` で、`kind` ごとに形を作る。主は `groups` に `once` を書く。倒したことは `inv.place.felled` に残り、同じ `dungeon` の中を移る間だけ引き継ぐ。主の部屋へ続く移動ポイント（`isLair`）は、見た目が変わり、入る前に聞く（`gateAsk`、`ui/ask.ts`）。`npm run shot -- dungeon all` と `dungeon fight`、`dungeon boss`（確認の窓と体力の欄）で撮れる。
 - 持ち物は localStorage の `mmorobot.save` に入る。形を変えるときは `core/migrate.ts` の VERSION を上げて直し方を STEPS に足し、名前だけ変えるときは `renames.json` に書く。公開した版で作った保存は `tests/saves/` に残し、必ず読めることを確かめる。

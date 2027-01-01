@@ -135,15 +135,15 @@ export class Hud {
   }
 
   /** 部位の札が、窓や枠に隠れるか。枠の場所は、ときどき測り直す */
-  private covers(x: number, y: number): boolean {
+  private covers(x: number, y: number, pad = 0): boolean {
     const now = performance.now();
     if (now - this.measured > 400) {
       this.measured = now;
-      const over = ['.cargo', '.drone', '.doll', '.help', '.status'].map((q) => this.root.querySelector(q)?.getBoundingClientRect()).filter((r) => !!r && r.width > 0) as DOMRect[];
+      const over = [...document.querySelectorAll('.cargo, .drone, .doll, .help, .status, .art-bar button, .touch button')].map((n) => n.getBoundingClientRect()).filter((r) => r.width > 0);
       this.panels = over;
     }
     if (x < 0 || x + TAG_W > innerWidth) return true;
-    return this.panels.some((r) => x < r.right && x + TAG_W > r.left && y < r.bottom && y + TAG_H > r.top);
+    return this.panels.some((r) => x < r.right + pad && x + TAG_W > r.left - pad && y < r.bottom && y + TAG_H > r.top);
   }
   private panels: DOMRect[] = [];
   private measured = -1e9;
@@ -410,7 +410,9 @@ export class Hud {
       // その側に枠や窓があれば、反対側へ出す。どちらもふさがっていれば外側のまま
       const y = this.v.set(world.x, world.y, world.z).project(cam).y;
       const size = Math.max(30, Math.min(220, px)) / 2;
-      const hit = (left: boolean) => this.covers(((x + 1) / 2) * innerWidth + (left ? -size - 8 - TAG_W : size + 8), ((1 - y) / 2) * innerHeight - size);
+      // 一度よけたら、枠から少し離れるまで戻さない。境目でちらつかせないため
+      const flipped = e.aim.classList.contains('left') !== outer;
+      const hit = (left: boolean) => this.covers(((x + 1) / 2) * innerWidth + (left ? -size - 8 - TAG_W : size + 8), ((1 - y) / 2) * innerHeight - size, flipped ? 14 : 0);
       e.aim.classList.toggle('left', hit(outer) && !hit(!outer) ? !outer : outer);
       e.aimName.textContent = partLabel(target, part);
       e.aimHp.style.scale = `${partRatio(target, part)} 1`;
