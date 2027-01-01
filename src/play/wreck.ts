@@ -16,13 +16,15 @@ import { Field } from './field';
 import { burn } from './foes/rival';
 import type { Scene } from './scene';
 
-/** 機械の列が歩く道。こちらへまっすぐ来て手前で曲がり、次にヒナノへ向かって、やはり手前で曲がる。[前, 横] */
-const PATH = [[78, 62], [48, 40], [26, 23], [13, 10], [8, 3], [8, -5], [13, -9], [18, -8], [25, -9], [31, -6], [36, 3], [52, 18], [84, 40]];
 /** 列の間隔と速さ（m、m/秒） */
-const GAP = 21;
+const GAP = 9;
 const PACE = 9;
-/** 操縦席から出した体の置き場所（機体から見て前、横、高さ） */
-const SEAT = [0.5, 0, 7.0];
+/** 避ける相手の何m手前から見せるかと、いちばん離れる幅、曲がり始める距離 */
+const REACH = 52;
+const WIDE = 8.5;
+const BEND = 12;
+/** ヒナノが機体の上に立つ所（機体から見て前、横）。高さは、その場の装甲の面に合わせる */
+const SEAT = [0.3, -0.62];
 
 /** o より下の面。skip から先は見ない */
 function meshes(o: THREE.Object3D, skip: THREE.Object3D | null = null): THREE.Mesh[] {
@@ -98,7 +100,7 @@ export function wreck(s: Scene, painter: Painter, film: Film): StorySet {
     mech.root.userData.load = load;
   });
   /** 継ぎ武者の荷。撃たれると下ろす */
-  const pack = scrap('#6c6558', colors.main);
+  const pack = scrap('#6c6558', '#7a3f2c');
   pack.position.set(0.5, 0.9, -1.8);
   pack.rotation.x = -1.3;
 
@@ -109,6 +111,8 @@ export function wreck(s: Scene, painter: Painter, film: Film): StorySet {
   const lid = asActor(solid([armor(colors.main, 1.0, 0.12, 0.8, 0, 0.42, -0.62, 0.9).rotateX(-0.35), armor(colors.dark, 0.8, 0.05, 0.62, 0, 0.44, -0.54, 0.9).rotateX(-0.35)], toon()));
   lid.visible = false;
   props.add(girl.root, hero.root, lid);
+  /** ヒナノが立っている装甲の面の高さ */
+  let floor = 6.7;
   /** もいだ腕が握っている太刀 */
   let blade: THREE.Object3D | null = null;
   /** 走ってくる先。着いたら止まる */
@@ -118,24 +122,30 @@ export function wreck(s: Scene, painter: Painter, film: Film): StorySet {
     girl.act = act;
   };
 
-  const way = new THREE.CatmullRomCurve3(PATH.map(([far, side]) => new THREE.Vector3(...mine(far, side, 0))));
-  const long = way.getLength();
-  /** 列の先頭が進んだ距離。null は、まだ来ていない */
+  /** 列の先頭が進んだ距離と、列が避ける相手の所。null は、まだ来ていない */
   let gone: number | null = null;
+  let round = { far: 0, side: 0 };
   const march = (dt: number) => {
     if (gone === null) return;
     gone += PACE * dt;
+    // 斜め前からまっすぐ来て、相手の手前で左右へ割れ、後ろでまた1列に戻る
+    const [u, v] = [-0.8, -0.6];
     line.forEach((e, i) => {
       const at = gone! - i * GAP;
       if (at < 0) return void Object.assign(e, { mode: 'dead', respawn: Infinity });
-      // 終わりまで来たら、また初めから。列は途切れない
-      const k = (at % Math.max(long, line.length * GAP)) / long;
-      if (k > 1) return void Object.assign(e, { mode: 'dead', respawn: Infinity });
-      const p = way.getPointAt(k);
-      const t = way.getTangentAt(k);
-      Object.assign(e, { mode: 'idle', vel: vec(t.x * PACE, 0, t.z * PACE), yaw: Math.atan2(t.x, t.z), float: 0, stun: 0, alt: 0 });
+      const way = (at % (line.length * GAP)) - REACH;
+      const turn = (i % 2 ? 1 : -1) * WIDE * Math.exp(-((way / BEND) ** 2));
+      const slope = (-2 * way * turn) / BEND ** 2;
+      const p = ahead(d.at, round.far + u * way - v * turn, round.side + v * way + u * turn);
+      const q = ahead({ x: 0, z: 0, yaw: d.at.yaw }, u - v * slope, v + u * slope);
+      const l = Math.hypot(q.x, q.z);
+      Object.assign(e, { mode: 'idle', vel: vec((q.x / l) * PACE, 0, (q.z / l) * PACE), yaw: Math.atan2(q.x, q.z), float: 0, stun: 0, alt: 0 });
       Object.assign(e.pos, { x: p.x, y: 0, z: p.z });
     });
+  };
+  const flow = (from: number, far: number) => {
+    gone = from;
+    round = { far, side: 0 };
   };
   const clear = () => {
     gone = null;
@@ -157,33 +167,34 @@ export function wreck(s: Scene, painter: Painter, film: Film): StorySet {
     herView.mech.crouchVel += 9;
   };
 
-  const onFoot = { hero: ahead(d.at, 7, 3.2), girl: ahead(d.at, 8.7, 2.9), arm: ahead(d.at, 13.5, -4) };
+  const onFoot = { hero: ahead(d.at, 7, 3.2), girl: ahead(d.at, 8.7, 2.9), arm: ahead(d.at, 14.5, -1.5) };
   /** 足で立っている所のまわり。前は機体の向き */
   const camp = (far: number, side: number, y: number): P3 => mine(7.9 + far, 3 + side, y);
-  const face = (): Shot => ({ from: his(SEAT[0] + 2.5, -0.85, SEAT[2] + 0.72), to: his(SEAT[0], 0.05, SEAT[2] + 0.52), drift: [0, 0.008, 0], fov: 34 });
+  const face = (): Shot => ({ from: his(SEAT[0] + 2.7, SEAT[1] - 0.5, floor + 1.55), to: his(SEAT[0], SEAT[1] + 0.12, floor + 1.18), drift: [0, 0.008, 0], fov: 34 });
+  // 照準器がヒナノの顔にかぶらないよう、機体の顔をよそへ向けておく
+  const aside = () => void (herView.mech.parts.head.rotation.y = 0.75);
   return {
     scene: stage.scene,
     shots: {
       gate: () => ({ from: mine(-13, 6, 7), to: mine(40, 0, 8.5), drift: [0, -0.04, 0], fov: 38 }),
-      scope: () => ({ from: his(10, -4.4, 3.4), to: his(0, -0.4, 5.9), fov: 38 }),
+      scope: () => ({ from: his(14, -2.6, 3.6), to: his(0, 0, 5.9), fov: 32 }),
       her: () => ({ from: his(8.6, 4.2, 5.2), to: his(0, 0.5, 6.5), drift: [0.02, 0, 0], fov: 38 }),
       low: () => ({ from: his(15, 6, -7), to: his(0, 0.4, 4.6), drift: [0, 0.03, 0], fov: 46 }),
       land: () => ({ from: mine(20, 9, 2.2), to: [her.pos.x, her.pos.y + 4.6, her.pos.z], fov: 46 }),
       near: () => ({ from: his(9.4, 3.4, 4.6), to: his(0, 0.5, 6.5), drift: [0.02, 0, 0], fov: 38 }),
       me: () => ({ from: mine(10, -3.4, 3.4), to: mine(0, 0, 6), fov: 38 }),
       line: () => ({ from: mine(6, -3, 2), to: mine(30, 25, 3), drift: [0, 0.03, 0], fov: 34 }),
-      facing: () => ({ from: mine(11, 24, 3.4), to: mine(12, 0, 4.4), drift: [0, 0.03, 0], fov: 44 }),
       nearR: () => ({ from: his(8.4, -3.6, 3), to: his(0, 0.3, 6.2), drift: [-0.02, 0, 0], fov: 40 }),
-      pass: () => ({ from: mine(-9, -7, 8.5), to: mine(8, 0.5, 2.6), drift: [0, 0.04, 0], fov: 50 }),
-      passHer: () => ({ from: mine(11, 7.5, 5), to: mine(23, -2.4, 3.8), fov: 50 }),
-      hatch: () => ({ from: his(5.4, -0.5, 7.9), to: his(0.9, 0.1, 7.45), fov: 36 }),
+      pass: () => ({ from: mine(-20, -4, 15), to: mine(4, 4, 1.5), drift: [0, 0.04, 0], fov: 42 }),
+      passHer: () => ({ from: mine(7, 11, 7), to: mine(25, 0.5, 3.4), fov: 46 }),
+      hatch: () => ({ from: his(5.6, SEAT[1] - 0.9, floor + 1.7), to: his(0.3, SEAT[1] + 0.3, floor + 0.85), fov: 36 }),
       ignore: () => ({ from: mine(13, 16, 8), to: mine(22, -3, 3.4), drift: [-0.05, 0.02, 0], fov: 48 }),
       face,
       graft: () => ({ from: its(9, -8, 3.4), to: its(0.4, -0.2, 5.4), fov: 42 }),
       turn: () => ({ from: mine(19, 9, 2.4), to: mine(36, 16, 5), fov: 42 }),
       away: () => ({ from: mine(10, -2, 3), to: [graft.pos.x, 4.6, graft.pos.z], fov: 42 }),
       both: () => ({ from: camp(0.4, 10.5, 1.5), to: camp(0.4, -2, 3.3), drift: [0, 0, 0], fov: 50 }),
-      girl: () => ({ from: camp(-1.6, 1.25, 1.55), to: camp(0.75, -0.12, 1.22), drift: [0.01, 0, 0], fov: 36 }),
+      girl: () => ({ from: camp(-2.35, -0.95, 1.6), to: camp(0.75, 0.05, 1.2), drift: [0.01, 0, 0], fov: 34 }),
       girlNear: () => ({ from: camp(-0.75, 0.5, 1.5), to: camp(0.8, -0.1, 1.42), drift: [0.005, 0, 0.005], fov: 32 }),
       // 返事を選ぶ間の、主人公の顔。降りる前は、機体を写す
       you: () => (hero.root.visible ? { from: camp(0.75, 0.62, 1.5), to: camp(-0.9, 0.2, 1.42), drift: [-0.006, 0, 0], fov: 33 } : { from: mine(9, 3.6, 3.6), to: mine(0, 0, 6), fov: 36 }),
@@ -201,25 +212,38 @@ export function wreck(s: Scene, painter: Painter, film: Film): StorySet {
         f.send(her, duelSpot(d, 'near'), 34);
       },
       stop: () => void armed(false),
-      line: () => (gone = long * 0.36),
-      pass: () => (gone = long * 0.52),
-      passHer: () => (gone = long * 0.86),
+      line: () => flow(30, 0),
+      pass: () => flow(line.length * GAP, 0),
+      passHer: () => flow(line.length * GAP, 24),
       hatch: () => {
-        girl.root.visible = true;
-        const [x, y, z] = his(SEAT[0], SEAT[1], SEAT[2] - 0.72);
-        girl.at(x, z, her.yaw, y);
-        lid.visible = true;
-        lid.position.set(...his(SEAT[0], SEAT[1], SEAT[2] + 0.05));
+        girl.root.visible = lid.visible = true;
+        const { upper } = herView.mech;
+        herView.mech.root.updateMatrixWorld(true);
+        // 立つ所の真上から下ろして、装甲の面を探す
+        const ray = new THREE.Raycaster(new THREE.Vector3(...his(SEAT[0], SEAT[1], 14)), new THREE.Vector3(0, -1, 0));
+        ray.layers.enableAll();
+        const [hit] = ray.intersectObjects(meshes(herView.mech.parts.core, herView.mech.parts.head).filter((m) => m.visible));
+        floor = hit?.point.y ?? 6.7;
+        const [x, , z] = his(SEAT[0], SEAT[1], 0);
+        girl.at(x, z, her.yaw, floor - 0.02);
+        lid.position.set(...his(SEAT[0] - 0.25, SEAT[1] + 0.1, floor - 0.25));
         lid.rotation.y = her.yaw;
-        feel('glad', 'wave');
+        // 機体が揺れても、足が離れないようにする
+        upper.attach(girl.root);
+        upper.attach(lid);
+        feel('glad', 'call');
       },
-      calm: () => feel('calm'),
+      calm: () => feel('calm', 'easy'),
       smile: () => feel('smile'),
-      oh: () => feel('oh'),
+      oh: () => feel('oh', 'easy'),
+      gasp: () => feel('oh', 'gasp'),
+      lean: () => feel('oh', 'lean'),
+      think: () => feel('doubt', 'think'),
+      wonder: () => feel('calm', 'think'),
       glad: () => feel('glad', after ? 'fists' : 'none'),
       doubt: () => feel('doubt'),
       sorry: () => feel('sorry', 'sorry'),
-      cry: () => feel('sorry'),
+      cry: () => feel('sorry', 'gasp'),
       graft: () => {
         clear();
         stand(graft, ahead(d.at, 32, 20), d.at.yaw - Math.PI / 2);
@@ -240,7 +264,12 @@ export function wreck(s: Scene, painter: Painter, film: Film): StorySet {
       },
       away: () => {
         graftView.mech.parts.core.add(pack);
-        f.send(graft, ahead(d.at, 150, 60), 7);
+        f.send(graft, ahead(d.at, 150, 60), 20, true);
+      },
+      // 継ぎ武者は、もう行ってしまった
+      alone: () => {
+        f.halt(graft);
+        Object.assign(graft, { mode: 'dead', respawn: Infinity });
       },
       camp: () => {
         hero.root.visible = girl.root.visible = true;
@@ -283,6 +312,7 @@ export function wreck(s: Scene, painter: Painter, film: Film): StorySet {
     update: (dt, time) => {
       march(dt);
       f.update(dt, time);
+      if (lid.visible) aside();
       let pace = 0;
       if (goal) {
         const { position: p, rotation: r } = girl.root;
@@ -302,6 +332,10 @@ export function wreck(s: Scene, painter: Painter, film: Film): StorySet {
     },
     dispose: () => {
       clear();
+      girl.root.removeFromParent();
+      lid.removeFromParent();
+      dispose(girl.root);
+      dispose(lid);
       stage.scene.remove(props);
       dispose(props);
     },

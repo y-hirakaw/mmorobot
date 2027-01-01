@@ -26,6 +26,8 @@ export interface Say {
   if?: Tag;
   /** 主人公の返事。必ず3つ。選んだあとの1〜2言だけが変わり、話は同じ所へ進む */
   ask?: Choice[];
+  /** 返事を選ぶ間も、話している人を写したままにする */
+  keep?: boolean;
 }
 export interface Choice { text: string; say: Say[]; /** 別の話へ移る */ go?: TaleId }
 export interface Tale { title: string; /** 終わったあとに出す、次にすること */ after?: string; parts: { set: string; lines: Say[] }[] }

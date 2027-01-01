@@ -268,8 +268,10 @@ export class Hud {
   }
 
   /** 画面中央の大きな文字 */
-  call(text: string, sub = '') {
+  /** voice は、戦いながら話す人の声。数字や枠と重ならないよう、小さく上に出す */
+  call(text: string, sub = '', voice = false) {
     const c = this.el.call;
+    c.classList.toggle('voice', voice);
     c.textContent = text;
     if (sub) {
       const s = document.createElement('small');

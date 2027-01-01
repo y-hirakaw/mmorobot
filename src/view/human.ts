@@ -297,12 +297,18 @@ const round = (y: number, r: number, z = 0): Row => [y, r, r * 1.04, r * 1.04, z
 
 /** 体の動かし方。sit は椅子、desk は机に両手、hang は片手で綱につかまる */
 export type HumanPose = 'stand' | 'sit' | 'desk' | 'hang';
-/** 立ったまま見せるしぐさ。wave は大きく手を振る、shout は口に両手を添える、sorry は手を合わせて頭を下げる、fists は胸の前でこぶしを握る */
-export type Gesture = 'none' | 'wave' | 'shout' | 'sorry' | 'fists';
+/** 立ったまま見せるしぐさ。wave は大きく手を振る、shout は口に両手を添える、sorry は手を合わせて頭を下げる、fists は胸の前でこぶしを握る、
+ * easy は腕を下ろす、call は両手を大きく振る、gasp は両手を口元へ上げる、lean は身を乗り出す、think はあごに手を当てる */
+export type Gesture = 'none' | 'easy' | 'wave' | 'call' | 'shout' | 'gasp' | 'lean' | 'think' | 'sorry' | 'fists';
 /** 両腕の [前後, 横, ひじ, 腕のひねり]。横とひねりは外へが + */
 const ACTS: Record<Gesture, { arm: number[]; off?: number[]; bow?: number }> = {
   none: { arm: [0, 0, 0, 0] },
   wave: { arm: [-2.75, 0.5, -0.3, 0], off: [0.1, 0.16, -0.3, 0] },
+  easy: { arm: [0.04, 0.13, -0.28, -0.05] },
+  call: { arm: [-2.95, 0.72, -0.12, 0] },
+  gasp: { arm: [-0.72, 0.1, -2.2, -0.42] },
+  lean: { arm: [0.35, 0.3, -1.1, -0.1], bow: 0.34 },
+  think: { arm: [-0.72, 0.02, -2.3, -0.5], off: [-0.3, 0.02, -1.45, -0.95] },
   shout: { arm: [-1.15, 0.42, -2.0, -0.72] },
   sorry: { arm: [-0.95, 0.06, -1.35, -0.52], bow: 0.5 },
   fists: { arm: [-0.5, 0.2, -2.05, -0.42] },
@@ -540,7 +546,7 @@ export class HumanView {
       }
       if (w > 0.01) {
         const [x, z, e, r] = (i && shown.off) || shown.arm;
-        const shake = this.shown === 'wave' && !i ? Math.sin(time * 10) * 0.42 : this.shown === 'fists' ? Math.sin(time * 9) * 0.05 : 0;
+        const shake = this.shown === 'call' ? Math.sin(time * 9 + i * 0.5) * 0.5 : this.shown === 'wave' && !i ? Math.sin(time * 10) * 0.42 : this.shown === 'fists' ? Math.sin(time * 9) * 0.05 : 0;
         up += (x - up) * w;
         side += (s * (z + shake) - side) * w;
         bend += (e - bend) * w;

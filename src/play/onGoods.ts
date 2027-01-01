@@ -19,7 +19,7 @@ export function onGoods(s: Scene) {
       s.tell(e.id);
     },
     duelWord(e) {
-      hud.call(`「${e.text}」`, e.who);
+      hud.call(`「${e.text}」`, e.who, true);
     },
     duelAid(e) {
       // 一緒に戦う人の1発。見えている銃口から、弾道に残る光を引く
