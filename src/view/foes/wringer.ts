@@ -97,7 +97,7 @@ export function body(spec: MechSpec): Mech {
   const sharp = new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false });
   const mist = new THREE.MeshBasicMaterial({ color: '#7fe3da', transparent: true, opacity: 0.4, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
   const line = new THREE.MeshBasicMaterial({ color: '#8ff4e8', transparent: true, opacity: 0.8, depthWrite: false, fog: false });
-  const ghost = new THREE.MeshBasicMaterial({ color: '#8ff4e8', transparent: true, opacity: 0.3, depthWrite: false, fog: false });
+  const ghost = new THREE.MeshBasicMaterial({ color: '#ffb066', transparent: true, opacity: 0.42, depthWrite: false, fog: false });
   const jets = PLATES.map(() => ({ core: new Loose(bar, sharp, ACTOR), halo: new Loose(bar, mist, MAIN_ONLY), line: new Loose(bar, line, 0), ghost: new Loose(bar, ghost, 0) }));
 
   let phase: 'draw' | 'press' | 'cut' | 'ease' = 'ease';
@@ -175,7 +175,7 @@ export function body(spec: MechSpec): Mech {
       q.line.show(warn && (t < 0.75 || Math.sin(clock * 46) > -0.2));
       lay(q.line, a, 0.12, from, P.length * grow - from, 0.3, 0.02);
       q.ghost.show(warn && !mem.up);
-      lay(q.ghost, a + mem.way * 0.34 * ((clock * 1.3) % 1), 0.1, from, P.length * grow - from, 0.9, 0.02);
+      lay(q.ghost, a + mem.way * 0.34 * ((clock * 1.3) % 1), 0.1, from, P.length * grow - from, 2, 0.02);
     });
     return false;
   });

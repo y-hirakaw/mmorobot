@@ -104,8 +104,8 @@ function hunt(inv: Inventory, icons: Icons): string {
 }
 
 function page(inv: Inventory, icons: Icons, type: EnemyType, map: MapId): string {
-  const d = enemyDef({ type });
   const f = foesIn(map).find((k) => k.type === type);
+  const d = enemyDef(f ?? { type });
   const known = isBeaten(inv, type);
   const count = !f ? '' : f.once ? 'この場所の主' : f.count ? `この土地に ${f.count}体` : '母工廠などが送り出す';
   const head = `<div class="what ${known ? '' : 'dark'}"><img alt="" src="${icons.foe(type)}"><h3>${d.name}<small>${count}</small></h3></div>`;

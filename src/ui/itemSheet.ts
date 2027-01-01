@@ -33,6 +33,7 @@ export function ability(p: Part): [string, string][] {
       if (w.melee.great) list.push(['両手持ち', '左腕は使えない'], ['1振り', `エネルギー ${w.melee.great.energy}`], ['正面の守り', `-${Math.round(d.guard!.hit * 100)}%`]);
     }
     if (w.blast) list.push(['爆発', `${w.blast} m`]);
+    if (w.bore) list.push(['当て続け', `${w.bore.time}秒で +${Math.round(w.bore.max * 100)}%`]);
     if (w.magic) {
       list[0][1] = '乗り手しだい';
       list[1][1] = `${Math.round(w.damage * k)}＋魔導力の${Math.round(w.magic * 100)}%`;

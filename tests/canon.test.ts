@@ -55,14 +55,17 @@ describe('設定とのずれ', () => {
       expect(stages[lands[id].stage].makes, `${id}（${stages[lands[id].stage].label}）に ${t}`).toContain(foes[t].make);
     }
   });
-  it('古い土地を出たら、その土地の姿をした敵が多数派になる（W38）', () => {
+  /** まだ W38 に届いていない土地と、その理由。届いたら消す */
+  const SHORT: Record<string, string> = { brine: '固有の敵が絞りだけ。docs/next.md に置いた' };
+  it('古い土地を出たら、共通の敵はその土地の姿になり、その土地だけの敵が多数派になる（W38）', () => {
     const homes = (type: string) => mapIds.filter((id) => mapDef(id).groups.some((g) => g.type === type));
     for (const id of mapIds) {
       const { groups, kin } = mapDef(id);
       if (!groups.length || STAGES.indexOf(lands[id].stage) < STAGES.indexOf('edge')) continue;
+      const own = groups.filter((g) => homes(g.type).length === 1).reduce((n, g) => n + g.count, 0);
       const all = groups.reduce((n, g) => n + g.count, 0);
-      const own = groups.reduce((n, g) => n + (kin || homes(g.type).length === 1 ? g.count : 0), 0);
-      expect(own / all, id).toBeGreaterThan(0.5);
+      if (own < all) expect(kin, `${id} の共通の敵に、土地の姿が無い`).toBeDefined();
+      expect(own / all > 0.5, `${id} で固有の敵は ${own}/${all}。SHORT の記載も直す`).toBe(!SHORT[id]);
     }
   });
   it('仕上がった土地には空気が無い', () => {

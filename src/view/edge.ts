@@ -3,7 +3,7 @@ import { MAIN_ONLY, PARTICLE_DEPTH_HEAD, PARTICLE_DEPTH_TEST, particleDepth } fr
 
 /** 膜の高さと、見え始める距離、いちばん濃くなる距離（m） */
 const TALL = 70;
-const NEAR = [42, 8];
+const NEAR = [44, 8];
 
 /**
  * 土地の端。これより先へは進めないことを、自機に近い所だけ薄い膜で見せる。
@@ -34,7 +34,8 @@ export class Edge {
         float wave = touch * smoothstep(1.6, 0.0, abs(d - fract(time * 0.9) * 26.0));
         vec3 c = mix(vec3(0.56, 0.95, 0.87), vec3(1.0, 0.6, 0.3), touch);
         float foot = smoothstep(1.2, 0.0, at.y) * 0.5;
-        float a = near * near * (0.02 + band * 0.045 + line * 0.15 + foot + wave * 0.22) * (1.0 + touch * 0.6);
+        // 遠いうちは足元の線だけ。近づくと膜が出る
+        float a = near * foot * 1.3 + near * near * (0.02 + band * 0.035 + line * 0.13 + wave * 0.2) * (1.0 + touch * 0.35);
         gl_FragColor = vec4(c, min(0.75, a) * smoothstep(34.0, 8.0, at.y - max(0.0, me.y - 6.0)));
         #include <colorspace_fragment>
       }`,
