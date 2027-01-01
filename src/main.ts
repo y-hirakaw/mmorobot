@@ -838,7 +838,7 @@ function frame(now: number) {
   nums.update(rig.camera, dt);
   hud.update(game, game.enemies.find((e) => e.id === game.lock.enemy) ?? null, rig.camera, real);
   fx.layered = painter.layered;
-  painter.render(stage.scene, rig.camera);
+  painter.render(stage.scene, rig.camera, foot ? 1.5 : 1);
 
   const level = game.stats.jamProof || !droneOn(game) ? 0 : jamAt(game.enemies, player.pos);
   if (level >= 1 !== jam >= 1) sound.jam(level >= 1);

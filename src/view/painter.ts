@@ -86,17 +86,19 @@ export class Painter {
           // 平均すると縁のマスだけ奥行きが中途半端になり、線が途切れる。いちばん手前を使う
           return max(max(inv(depth, p), inv(depth, p + ivec2(1, 0))), max(inv(depth, p + ivec2(0, 1)), inv(depth, p + ivec2(1, 1))));
         }
-        /** 輪郭線と、角の明るい縁を足す。seen は煙などに隠れていない割合 */
+        /** 輪郭線と、角の明るい縁を足す。seen は煙などに隠れていない割合。人にはマイナスで渡し、明るい縁を付けない（髪や布に白い筋が出るため） */
         vec3 trace(vec3 col, ivec2 c, bool fine, int r, float ang, float seen, out float d){
           float w = invAt(c, fine);
           float kx = 2.0 * w - invAt(c + ivec2(r, 0), fine) - invAt(c - ivec2(r, 0), fine);
           float ky = 2.0 * w - invAt(c + ivec2(0, r), fine) - invAt(c - ivec2(0, r), fine);
           float k = max(kx, ky) / w;
           d = 1.0 / w;
+          float hard = step(0.0, seen);
+          seen = abs(seen);
           seen *= exp(-d / 110.0);
           float cut = smoothstep(0.045, 0.09, k - ang * 3.0) * line;
           float rim = smoothstep(ang * 0.7, ang * 1.8, k) * (1.0 - cut) * exp(-d / 38.0) * edge;
-          col *= 1.0 + rim * 0.3 * seen;
+          col *= 1.0 + rim * 0.3 * seen * hard;
           return mix(col, col * vec3(0.2, 0.19, 0.24), cut * seen);
         }
         float bayer(ivec2 p){
@@ -147,7 +149,7 @@ export class Painter {
             if (s.a >= HALF) {
               // 外周は outline が受け持つので、内側の線は部品どうしの重なりだけに薄く引く
               bool inside = pick(c + ivec2(1, 0)).a >= HALF && pick(c - ivec2(1, 0)).a >= HALF && pick(c + ivec2(0, 1)).a >= HALF && pick(c - ivec2(0, 1)).a >= HALF;
-              col = posterize(trace(toScreen(s.rgb / s.a), c, false, reach, angle, inside ? 0.6 : 0.0, d), c, s.a > 0.9 && s.a < 0.99 ? 0.0 : 0.42);
+              col = posterize(trace(toScreen(s.rgb / s.a), c, false, reach, angle, inside ? (s.a > 0.9 && s.a < 0.99 ? -0.6 : 0.6) : 0.0, d), c, s.a > 0.9 && s.a < 0.99 ? 0.0 : 0.42);
             } else {
               ivec2 p = ivec2(gl_FragCoord.xy);
               col = trace(toScreen(texelFetch(back, p, 0).rgb), p, true, backReach, backAngle, 1.0, d);
@@ -198,7 +200,15 @@ export class Painter {
     return Math.ceil(h / this.cell) * (this.layered ? 1 : 2);
   }
 
-  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
+  /** scale は、この1回だけマスを細かくする倍率。人が近く映る場面で上げる */
+  render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, scale = 1) {
+    const was = this.cellScale;
+    this.cellScale *= scale;
+    this.paint(scene, camera);
+    this.cellScale = was;
+  }
+
+  private paint(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
     const { renderer } = this;
     const def = styleDef(this.style);
     if (!def.line && !def.cells) {
