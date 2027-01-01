@@ -17,6 +17,7 @@
     "build:lineup": "tsc --noEmit && PAGE=lineup vite build && node scripts/single.mjs lineup",
     "build:workshop": "tsc --noEmit && PAGE=workshop vite build && node scripts/single.mjs workshop",
     "build:site": "tsc --noEmit && SITE=1 vite build",
+    "build:land": "tsc --noEmit && LAND=still vite build && node scripts/single.mjs land",
     "build:sounds": "tsc --noEmit && PAGE=sounds vite build && node scripts/single.mjs sounds",
     "evolve": "node tools/evolve.mjs",
     "preview": "vite preview",

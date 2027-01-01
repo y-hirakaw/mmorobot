@@ -3,6 +3,7 @@ import ruins from '../data/ruins.json';
 import shops from '../data/shops.json';
 import type { GameEvent } from './events';
 import playerCfg from '../data/player.json';
+import { plates, type Lattice } from './lattice';
 import { clamp, makeRng, type Vec3 } from './math';
 
 /** 軸に沿った直方体の障害物。上に乗れる */
@@ -53,14 +54,19 @@ export interface MapDef {
   blockHeight: number[];
   /** この場所の敵の強さと、部品の個体差への上乗せ */
   power: { grade: number; hp: number; damage: number; roll: number };
-  look: { haze: string; sky: string; ground: string };
+  /** reach は霧の始まりと終わり。stars を書くと、空気の無い黒い空になる */
+  look: { haze: string; sky: string; ground: string; reach?: number[]; stars?: boolean };
+  /** 景色を試しているだけの土地。地図に載せず、どこからもつながない */
+  trial?: boolean;
+  /** 作り替えの終わった土地の、板の並べ方 */
+  lattice?: Lattice;
   /** brood は、その敵（母機）が送り出す仲間。同じ群れになる */
   /** once は、倒したら、同じダンジョンにいる間は出直さない主 */
   groups: { type: string; x: number; z: number; count: number; once?: boolean; brood?: { type: string; count: number } }[];
   /** 全体の地図での位置。左上からの%。ダンジョンの奥の部屋には書かず、入口の印にまとめる */
   chart?: number[];
-  /** BGMの場面。data/music.json の scenes から選ぶ */
-  music: string;
+  /** BGMの場面。data/music.json の scenes から選ぶ。書かなければ鳴らさない */
+  music?: string;
   portals: Portal[];
   /** 同じ名前のマップどうしで1つのダンジョン。主を倒したことを、出るまで覚えている */
   dungeon?: string;
@@ -129,6 +135,7 @@ export function createWorld(id: MapId): World {
       if (clear.every((s) => Math.hypot(b.x - s.x, b.z - s.z) - size > s.r)) blocks.push(b);
     }
   }
+  if (cfg.lattice) blocks.push(...plates(cfg.lattice, 0, cfg.radius));
   for (const id of SHOP_IDS) if (cfg.shops) blocks.push({ ...cfg.shops[id], kind: id });
   // 決まった場所の建物が、散らばった建物に埋もれないようにする
   for (const b of cfg.buildings ?? []) {

@@ -3,6 +3,7 @@ import { makeRng } from '../core/math';
 import { mapDef, type Block, type MapId, type World } from '../core/world';
 import { buildColony, type Colony } from './colony';
 import { dispose } from './debris';
+import { buildStill, type Still } from './still';
 import { buildFactory, hatch, type Factory } from './factory';
 import { GLOW, MAIN_ONLY, PARTICLE_DEPTH_HEAD, PARTICLE_DEPTH_TEST, particleDepth } from './layers';
 import { box, solid, toon } from './shapes';
@@ -12,6 +13,7 @@ const HAZE = '#b7a878';
 const LIGHT = {
   open: { sun: '#ffe9bd', power: 2.6, sky: '#cfd3b0', floor: '#6b5140', fill: 1.5 },
   veil: { sun: '#fff8ea', power: 2.6, sky: '#d6e6e0', floor: '#7d8a80', fill: 1.5 },
+  void: { sun: '#ffffff', power: 3.4, sky: '#7f88b4', floor: '#d0603a', fill: 1.1 },
   lamp: { sun: '#ffeccb', power: 2, sky: '#c9ccc8', floor: '#8a5a38', fill: 1.5 },
 };
 
@@ -246,17 +248,23 @@ export function createStage(): Stage {
         low: { value: new THREE.Color(HAZE) },
         high: { value: new THREE.Color('#5d7470') },
         glow: { value: new THREE.Color('#ffe2a6') },
+        stars: { value: 0 },
         sunDir: { value: new THREE.Vector3(0.55, 0.5, 0.62).normalize() },
       },
       vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `
-        varying vec3 d; uniform vec3 low, high, glow, sunDir;
+        varying vec3 d; uniform vec3 low, high, glow, sunDir; uniform float stars;
+        float hash(vec3 p){ p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
         void main(){
           vec3 n = normalize(d);
           float h = floor(smoothstep(0.02, 0.75, n.y) * 9.0) / 9.0;
           float s = max(dot(n, sunDir), 0.0);
           vec3 c = mix(low, high, h);
-          c = mix(c, glow, step(0.9965, s) * 0.85 + step(0.985, s) * 0.18 + step(0.955, s) * 0.12);
+          c = mix(c, glow, step(0.9965, s) * 0.85 + (step(0.985, s) * 0.18 + step(0.955, s) * 0.12) * (1.0 - stars));
+          // 空気が無いと、昼でも星が見える。またたかない
+          vec3 cell = floor(n * 130.0);
+          float star = step(0.9965, hash(cell)) * step(length(fract(n * 130.0) - 0.5), 0.3);
+          c += stars * star * (0.25 + 0.75 * hash(cell + 9.0)) * smoothstep(0.0, 0.25, n.y);
           gl_FragColor = vec4(c, 1.0);
           #include <colorspace_fragment>
         }`,
@@ -335,7 +343,7 @@ export function createStage(): Stage {
 
   const offset = new THREE.Vector3(0.55, 0.8, 0.62).normalize().multiplyScalar(90);
   let place: THREE.Group | null = null;
-  let colony: Colony | Factory | null = null;
+  let colony: Colony | Factory | Still | null = null;
   const ruins = new Ruins();
   let last = 0;
   return {
@@ -345,10 +353,10 @@ export function createStage(): Stage {
         scene.remove(place);
         dispose(place);
       }
-      const { look, seed } = mapDef(id);
+      const { look, seed, lattice } = mapDef(id);
       ruins.reset();
-      colony = world.safe ? buildColony(world, seed + 1, cutaway) : world.ceiling ? buildFactory(world, seed + 1, cutaway) : null;
-      floor.visible = !world.ceiling;
+      colony = world.safe ? buildColony(world, seed + 1, cutaway) : world.ceiling ? buildFactory(world, seed + 1, cutaway) : lattice ? buildStill(world, lattice, cutaway, cutTo) : null;
+      floor.visible = !world.ceiling && !lattice;
       place = colony?.group ?? buildPlace(world, seed + 1, ruins.ranges);
       dustPoints.visible = !colony;
       const { geometry } = place.getObjectByName('walls') as THREE.Mesh;
@@ -356,11 +364,15 @@ export function createStage(): Stage {
       ruins.color = geometry.getAttribute('color') as THREE.BufferAttribute;
       scene.add(place);
       (scene.background as THREE.Color).set(look.haze);
-      (scene.fog as THREE.Fog).color.set(look.haze);
+      const fog = scene.fog as THREE.Fog;
+      fog.color.set(look.haze);
+      [fog.near, fog.far] = look.reach ?? [25, 230];
+      skyMat.uniforms.stars.value = look.stars ? 1 : 0;
+      skyMat.uniforms.glow.value.set(look.stars ? '#ffffff' : '#ffe2a6');
       skyMat.uniforms.low.value.set(look.haze);
       skyMat.uniforms.high.value.set(look.sky);
       floorMat.color.set(look.ground);
-      const l = LIGHT[world.safe ? 'veil' : world.ceiling ? 'lamp' : 'open'];
+      const l = LIGHT[world.safe ? 'veil' : world.ceiling ? 'lamp' : lattice ? 'void' : 'open'];
       sun.color.set(l.sun);
       sun.intensity = l.power;
       ambient.color.set(l.sky);

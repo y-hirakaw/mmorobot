@@ -10,7 +10,7 @@ import { act, actions, applyLoadout, createGame, droneOn, launchDrone, startAt, 
 import { createInventory, deserialize, dressUp, equipped, giveTrial, picksOf, serialize, starters, startPicks } from './core/inventory';
 import { loadOf } from './core/player';
 import { loadEffect } from './core/weight';
-import { floorAt, mapDef } from './core/world';
+import { floorAt, mapDef, type MapId } from './core/world';
 import { Controls } from './input/controls';
 import { ArtButtons } from './ui/artButtons';
 import { DamageText } from './ui/damageText';
@@ -66,6 +66,7 @@ import { ShotsView } from './view/shotsView';
 import { Painter, STYLE_IDS, STYLE_INFO, type StyleId } from './view/painter';
 import { createStage } from './view/stage';
 
+declare const __LAND__: string;
 const app = document.getElementById('app')!;
 const renderer = (() => {
   try {
@@ -82,7 +83,9 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 app.append(renderer.domElement);
 document.body.classList.toggle('uses-touch', matchMedia('(pointer: coarse)').matches);
 
-const SAVE_KEY = 'mmorobot.save';
+/** LAND=名前 を付けて作ると、その土地にすぐ立つ。景色を試すためのページ用で、ふだんの記録には触らない */
+const visit = __LAND__ as MapId | '';
+const SAVE_KEY = visit ? `mmorobot.${visit}` : 'mmorobot.save';
 function load() {
   try {
     const text = localStorage.getItem(SAVE_KEY);
@@ -105,7 +108,11 @@ function save() {
   }
 }
 
-const saved = load();
+/** 景色を見に来た人の持ち物。機体作りと案内は飛ばす */
+function visitor(map: MapId) {
+  return Object.assign(createInventory(), { created: true, guide: DONE, human: { ...PRESETS[0] }, place: { map, at: [0, -150, 0] } });
+}
+const saved = visit ? visitor(visit) : load();
 if (saved) {
   giveTrial(saved);
   if (saved.created) trackOnce('continue');
@@ -773,7 +780,8 @@ function frame(now: number) {
   thrustWas = thrust;
   sound.hold('jet', thrust * 0.42, thrust);
   sound.hold('hover', game.drone.left > 0 && !settings.isOpen ? 0.03 : 0, 0.6);
-  sound.music({ on: true, scene: game.duel ? 'duel' : (mapDef(game.map).music as SceneId), tense: game.enemies.some((e) => e.mode === 'fight'), peak: cornered() });
+  const { music } = mapDef(game.map);
+  sound.music({ on: !!(game.duel || music), scene: game.duel ? 'duel' : (music as SceneId | undefined), tense: game.enemies.some((e) => e.mode === 'fight'), peak: cornered() });
   clock.run(dt);
   artView.update(dt, game.casting, player.pos, time);
   artButtons.update(game);

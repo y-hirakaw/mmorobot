@@ -43,7 +43,7 @@ describe('BGMの波形と部品', () => {
     for (const id of LAYER_IDS) for (const p of layerOf(id).parts) expect(p).toMatch(new RegExp(`^[1-9.]{${PART_STEPS}}$`));
   });
   it('どの土地にも曲の場面があり、主旋律は楽器の無理のない高さに収まる', () => {
-    for (const m of Object.values(maps)) expect(SCENE_IDS as string[]).toContain(m.music);
+    for (const m of Object.values(maps)) if ('music' in m) expect(SCENE_IDS as string[]).toContain(m.music);
     for (const id of SCENE_IDS) {
       const s = sceneOf(id);
       expect(!!s.song, id).toBe(!s.stab); // 狩り場は拍で押し、旋律を弾くのは街と話だけ

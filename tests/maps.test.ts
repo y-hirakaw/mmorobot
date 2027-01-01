@@ -8,7 +8,7 @@ import { createInventory, equip } from '../src/core/inventory';
 import { vec } from '../src/core/math';
 import { createWorld, doorOf, floorAt, mapDef, PORTAL_RADIUS, roofAt, SHOP_IDS, type MapId } from '../src/core/world';
 
-const ids = Object.keys(maps) as MapId[];
+const ids = (Object.keys(maps) as MapId[]).filter((id) => !mapDef(id).trial);
 function run(g: Game, seconds: number, input: Partial<Input> = {}) {
   const events: GameEvent[] = [];
   for (let i = 0; i < seconds * 60; i++) events.push(...stepGame(g, { ...emptyInput(), ...input }, 1 / 60));
