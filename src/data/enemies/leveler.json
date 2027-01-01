@@ -6,10 +6,10 @@
   "radius": 5,
   "parts": {
     "core": { "label": "渡し梁", "hp": 2400, "offset": [0, 3.3, 0], "radius": 1.3 },
-    "armR": { "label": "一の列", "hp": 420, "offset": [-6.6, 3.7, 0], "radius": 2.0, "lost": "床を走る熱が1列消えた" },
-    "head": { "label": "二の列", "hp": 420, "offset": [-2.2, 3.7, 0], "radius": 2.0, "lost": "床を走る熱が1列消えた" },
-    "armL": { "label": "三の列", "hp": 420, "offset": [2.2, 3.7, 0], "radius": 2.0, "lost": "床を走る熱が1列消えた" },
-    "legs": { "label": "四の列", "hp": 420, "offset": [6.6, 3.7, 0], "radius": 2.0, "lost": "床を走る熱が1列消えた" }
+    "armR": { "label": "放熱の列", "hp": 420, "offset": [-6.6, 3.7, 0], "radius": 2.0, "lost": "床を走る熱が1列消えた" },
+    "head": { "label": "放熱の列", "hp": 420, "offset": [-2.2, 3.7, 0], "radius": 2.0, "lost": "床を走る熱が1列消えた" },
+    "armL": { "label": "放熱の列", "hp": 420, "offset": [2.2, 3.7, 0], "radius": 2.0, "lost": "床を走る熱が1列消えた" },
+    "legs": { "label": "放熱の列", "hp": 420, "offset": [6.6, 3.7, 0], "radius": 2.0, "lost": "床を走る熱が1列消えた" }
   },
   "aimOrder": ["head", "armL", "armR", "legs", "core"],
   "breakCoreDamage": 0.2,

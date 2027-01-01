@@ -56,6 +56,16 @@ describe('床へ流す熱', () => {
       expect(fixed(row), row).toBe(0);
     }
   });
+  it('走っている途中でもいでも、その列の熱は届かない', () => {
+    for (const late of [false, true]) {
+      const e = foe();
+      const at = partPos(e, 'armL').x;
+      // 流れ始めた直後で、まだ 30m 先には届いていない
+      Object.assign(e.mem, { phase: 2, left: 1.5, far: 4, hit: 0, yaw: 0, row0: 1, row1: 1, row2: 1, row3: 1 });
+      if (late) tear(e, 'armL');
+      expect(run(e, 1.2, () => vec(at, 0, 30)).hits).toHaveLength(late ? 0 : 1);
+    }
+  });
   it('跳べば避けられる', () => {
     expect(run(foe(), ONCE, () => vec(2, 4, 30)).hits).toEqual([]);
   });

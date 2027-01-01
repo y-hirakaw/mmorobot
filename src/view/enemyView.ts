@@ -139,7 +139,12 @@ export class EnemyView {
   private stump(parent: THREE.Object3D, x: number, y: number, z: number, side: number) {
     const g = new THREE.Group();
     g.position.set(x, y, z);
-    g.add(solid([
+    const { same, colors } = enemyDef(this.enemy).look;
+    // 型のそろった機械は、切り口も自分の色だけ。錆も、人が見分けるための色の線も無い
+    g.add(solid(same ? [
+      box(colors.dark, 0.8, 0.8, 0.8, 0, 0, 0, 0.8),
+      ...[-0.25, 0, 0.25].map((z) => box(colors.frame, 0.7, 0.5, 0.1, side * 0.35, 0, z)),
+    ] : [
       box('#1a1614', 0.8, 0.8, 0.8, 0, 0, 0, 0.7),
       box('#4a3c33', 0.9, 0.22, 0.25, side * 0.4, 0.15, 0.2),
       box('#4a3c33', 0.6, 0.18, 0.2, side * 0.35, -0.2, -0.2),
@@ -290,7 +295,7 @@ export class EnemyView {
     }
 
     // 傷んだ腕と頭は、力が抜けて垂れる
-    for (const id of ['armR', 'armL', 'head'] as const) {
+    if (!enemyDef(e).look.same) for (const id of ['armR', 'armL', 'head'] as const) {
       const bad = alive(e, id) ? Math.max(0, 0.5 - partRatio(e, id)) * 2 : 0;
       if (!bad) continue;
       const side = id === 'armR' ? -1 : id === 'armL' ? 1 : 0.6;

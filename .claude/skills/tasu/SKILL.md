@@ -7,7 +7,7 @@ description: 敵、土地、装備、スキル、話など、ゲームの中身�
 
 ## 1. 導く（作る前）
 
-`docs/world.md` を読み、次の4行を書き出す。書けなければ、まだ作らない。
+`docs/world.md` を読み、次の4行を、作り始める前に文字にする（コミット文にもそのまま載せる）。書けなければ、まだ作らない。
 
 - 何を：1行で
 - どの決まりから：W の番号と、そこから導ける理由
@@ -20,8 +20,8 @@ description: 敵、土地、装備、スキル、話など、ゲームの中身�
 
 | 足す物 | 書く所 | 合わせて直す所 |
 | --- | --- | --- |
-| 敵 | `src/data/enemies/<種類>.json`、形は `src/view/foes/` | `npm run foes`、`maps.json`、`canon.json` の `foes`、`npm run balance -- <種類>`、`npm run docs` |
-| 土地 | `src/data/maps.json` | `canon.json` の `lands`。景色だけ試すなら `trial: true` にして `npm run build:land` で見る |
+| 敵 | `src/data/enemies/<種類>.json`。その敵だけの動きは `src/core/foes/`、演出は `src/play/foes/`、形は `src/view/foes/` の同じ名前 | 自分のチップ `src/data/loot/<種類>.json`、`npm run foes`、`maps.json`、`canon.json` の `foes`、`tests/foes-<種類>.test.ts`、`npm run docs`。強さは `npm run balance -- <種類>` で試し、決まったら `npm run balance` を種類なしで動かす（動かすまで型検査が通らない） |
+| 土地 | `src/data/maps.json` | `canon.json` の `lands`。試すだけなら `trial: true` にして `npm run build:land` で見る。試しの土地は、地図、手帳、通知のどこにも出さない |
 | 装備 | `items.json` か `loot/`、形は `src/view/gear.ts` | 落とす敵の `drops`、`weight`。魔導力を高める物は店だけで、敵は落とさない |
 | スキル | `arts.json`、`core/cast.ts`、`view/artView.ts` | `ui/marks.ts` の絵。1タイプの合計は75〜85点 |
 | 話 | `story.json` | `canon.json` の `tales`。明かすことが増えるなら `secrets` |

@@ -67,6 +67,8 @@ export const level: Special = (f, p) => {
       f.cue('run', { ...e.pos, y: e.pos.y - e.alt });
       break;
     case RUN: {
+      // 走っている途中でもいでも、その列の熱は消える
+      ROWS.forEach((r, i) => { if (!works(e, r)) m[`row${i}`] = 0; });
       const was = m.far;
       m.far += p.front * dt;
       const x = t.pos.x - e.pos.x;

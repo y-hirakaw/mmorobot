@@ -50,6 +50,34 @@ function ember(w: number, d: number): THREE.BufferGeometry {
   return g;
 }
 
+/** 床を走る熱の先頭。長さの違う細い舌に分かれ、先は白く、後ろへ行くほど赤く冷めて消える */
+function surge(w: number): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const col: number[] = [];
+  const WHITE = [1, 0.86, 0.6, 0.95];
+  const AMBER = [1, 0.45, 0.14, 0.75];
+  const RED = [0.7, 0.1, 0.06, 0.4];
+  const GONE = [0.35, 0.03, 0.04, 0];
+  const quad = (p: number[][], c: number[][]) => { for (const i of [0, 1, 2, 0, 2, 3]) { pos.push(...p[i]); col.push(...c[i]); } };
+  const n = 11;
+  for (let i = 0; i < n; i++) {
+    const [x0, x1] = [-w / 2 + (i * w) / n, -w / 2 + ((i + 0.86) * w) / n];
+    // 決まった形のばらつき。乱れて見えるが、どの列も同じ
+    const k = (i * 7) % n / n;
+    const lead = -k * 1.5;
+    const cuts = [lead, lead - 0.8 - k, lead - 2.6 - k * 2, lead - 7 - ((i * 4) % n / n) * 6];
+    const tones = [WHITE, AMBER, RED, GONE];
+    for (let j = 0; j < 3; j++) quad([[x0, 0.05, cuts[j]], [x1, 0.05, cuts[j]], [x1, 0.05, cuts[j + 1]], [x0, 0.05, cuts[j + 1]]], [tones[j], tones[j], tones[j + 1], tones[j + 1]]);
+    // 立ちのぼる熱。低く、上で消える
+    const h = 0.7 + ((i * 5) % n / n) * 1.3;
+    quad([[x0, 0, lead], [x1, 0, lead], [x1, h, lead - 0.5], [x0, h, lead - 0.5]], [AMBER, AMBER, GONE, GONE]);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  return g;
+}
+
 /** 均し。同じ板の束が4つ、1本の梁に並んで浮いている。頭も脚も前後も無い */
 export function body(spec: MechSpec): Mech {
   const k = skeleton(spec, { accent: '#c9dcf2', metal: '#7d869c' });
@@ -85,7 +113,7 @@ export function body(spec: MechSpec): Mech {
 
   // 床の筋。機体に重ならないよう、地面と同じ層に描く。前後へ同じだけ伸び、熱の先頭が両側へ走る
   const flat = new THREE.MeshBasicMaterial({ color: '#ff5a3c', vertexColors: true, transparent: true, depthWrite: false, fog: false });
-  const hot = new THREE.MeshBasicMaterial({ color: '#ffb45a', transparent: true, opacity: 0.85, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
+  const hot = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
   const w = RUN.half * 2;
   const L = RUN.length;
   const quad = (x: number, a: number, alpha: number) => {
@@ -93,8 +121,7 @@ export function body(spec: MechSpec): Mech {
     return g.setAttribute('color', new THREE.Float32BufferAttribute([0, 1, 2, 3].flatMap(() => [1, 1, 1, alpha]), 4));
   };
   const strip = join([quad(0, w * 0.82, 0.24), quad(-w * 0.44, w * 0.06, 0.95), quad(w * 0.44, w * 0.06, 0.95)]);
-  // 先頭は低い壁、後ろは冷めていく床
-  const front = join([new THREE.BoxGeometry(w * 0.9, 1.3, 0.7).translate(0, 0.65, 0), new THREE.BoxGeometry(w * 0.9, 0.5, 1.8).translate(0, 0.25, -1.4), new THREE.BoxGeometry(w * 0.9, 0.12, 7).translate(0, 0.06, -5.5)]);
+  const front = surge(w * 0.9);
   const lanes: Lane[] = ROWS.map(() => ({ strip: new Loose(strip, flat, 0), heads: [1, -1].map(() => new Loose(front, hot, ACTOR)), on: false }));
 
   const at = { x: 0, y: 0, z: 0, yaw: 0 };
@@ -156,8 +183,8 @@ export function body(spec: MechSpec): Mech {
     });
     if (phase === 'run') far = Math.min(L, far + RUN.front * dt);
     lanes.forEach((l, i) => {
-      // 流し終わる前にもいだ列の筋は消える
-      if (phase === 'warn' && !attached(rows[i].o, mech.root)) l.on = false;
+      // もいだ列の筋は、走っている途中でもその場で消える
+      if (!attached(rows[i].o, mech.root)) l.on = false;
       l.strip.show(l.on && (phase === 'run' || clock < 0.5 || Math.sin(clock * 42) > -0.3));
       turn.makeRotationY(at.yaw).setPosition(at.x, at.y + 0.14, at.z);
       const x = rows[i].home.x * SCALE;
