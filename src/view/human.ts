@@ -4,7 +4,7 @@ import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeom
 import cfg from '../data/people.json';
 import type { Human } from '../core/human';
 import { clamp, damp } from '../core/math';
-import { faceMap } from './humanFace';
+import { faceMap, type Mood } from './humanFace';
 import { asActor } from './layers';
 import { paint, solid } from './shapes';
 
@@ -231,7 +231,7 @@ function trinkets(h: Human): Geo[] {
 
 /** 頭の大きさ。5頭身ほどにして、離れても顔と髪で見分けられるようにする */
 export const HEAD = 1.25;
-export interface Head { root: THREE.Group; blink: (shut: boolean) => void; swing: THREE.Group }
+export interface Head { root: THREE.Group; blink: (shut: boolean) => void; swing: THREE.Group; /** 表情を変える */ feel: (mood: Mood) => void }
 /** 頭。あごの先を原点に、正面は +Z。顔は絵を貼り、髪は束で作る */
 export function buildHead(h: Human): Head {
   const skin = cfg.skin[h.skin].color;
@@ -247,7 +247,7 @@ export function buildHead(h: Human): Head {
     uv.push(...(z < -0.01 ? [0.02, 0.2] : [0.5 + x / 0.256, (y + 0.012) / 0.256]));
   }
   face.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  const [open, shut] = [faceMap(h, false), faceMap(h, true)];
+  let [open, shut] = [faceMap(h, false), faceMap(h, true)];
   const look = calm(214, { map: open });
   const m = new THREE.Mesh(face, look);
   m.castShadow = true;
@@ -268,7 +268,7 @@ export function buildHead(h: Human): Head {
   swing.position.set(0, 0.2, -0.06);
   part(loose, swing)?.position.set(0, -0.2, 0.06);
   root.add(swing);
-  return { root, swing, blink: (s) => void (look.map = s ? shut : open) };
+  return { root, swing, blink: (s) => void (look.map = s ? shut : open), feel: (mood) => void ([open, shut] = [faceMap(h, false, mood), faceMap(h, true, mood)]) };
 }
 /** 一覧に出す顔 */
 export const buildBust = (h: Human) => buildHead(h).root;
@@ -297,6 +297,16 @@ const round = (y: number, r: number, z = 0): Row => [y, r, r * 1.04, r * 1.04, z
 
 /** 体の動かし方。sit は椅子、desk は机に両手、hang は片手で綱につかまる */
 export type HumanPose = 'stand' | 'sit' | 'desk' | 'hang';
+/** 立ったまま見せるしぐさ。wave は大きく手を振る、shout は口に両手を添える、sorry は手を合わせて頭を下げる、fists は胸の前でこぶしを握る */
+export type Gesture = 'none' | 'wave' | 'shout' | 'sorry' | 'fists';
+/** 両腕の [前後, 横, ひじ, 腕のひねり]。横とひねりは外へが + */
+const ACTS: Record<Gesture, { arm: number[]; off?: number[]; bow?: number }> = {
+  none: { arm: [0, 0, 0, 0] },
+  wave: { arm: [-2.75, 0.5, -0.3, 0], off: [0.1, 0.16, -0.3, 0] },
+  shout: { arm: [-1.15, 0.42, -2.0, -0.72] },
+  sorry: { arm: [-0.95, 0.06, -1.35, -0.52], bow: 0.5 },
+  fists: { arm: [-0.5, 0.2, -2.05, -0.42] },
+};
 interface Limb { a: THREE.Group; b: THREE.Group; /** 足首から先 */ c?: THREE.Group }
 
 /** 乗り手1人。正面は +Z、単位はメートル。歩きは速さから足の運びを決める */
@@ -305,6 +315,10 @@ export class HumanView {
   pose: HumanPose = 'stand';
   /** 横を向く、うなずくなど、外から足す頭の向き */
   look = { x: 0, y: 0 };
+  act: Gesture = 'none';
+  private shown: Gesture = 'none';
+  /** しぐさに入りきった度合い */
+  private acting = 0;
   private readonly hips = new THREE.Group();
   private readonly torso = new THREE.Group();
   private readonly neck = new THREE.Group();
@@ -465,6 +479,10 @@ export class HumanView {
     return this;
   }
 
+  feel(mood: Mood) {
+    this.head.feel(mood);
+  }
+
   /** speed は地面を進む速さ（m/秒）。足が地面に着いたら true */
   update(dt: number, time: number, speed = 0): boolean {
     const { pose, legs, arms, torso, neck, tails, hips, stance, h } = this;
@@ -487,6 +505,10 @@ export class HumanView {
     const lead = girl ? 1 : -1;
     const tall = hipAt(this.phase, step, LEG, SOLE);
     let low = 0;
+    if (this.act !== 'none' && this.acting < 0.05) this.shown = this.act;
+    this.acting += ((this.act !== 'none' && this.act === this.shown ? 1 : 0) - this.acting) * damp(this.act === this.shown ? 9 : 16, dt);
+    const shown = ACTS[this.shown];
+    const w = this.acting;
     [-1, 1].forEach((s, i) => {
       const { a, b, c } = legs[i];
       const free = s !== lead;
@@ -516,6 +538,14 @@ export class HumanView {
         [out, turn] = [i ? 0.04 : -0.04, 0];
         [up, side, bend, roll] = i ? [0.1, 0.34, -0.35, 0] : [-2.95, 0.02, -0.18, 0];
       }
+      if (w > 0.01) {
+        const [x, z, e, r] = (i && shown.off) || shown.arm;
+        const shake = this.shown === 'wave' && !i ? Math.sin(time * 10) * 0.42 : this.shown === 'fists' ? Math.sin(time * 9) * 0.05 : 0;
+        up += (x - up) * w;
+        side += (s * (z + shake) - side) * w;
+        bend += (e - bend) * w;
+        roll += (s * r - roll) * w;
+      }
       const move = go ? legAt(this.phase + (i ? 0.5 : 0), step, tall, TH, SH, SOLE) : still;
       const thigh = still.thigh + (move.thigh - still.thigh) * go;
       const knee = still.knee + (move.knee - still.knee) * go;
@@ -534,7 +564,8 @@ export class HumanView {
     const side = Math.sin(this.phase * Math.PI * 2);
     hips.rotation.set(0, swing * (0.09 + run * 0.05) * go, 0.035 * cock - side * (0.03 + run * 0.02) * go);
     torso.rotation.set((pose === 'desk' ? 0.1 : 0) + (0.03 + run * 0.1 + hard * 0.13) * go - rest * 0.03 + breath * 0.01, -swing * (0.17 + run * 0.13 + hard * 0.06) * go - 0.055 * rest * lead, -0.065 * cock + side * (0.03 + run * 0.02) * go);
-    neck.rotation.set(-torso.rotation.x * 0.75 + breath * 0.012 + this.look.x, -(torso.rotation.y + hips.rotation.y) * 0.92 + Math.sin(time * 0.37 + this.beat) * 0.09 * (1 - go) + this.look.y, rest * lead * (girl ? 0.075 : 0.03));
+    torso.rotation.x += (shown.bow ?? 0) * w;
+    neck.rotation.set(-torso.rotation.x * (shown.bow ? 0.2 : 0.75) + breath * 0.012 + this.look.x, -(torso.rotation.y + hips.rotation.y) * 0.92 + Math.sin(time * 0.37 + this.beat) * 0.09 * (1 - go) + this.look.y, rest * lead * (girl ? 0.075 : 0.03));
     // 長い髪とすそは、体より少し遅れて付いてくる
     this.sway += (go * 0.16 + run * 0.4 + breath * 0.015 - this.sway) * damp(6, dt);
     this.head.swing.rotation.set(this.sway + Math.sin(this.phase * Math.PI * 4 - 0.9) * (0.04 + run * 0.06) * go, 0, Math.sin(this.phase * Math.PI * 2 - 0.8) * 0.08 * go - neck.rotation.z * 0.8);
