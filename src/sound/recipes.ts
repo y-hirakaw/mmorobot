@@ -804,7 +804,7 @@ const BASE = {
     add(w, scatter(0.7, r, (t) => 70 * Math.exp(-t / 0.2), () => filter(decay(noise(0.01, r), 0.0015), 'hp', 5000), (t) => Math.exp(-t / 0.25)), 0.17, 0.35);
     return level(w, 0.8);
   } },
-  better: { label: 'いまより良い物が出た', group: '操作', takes: 1, echo: 0.4, make: (r) => {
+  better: { label: '高%装備出現', group: '操作', takes: 1, echo: 0.4, make: (r) => {
     // カ、キーン。重い物が落ちて、鋼の響きが1段上がる。高さは強化の音とそろえる
     const w = wave(1.5);
     add(w, boom(130, 58, 0.09), 0, 1.1);

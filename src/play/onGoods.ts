@@ -104,7 +104,7 @@ export function onGoods(s: Scene) {
         const { pos, part } = e.loot;
         lootView.marked.set(e.loot.id, 'better');
         sound.better();
-        hud.call('いまより高い%が出た', `${itemDef(part.item).name}　${percent(worn.roll)} → ${percent(part.roll)}`);
+        hud.call('高%装備出現', `${itemDef(part.item).name}　${percent(worn.roll)} → ${percent(part.roll)}`);
         clock.slow(0.6);
         fx.light({ ...pos, y: pos.y + 3 }, 7);
         for (let k = 0; k < 3; k++) clock.after(k * 0.13, () => {
