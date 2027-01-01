@@ -72,7 +72,10 @@ describe('床へ流す熱', () => {
   });
   it('板の陰にいても届く', () => {
     const wall = { radius: 400, blocks: [{ x: 0, z: 15, hx: 30, hz: 1, h: 90 }] };
-    expect(run(foe(), ONCE, () => vec(2, 0, 30), wall).hits).toHaveLength(1);
+    // 回り込む動きは除き、流した熱が板を抜けるかだけを見る
+    const e = foe();
+    Object.assign(e.mem, { phase: 1, left: 0.1, yaw: 0, row0: 1, row1: 1, row2: 1, row3: 1 });
+    expect(run(e, 1.5, () => vec(2, 0, 30), wall).hits).toHaveLength(1);
   });
   it('止めると、流しかけの熱は消える', () => {
     const e = foe();
@@ -113,8 +116,9 @@ it('街の西の門から行け、入る前に確かめる。倒すと手帳に�
   expect(events.filter((e) => e.type === 'gateAsk')).toEqual([{ type: 'gateAsk', to: { map: 'still', at: gate.at }, deadly: true }]);
   expect(t.map).toBe('town');
   const g = createGame(1, { ...createInventory(), place: { map: 'still', at: [0, -150, 0] } });
-  g.enemies[0].parts.core = 1;
-  g.enemies[0].mode = 'fight';
-  g.shots.push({ id: 999, kind: 'rifle', arm: 'armR', blast: 0, pos: { ...partPos(g.enemies[0], 'core') }, vel: vec(0, 0, 1), life: 1, damage: 50, homing: 0, size: 1, aim: { enemy: 0, part: 'core' } });
+  const e = g.enemies.find((k) => k.mode !== 'dead')!;
+  e.parts.core = 1;
+  e.mode = 'fight';
+  g.shots.push({ id: 999, kind: 'rifle', arm: 'armR', blast: 0, pos: { ...partPos(e, 'core') }, vel: vec(0, 0, 1), life: 1, damage: 50, homing: 0, size: 1, aim: { enemy: e.id, part: 'core' } });
   expect(stepGame(g, emptyInput(), 1 / 60).map((e) => e.type)).toEqual(expect.arrayContaining(['enemyDown', 'foeKnown']));
 });

@@ -343,7 +343,7 @@ export class Menu {
     return cells(this.inv, this.pick.at, this.kind).find((c) => c.key === this.pick!.key) ?? null;
   }
 
-  /** 付けられる物をマス目に並べ、選んだ1つだけ説明を出す。同じ物の余りは、いちばん良い1つのマスにまとめる */
+  /** 付けられる物をマス目に並べ、選んだ1つだけ説明を出す。同じ物の余りは、いちばん良い1つのマスにまとめる。余りは性能が違うので、同じ物が n 個あるようには書かない */
   private fit(list: Part[], where: Map<Part, Place>): string {
     if (!list.length) return '';
     const { inv } = this;
@@ -362,9 +362,9 @@ export class Menu {
     const cells = seen.map((p) => {
       const more = this.shown === p.item ? 0 : (rest.get(p)?.length ?? 0);
       const tag = on(p) ? '装備中' : p.level ? `強化${p.level}` : '';
-      return `<button class="cell ${on(p) ? 'worn' : ''} ${canWear(inv.type, p.item) ? '' : 'unfit'}" data-do="look" data-uid="${p.uid}" aria-pressed="${p === now}" aria-label="${itemDef(p.item).name}${on(p) ? '、装備中' : ''}"><img alt="" src="${this.icons.item(p.item)}">${tag ? `<small>${tag}</small>` : ''}${more ? `<u>×${more + 1}</u>` : ''}<b>${p.roll > 0 ? `+${Math.round(p.roll * 100)}%` : ''}</b></button>`;
+      return `<button class="cell ${on(p) ? 'worn' : ''} ${canWear(inv.type, p.item) ? '' : 'unfit'}" data-do="look" data-uid="${p.uid}" aria-pressed="${p === now}" aria-label="${itemDef(p.item).name}${p.roll > 0 ? ` +${Math.round(p.roll * 100)}%` : ''}${on(p) ? '、装備中' : ''}${more ? `、ほかに余り${more}個` : ''}"><img alt="" src="${this.icons.item(p.item)}">${tag ? `<small>${tag}</small>` : ''}${more ? `<u>ほか${more}</u>` : ''}<b>${p.roll > 0 ? `+${Math.round(p.roll * 100)}%` : ''}</b></button>`;
     }).join('');
-    const foot = n ? `<p class="stack">同じ物の余り ${n}個 <button data-do="more" data-arg="${now.item}">${this.shown === now.item ? 'たたむ' : '見る'}</button></p>` : '';
+    const foot = n ? `<p class="stack">性能が同じか低い余りが、ほかに${n}個 <button data-do="more" data-arg="${now.item}">${this.shown === now.item ? 'たたむ' : '見る'}</button></p>` : '';
     return `<div class="fit"><div class="grid">${cells}</div>${this.card(now, where, foot)}</div>`;
   }
 

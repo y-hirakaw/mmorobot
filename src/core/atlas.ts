@@ -30,7 +30,7 @@ export const rankAt = (g: Pick<Group, 'leader' | 'elite'>, i: number): RankId | 
 /** その土地にいる敵。弱い順にまとめる。階級ごとに分ける。母工廠などが送り出す仲間は、数に入れず種類だけ載せる */
 export function foesIn(map: MapId): Foe[] {
   const out = new Map<string, Foe>();
-  const { kin, power: { grade }, groups } = mapDef(map);
+  const { kin, power: { grade }, groups, heat } = mapDef(map);
   const at = (type: EnemyType, rank?: RankId) => {
     const power: Power = { hp: 1, damage: 1, grade, ...(kin ? { kin } : {}), ...(rank ? { rank } : {}) };
     const key = foeKey({ type, power });
@@ -38,6 +38,8 @@ export function foesIn(map: MapId): Foe[] {
     return out.get(key)!;
   };
   for (const g of groups) {
+    // 熱に呼ばれて組み上がる敵は、決まった場所も数も無い（W36）
+    if (heat && !g.stay && groups.some((k) => k.stay)) continue;
     for (let i = 0; i < g.count; i++) {
       const f = at(g.type as EnemyType, rankAt(g, i));
       f.count++;

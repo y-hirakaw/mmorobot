@@ -7,11 +7,14 @@ import { createGame, stepGame, type Game } from '../src/core/game';
 import { emptyInput, type Input } from '../src/core/input';
 import { createInventory, dressUp, startBody, startPicks, type Picks } from '../src/core/inventory';
 import { applyLoadout } from '../src/core/game';
+import { mapDef } from '../src/core/world';
 
-const land = (map: 'still' | 'graveyard' = 'still', picks: Partial<Picks> = {}): Game => {
+const land = (map: 'still' | 'graveyard' = 'still', picks: Partial<Picks> = {}, posts = false): Game => {
   const inv = createInventory();
   dressUp(inv, startBody(), { ...startPicks(), ...picks } as Picks);
   const g = createGame(3, { ...inv, place: { map, at: [0, -60, 0] } });
+  // 熱に呼ばれる仕組みだけを見るので、持ち場の機械は除く
+  if (map === 'still' && !posts) g.enemies = g.enemies.filter((e) => !mapDef(map).groups[e.group].stay);
   applyLoadout(g);
   Object.assign(g.player, { hp: 1e7, maxHp: 1e7 });
   return g;
@@ -104,6 +107,34 @@ describe('熱で気づかれる', () => {
       const { pos, yaw } = g.player;
       expect((foe.pos.x - pos.x) * Math.sin(yaw) + (foe.pos.z - pos.z) * Math.cos(yaw), JSON.stringify(input)).toBeGreaterThan(12);
     }
+  });
+  it('持ち場の機械は初めから居る。冷えていれば近くまで寄れ、熱いと遠くから気づかれる', () => {
+    const near = (level: number, z: number) => {
+      const g = land('still', {}, true);
+      expect(awake(g).length).toBeGreaterThan(12);
+      Object.assign(g.player.pos, { x: 0, z: -92 - z });
+      for (let i = 0; i < 20; i++) {
+        g.heat.level = level;
+        stepGame(g, emptyInput(), 1 / 60);
+      }
+      return awake(g).some((e) => e.mode === 'fight');
+    };
+    expect(near(0, 40)).toBe(false);
+    expect(near(0, 24)).toBe(true);
+    expect(near(0.6, 60)).toBe(true);
+  });
+  it('持ち場の機械は、冷えると見失って戻り、倒されても離れれば床から組み直される', () => {
+    const g = land('still', {}, true);
+    const e = awake(g)[0];
+    Object.assign(g.player.pos, { x: 0, z: e.home.z - 50 });
+    Object.assign(e, { mode: 'fight' });
+    run(g, cfg.calm.time + 1);
+    expect(e.mode).not.toBe('fight');
+    expect(e.mode).not.toBe('dead');
+    Object.assign(e, { mode: 'dead', respawn: 2 });
+    const ev = run(g, 2.5);
+    expect(ev.some((k) => k.type === 'enemySpawn' && k.enemy === e.id)).toBe(true);
+    expect(e.under).toBeGreaterThan(0);
   });
   it('ほかの土地では、熱は溜まらず、敵も初めから居る', () => {
     const g = land('graveyard');

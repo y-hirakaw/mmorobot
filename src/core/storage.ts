@@ -82,6 +82,13 @@ export const allParts = (inv: Inventory): { part: Part; at: Place }[] => [
   ...inv.cargo.parts.map((part) => ({ part, at: 'bag' as const })),
 ];
 
+/** 付けているのと同じ装備で、%がいまより高い物か。もっと高い物をもう持っているなら数えない。良い物なら、付けている物を返す */
+export function outdone(inv: Inventory, p: Part): Part | null {
+  const worn = equipped(inv, itemDef(p.item).slot);
+  if (worn?.item !== p.item || p.roll <= worn.roll) return null;
+  return allParts(inv).some((k) => k.part !== p && k.part.item === p.item && k.part.roll >= p.roll) ? null : worn;
+}
+
 /** 所持品からでも倉庫からでも装備する。外した物は、付けた物があった側へ戻す */
 export function wear(inv: Inventory, p: Part, capacity: number): boolean {
   const found = allParts(inv).find((k) => k.part === p);

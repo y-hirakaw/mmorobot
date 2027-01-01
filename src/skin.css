@@ -28,7 +28,8 @@
 }
 .garage .acts .go, .garage footer .go, .garage .all, .title .go, .ask button[data-yes], .rate a { --f: var(--f-go) !important; background: none !important; color: #1c120a; text-shadow: none; }
 @media (hover: hover) { .garage .acts .go:hover:enabled, .garage footer .go:hover, .garage .all:hover, .title .go:hover, .ask button[data-yes]:hover, .rate a:hover { filter: brightness(1.1); } }
-.garage button:active:enabled, .title button:active, .ask button:active { translate: 0 1px; }
+/* translate で下げると、地図の印のように translate で中央へ寄せた物がずれ、押している間に指の下から外れる */
+.garage button:active:enabled, .title button:active, .ask button:active { transform: translateY(1px); }
 .garage button:disabled { opacity: 0.45; }
 .rate button.skip { border-image: none; }
 .garage button:focus-visible, .settings button:focus-visible, .title button:focus-visible, .ask button:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; }

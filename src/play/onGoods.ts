@@ -3,11 +3,13 @@ import { chipLines } from '../core/describe';
 import { STEPS } from '../core/guide';
 import { chipDef, itemDef, type Cargo } from '../core/inventory';
 import { matName, matTotal } from '../core/materials';
+import { outdone } from '../core/storage';
 import { supplyDef, supplyIds } from '../core/supplies';
 import { mapDef } from '../core/world';
 import { track, trackOnce } from '../track';
 import type { Handlers, Scene } from './scene';
 
+const percent = (roll: number) => `+${Math.round(roll * 100)}%`;
 const cargoText = (c: Cargo) =>
   [matTotal(c.mats) ? `素材 ${matTotal(c.mats)}` : '', c.parts.length ? `部品 ${c.parts.length}` : '', c.chips.length ? `チップ ${c.chips.length}` : '', supplyIds(c.supplies).length ? '消耗品' : '', c.hand ? itemDef(c.hand.item).name : ''].filter(Boolean).join('・');
 
@@ -93,6 +95,25 @@ export function onGoods(s: Scene) {
           const v = 4 + Math.random() * 15;
           fx.sparks.emit({ ...pos, y: pos.y + 0.6, vx: Math.sin(a) * v, vy: 14 + Math.random() * 38, vz: Math.cos(a) * v, size: 0.5 + Math.random() * 0.6, grow: 0.2, life: 0.8 + Math.random() * 0.9, color: i % 3 ? '#ffd34d' : '#fffbe0', gravity: 26 });
         }
+        return;
+      }
+      const worn = e.loot.kind === 'part' ? outdone(game.inv, e.loot.part) : null;
+      if (worn && e.loot.kind === 'part') {
+        // いまの装備より良い物。金（ほしい物）、水色（チップ）と見分けられるよう、緑の輪を下から上へ3つ重ねる
+        const { pos, part } = e.loot;
+        lootView.better.add(e.loot.id);
+        sound.better();
+        hud.call('いまより良い物が出た', `${itemDef(part.item).name}　${percent(worn.roll)} → ${percent(part.roll)}`);
+        clock.slow(0.6);
+        fx.light({ ...pos, y: pos.y + 3 }, 7);
+        for (let k = 0; k < 3; k++) clock.after(k * 0.13, () => {
+          fx.ring({ ...pos, y: pos.y + 0.5 + k * 3.4 }, 20 - k * 3, 9 - k * 2, 1.5, '#7dffa8');
+          for (let i = 0; i < 26; i++) {
+            const a = (i / 26) * Math.PI * 2;
+            const r = 3.4 - k * 0.8;
+            fx.sparks.emit({ x: pos.x + Math.sin(a) * r, y: pos.y + 0.4 + k * 2, z: pos.z + Math.cos(a) * r, vx: 0, vy: 20 + k * 9 + Math.random() * 5, vz: 0, size: 0.6, grow: 0.15, life: 0.5 + Math.random() * 0.45, color: i % 3 ? '#7dffa8' : '#f2fff5', gravity: 12 });
+          }
+        });
         return;
       }
       if (e.loot.kind === 'part' || e.loot.kind === 'chip') sound.drop(e.loot.kind, e.loot.pos);

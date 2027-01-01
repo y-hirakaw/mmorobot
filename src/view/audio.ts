@@ -284,6 +284,8 @@ export class Sound {
   hammer() { this.play('hammer', { gain: 0.9, steady: true }); }
   /** 強化の結果 */
   forge(how: 'up' | 'stay' | 'down') { this.play(({ up: 'forgeUp', stay: 'forgeStay', down: 'forgeDown' } as const)[how], { gain: 1, steady: true }); }
+  /** いまの装備より良い物が落ちた */
+  better() { this.play('better', { gain: 1, steady: true }); }
   /** 狙っていた装備が落ちた */
   wanted() {
     this.play('jackpot', { gain: 1.1 });

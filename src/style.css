@@ -1011,6 +1011,8 @@ body.in-garage .supply-bar { visibility: hidden; }
 .cell.unfit img { opacity: 0.35; }
 .garage .cell.worn small { color: #7ff2d8; }
 .cell u { position: absolute; right: 4px; top: 2px; font-size: 12px; font-weight: 700; text-decoration: none; -webkit-text-stroke: 3px #1c201b; paint-order: stroke fill; }
+/* 左上の「装備中」と重ならないよう、1段下げる */
+.cell.worn u { top: 18px; }
 .garage .fit article { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; position: sticky; bottom: 78px; z-index: 1; padding: 10px 14px 12px; box-shadow: 0 -8px 18px #0008; }
 .fit article > img { display: none; }
 .fit article h3, .fit article dl { margin-block: 0 6px; }

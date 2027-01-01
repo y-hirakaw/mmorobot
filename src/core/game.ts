@@ -12,7 +12,7 @@ import { deal, shotAttr } from './damage';
 import type { GameEvent } from './events';
 import ruins from '../data/ruins.json';
 import { climb, grab, FOOT_RADIUS, nearMech, stepDown, stepFoot, type Foot } from './human';
-import { createHeat, feelsHeat, hush, stepHeat, type Heat } from './heat';
+import { createHeat, feelsHeat, hush, quiet, stepHeat, type Heat } from './heat';
 import { berths, swapPilot } from './pilots';
 import { bulky, cargoCount, createInventory, deriveStats, equipped, fits, itemDef, loseCargo, totalMass, townPlace, type Inventory, type ItemId, type Slot, type Stats } from './inventory';
 import { guideFoes, stepGuide } from './guide';
@@ -111,7 +111,7 @@ function enter(g: Game, place: Inventory['place']) {
   g.enemies = guideFoes(g.inv, place.map, placeEnemies(place.map));
   if (felled) for (const e of g.enemies) if (e.once || g.enemies.some((k) => k.once && k.id === e.nest)) Object.assign(e, { mode: 'dead', respawn: Infinity });
   g.heat = createHeat();
-  if (feelsHeat(g)) hush(g.enemies);
+  if (feelsHeat(g)) hush(g);
   g.duel = setDuel(g.inv, place.map, g.enemies, place.at, g.world);
   g.shots = [];
   g.zones = [];
@@ -431,7 +431,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   }
 
   // 敵
-  const seen = { pos: p.pos, vel: p.vel, height: playerCfg.bodyHeight, active: p.down <= 0 };
+  const seen = { pos: p.pos, vel: p.vel, height: playerCfg.bodyHeight, active: p.down <= 0, quiet: quiet(g) };
   for (const e of g.enemies) {
     // 母機のいる仲間は、ひとりでには出直さない
     if (e.nest !== undefined && e.mode === 'dead') e.respawn = Math.max(e.respawn, 1);

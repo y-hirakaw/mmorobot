@@ -21,7 +21,7 @@
   "attacks": { "range": 75, "spread": 0.01, "spreadNoHead": 0.01, "ram": { "range": 14, "cooldown": 2.4, "damage": 40 } },
   "special": {
     "id": "level", "label": "溜めた熱を床へ流す 60×列の数", "arms": "armR head armL legs",
-    "first": 2.2, "wait": 3.6, "warn": 1.15, "half": 3.52, "length": 78, "front": 52, "damage": 60, "low": 2.6, "rest": 0.9,
+    "first": 2.2, "wait": 2.7, "warn": 1.0, "half": 3.52, "length": 78, "front": 52, "damage": 60, "low": 2.6, "rest": 0.9,
     "sky": 7, "patience": 1.2, "glow": 0.8, "gap": 0.22, "speed": 75, "sting": 34, "life": 2, "size": 0.8
   },
   "material": { "names": ["冷えた薄板", "ぬるい薄板", "熱の残る薄板"], "price": 90, "count": 2 },

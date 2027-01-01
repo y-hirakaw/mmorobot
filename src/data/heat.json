@@ -7,6 +7,7 @@
   "cool": 0.1,
   "linger": 0.5,
   "notice": 0.55,
+  "cold": 0.4,
   "gather": { "time": 1.7, "fix": 0.5, "near": 32, "far": 50, "room": 12, "left": 0.45, "gap": 9 },
   "rising": 1.1, "depth": 14,
   "calm": { "level": 0.22, "time": 6, "sink": 1.3 }

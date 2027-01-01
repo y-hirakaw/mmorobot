@@ -327,6 +327,8 @@ export interface EnemyTarget {
   /** 狙う高さ */
   height: number;
   active: boolean;
+  /** 気づかれる距離に掛ける割合。熱に反応する土地で、冷えているほど短い */
+  quiet?: number;
 }
 
 /** 向きたい方角。前後の無い体は、近いほうの面を向ければよい */
@@ -375,7 +377,7 @@ export function stepEnemy(
 
   const d = distXZ(e.pos, t.pos);
   // 屋内では、壁の向こうの相手には気づかない
-  if (e.mode === 'idle' && t.active && d < def.sense.aggroRange && !(world.ceiling && blocked(world, place(e, [0, 3, 0]), vec(t.pos.x, t.pos.y + t.height, t.pos.z)))) alert(e, events);
+  if (e.mode === 'idle' && t.active && d < def.sense.aggroRange * (t.quiet ?? 1) && !(world.ceiling && blocked(world, place(e, [0, 3, 0]), vec(t.pos.x, t.pos.y + t.height, t.pos.z)))) alert(e, events);
   e.provoked = Math.max(0, e.provoked - dt);
   // 撃たれている間は、持ち場を離れても追ってくる。離れた所から一方的に削れないようにする
   if (e.mode === 'fight' && (!t.active || (e.provoked === 0 && (d > def.sense.giveUpRange || distXZ(e.pos, e.home) > def.sense.leash)))) {

@@ -27,9 +27,14 @@ export interface Heat {
 export const createHeat = (): Heat => ({ level: 0, still: 9, calm: 0, gap: 0, noticed: false, gather: null, face: 0, turn: 0 });
 export const feelsHeat = (g: Pick<Game, 'map'>) => !!mapDef(g.map).heat;
 
+/** 初めから持ち場に居る機械か。ほかは、熱に呼ばれて組み上がる */
+const stays = (g: Pick<Game, 'map'>, e: Enemy) => !!mapDef(g.map).groups[e.group]?.stay;
+/** 持ち場の機械に気づかれる距離の割合。冷えていれば、すぐそばまで寄れる */
+export const quiet = (g: Pick<Game, 'map' | 'heat'>) => (feelsHeat(g) ? cfg.cold + (1 - cfg.cold) * Math.min(1, g.heat.level / cfg.notice) : 1);
+
 /** 土地に入ったとき。片付ける機械は、要るときにしか組み上がらない */
-export function hush(enemies: Enemy[]) {
-  for (const e of enemies) Object.assign(e, { mode: 'dead', respawn: Infinity });
+export function hush(g: Pick<Game, 'map' | 'enemies'>) {
+  for (const e of g.enemies) if (!stays(g, e)) Object.assign(e, { mode: 'dead', respawn: Infinity });
 }
 
 /** いまの速さと曲がり方のまま進んだとき、seconds 秒後に相手が居る所と向き */
@@ -103,8 +108,19 @@ export function stepHeat(g: Game, dt: number, events: GameEvent[]) {
     events.push({ type: 'heatNotice' });
   } else if (h.noticed && h.level < cfg.calm.level) h.noticed = false;
 
-  // 倒されても上空から代わりは来ない。次も熱で組み上がる
-  for (const e of g.enemies) if (e.mode === 'dead') e.respawn = Infinity;
+  // 倒されても上空から代わりは来ない。持ち場の機械は床から組み直され、ほかは次の熱を待つ
+  for (const e of g.enemies) {
+    if (e.mode !== 'dead') continue;
+    if (!stays(g, e)) e.respawn = Infinity;
+    else if (e.respawn < 0.1) {
+      // 目の前には出さない。相手が離れるまで待つ
+      if (distXZ(e.home, p.pos) < cfg.gather.near) e.respawn = 1;
+      else {
+        Object.assign(e, createEnemy(e.id, e.type, e.home.x, e.home.z, e.group, e.power), { arrive: cfg.rising, under: cfg.depth, fresh: 1 });
+        events.push({ type: 'enemySpawn', enemy: e.id });
+      }
+    }
+  }
 
   if (p.down > 0) h.gather = null;
   if (h.gather) {
@@ -122,7 +138,7 @@ export function stepHeat(g: Game, dt: number, events: GameEvent[]) {
     return;
   }
   if (h.level >= 1 && h.gap <= 0 && p.down <= 0) {
-    const idle = g.enemies.find((e) => e.mode === 'dead');
+    const idle = g.enemies.find((e) => e.mode === 'dead' && !stays(g, e));
     const at = idle && spot(g);
     if (idle && at) {
       h.gather = { enemy: idle.id, ...at, left: cfg.gather.time };
@@ -134,6 +150,14 @@ export function stepHeat(g: Game, dt: number, events: GameEvent[]) {
   if (h.calm <= cfg.calm.time && p.down <= 0) return;
   let first = true;
   for (const e of g.enemies) if (e.mode !== 'dead' && e.arrive <= 0) {
+    // 持ち場の機械は消えず、冷えた相手を見失って戻る
+    if (stays(g, e)) {
+      if (e.mode === 'fight' && e.provoked <= 0) {
+        e.mode = 'return';
+        events.push({ type: 'enemyGiveUp', enemy: e.id });
+      }
+      continue;
+    }
     Object.assign(e, { mode: 'dead', respawn: Infinity });
     events.push({ type: 'enemySink', enemy: e.id, time: cfg.calm.sink, tell: first && p.down <= 0 });
     first = false;

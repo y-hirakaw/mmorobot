@@ -141,10 +141,24 @@
     "music": "still",
     "seed": 77, "radius": 240,
     "clusters": 0, "blocksPerCluster": [0, 0], "blockHalfSize": [1, 1], "blockHeight": [1, 1],
-    "power": { "grade": 3, "hp": 7, "damage": 3.6, "roll": 0.35, "exp": 9 },
+    "power": { "grade": 3, "hp": 42, "damage": 10, "roll": 0.35, "exp": 24 },
     "look": { "haze": "#0b0a14", "sky": "#020308", "ground": "#4b4f63", "reach": [90, 820], "stars": true },
     "lattice": { "pitch": [52, 84], "half": [0.9, 30], "height": [90, 110], "steps": 5, "lane": 38, "relic": { "z": 470, "r": 62, "h": 150 } },
-    "groups": [{ "type": "leveler", "x": 0, "z": -30, "count": 1 }, { "type": "leveler", "x": 0, "z": 90, "count": 1 }, { "type": "leveler", "x": 0, "z": 155, "count": 1 }],
+    "groups": [
+      { "type": "leveler", "x": 0, "z": -30, "count": 3 },
+      { "type": "leveler", "x": 0, "z": -92, "count": 1, "stay": true },
+      { "type": "leveler", "x": -64, "z": -42, "count": 1, "stay": true },
+      { "type": "leveler", "x": 64, "z": -42, "count": 1, "stay": true },
+      { "type": "leveler", "x": 0, "z": -8, "count": 2, "stay": true },
+      { "type": "leveler", "x": -64, "z": 42, "count": 2, "stay": true },
+      { "type": "leveler", "x": 64, "z": 42, "count": 2, "stay": true },
+      { "type": "leveler", "x": 0, "z": 84, "count": 2, "stay": true },
+      { "type": "leveler", "x": -116, "z": 0, "count": 1, "stay": true },
+      { "type": "leveler", "x": 116, "z": 0, "count": 1, "stay": true },
+      { "type": "leveler", "x": -64, "z": 126, "count": 2, "stay": true },
+      { "type": "leveler", "x": 64, "z": 126, "count": 2, "stay": true },
+      { "type": "leveler", "x": 0, "z": 168, "count": 3, "stay": true }
+    ],
     "portals": [{ "x": 0, "z": -214, "to": "town", "at": [43, 11, -1.5708] }]
   },
   "brine": {

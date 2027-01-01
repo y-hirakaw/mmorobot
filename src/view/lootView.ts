@@ -7,7 +7,7 @@ import { disc, move, pair, slab } from './sculpt';
 import { box, paint, solid, toon } from './shapes';
 
 /** 縁の色。光の柱と同じ系統で、素材だけは柱がないので淡い黄色 */
-const RIM_COLOR = { mat: '#ffe08a', part: '#ff9ef0', chip: '#8ff0ff', supply: '#a6f59a' };
+const RIM_COLOR = { mat: '#ffe08a', part: '#ff9ef0', chip: '#8ff0ff', supply: '#a6f59a', better: '#7dffa8' };
 export const LOOT_COLOR = { mat: '#c9b88a', part: '#ff9ef0', chip: '#4fe3ff' };
 
 export const PLACE_COLOR = { portal: '#ffd34d', deadly: '#ff6a3a', lair: '#ff3b2a', site: '#5ff0c8', empty: '#c9c4b0' };
@@ -79,12 +79,19 @@ export class LootView {
   ], toon({ emissive: '#ffcf7a', emissiveIntensity: 0.22 })));
   private marks: THREE.Group | null = null;
   private readonly part = new THREE.Group();
+  /** いまの装備より良い物。柱と縁を緑にし、上を向いた矢羽根を浮かべる。落ちた知らせで印を付ける */
+  readonly better = new Set<number>();
+  private readonly good = new THREE.Group();
   private readonly chip = new THREE.Group();
   private readonly supply = new THREE.Group().add(solid([box('#d8d2bd', 1, 1, 0.8, 0, 0.3, 0), box('#5fbf62', 1.04, 0.3, 0.84, 0, 0.3, 0)], toon({ emissive: '#a6f59a', emissiveIntensity: 0.25 })));
 
   constructor(private readonly scene: THREE.Scene) {
     this.part.add(solid([box('#e6dfca', 1.5, 0.9, 1.1, 0, 0.4, 0, 0.8), box('#34393a', 0.6, 0.6, 2, 0, 0.4, 0.5)], toon({ emissive: LOOT_COLOR.part, emissiveIntensity: 0.35 })), beam(LOOT_COLOR.part, 0.7, 26, 0.75));
     this.chip.add(solid([box('#12343c', 1.1, 0.2, 1.1, 0, 0.9, 0), box('#4fe3ff', 0.6, 0.3, 0.6, 0, 0.95, 0)], toon({ emissive: LOOT_COLOR.chip, emissiveIntensity: 0.8 })), beam(LOOT_COLOR.chip, 1.1, 60, 1));
+    // 上を向いた矢羽根。左右の板を、山の形に傾ける
+    const up = (y: number) => [-1, 1].map((s) => box('#7dffa8', 1, 0.24, 0.26, 0, 0, 0).rotateZ(-s * 0.7).translate(s * 0.33, y, 0));
+    this.good.add(this.part.children[0].clone(), beam(RIM_COLOR.better, 0.9, 42, 0.95), solid([...up(2.2), ...up(2.9)], new THREE.MeshBasicMaterial({ vertexColors: true })));
+    this.good.add(rim(this.good.children[0] as THREE.Mesh, RIM_COLOR.better));
     for (const k of ['mat', 'part', 'chip', 'supply'] as const) this[k].add(rim(this[k].children[0] as THREE.Mesh, RIM_COLOR[k]));
   }
 
@@ -172,7 +179,7 @@ export class LootView {
       seen.add(l.id);
       let v = this.live.get(l.id);
       if (!v) {
-        v = { obj: this[l.kind].clone(), age: 0 };
+        v = { obj: (this.better.has(l.id) ? this.good : this[l.kind]).clone(), age: 0 };
         v.obj.traverse((c) => c.name !== 'beam' && c.layers.set(ACTOR));
         this.scene.add(v.obj);
         this.live.set(l.id, v);
@@ -188,6 +195,7 @@ export class LootView {
       if (seen.has(id)) continue;
       this.scene.remove(v.obj);
       this.live.delete(id);
+      this.better.delete(id);
     }
   }
 }

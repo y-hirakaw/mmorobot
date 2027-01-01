@@ -137,7 +137,8 @@ export class Icons {
     const b = new THREE.Box3();
     const v = new THREE.Vector3();
     hold.traverse((m) => {
-      const p = (m as THREE.Mesh).geometry?.getAttribute('position');
+      // 床の印や光線のように、いまは見えていない形は測らない
+      const p = m.visible ? (m as THREE.Mesh).geometry?.getAttribute('position') : undefined;
       if (p) for (let i = 0; i < p.count; i += 2) {
         v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld);
         if (v.y >= floor && v.y <= roof) b.expandByPoint(v.applyMatrix4(camera.matrixWorldInverse));

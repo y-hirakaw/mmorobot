@@ -3,7 +3,7 @@ import { applyLoadout, createGame, stepGame } from '../src/core/game';
 import { emptyInput } from '../src/core/input';
 import { cargoWeight, createInventory, deserialize, equipped, rollPart, sell, serialize } from '../src/core/inventory';
 import { makeRng } from '../src/core/math';
-import { buySupply, cells, countOf, sellSupply, transfer, transferAll, wear } from '../src/core/storage';
+import { buySupply, cells, countOf, outdone, sellSupply, transfer, transferAll, wear } from '../src/core/storage';
 import { supplyDef } from '../src/core/supplies';
 
 const CAP = 30;
@@ -65,6 +65,21 @@ describe('所持品と倉庫', () => {
     expect(sell(inv, smg)).toBe(true);
     expect(inv.cargo.parts).not.toContain(smg);
     expect(inv.money).toBeGreaterThan(0);
+  });
+});
+
+describe('いまの装備より良い物', () => {
+  it('付けているのと同じ装備で、%が高いときだけ。もっと高い物を持っていれば数えない', () => {
+    const inv = createInventory();
+    const worn = equipped(inv, 'armR')!;
+    worn.roll = 0.05;
+    const found = (item: typeof worn.item, roll: number) => ({ ...rollPart(inv, item, makeRng(1)), roll });
+    expect(outdone(inv, found(worn.item, 0.13))).toBe(worn);
+    expect(outdone(inv, found(worn.item, 0.05))).toBeNull();
+    expect(outdone(inv, found(worn.item === 'smg' ? 'rifle' : 'smg', 0.2))).toBeNull();
+    inv.cargo.parts.push(found(worn.item, 0.15));
+    expect(outdone(inv, found(worn.item, 0.13))).toBeNull();
+    expect(outdone(inv, found(worn.item, 0.16))).toBe(worn);
   });
 });
 
