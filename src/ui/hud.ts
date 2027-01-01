@@ -224,7 +224,8 @@ export class Hud {
     const { site } = g.world;
     if (site) list.push({ x: site.x, z: site.z, text: g.inv.sites.includes(g.map) ? '帰還ポイント' : '建設できる場所' });
     while (this.el.signs.children.length < list.length) this.el.signs.append(document.createElement('span'));
-    const busy = g.enemies.some((e) => e.mode === 'fight');
+    // 大きな知らせの間も、文字が重なって読めないので隠す
+    const busy = this.callTimer > 0 || g.enemies.some((e) => e.mode === 'fight');
     [...this.el.signs.children].forEach((n, i) => {
       const node = n as HTMLElement;
       // 同じ方向にあっても文字が重ならないよう、段をずらす

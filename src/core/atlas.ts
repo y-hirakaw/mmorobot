@@ -38,7 +38,7 @@ export function foesIn(map: MapId): Foe[] {
     return out.get(key)!;
   };
   for (const g of groups) {
-    // 熱に呼ばれて組み上がる敵は、決まった場所も数も無い（W36）
+    // 熱に呼ばれて組み上がる敵は、決まった場所も数も無い（W49）
     if (heat && !g.stay && groups.some((k) => k.stay)) continue;
     for (let i = 0; i < g.count; i++) {
       const f = at(g.type as EnemyType, rankAt(g, i));

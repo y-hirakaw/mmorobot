@@ -85,6 +85,7 @@ export function onGoods(s: Scene) {
       if (e.loot.kind === 'part' && e.loot.part.item === game.inv.want) {
         // 狙っていた物。ほかの音や知らせに埋もれないよう、時間をゆるめて金色の光を立てる
         const { pos } = e.loot;
+        lootView.marked.set(e.loot.id, 'want');
         sound.wanted();
         hud.call('ほしい物が出た！', itemDef(e.loot.part.item).name);
         clock.slow(1.1);
@@ -99,15 +100,19 @@ export function onGoods(s: Scene) {
       }
       const worn = e.loot.kind === 'part' ? outdone(game.inv, e.loot.part) : null;
       if (worn && e.loot.kind === 'part') {
-        // いまの装備より良い物。金（ほしい物）、水色（チップ）と見分けられるよう、緑の輪を下から上へ3つ重ねる
+        // いまの装備より良い物。金（ほしい物）、水色（チップ）と見分けられるよう、緑の輪を下から上へ3つ重ねる。強化の段は見ないので「良い物」とは書かない
         const { pos, part } = e.loot;
-        lootView.better.add(e.loot.id);
+        lootView.marked.set(e.loot.id, 'better');
         sound.better();
-        hud.call('いまより良い物が出た', `${itemDef(part.item).name}　${percent(worn.roll)} → ${percent(part.roll)}`);
+        hud.call('いまより高い%が出た', `${itemDef(part.item).name}　${percent(worn.roll)} → ${percent(part.roll)}`);
         clock.slow(0.6);
         fx.light({ ...pos, y: pos.y + 3 }, 7);
         for (let k = 0; k < 3; k++) clock.after(k * 0.13, () => {
-          fx.ring({ ...pos, y: pos.y + 0.5 + k * 3.4 }, 20 - k * 3, 9 - k * 2, 1.5, '#7dffa8');
+          // 煙にせず、縁のはっきりした細い輪を、上ほど小さく
+          for (let i = 0; i < 40; i++) {
+            const a = (i / 40) * Math.PI * 2;
+            fx.sparks.emit({ x: pos.x + Math.sin(a) * (3.6 - k), y: pos.y + 0.6 + k * 2.6, z: pos.z + Math.cos(a) * (3.6 - k), vx: Math.sin(a) * 2, vy: 3, vz: Math.cos(a) * 2, size: 0.55, grow: 0, life: 0.55, color: '#7dffa8', gravity: 0 });
+          }
           for (let i = 0; i < 26; i++) {
             const a = (i / 26) * Math.PI * 2;
             const r = 3.4 - k * 0.8;
