@@ -1,9 +1,65 @@
 {
   "items": {
-    "longRifle": {"name": "長銃", "slot": "armR", "weight": 5, "desc": "遠くの部位を1発ずつ撃ち抜く。弾が速く、まず外れない。間が空くので、群れには向かない", "sell": 560, "weapon": {"kind": "rifle", "damage": 165, "interval": 1.1, "speed": 430, "spread": 0.001, "life": 0.45, "homing": 0, "blast": 0, "size": 1.5}, "gear": "longRifle"},
-    "farSight": {"name": "遠見の照準器", "slot": "head", "weight": 0.9, "desc": "ロックがいちばん遠くまで届く。像を保つために機体の力を使う。無線ドローン", "sell": 620, "head": {"lock": 170, "droneHeight": 330, "wired": false, "energy": -12}, "gear": "farSight"}
+    "longRifle": {
+      "name": "長銃",
+      "slot": "armR",
+      "weight": 5,
+      "desc": "遠くの部位を1発ずつ撃ち抜く。弾が速く、まず外れない。間が空くので、群れには向かない",
+      "sell": 560,
+      "weapon": {
+        "kind": "rifle",
+        "damage": 165,
+        "interval": 1.1,
+        "speed": 430,
+        "spread": 0.001,
+        "life": 0.45,
+        "homing": 0,
+        "blast": 0,
+        "size": 1.5
+      },
+      "gear": "longRifle"
+    },
+    "farSight": {
+      "name": "遠見の照準器",
+      "slot": "head",
+      "weight": 0.9,
+      "desc": "ロックがいちばん遠くまで届く。像を保つために機体の力を使う。無線ドローン",
+      "sell": 620,
+      "head": {
+        "lock": 170,
+        "droneHeight": 330,
+        "wired": false,
+        "energy": -12
+      },
+      "gear": "farSight"
+    },
+    "deepRifle": {
+      "name": "長距離徹甲銃",
+      "slot": "armR",
+      "weight": 8.5,
+      "desc": "長銃の銃身をさらに伸ばした物。1発が倍ほど重く、もっと遠くまで届くが、次の弾までが長い",
+      "sell": 2700,
+      "weapon": {
+        "kind": "rifle",
+        "damage": 350,
+        "interval": 2.1,
+        "speed": 480,
+        "spread": 0,
+        "life": 0.55,
+        "homing": 0,
+        "blast": 0,
+        "size": 2
+      },
+      "gear": "longRifle@leader"
+    }
   },
   "chips": {
-    "sniper": {"name": "遠鷺のチップ", "bonus": {"crit": 0.07, "bullet": 0.12}}
+    "sniper": {
+      "name": "遠鷺のチップ",
+      "bonus": {
+        "crit": 0.07,
+        "bullet": 0.12
+      }
+    }
   }
 }

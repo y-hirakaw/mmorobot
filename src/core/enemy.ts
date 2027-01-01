@@ -2,6 +2,7 @@ import melee from '../data/melee.json';
 import arts from '../data/arts.json';
 import data from '../data/enemies';
 import kin from '../data/kin.json';
+import ranks from '../data/ranks.json';
 import ruins from '../data/ruins.json';
 import type { MechSpec } from './look';
 import { attack, steer, type Fight, type Reach, type SteerId } from './attacks';
@@ -94,6 +95,8 @@ export interface Power {
   exp?: number;
   /** その土地の姿。名前と色が変わる（data/kin.json） */
   kin?: KinId;
+  /** 群れの中の階級。書かなければふつう */
+  rank?: RankId;
 }
 
 export interface Enemy {
@@ -174,18 +177,27 @@ export const ENEMIES = data as unknown as Record<EnemyType, EnemyDef>;
 export const isBig = (e: Pick<Enemy, 'type'>) => ['medium', 'large'].includes(ENEMIES[e.type].size);
 export const ENEMY_TYPES = Object.keys(data) as EnemyType[];
 export type KinId = keyof typeof kin;
+export type RankId = keyof typeof ranks;
+export const rankOf = (e: { power?: Power }) => (e.power?.rank ? ranks[e.power.rank] : null);
 const kins = new Map<string, EnemyDef>();
-/** 敵の型の数値。その土地の姿も、ここで重ねる */
+const blend = (a: string, b: string, k: number) => `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('')}`;
+/** 土地の姿と階級まで同じ敵に付く名札。手帳と落とし物は、これで見分ける。その土地にしか居ない機械は、土地の姿を持たない */
+export function foeKey(e: { type: EnemyType; power?: Power }): string {
+  const { kin: of, rank } = e.power ?? {};
+  return [e.type, ENEMIES[e.type].look.same ? '' : (of ?? ''), rank ?? ''].join(':').replace(/:+$/, '');
+}
+/** 敵の型の数値。その土地の姿と階級も、ここで重ねる */
 export function enemyDef(e: { type: EnemyType; power?: Power }): EnemyDef {
   const base = ENEMIES[e.type];
-  const of = e.power?.kin;
-  // その土地にしか居ない機械は、初めからその土地の姿をしている
-  if (!of || base.look.same) return base;
-  const key = `${e.type}:${of}`;
+  const key = foeKey(e);
+  if (key === e.type) return base;
   let d = kins.get(key);
   if (!d) {
-    const k = kin[of];
-    d = { ...base, name: k.name + base.name, look: { ...base.look, colors: { ...base.look.colors, ...k.colors } } };
+    const k = e.power!.kin && !base.look.same ? kin[e.power!.kin] : null;
+    const r = rankOf(e);
+    const colors = { ...base.look.colors, ...k?.colors, ...r?.colors };
+    if (r) colors.main = blend(colors.main, r.main[0] as string, r.main[1] as number);
+    d = { ...base, name: `${k?.name ?? ''}${base.name}${r ? ` ${r.name}` : ''}`, scale: base.scale * (r?.scale ?? 1), respawn: base.respawn * (r?.respawn ?? 1), look: { ...base.look, colors } };
     kins.set(key, d);
   }
   return d;

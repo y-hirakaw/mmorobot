@@ -1,3 +1,6 @@
+import kin from '../src/data/kin.json';
+import ranks from '../src/data/ranks.json';
+import spoils from '../src/data/spoils.json';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error 型の無い道具
 import { foes } from '../tools/foes.mjs';
@@ -9,7 +12,7 @@ import { steerOf } from '../src/core/attacks';
 import { SPECIALS } from '../src/core/foes';
 import { FOE_BODIES } from '../src/view/foes';
 import { ENEMIES, ENEMY_TYPES } from '../src/core/enemy';
-import { chipDef, itemDef } from '../src/core/inventory';
+import { chipDef, itemDef, type ItemId } from '../src/core/inventory';
 import { ATTRS, attrName } from '../src/core/damage';
 import { mapDef, type MapId } from '../src/core/world';
 
@@ -57,7 +60,14 @@ it('敵と落とし物の一覧が、データと合っている', async () => {
   const pct = (v: number) => `${Math.round(v * 1000) / 10}%`;
   const parts = (t: (typeof ENEMY_TYPES)[number]) => Object.entries(ENEMIES[t].drops.parts).map(([p, i]) => `${itemDef(i).name}（${ENEMIES[t].parts[p as 'core']!.label}）`).join('、');
   const broods = (m: MapId, t: string) => mapDef(m).groups.reduce((n, g) => n + (g.brood?.type === t ? g.brood.count * g.count : 0), 0);
-  const out = ['# 敵と落とし物の一覧', '', 'データから自動で作っています。手で直さず、`src/data/enemies/` を直して `npm run docs` を動かしてください。'];
+  const named = (ids: string[]) => ids.map((i) => itemDef(i as ItemId).name).join('、');
+  const RANK: Record<string, string> = { elite: ranks.elite.name, leader: ranks.leader.name };
+  const own = (t: string) => (spoils.own as { type?: string; rank?: string; rate: number; items: string[] }[]).filter((s) => s.type === t).map((s) => `${RANK[s.rank ?? ''] ?? ''} ${named(s.items)}（${pct(s.rate)}）`).join('、');
+  const out = ['# 敵と落とし物の一覧', '', 'データから自動で作っています。手で直さず、`src/data/enemies/` と `src/data/spoils.json` を直して `npm run docs` を動かしてください。', '',
+    '落とす物は、型、その敵、強さ、共通の4つに分かれる。強さは、土地の等級に、精鋭なら1、リーダーなら2、大きな敵なら1を足した段。', '',
+    `- 共通（${pct(spoils.common.rate)}でどれか1つ）：${named(spoils.common.items)}`,
+    ...spoils.strong.map((s) => `- 強さ${s.from}以上（${pct(s.rate)}でどれか1つ）：${named(s.items)}`),
+    ...(spoils.own as { type?: string; kin?: keyof typeof kin; rate: number; items: string[] }[]).filter((s) => !s.type && s.kin).map((s) => `- ${kin[s.kin!].name}敵（${pct(s.rate)}でどれか1つ）：${named(s.items)}`)];
   for (const t of ENEMY_TYPES) {
     const e = ENEMIES[t];
     const { shell, missile, ram } = e.attacks;
@@ -70,6 +80,7 @@ it('敵と落とし物の一覧が、データと合っている', async () => {
       `- 素材：${e.material.names.join(' / ')}（${e.material.price}〜、倒すと${e.material.count}個）`,
       `- 部位を壊すと${pct(e.drops.partRate)}：${parts(t) || 'なし'}`,
       `- 倒すと${pct(e.drops.rareRate)}でどれか1つ：${e.drops.rare.map((i) => itemDef(i).name).join('、') || 'なし'}`,
+      `- その敵だけ：${own(t) || 'なし'}`,
       `- チップ：${e.drops.chips.map((c) => chipDef(c).name).join('、')}`);
   }
   await expect(out.join('\n') + '\n').toMatchFileSnapshot('../docs/enemies.md');

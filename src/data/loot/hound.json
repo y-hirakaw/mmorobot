@@ -1,9 +1,165 @@
 {
   "items": {
-    "houndClaw": {"name": "追い牙の裂き爪", "slot": "armR", "weight": 1.4, "desc": "もぎ取った前脚の爪。長剣より軽く、遠くから一息に飛び込んで、4回続けて素早く掻く。刃が短く、一撃は軽い", "sell": 650, "weapon": {"kind": "blade", "damage": 56, "interval": 0.36, "speed": 0, "spread": 0, "life": 0, "homing": 0, "blast": 0, "size": 1, "melee": {"reach": 7, "lunge": 28, "arc": 110, "windup": 0.12, "recover": 0.14, "span": [1, 3.8], "combo": [{"move": "kesa", "rate": 1, "tilt": 0.75}, {"move": "back", "rate": 1, "tilt": 0.36}, {"move": "kesa", "rate": 1, "tilt": 0.75}, {"move": "rise", "rate": 1.7, "tilt": 0.5}], "pair": [{"move": "kesa", "rate": 1, "tilt": 0.75}, {"move": "back", "rate": 1.1, "tilt": 0.36}, {"move": "rise", "rate": 1.4, "tilt": 0.5}]}}, "gear": "claw"},
-    "houndGreave": {"name": "俊足のすね当て", "slot": "legs", "weight": 1.8, "desc": "追い牙の脚の筋を継いだすね当て。いちばん速く走れるが、薄く、重い装備を支えられず、荷もあまり積めない", "sell": 780, "legs": {"hp": -180, "speed": 1.17, "capacity": 80, "lift": 27}, "gear": "fleet"}
+    "houndClaw": {
+      "name": "追い牙の裂き爪",
+      "slot": "armR",
+      "weight": 1.4,
+      "desc": "もぎ取った前脚の爪。長剣より軽く、遠くから一息に飛び込んで、4回続けて素早く掻く。刃が短く、一撃は軽い",
+      "sell": 650,
+      "weapon": {
+        "kind": "blade",
+        "damage": 56,
+        "interval": 0.36,
+        "speed": 0,
+        "spread": 0,
+        "life": 0,
+        "homing": 0,
+        "blast": 0,
+        "size": 1,
+        "melee": {
+          "reach": 7,
+          "lunge": 28,
+          "arc": 110,
+          "windup": 0.12,
+          "recover": 0.14,
+          "span": [
+            1,
+            3.8
+          ],
+          "combo": [
+            {
+              "move": "kesa",
+              "rate": 1,
+              "tilt": 0.75
+            },
+            {
+              "move": "back",
+              "rate": 1,
+              "tilt": 0.36
+            },
+            {
+              "move": "kesa",
+              "rate": 1,
+              "tilt": 0.75
+            },
+            {
+              "move": "rise",
+              "rate": 1.7,
+              "tilt": 0.5
+            }
+          ],
+          "pair": [
+            {
+              "move": "kesa",
+              "rate": 1,
+              "tilt": 0.75
+            },
+            {
+              "move": "back",
+              "rate": 1.1,
+              "tilt": 0.36
+            },
+            {
+              "move": "rise",
+              "rate": 1.4,
+              "tilt": 0.5
+            }
+          ]
+        }
+      },
+      "gear": "claw"
+    },
+    "houndGreave": {
+      "name": "俊足のすね当て",
+      "slot": "legs",
+      "weight": 1.8,
+      "desc": "追い牙の脚の筋を継いだすね当て。いちばん速く走れるが、薄く、重い装備を支えられず、荷もあまり積めない",
+      "sell": 780,
+      "legs": {
+        "hp": -180,
+        "speed": 1.17,
+        "capacity": 80,
+        "lift": 27
+      },
+      "gear": "fleet"
+    },
+    "alphaClaw": {
+      "name": "頭牙の裂き爪",
+      "slot": "armR",
+      "weight": 2.4,
+      "desc": "群れを率いていた追い牙の前脚。裂き爪より重く大きいが、さらに遠くから飛び込め、最後のひと掻きが深く入る",
+      "sell": 2600,
+      "weapon": {
+        "kind": "blade",
+        "damage": 74,
+        "interval": 0.36,
+        "speed": 0,
+        "spread": 0,
+        "life": 0,
+        "homing": 0,
+        "blast": 0,
+        "size": 1,
+        "melee": {
+          "reach": 8.5,
+          "lunge": 36,
+          "arc": 110,
+          "windup": 0.12,
+          "recover": 0.14,
+          "span": [
+            1,
+            4.4
+          ],
+          "combo": [
+            {
+              "move": "kesa",
+              "rate": 1,
+              "tilt": 0.75
+            },
+            {
+              "move": "back",
+              "rate": 1,
+              "tilt": 0.36
+            },
+            {
+              "move": "kesa",
+              "rate": 1,
+              "tilt": 0.75
+            },
+            {
+              "move": "rise",
+              "rate": 2.4,
+              "tilt": 0.5
+            }
+          ],
+          "pair": [
+            {
+              "move": "kesa",
+              "rate": 1,
+              "tilt": 0.75
+            },
+            {
+              "move": "back",
+              "rate": 1.1,
+              "tilt": 0.36
+            },
+            {
+              "move": "rise",
+              "rate": 1.4,
+              "tilt": 0.5
+            }
+          ]
+        }
+      },
+      "gear": "claw@leader"
+    }
   },
   "chips": {
-    "hound": { "name": "追い牙のチップ", "bonus": { "slash": 0.25, "broken": 0.35 } }
+    "hound": {
+      "name": "追い牙のチップ",
+      "bonus": {
+        "slash": 0.25,
+        "broken": 0.35
+      }
+    }
   }
 }

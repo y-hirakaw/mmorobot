@@ -1,8 +1,8 @@
-import { ENEMY_TYPES, enemyDef, type Enemy, type EnemyType, type PartId, type Power } from './enemy';
+import { enemyDef, foeKey, rankOf, type Enemy, type EnemyType, type KinId, type PartId, type Power, type RankId } from './enemy';
 import type { ChipId, Inventory, ItemId } from './inventory';
 import maps from '../data/maps.json';
 import drops from '../data/drops.json';
-import { tornBonus } from './loot';
+import { spoilsOf, tornBonus, type Source, type Spoil } from './loot';
 import { mapDef, type MapId } from './world';
 
 /** 地図の手帳。試しの土地は載せない。どの土地に何がいて、何を落とすか。落とす物は、その敵を1回倒すと分かる */
@@ -20,42 +20,53 @@ export const ROADS = AREAS.flatMap((a) => mapDef(a.id).portals.flatMap((p) => {
   return b && AREAS.indexOf(b) > AREAS.indexOf(a) ? [[a, b] as const] : [];
 }));
 
-export interface Foe { type: EnemyType; /** その土地での姿。名前に出る */ power?: Power; count: number; spots: { x: number; z: number }[]; /** ダンジョンの主 */ once: boolean }
-/** その土地にいる敵。出てくる順にまとめる。母工廠などが送り出す仲間は、数に入れず種類だけ載せる */
+export interface Foe { type: EnemyType; /** その土地での姿と階級。名前と落とし物が変わる */ power: Power; count: number; spots: { x: number; z: number }[]; /** ダンジョンの主 */ once: boolean }
+type Group = ReturnType<typeof mapDef>['groups'][number];
+/** 群れの i 体めの階級 */
+export const rankAt = (g: Pick<Group, 'leader' | 'elite'>, i: number): RankId | undefined => {
+  const lead = g.leader ? 1 : 0;
+  return i < lead ? 'leader' : i < lead + (g.elite ?? 0) ? 'elite' : undefined;
+};
+/** その土地にいる敵。弱い順にまとめる。階級ごとに分ける。母工廠などが送り出す仲間は、数に入れず種類だけ載せる */
 export function foesIn(map: MapId): Foe[] {
-  const out = new Map<EnemyType, Foe>();
-  const of = mapDef(map).kin;
-  const at = (type: EnemyType) => {
-    if (!out.has(type)) out.set(type, { type, power: of ? { hp: 1, damage: 1, kin: of } : undefined, count: 0, spots: [], once: false });
-    return out.get(type)!;
+  const out = new Map<string, Foe>();
+  const { kin, power: { grade }, groups } = mapDef(map);
+  const at = (type: EnemyType, rank?: RankId) => {
+    const power: Power = { hp: 1, damage: 1, grade, ...(kin ? { kin } : {}), ...(rank ? { rank } : {}) };
+    const key = foeKey({ type, power });
+    if (!out.has(key)) out.set(key, { type, power, count: 0, spots: [], once: false });
+    return out.get(key)!;
   };
-  for (const g of mapDef(map).groups) {
-    const f = at(g.type as EnemyType);
-    f.count += g.count;
-    f.spots.push({ x: g.x, z: g.z });
-    f.once ||= !!g.once;
+  for (const g of groups) {
+    for (let i = 0; i < g.count; i++) {
+      const f = at(g.type as EnemyType, rankAt(g, i));
+      f.count++;
+      if (!f.spots.some((s) => s.x === g.x && s.z === g.z)) f.spots.push({ x: g.x, z: g.z });
+      f.once ||= !!g.once;
+    }
     if (g.brood) at(g.brood.type as EnemyType);
   }
-  return [...out.values()].sort((a, b) => enemyDef(a).exp - enemyDef(b).exp);
+  const order = (f: Foe) => enemyDef(f).exp * (rankOf(f)?.exp ?? 1);
+  return [...out.values()].sort((a, b) => order(a) - order(b));
 }
 
+type Who = { type: EnemyType; power?: Power };
 /** 胴のほかに、もげる部位の数 */
 const tearable = (type: EnemyType) => Object.keys(enemyDef({ type }).parts).length - 1;
 /** 部位を torn か所もいでから倒したとき、決まった1つの装備が落ちる確率。loot.ts の引き方と同じで、100%を超えた分は、もう1回引く */
-function rareChance(type: EnemyType, torn: number): number {
-  const { rare, rareRate } = enemyDef({ type }).drops;
-  const all = rareRate * tornBonus(torn);
+function chanceOf(s: Spoil, torn: number): number {
+  const all = s.rate * tornBonus(torn);
   const whole = Math.floor(all + 1e-9);
-  return 1 - (1 - 1 / rare.length) ** whole * (1 - (all - whole) / rare.length);
+  return 1 - (1 - 1 / s.items.length) ** whole * (1 - (all - whole) / s.items.length);
 }
 
-export interface Drop { item: ItemId; rate: number; /** 部位を全部もいでから倒したときの確率 */ top: number; /** もぐと落ちる部位。無ければ、倒したときに落ちる */ part?: PartId }
+export interface Drop { item: ItemId; rate: number; /** 部位を全部もいでから倒したときの確率 */ top: number; /** もぐと落ちる部位。無ければ、倒したときに落ちる */ part?: PartId; from: Source; /** 強さの分類で、落とし始める段 */ might?: number; /** その土地の姿をした敵なら、型によらず落とす */ kin?: KinId }
 /** 落とす装備と、その確率。倒したときの分は、何ももがずに倒したときの値 */
-export function dropsOf(type: EnemyType): Drop[] {
-  const d = enemyDef({ type }).drops;
+export function dropsOf(e: Who): Drop[] {
+  const d = enemyDef(e).drops;
   return [
-    ...(d.partRate > 0 ? (Object.entries(d.parts) as [PartId, ItemId][]).map(([part, item]) => ({ item, rate: d.partRate, top: d.partRate, part })) : []),
-    ...d.rare.map((item) => ({ item, rate: rareChance(type, 0), top: rareChance(type, tearable(type)) })),
+    ...(d.partRate > 0 ? (Object.entries(d.parts) as [PartId, ItemId][]).map(([part, item]) => ({ item, rate: d.partRate, top: d.partRate, part, from: 'type' as const })) : []),
+    ...spoilsOf(e).flatMap((s) => s.items.map((item) => ({ item, rate: chanceOf(s, 0), top: chanceOf(s, tearable(e.type)), from: s.from, might: s.might, kin: s.kin }))),
   ];
 }
 export const chipsOf = (type: EnemyType): { chip: ChipId; rate: number }[] => {
@@ -63,28 +74,39 @@ export const chipsOf = (type: EnemyType): { chip: ChipId; rate: number }[] => {
   return chips.map((chip) => ({ chip, rate: drops.chipRate / chips.length }));
 };
 
-export const isBeaten = (inv: Pick<Inventory, 'beaten'>, type: EnemyType) => inv.beaten.includes(type);
-/** 倒した敵を手帳に載せる。初めてなら true */
-export function recordFoe(inv: Pick<Inventory, 'beaten'>, type: EnemyType): boolean {
-  if (isBeaten(inv, type)) return false;
-  inv.beaten.push(type);
+export const isBeaten = (inv: Pick<Inventory, 'beaten'>, e: Who) => inv.beaten.includes(foeKey(e));
+/** 倒した敵を手帳に載せる。土地の姿や階級が違えば、別の敵として載る。初めてなら true */
+export function recordFoe(inv: Pick<Inventory, 'beaten'>, e: Who): boolean {
+  if (isBeaten(inv, e)) return false;
+  inv.beaten.push(foeKey(e));
   return true;
 }
 
-/** ほしい物を落とすと分かっている敵 */
-export const holders = (inv: Pick<Inventory, 'beaten' | 'want'>): EnemyType[] => (inv.want ? ENEMY_TYPES.filter((t) => isBeaten(inv, t) && dropsOf(t).some((d) => d.item === inv.want)) : []);
+/** ほしい物を落とすと分かっている敵の名札。どの敵も落とす物には、印を付けない */
+export const holders = (inv: Pick<Inventory, 'beaten' | 'want'>): string[] => [...new Set(chances(inv).map((c) => foeKey(c)))];
 /** ほしい物の狙い先。どの敵を、どこで倒すと、どれだけ出るか。出やすい順 */
-export interface Chance extends Drop { type: EnemyType; lands: { id: MapId; count: number }[]; /** ダンジョンの主 */ once: boolean; /** 倒してから、代わりが来るまでの秒数 */ respawn: number }
+export interface Chance extends Drop { type: EnemyType; power: Power; lands: { id: MapId; count: number }[]; /** ダンジョンの主 */ once: boolean; /** 倒してから、代わりが来るまでの秒数 */ respawn: number }
 export function chances(inv: Pick<Inventory, 'beaten' | 'want'>): Chance[] {
-  return holders(inv).flatMap((type) => {
-    const spots = LANDS.flatMap((id) => foesIn(id).filter((f) => f.type === type).map((f) => ({ id, count: f.count, once: f.once })));
-    return dropsOf(type).filter((d) => d.item === inv.want).map((d) => ({ ...d, type, lands: spots, once: spots.some((s) => s.once), respawn: enemyDef({ type }).respawn }));
-  }).sort((a, b) => b.top - a.top || b.rate - a.rate);
+  if (!inv.want) return [];
+  const out = new Map<string, Chance>();
+  for (const id of LANDS) for (const f of foesIn(id)) {
+    if (!isBeaten(inv, f)) continue;
+    for (const d of dropsOf(f)) {
+      if (d.item !== inv.want || d.from === 'common') continue;
+      // 同じ敵でも、強い土地でしか落とさない物がある
+      const key = `${foeKey(f)}|${d.from}|${d.part ?? ''}|${d.rate}`;
+      const c = out.get(key) ?? { ...d, type: f.type, power: f.power, lands: [], once: false, respawn: enemyDef(f).respawn };
+      c.lands.push({ id, count: f.count });
+      c.once ||= f.once;
+      out.set(key, c);
+    }
+  }
+  return [...out.values()].sort((a, b) => b.top - a.top || b.rate - a.rate);
 }
 /** ほしい物を持っている敵なら、印を付ける部位。もう壊れた部位には付けない。倒したときに落ちる物は胴に付ける */
 export function wantedPart(inv: Pick<Inventory, 'beaten' | 'want'>, e: Enemy): PartId | null {
-  if (!inv.want || e.mode === 'dead' || e.arrive > 0 || !isBeaten(inv, e.type)) return null;
-  const hit = dropsOf(e.type).filter((d) => d.item === inv.want);
+  if (!inv.want || e.mode === 'dead' || e.arrive > 0 || !isBeaten(inv, e)) return null;
+  const hit = dropsOf(e).filter((d) => d.item === inv.want && d.from !== 'common');
   const torn = hit.find((d) => d.part && e.parts[d.part] > 0);
   return torn ? torn.part! : hit.some((d) => !d.part) ? 'core' : null;
 }

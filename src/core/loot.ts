@@ -1,7 +1,8 @@
 import drops from '../data/drops.json';
-import { alive, enemyDef, type Enemy, type PartId } from './enemy';
+import spoils from '../data/spoils.json';
+import { alive, enemyDef, ENEMIES, rankOf, type Enemy, type EnemyType, type KinId, type PartId, type Power } from './enemy';
 import type { GameEvent } from './events';
-import { cargoWeight, fits, rollPart, type ChipId, type Inventory, type Part } from './inventory';
+import { cargoWeight, fits, rollPart, type ChipId, type Inventory, type ItemId, type Part } from './inventory';
 import { addMat, matCount, matOf, type MatId } from './materials';
 import { distXZ, type Vec3 } from './math';
 import type { Player } from './player';
@@ -19,6 +20,26 @@ export function dropFromPart(e: Enemy, part: PartId, inv: Inventory, rng: () => 
   return out;
 }
 
+type Who = { type: EnemyType; power?: Power };
+/** 敵の強さの段。土地の等級に、階級と体の大きさを足す */
+export const might = (e: Who) => (e.power?.grade ?? 0) + (rankOf(e)?.might ?? 0) + (ENEMIES[e.type].size === 'large' ? 1 : 0);
+/** 落とす物の分類。型は同じ種類の敵みな、その敵は土地の姿や階級まで同じ敵だけ、強さはある段より上、共通はどの敵も */
+export type Source = 'type' | 'own' | 'strong' | 'common';
+export interface Spoil { from: Source; rate: number; items: ItemId[]; /** 強さの分類で、落とし始める段 */ might?: number; /** その土地の姿をした敵なら、型によらず落とす */ kin?: KinId }
+/** 倒したときに落とすことのある装備を、分類ごとに */
+export function spoilsOf(e: Who): Spoil[] {
+  const { rare, rareRate } = enemyDef(e).drops;
+  const { kin, rank } = e.power ?? {};
+  const own = (spoils.own as { type?: string; kin?: string; rank?: string; rate: number; items: string[] }[])
+    .filter((s) => (!s.type || s.type === e.type) && (!s.kin || (s.kin === kin && !ENEMIES[e.type].look.same)) && (!s.rank || s.rank === rank));
+  return [
+    ...(rare.length && rareRate > 0 ? [{ from: 'type' as const, rate: rareRate, items: rare }] : []),
+    ...own.map((s) => ({ from: 'own' as const, rate: s.rate, items: s.items as ItemId[], ...(s.type ? {} : { kin }) })).sort((a, b) => b.rate - a.rate),
+    ...spoils.strong.filter((s) => might(e) >= s.from).map((s) => ({ from: 'strong' as const, rate: s.rate, items: s.items as ItemId[], might: s.from })),
+    { from: 'common' as const, rate: spoils.common.rate, items: spoils.common.items as ItemId[] },
+  ];
+}
+
 /** もいだ部位の数。胴は数えない */
 export const tornCount = (e: Enemy) => (Object.keys(enemyDef(e).parts) as PartId[]).filter((k) => k !== 'core' && !alive(e, k)).length;
 /** もいでから倒すほど、部品とチップが出やすくなる */
@@ -26,11 +47,11 @@ export const tornBonus = (n: number) => 1 + drops.torn * n;
 
 export function dropFromKill(e: Enemy, inv: Inventory, rng: () => number): LootContent[] {
   const t = enemyDef(e).drops;
-  const out: LootContent[] = [{ kind: 'mat', mat: matOf(e.type, e.power.grade ?? 0), amount: matCount(e.type) }];
+  const out: LootContent[] = [{ kind: 'mat', mat: matOf(e.type, e.power.grade ?? 0), amount: matCount(e.type) * (rankOf(e)?.mats ?? 1) }];
   const luck = tornBonus(tornCount(e));
   if (rng() < drops.chipRate * luck) out.push({ kind: 'chip', chip: t.chips[Math.floor(rng() * t.chips.length)] });
-  // 100%を超えた分は、もう1つ出る確率になる
-  for (let left = t.rareRate * luck; left > 0; left--) if (rng() < left) out.push({ kind: 'part', part: rollPart(inv, t.rare[Math.floor(rng() * t.rare.length)], rng) });
+  // 分類ごとに引く。100%を超えた分は、もう1つ出る確率になる
+  for (const s of spoilsOf(e)) for (let left = s.rate * luck; left > 0; left--) if (rng() < left) out.push({ kind: 'part', part: rollPart(inv, s.items[Math.floor(rng() * s.items.length)], rng, rankOf(e)?.roll ?? 0) });
   if (rng() < drops.supplyRate) out.push({ kind: 'supply', supply: SUPPLY_IDS[Math.floor(rng() * SUPPLY_IDS.length)] });
   return out;
 }

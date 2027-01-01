@@ -5,7 +5,7 @@ import { ENEMIES } from '../core/enemy';
 import pilot from '../data/pilot.json';
 import schemes from '../data/schemes.json';
 import { BENT, buildFrame, link, metaOf, Rig, RISE, shinOf, soleOf, type Shape } from './frame';
-import { GEAR } from './gear';
+import { wear } from './gear';
 import { ORGANS } from './organs';
 import { armOf, bothHands, poseArm } from './hold';
 import type { Gait, Mech, PartId } from './mechModel';
@@ -29,7 +29,7 @@ function build(body: Body, outfit: Outfit, type?: PilotType, paint: Partial<Sche
   r.see();
   for (const s of SLOTS) {
     const g = outfit[s];
-    if (g) GEAR[s][g]?.(r, S);
+    if (g) wear(r, S, s, g);
     if (isOptional(s)) r.own(s);
     else r.see();
   }

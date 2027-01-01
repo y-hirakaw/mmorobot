@@ -1,5 +1,5 @@
 import type * as THREE from 'three';
-import { cable, disc, flip, join, loft, move, nozzle, pair, rod, shell, slab, along, type V } from './sculpt';
+import { cable, disc, flip, join, loft, move, nozzle, pair, retint, rod, shell, slab, along, type Tint, type V } from './sculpt';
 import type { Slot } from '../core/inventory';
 import { FOE_GEAR } from './foes';
 import { bit, ring, side, slabs, vane } from './organs';
@@ -450,3 +450,12 @@ const howitzer = (k: number) =>
   ]).rotateX(Math.PI / 2).scale(k, k, k);
 
 for (const list of FOE_GEAR) for (const [slot, shapes] of Object.entries(list) as [Slot, Record<string, (r: Rig, S: Shape) => void>][]) Object.assign(GEAR[slot], shapes);
+
+/** 装備の名前の @ より後ろは塗り。同じ形でも、どの敵から取った物かを色で見分ける */
+export const gearBase = (gear: string) => gear.split('@')[0];
+export function wear(r: Rig, S: Shape, slot: Slot, gear: string) {
+  const [shape, tint] = gear.split('@') as [string, Tint?];
+  const before = new Set(Object.values(r.geo).flat());
+  GEAR[slot][shape]?.(r, S);
+  if (tint) for (const g of Object.values(r.geo).flat()) if (!before.has(g)) retint(g, tint);
+}

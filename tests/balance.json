@@ -1,13 +1,13 @@
 {
  "crawler": {
   "win": 1,
-  "time": 3.2,
+  "time": 3.3,
   "hurt": 0
  },
  "hornet": {
   "win": 1,
-  "time": 6.8,
-  "hurt": 84
+  "time": 6.9,
+  "hurt": 70
  },
  "watcher": {
   "win": 1,

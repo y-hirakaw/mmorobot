@@ -1,0 +1,4 @@
+{
+  "elite": { "name": "精鋭", "might": 1, "scale": 1.16, "hp": 1.8, "damage": 1.2, "exp": 2.2, "respawn": 1.5, "roll": 0.08, "mats": 2, "colors": { "sub": "#dba63a", "glow": "#ffd24a" }, "main": ["#2a3038", 0.28], "crest": 1 },
+  "leader": { "name": "リーダー", "might": 2, "scale": 1.42, "hp": 3.4, "damage": 1.35, "exp": 5, "respawn": 2.5, "roll": 0.16, "mats": 4, "colors": { "sub": "#c9352c", "glow": "#ff5a32" }, "main": ["#241f28", 0.55], "crest": 3 }
+}

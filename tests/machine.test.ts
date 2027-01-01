@@ -7,7 +7,8 @@ import {
 import { makeRng } from '../src/core/math';
 import { ENEMIES } from '../src/core/enemy';
 import items from '../src/data/items';
-import { GEAR } from '../src/view/gear';
+import { GEAR, gearBase } from '../src/view/gear';
+import spoils from '../src/data/spoils.json';
 import { buildPlayer, buildStatue } from '../src/view/machine';
 import { animateMech } from '../src/view/mechMotion';
 
@@ -18,7 +19,7 @@ describe('素体と装備の形', () => {
   it('装備に書いた形が、その場所の形として用意されている', () => {
     for (const id of ids) {
       const { slot, gear } = itemDef(id);
-      if (gear) expect(GEAR[slot], id).toHaveProperty(gear);
+      if (gear) expect(GEAR[slot], id).toHaveProperty(gearBase(gear));
     }
   });
   it('どの素体でも、足が地面に着いて立つ', () => {
@@ -84,6 +85,7 @@ describe('増えた装備の場所', () => {
   it('街で始まる装備を除き、どの装備もどこかで手に入る', () => {
     const got = new Set<string>(createInventory().parts.map((p) => p.item));
     for (const t of Object.values(ENEMIES)) [...Object.values(t.drops.parts), ...t.drops.rare].forEach((i) => got.add(i));
+    for (const s of [spoils.common, ...spoils.strong, ...spoils.own]) s.items.forEach((i) => got.add(i));
     // 店で売る物は、敵からは落ちない
     for (const i of SHOP_ITEMS) expect(got.has(i), i).toBe(false);
     expect(ids.filter((i) => !got.has(i) && !SHOP_ITEMS.includes(i))).toEqual([]);

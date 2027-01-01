@@ -31,7 +31,7 @@
     "partRate": 0.75,
     "parts": { "armR": "rayArm", "legs": "stiltLegs", "head": "scope" },
     "rareRate": 1,
-    "rare": ["heelJets", "jetShoulder", "reservoir", "cooler", "hornLong", "ringEcho", "ventHeat", "conduit", "sword", "helm"]
+    "rare": ["reservoir", "cooler", "hornLong", "ringEcho", "ventHeat", "conduit", "sword", "helm"]
   },
   "look": {
     "shape": "strider",

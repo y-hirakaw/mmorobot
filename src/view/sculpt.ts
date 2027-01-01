@@ -25,6 +25,11 @@ export interface Scheme {
   lootMark: string;
   glow: string;
 }
+/** 土地や階級で色の決まる装備の、外装と印の色 */
+const TINTS = { leader: ['#3a3038', '#c9352c'], salt: ['#e4ddd0', '#6fb3ac'], strong: ['#4a4f63', '#d9a63a'] } as const;
+export type Tint = keyof typeof TINTS;
+/** 塗りの番号。役割の番号の続きに、塗りごとに2色ずつ置く */
+const TINT_IDS = Object.keys(TINTS) as Tint[];
 const GLOSS: Record<Tone, number> = { main: 0.4, sub: 0.35, accent: 0.45, frame: 0.6, metal: 1, dark: 0.25, loot: 0.7, lootMark: 0.45 };
 
 /** 断面。y は高さ、w は幅、f と b は前と後ろへの厚み、e は角ばり具合（2で楕円、大きいほど箱に近い）、k は前の稜線 */
@@ -266,6 +271,17 @@ export function skin(): THREE.MeshToonMaterial {
 /** 撃たれると穴が開く外装の色 */
 const ARMORED = new Set<Tone>(['main', 'sub', 'accent', 'loot', 'lootMark']);
 
+/** 外装と印だけを、決まった塗りに替える。骨組みと金属はそのまま */
+export function retint(g: THREE.BufferGeometry, tint: Tint) {
+  const to = TONES.length + TINT_IDS.indexOf(tint) * 2;
+  const t = g.getAttribute('tone');
+  for (let i = 0; i < t.count; i++) {
+    const n = TONES[t.getX(i)];
+    if (n === 'main' || n === 'loot') t.setX(i, to);
+    else if (n === 'accent' || n === 'lootMark') t.setX(i, to + 1);
+  }
+}
+
 /** 役割の番号を、配色の色と光沢に直して1つの部品にまとめる */
 export function paint(list: THREE.BufferGeometry[], s: Scheme, material: THREE.Material): THREE.Mesh {
   const g = mergeGeometries(list);
@@ -274,14 +290,14 @@ export function paint(list: THREE.BufferGeometry[], s: Scheme, material: THREE.M
   const col = new Float32Array(tone.count * 3);
   const gloss = new Float32Array(tone.count);
   const plate = new Float32Array(tone.count);
-  const table = TONES.map((t) => new THREE.Color(s[t]));
+  const table = [...TONES.map((t) => s[t]), ...TINT_IDS.flatMap((t) => [...TINTS[t]])].map((c) => new THREE.Color(c));
   for (let i = 0; i < tone.count; i++) {
     const n = tone.getX(i);
     const k = shade.getX(i);
     const c = table[n];
     col.set([Math.min(1, c.r * k), Math.min(1, c.g * k), Math.min(1, c.b * k)], i * 3);
-    gloss[i] = GLOSS[TONES[n]];
-    plate[i] = ARMORED.has(TONES[n]) ? 1 : 0;
+    gloss[i] = GLOSS[TONES[n]] ?? 0.65;
+    plate[i] = n >= TONES.length || ARMORED.has(TONES[n]) ? 1 : 0;
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
   g.setAttribute('gloss', new THREE.BufferAttribute(gloss, 1));

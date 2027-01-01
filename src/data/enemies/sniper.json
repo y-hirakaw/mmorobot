@@ -30,7 +30,7 @@
     "partRate": 0.35,
     "parts": {"armR": "longRifle", "head": "farSight"},
     "rareRate": 0.18,
-    "rare": ["cowl", "harness", "jetShoulder", "heelJets", "tails", "hornLong", "ventFrost", "reservoir", "wand"]
+    "rare": ["ventFrost", "wand"]
   },
   "look": {
     "shape": "sniper",

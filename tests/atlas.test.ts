@@ -12,7 +12,7 @@ describe('地図の手帳', () => {
     expect(LANDS).not.toContain('town');
     for (const m of LANDS) for (const f of foesIn(m)) {
       expect(enemyDef(f).story, f.type).toBeFalsy();
-      for (const d of dropsOf(f.type)) expect(d.rate > 0 && d.rate <= 1, f.type).toBe(true);
+      for (const d of dropsOf(f)) expect(d.rate > 0 && d.rate <= 1, f.type).toBe(true);
     }
     expect(foesIn('valley').map((f) => f.type)).toContain('carrier');
   });
@@ -57,27 +57,27 @@ describe('地図の手帳', () => {
       if (torn) for (const k of Object.keys(e.parts) as (keyof typeof e.parts)[]) if (k !== 'core') e.parts[k] = 0;
       const n = 20000;
       let got = 0;
-      for (let i = 0; i < n; i++) if (dropFromKill(e, inv, rng).some((l) => l.kind === 'part' && l.part.item === 'cooler')) got++;
-      const d = dropsOf(type).find((k) => k.item === 'cooler')!;
+      for (let i = 0; i < n; i++) if (dropFromKill(e, inv, rng).some((l) => l.kind === 'part' && l.part.item === 'ventHeat')) got++;
+      const d = dropsOf({ type }).find((k) => k.item === 'ventHeat')!;
       expect(Math.abs(got / n - (torn ? d.top : d.rate)), `${type} ${torn}`).toBeLessThan(0.012);
     }
   });
   it('ほしい物の狙い先は、倒した敵だけが、出やすい順に並ぶ', () => {
     const inv = createInventory();
-    setWant(inv, 'cooler');
+    setWant(inv, 'ventHeat');
     expect(chances(inv)).toEqual([]);
-    for (const t of ['mortar', 'kiln', 'watcher', 'strider'] as const) recordFoe(inv, t);
+    for (const t of ['mortar', 'kiln', 'watcher', 'strider'] as const) recordFoe(inv, { type: t });
     const list = chances(inv);
-    expect(list.map((c) => c.type)).toEqual(['kiln', 'strider', 'mortar']);
-    expect(list[0].once).toBe(true);
-    expect(list[1].lands.map((l) => l.id)).toEqual(['valley', 'graveyard']);
+    expect(list.map((c) => c.type)).toEqual(['strider', 'kiln', 'mortar']);
+    expect(list[1].once).toBe(true);
+    expect(list[0].lands.map((l) => l.id)).toEqual(['valley', 'graveyard']);
   });
   it('ほしい物の印は、倒したことのある敵の、残っている部位にだけ付く', () => {
     const inv = createInventory();
     const e = createEnemy(0, 'howitzer', 0, 30);
     setWant(inv, 'howitzerArm');
     expect(wantedPart(inv, e)).toBeNull();
-    recordFoe(inv, 'howitzer');
+    recordFoe(inv, { type: 'howitzer' });
     expect(holders(inv)).toEqual(['howitzer']);
     expect(wantedPart(inv, e)).toBe('armR');
     e.parts.armR = 0;

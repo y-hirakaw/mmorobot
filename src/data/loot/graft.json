@@ -77,6 +77,65 @@
         "size": 1.5
       },
       "gear": "kickCannon"
+    },
+    "greatGraft": {
+      "name": "継ぎ大太刀",
+      "slot": "armR",
+      "weight": 8,
+      "desc": "折れた刀をさらに重ねた、身の厚い太刀。継ぎ太刀より一振りが重く、広く巻き込むが、振り終わりも長い",
+      "sell": 3400,
+      "weapon": {
+        "kind": "blade",
+        "damage": 168,
+        "interval": 0.8,
+        "speed": 0,
+        "spread": 0,
+        "life": 0,
+        "homing": 0,
+        "blast": 0,
+        "size": 1,
+        "melee": {
+          "reach": 11.5,
+          "lunge": 32,
+          "arc": 165,
+          "windup": 0.16,
+          "recover": 0.42,
+          "span": [
+            1,
+            6.4
+          ],
+          "combo": [
+            {
+              "move": "sweep",
+              "rate": 0.9,
+              "tilt": 0.06
+            },
+            {
+              "move": "back",
+              "rate": 1,
+              "tilt": 0.36
+            },
+            {
+              "move": "kesa",
+              "rate": 2.1,
+              "tilt": 0.75
+            }
+          ],
+          "pair": [
+            {
+              "move": "sweep",
+              "rate": 1,
+              "tilt": 0.06
+            },
+            {
+              "move": "kesa",
+              "rate": 1.7,
+              "tilt": 0.75
+            }
+          ]
+        }
+      },
+      "gear": "graftBlade@leader"
     }
   },
   "chips": {

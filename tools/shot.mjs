@@ -5,6 +5,8 @@
  *   npm run shot -- tree tuner       そのタイプのスキルツリーを、PCとスマホの大きさで
  *   npm run shot -- art bulwark      そのタイプのスキルを1つずつ使った瞬間
  *   npm run shot -- loot kiln        その敵が落とす新しい装備を1つずつ着て、前と後ろから
+ *                                    spoils は、精鋭、リーダー、土地の姿、強さで加わる装備
+ *   npm run shot -- rank valley      その土地に居る型ごとに、リーダー、精鋭、ふつうを横に並べる
  *   npm run shot -- nums all         ダメージの数字。小さい当たりから大きなクリティカルまで
  *   npm run shot -- focus tuner      そのタイプの器官と触媒を、後ろから
  *   npm run shot -- crush all        百槌と盾で敵を潰した瞬間から、残骸まで。near は敵の横に寄って写す
@@ -30,7 +32,14 @@ const SHOPS = Object.keys(read('shops.json'));
 /** 立つ所 [x, z, 向き, 見上げる角度, 高さ] */
 const SPOTS = { gate: [0, 40, 3.14, 0.12, 0], plaza: [0, 14, 3.14, 0.3, 0], trade: [10, 28, 1.57, 0.12, 0], forge: [-10, 28, -1.57, 0.12, 0], depot: [14, -7, 1.57, 0.16, 0], hangar: [-13, -7, -1.57, 0.16, 0], back: [0, -20, 0, 0.2, 0], sky: [0, 50, 3.14, -0.35, 42] };
 const ROOMS = { hatch: ['waste', 216, -10, 1.57, 0.05, 0], hall: ['works', 0, -48, 0, 0.1, 0], press: ['works', -13, -22, 0, 0.1, 0], deep: ['works', 17, 10, 0, 0.1, 0], gate: ['works', -7, 30, 0.28, 0.1, 0], top: ['works', 0, -5, 0, -0.5, 14], core: ['foundry', 0, -36, 0, 0.18, 0], side: ['foundry', 38, 6, -1.57, 0.15, 0] };
-const names = { enemy: Object.values(read('maps.json')).flatMap((m) => m.groups.map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)), land: ['still', 'brine', 'heat'], town: ['all', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], dungeon: ['all', 'fight', 'boss', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight'] }[mode];
+/** 階級や土地の姿で落ちる装備のうち、型の一覧に無い物 */
+const loot = (id) => {
+  if (id !== 'spoils') return Object.entries(read(`loot/${id}.json`).items);
+  const { own, strong } = read('spoils.json');
+  const every = Object.assign({}, read('items.json'), ...readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => read(`loot/${f}`).items));
+  return [...new Set([...own, ...strong].flatMap((k) => k.items))].map((id) => [id, every[id]]).filter(([, d]) => d.gear?.includes('@'));
+};
+const names = { enemy: Object.values(read('maps.json')).flatMap((m) => m.groups.map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).concat('spoils'), rank: Object.entries(read('maps.json')).filter(([, m]) => m.groups.some((g) => g.leader || g.elite)).map(([id]) => id), land: ['still', 'brine', 'heat'], town: ['all', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], dungeon: ['all', 'fight', 'boss', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight'] }[mode];
 if (!names?.includes(name)) {
   console.error(names ? `${mode} に使える名前：${[...new Set(names)].join(' ')}` : '使い方：npm run shot -- enemy|tree|art|focus|page|town|dungeon|loot|nums 名前');
   process.exit(1);
@@ -74,7 +83,7 @@ const stageUp = (page, type, map, gap) => page.evaluate(async ([type, map, gap])
     const room = Math.min(...[0, gap / 2, gap, gap * 1.6].flatMap((d) => game.world.blocks.map((b) => Math.max(Math.abs(b.x - x) - b.hx, Math.abs(b.z - z - d) - b.hz))));
     if (room > best.room) best = { room, x, z };
   }
-  const e = game.enemies.find((k) => k.type === type);
+  const e = game.enemies.find((k) => k.type === type && !k.power.rank) ?? game.enemies.find((k) => k.type === type);
   // 熱で組み上がる敵は、呼ばれる前から立たせておき、冷えても戻さない
   if (e.mode === 'dead') Object.assign(e, { mode: 'idle', respawn: 0 });
   Object.assign(game.heat, { gap: 1e9, calm: -1e9 });
@@ -203,7 +212,7 @@ if (mode === 'enemy') {
   }
 } else if (mode === 'loot') {
   const page = await open(900, 560);
-  for (const [it, { slot }] of Object.entries(read(`loot/${name}.json`).items)) for (const angle of [0.5, 2.5]) {
+  for (const [it, { slot }] of loot(name)) for (const angle of [0.5, 2.5]) {
     await page.evaluate(([it, slot, angle]) => {
       const { inv } = game;
       let p = inv.parts.find((k) => k.item === it);
@@ -215,6 +224,26 @@ if (mode === 'enemy') {
     await page.waitForTimeout(600);
     await snap(page, { x: 104, y: 60, width: 300, height: 420 });
     await page.evaluate(() => garage.close());
+  }
+} else if (mode === 'rank') {
+  const page = await open(900, 560);
+  for (const type of new Set(read('maps.json')[name].groups.filter((g) => g.leader || g.elite).map((g) => g.type))) {
+    const large = read(`enemies/${type}.json`).size === 'large';
+    await stageUp(page, type, name, large ? 52 : 26);
+    await page.evaluate(([type, step, gap]) => {
+      // 端の膜と建物をよけて、真ん中で撮る
+      Object.assign(player.pos, { x: 0, y: 0, z: 0 });
+      Object.assign(player, { yaw: 0, pitch: 0 });
+      const row = ['leader', 'elite', undefined].map((r) => game.enemies.find((k) => k.type === type && k.power.rank === r)).filter(Boolean);
+      row.forEach((k, i) => {
+        Object.assign(k, { mode: 'idle', respawn: 0, stun: 99, yaw: 3.7 });
+        Object.assign(k.pos, { x: (1.05 - i) * step, z: gap });
+        Object.assign(k.home, { x: k.pos.x, z: k.pos.z });
+      });
+      game.world.blocks = [];
+    }, [type, large ? 20 : 8.5, large ? 52 : 26]);
+    await page.waitForTimeout(1200);
+    await snap(page);
   }
 } else if (mode === 'nums') {
   const page = await open(720, 520);

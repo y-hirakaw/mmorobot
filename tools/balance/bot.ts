@@ -190,7 +190,7 @@ export function duel(build: Build, type: EnemyType, map: MapId, n: number, seed:
   return { won: false, time: limit, hurt };
 }
 
-export interface Hunt { kills: Record<string, number>; downs: number; mats: number; parts: Record<string, number>; chips: number; sell: number }
+export interface Hunt { kills: Record<string, number>; /** 稼いだ経験 */ exp: number; downs: number; mats: number; parts: Record<string, number>; chips: number; sell: number }
 /** 実際の場所で、一撃でやられる相手を避けながら狩り続ける */
 export function hunt(build: Build, map: MapId, minutes: number, seed: number, arts = true): Hunt {
   const g = start(build, seed);
@@ -202,13 +202,17 @@ export function hunt(build: Build, map: MapId, minutes: number, seed: number, ar
   enter();
   const rng = prng(seed + 5);
   let bot = new Bot(g, rng, arts);
-  const out: Hunt = { kills: {}, downs: 0, mats: 0, parts: {}, chips: 0, sell: 0 };
+  const out: Hunt = { kills: {}, exp: 0, downs: 0, mats: 0, parts: {}, chips: 0, sell: 0 };
   let target: Enemy | null = null;
   let chase = 0;
   /** foes は、進める前にいた敵。相打ちで街へ運ばれると、そのコマのうちに入れ替わる */
   const count = (foes: Enemy[], list: GameEvent[]) => {
     for (const e of list) {
-      if (e.type === 'enemyDown') out.kills[foes[e.enemy].type] = (out.kills[foes[e.enemy].type] ?? 0) + 1;
+      if (e.type === 'enemyDown') {
+        const foe = foes[e.enemy];
+        out.kills[foe.type] = (out.kills[foe.type] ?? 0) + 1;
+        out.exp += enemyDef(foe).exp * (foe.power.exp ?? foe.power.hp);
+      }
       if (e.type === 'playerDown') out.downs++;
       if (e.type !== 'pickup') continue;
       const l = e.loot;

@@ -35,7 +35,7 @@
     "partRate": 0.75,
     "parts": { "armL": "workshop", "legs": "trackChest", "armR": "howitzerArm", "head": "wiredHead" },
     "rareRate": 1,
-    "rare": ["rack", "pods", "harness", "feeder", "axe", "towerShield", "skirt", "ringHeavy", "hornStore", "ventFrost"]
+    "rare": ["feeder", "axe", "towerShield", "ringHeavy", "hornStore", "ventFrost"]
   },
   "look": {
     "shape": "carrier",

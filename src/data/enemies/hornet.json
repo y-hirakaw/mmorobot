@@ -30,7 +30,7 @@
     "partRate": 0.1,
     "parts": { "armR": "hornetGun", "legs": "hornetWing" },
     "rareRate": 0.03,
-    "rare": ["jetShoulder", "heelJets", "pods", "ringWide", "hornLong", "ventHeat"]
+    "rare": ["ringWide", "ventHeat"]
   },
   "look": {
     "shape": "hornet",

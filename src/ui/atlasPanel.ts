@@ -1,10 +1,12 @@
 import { AREAS, areaOf, chances, chipsOf, dropsOf, foesIn, holders, isBeaten, LANDS, ROADS, setWant, type Drop } from '../core/atlas';
 import { chipLines } from '../core/describe';
-import { enemyDef, type EnemyType } from '../core/enemy';
+import { enemyDef, foeKey, rankOf } from '../core/enemy';
+import { might, type Source } from '../core/loot';
 import { chipDef, itemDef, type Inventory, type ItemId } from '../core/inventory';
 import { matName, matOf, matPrice, money } from '../core/materials';
 import { allParts } from '../core/storage';
 import drops from '../data/drops.json';
+import kins from '../data/kin.json';
 import { createWorld, mapDef, type MapId } from '../core/world';
 import { chart } from '../view/chart';
 import { focusText, plain, sheet, SLOT_NAME } from './itemSheet';
@@ -12,7 +14,7 @@ import type { Icons } from '../view/icons';
 
 /** 見ている土地（null なら全体の地図）、敵、説明を開いている装備 */
 let land: MapId | null = null;
-let foe: EnemyType | null = null;
+let foe: string | null = null;
 let open: ItemId | null = null;
 
 /** 地図を開いたとき。いつも全体の地図から見せる */
@@ -31,12 +33,12 @@ const EMBLEM: Partial<Record<MapId, string>> = {
 };
 
 /** 全体の地図。印を選ぶと、その土地の地図へ進む */
-function world(inv: Inventory, wanted: EnemyType[]): string {
+function world(inv: Inventory, wanted: string[]): string {
   const now = areaOf(inv.place.map);
   const marks = AREAS.map((a) => {
-    const types = [...new Set(a.lands.flatMap((id) => foesIn(id).map((f) => f.type)))];
-    const got = types.filter((t) => isBeaten(inv, t)).length;
-    const star1 = types.some((t) => wanted.includes(t));
+    const types = [...new Map(a.lands.flatMap((id) => foesIn(id)).map((f) => [foeKey(f), f] as const)).values()];
+    const got = types.filter((f) => isBeaten(inv, f)).length;
+    const star1 = types.some((f) => wanted.includes(foeKey(f)));
     const body = `<i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${EMBLEM[a.id] ?? EMBLEM.waste}"/></svg>${star1 ? star : ''}</i><b>${mapDef(a.id).name}</b><small>${a === now ? '<u>いまここ</u>' : ''}${types.length ? `記録 ${got}/${types.length}` : ''}</small>`;
     const at = `left:${a.x}%;top:${a.y}%`;
     return types.length ? `<button class="area ${a === now ? 'here' : ''} ${star1 ? 'want' : ''}" style="${at}" data-do="land" data-arg="${a.id}">${body}</button>` : `<span class="area home ${a === now ? 'here' : ''}" style="${at}">${body}</span>`;
@@ -68,11 +70,13 @@ export function atlasPanel(inv: Inventory, icons: Icons): string {
   const at = (x: number, z: number) => `left:${(50 - (x / def.radius) * 50).toFixed(1)}%;top:${(50 - (z / def.radius) * 50).toFixed(1)}%`;
   // 奥の部屋があるダンジョンだけ、部屋を切り替える
   const rooms = areaOf(here)!.lands;
-  const floors = rooms.length > 1 ? `<div class="floors">${rooms.map((id) => `<button data-do="land" data-arg="${id}" aria-pressed="${id === here}">${mapDef(id).name}${foesIn(id).some((f) => wanted.includes(f.type)) ? star : ''}</button>`).join('')}</div>` : `<h3>${def.name}</h3>`;
-  const pins = foes.flatMap((f) => f.spots.map((s) => `<button class="pin ${isBeaten(inv, f.type) ? '' : 'dark'} ${wanted.includes(f.type) ? 'want' : ''}" style="${at(s.x, s.z)}" data-do="foe" data-arg="${f.type}" aria-pressed="${f.type === foe}" tabindex="-1" aria-label="${enemyDef(f).name}"><img alt="" src="${icons.foe(f.type)}"></button>`)).join('');
+  const floors = rooms.length > 1 ? `<div class="floors">${rooms.map((id) => `<button data-do="land" data-arg="${id}" aria-pressed="${id === here}">${mapDef(id).name}${foesIn(id).some((f) => wanted.includes(foeKey(f))) ? star : ''}</button>`).join('')}</div>` : `<h3>${def.name}</h3>`;
+  // 群れのリーダーと精鋭の印は、群れの印に重ならないよう、少しずらす
+  const off = (f: (typeof foes)[number]) => (rankOf(f)?.might ?? 0) * def.radius * 0.055;
+  const pins = foes.flatMap((f) => f.spots.map((s) => `<button class="pin ${f.power.rank ?? ''} ${isBeaten(inv, f) ? '' : 'dark'} ${wanted.includes(foeKey(f)) ? 'want' : ''}" style="${at(s.x - off(f), s.z + off(f))}" data-do="foe" data-arg="${foeKey(f)}" aria-pressed="${foeKey(f) === foe}" tabindex="-1" aria-label="${enemyDef(f).name}"><img alt="" src="${icons.foe(f)}"></button>`)).join('');
   // 出入り口の名前は、外へはみ出さないよう中央へ寄せる
   const gates = def.portals.map((p) => `<button data-do="land" data-arg="${LANDS.includes(p.to) ? p.to : ''}" class="exit ${p.x < -def.radius * 0.5 ? 'end' : p.x > def.radius * 0.5 ? 'start' : ''}" style="${at(p.x, p.z)}"><i></i>${mapDef(p.to).name}</button>`).join('');
-  const list = foes.map((f) => `<button class="cell ${isBeaten(inv, f.type) ? '' : 'dark'}" data-do="foe" data-arg="${f.type}" aria-pressed="${f.type === foe}"><img alt="" src="${icons.foe(f.type)}">${wanted.includes(f.type) ? star : ''}<span>${enemyDef(f).name}</span></button>`).join('');
+  const list = foes.map((f) => `<button class="cell ${isBeaten(inv, f) ? '' : 'dark'}" data-do="foe" data-arg="${foeKey(f)}" aria-pressed="${foeKey(f) === foe}"><img alt="" src="${icons.foe(f)}">${wanted.includes(foeKey(f)) ? star : ''}<span>${enemyDef(f).name}</span></button>`).join('');
   return `${goal(inv, icons)}
     <div class="where"><button data-do="land" data-arg="">‹ 全体の地図</button>${floors}</div>
     <div class="atlas">
@@ -96,19 +100,28 @@ function hunt(inv: Inventory, icons: Icons): string {
     const d = enemyDef(c);
     const how = c.part ? `${d.parts[c.part]!.label}をもぐ` : '倒したとき';
     const back = c.once ? '主。ダンジョンに入り直すと戻る' : `約${Math.round(c.respawn)}秒で復活`;
-    return `<li><img alt="" src="${icons.foe(c.type)}"><div><b>${d.name}</b><small>${how}・${back}</small></div>
+    return `<li><img alt="" src="${icons.foe(c)}"><div><b>${d.name}</b><small>${how}・${back}</small></div>
       <em>${rateText(c.rate)}${c.top > c.rate + 0.0005 ? `<small>全部もぐと <i>${rateText(c.top)}</i></small>` : ''}</em>
-      <p>${c.lands.map((l) => `<button data-do="jump" data-arg="${l.id}:${c.type}">${mapDef(l.id).name}${c.once ? '' : l.count ? `<small>${l.count}体</small>` : ''}</button>`).join('')}</p></li>`;
+      <p>${c.lands.map((l) => `<button data-do="jump" data-arg="${l.id}|${foeKey(c)}">${mapDef(l.id).name}${c.once ? '' : l.count ? `<small>${l.count}体</small>` : ''}</button>`).join('')}</p></li>`;
   }).join('');
   return `<section class="hunt"><h4>落とす敵</h4><ul>${rows}</ul><p class="fig">倒したことのある敵だけを、出やすい順に並べています。</p></section>`;
 }
 
-function page(inv: Inventory, icons: Icons, type: EnemyType, map: MapId): string {
-  const f = foesIn(map).find((k) => k.type === type);
-  const d = enemyDef(f ?? { type });
-  const known = isBeaten(inv, type);
-  const count = !f ? '' : f.once ? 'この場所の主' : f.count ? `この土地に ${f.count}体` : '母工廠などが送り出す';
-  const head = `<div class="what ${known ? '' : 'dark'}"><img alt="" src="${icons.foe(type)}"><h3>${d.name}<small>${count}</small></h3></div>`;
+/** 落とす物の分類の見出し */
+const FROM: Record<Source, (k?: Drop) => string> = {
+  type: () => 'この型の敵が落とす',
+  own: (k) => (k?.kin ? `${kins[k.kin].name}敵が落とす` : 'この敵だけが落とす'),
+  strong: (k) => `強さ${k?.might}以上の敵が落とす`,
+  common: () => 'どの敵も、まれに落とす',
+};
+
+function page(inv: Inventory, icons: Icons, key: string, map: MapId): string {
+  const f = foesIn(map).find((k) => foeKey(k) === key);
+  if (!f) return '';
+  const d = enemyDef(f);
+  const known = isBeaten(inv, f);
+  const count = f.once ? 'この場所の主' : f.count ? `この土地に ${f.count}体` : '母工廠などが送り出す';
+  const head = `<div class="what ${known ? '' : 'dark'}"><img alt="" src="${icons.foe(f)}"><h3>${d.name}<small>${count}・強さ ${might(f)}</small></h3></div>`;
   if (!known) return `<aside class="foe-page">${head}<p>まだ倒していません。1回倒すと、落とす物がここに載ります。</p></aside>`;
   const own = (item: ItemId) => allParts(inv).filter((k) => k.part.item === item).map((k) => k.part);
   const row = (k: Drop) => {
@@ -117,19 +130,27 @@ function page(inv: Inventory, icons: Icons, type: EnemyType, map: MapId): string
     const have = own(k.item);
     const roll = Math.max(0, ...have.map((p) => p.roll));
     // もいだ部位の部品は、等級の高い土地ほど個体差が底上げされる
-    const best = drops.rollMax + (k.part ? mapDef(map).power.roll : 0);
+    const best = drops.rollMax + (k.part ? mapDef(map).power.roll : 0) + (rankOf(f)?.roll ?? 0);
     return `<li class="${on ? 'on' : ''}"><button data-do="drop" data-arg="${k.item}" aria-expanded="${on}"><img alt="" src="${icons.item(k.item)}"><span><b>${inv.want === k.item ? star : ''}${i.name}</b><small>${k.part ? `${d.parts[k.part]!.label}をもぐ` : '倒したとき'}${have.length ? `・持っている${roll ? `（最高 +${Math.round(roll * 100)}%）` : ''}` : ''}</small></span><em>${rateText(k.rate)}${k.top > k.rate + 0.0005 ? `<small>〜${rateText(k.top)}</small>` : ''}</em></button>
       ${on ? `<div><p>${SLOT_NAME[i.slot]}に付ける。${i.desc}</p>${sheet(inv, plain(k.item), best)}${focusText(plain(k.item))}<div class="acts"><button class="${inv.want === k.item ? '' : 'go'}" data-do="want" data-arg="${k.item}">${inv.want === k.item ? '印を外す' : 'ほしい物にする'}</button></div></div>` : ''}</li>`;
   };
-  const list = dropsOf(type);
+  const list = dropsOf(f);
   const torn = list.filter((k) => k.part);
-  const rare = list.filter((k) => !k.part);
-  const mat = matOf(type, mapDef(map).power.grade);
+  const mat = matOf(f.type, mapDef(map).power.grade);
+  // この敵だけの物を先に見せる
+  const rest = list.filter((k) => !k.part && k.from !== 'common');
+  const kinds = (['own', 'type', 'strong'] as Source[]).flatMap((from) => {
+    const mine = rest.filter((k) => k.from === from);
+    return [...new Set(mine.map((k) => FROM[from](k)))].map((title) => ({ from, title, items: mine.filter((k) => FROM[from](k) === title) }));
+  });
+  const shared = list.filter((k) => k.from === 'common');
   return `<aside class="foe-page">${head}
     ${torn.length ? `<h4>もいだ部位から落ちる</h4><ul class="drops">${torn.map(row).join('')}</ul>` : ''}
-    ${rare.length ? `<h4>倒すと落ちることがある</h4><ul class="drops">${rare.map(row).join('')}</ul><p class="fig">部位をもいでから倒すほど出やすくなります。〜の右は、全部もいでから倒したときの確率です。</p>` : ''}
+    ${kinds.map((k) => `<h4 class="from ${k.from}">${k.title}</h4><ul class="drops">${k.items.map(row).join('')}</ul>`).join('')}
+    <h4 class="from">${FROM.common()}</h4><p class="fig">${shared.map((k) => itemDef(k.item).name).join('、')}（どれか1つが ${rateText(shared.reduce((n, k) => n + k.rate, 0))}）</p>
+    <p class="fig">部位をもいでから倒すほど出やすくなります。〜の右は、全部もいでから倒したときの確率です。</p>
     <h4>ほかに落とす物</h4>
-    <ul class="lines"><li>${matName(mat)}（1個 ${money(matPrice(mat))}）</li>${chipsOf(type).map((c) => `<li>${chipDef(c.chip).name} ${rateText(c.rate)}　${chipLines(c.chip).join('、')}</li>`).join('')}</ul>
+    <ul class="lines"><li>${matName(mat)}（1個 ${money(matPrice(mat))}）</li>${chipsOf(f.type).map((c) => `<li>${chipDef(c.chip).name} ${rateText(c.rate)}　${chipLines(c.chip).join('、')}</li>`).join('')}</ul>
   </aside>`;
 }
 
@@ -141,12 +162,12 @@ export function atlasAct(inv: Inventory, what: string, arg: string): 'want' | 'l
     return 'turn';
   }
   if (what === 'jump') {
-    [land, foe] = arg.split(':') as [MapId, EnemyType];
+    [land, foe] = arg.split('|') as [MapId, string];
     open = inv.want;
     return 'turn';
   }
   if (what === 'foe') {
-    foe = arg as EnemyType;
+    foe = arg;
     open = null;
   } else if (what === 'drop') open = open === arg ? null : (arg as ItemId);
   else if (what === 'want') {

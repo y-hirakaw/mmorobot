@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import schemes from '../data/schemes.json';
 import { itemDef, type ChipId, type ItemId } from '../core/inventory';
 import type { Cell } from '../core/storage';
-import { enemyDef, type EnemyType } from '../core/enemy';
+import { enemyDef, foeKey, type EnemyType, type Power } from '../core/enemy';
 import { buildMech } from './mechModel';
 import type { MatId } from '../core/materials';
 import type { SupplyId } from '../core/supplies';
@@ -11,7 +11,9 @@ import { buildFrame, link, Rig } from './frame';
 import { FOE_MATS } from './foes';
 import type { Human } from '../core/human';
 import { buildBust, HumanView } from './human';
-import { GEAR } from './gear';
+import { wear } from './gear';
+import { dress } from './encrust';
+import { makeRng } from '../core/math';
 import { LOOT } from './machine';
 import { armor, axle, box, solid, toon, tube } from './shapes';
 
@@ -31,7 +33,7 @@ function gearModel(id: ItemId): THREE.Object3D {
     if (!keep) list.length = 0;
   }
   if (!bare || d.slot !== 'head') r.lights.length = 0;
-  if (d.gear) GEAR[d.slot][d.gear]?.(r, S);
+  if (d.gear) wear(r, S, d.slot, d.gear);
   // すねの装備は左右で同じなので、片方を大きく見せる
   if (d.slot === 'legs') for (const [j, list] of Object.entries(r.geo)) if (j.endsWith('R')) list.length = 0;
   return link(r, S, 'reverse', { ...schemes.bone, ...LOOT }).root;
@@ -97,11 +99,16 @@ export class Icons {
   }
 
   /** 敵の姿。地図の手帳で使う */
-  foe(type: EnemyType): string {
-    const { hang, parts } = enemyDef({ type });
+  foe(e: { type: EnemyType; power?: Power }): string {
+    const { hang, parts, look } = enemyDef(e);
     // 吊られている敵は、長い索を枠から切って本体を見せる
     const roof = hang ? parts.core.offset[1] * 1.55 : Infinity;
-    return this.get(`foe:${type}`, () => buildMech(enemyDef({ type }).look).root, 0.18, 0.55, false, -Infinity, roof);
+    const make = () => {
+      const m = buildMech(look);
+      dress(m, e, makeRng(3));
+      return m.root;
+    };
+    return this.get(`foe:${foeKey(e)}`, make, 0.18, 0.55, false, -Infinity, roof);
   }
 
   face(h: Human, behind = false): string {

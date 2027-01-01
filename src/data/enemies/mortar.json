@@ -30,7 +30,7 @@
     "partRate": 0.35,
     "parts": {"armR": "mortarArm", "legs": "trackLegs", "head": "scope"},
     "rareRate": 0.18,
-    "rare": ["rack", "prow", "skirt", "feeder", "axe", "ringWide", "ventHeat", "cooler"]
+    "rare": ["prow", "axe", "ringWide", "ventHeat"]
   },
   "look": {
     "shape": "mortar",

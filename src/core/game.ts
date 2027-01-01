@@ -3,9 +3,10 @@ import drops from '../data/drops.json';
 import playerCfg from '../data/player.json';
 import weightCfg from '../data/weight.json';
 import weapons from '../data/weapons.json';
-import { alert, alive, createEnemy, damagePart, enemyDef, PART_IDS, partPos, partRadius, separate, stepEnemy, weakOf, type Enemy, type EnemyType, type PartId } from './enemy';
+import { alert, alive, createEnemy, damagePart, enemyDef, PART_IDS, partPos, partRadius, rankOf, separate, stepEnemy, weakOf, type Enemy, type EnemyType, type PartId, type Power, type RankId } from './enemy';
 import { gainExp } from './arts';
-import { recordFoe } from './atlas';
+import ranks from '../data/ranks.json';
+import { rankAt, recordFoe } from './atlas';
 import { knowWeak, absorb, afterMove, beforeMove, stepBlink, cast, burst, createCasting, enchantHit, landed, type Casting } from './cast';
 import { deal, shotAttr } from './damage';
 import type { GameEvent } from './events';
@@ -289,6 +290,12 @@ function explode(g: Game, pos: Vec3, radius: number, damage: number, except: num
   }
 }
 
+/** 階級の分だけ、強さと経験を増やす */
+function ranked(p: Power, rank?: RankId): Power {
+  if (!rank) return p;
+  const r = ranks[rank];
+  return { ...p, rank, hp: p.hp * r.hp, damage: p.damage * r.damage, exp: (p.exp ?? p.hp) * r.exp };
+}
 /** 群れは中心の周りに輪になるように並べる */
 function placeEnemies(map: MapId): Enemy[] {
   const { groups, power: base, kin: of } = mapDef(map);
@@ -298,7 +305,7 @@ function placeEnemies(map: MapId): Enemy[] {
     const ring = (type: string, count: number, near: number) => Array.from({ length: count }, (_, i) => {
       const a = (i / count) * Math.PI * 2;
       const r = count > 1 || near > 5 ? near + (i % 2) * 4 : 0;
-      const e = createEnemy(list.length, type as EnemyType, g.x + Math.sin(a) * r, g.z + Math.cos(a) * r, group, power);
+      const e = createEnemy(list.length, type as EnemyType, g.x + Math.sin(a) * r, g.z + Math.cos(a) * r, group, type === g.type ? ranked(power, rankAt(g, i)) : power);
       list.push(e);
       return e;
     });
@@ -472,11 +479,11 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
     } else if (e.type === 'enemyLand') {
       landed(g, e, events);
     } else if (e.type === 'partBreak') {
-      scatter(g, e.pos, dropFromPart(g.enemies[e.enemy], e.part, g.inv, g.rng, mapDef(g.map).power.roll), events);
+      scatter(g, e.pos, dropFromPart(g.enemies[e.enemy], e.part, g.inv, g.rng, mapDef(g.map).power.roll + (rankOf(g.enemies[e.enemy])?.roll ?? 0)), events);
     } else if (e.type === 'enemyDown') {
       const enemy = g.enemies[e.enemy];
       // 試しの土地は地図に載せないので、落とし物が載ったとも知らせない
-      if (!mapDef(g.map).trial && recordFoe(g.inv, enemy.type)) events.push({ type: 'foeKnown', enemy: enemy.id });
+      if (!mapDef(g.map).trial && recordFoe(g.inv, enemy)) events.push({ type: 'foeKnown', enemy: enemy.id });
       if (enemy.once) {
         enemy.respawn = Infinity;
         g.inv.place.felled = true;

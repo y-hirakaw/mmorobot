@@ -152,7 +152,7 @@ export interface Inventory {
   /** 見つけた敵の弱点。敵の種類ごとの属性。乗り手全員で共有する */
   known: Known;
   /** 1回でも倒した敵。地図に、落とす物が載る */
-  beaten: EnemyType[];
+  beaten: string[];
   /** 狙っている装備。落とす敵に印が付く */
   want: ItemId | null;
   /** 帰還ポイントを建てた場所 */
@@ -528,7 +528,7 @@ export function deserialize(text: string | null): Inventory | null {
     }));
     // 手帳ができる前の保存は、弱点を見つけた敵と、素材を持っている敵を、倒したことにする
     const mats = [inv, inv.cargo].flatMap((c) => Object.keys(c?.mats ?? {})).map((k) => k.split('.')[0]);
-    inv.beaten = ENEMY_TYPES.filter((t) => (inv.beaten ? inv.beaten.includes(t) : !!inv.known[t] || mats.includes(t)));
+    inv.beaten = inv.beaten ? inv.beaten.filter((k) => ENEMY_TYPES.includes(k.split(':')[0] as EnemyType)) : ENEMY_TYPES.filter((t) => !!inv.known[t] || mats.includes(t));
     if (!inv.want || !(inv.want in itemData)) inv.want = null;
     if (!inv.place || !mapDef(inv.place.map) || inv.place.at?.length !== 3) inv.place = townPlace();
     if (!PILOT_TYPES.includes(inv.type)) inv.type = 'gravity';

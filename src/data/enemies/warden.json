@@ -31,7 +31,7 @@
     "partRate": 0.35,
     "parts": {"armR": "scatterArm", "armL": "wardPlate", "legs": "heavyLegs"},
     "rareRate": 0.2,
-    "rare": ["towerShield", "sideShield", "helm", "lames", "sword", "axe", "mantle", "ringHeavy", "hornStore", "ventCrack", "conduit"]
+    "rare": ["towerShield", "sideShield", "helm", "sword", "axe", "ringHeavy", "hornStore", "conduit"]
   },
   "look": {
     "shape": "warden",

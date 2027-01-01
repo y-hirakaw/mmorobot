@@ -30,7 +30,7 @@
     "partRate": 0.25,
     "parts": { "legs": "houndClaw", "head": "cowl" },
     "rareRate": 0.14,
-    "rare": ["houndGreave", "sword", "skirt", "sideShield", "ringHeavy", "hornFork", "ventFrost", "cooler"]
+    "rare": ["houndGreave", "sword", "sideShield", "ringHeavy", "hornFork", "ventFrost"]
   },
   "look": {
     "shape": "hound",
