@@ -136,9 +136,10 @@ export class EnemyView {
   }
 
   /** むき出しの骨組みと配線。火花を散らし続ける */
-  private stump(parent: THREE.Object3D, x: number, y: number, z: number, side: number) {
+  private stump(parent: THREE.Object3D, x: number, y: number, z: number, side: number, size = 1) {
     const g = new THREE.Group();
     g.position.set(x, y, z);
+    g.scale.setScalar(size);
     const { same, colors } = enemyDef(this.enemy).look;
     // 型のそろった機械は、切り口も自分の色だけ。錆も、人が見分けるための色の線も無い
     g.add(solid(same ? [
@@ -181,10 +182,10 @@ export class EnemyView {
       this.sag = m.kneels ? 0 : 1;
     } else if (part === 'head') {
       this.debris.throw(obj, { x: dir.x * 13 + this.r(4), y: 19, z: dir.z * 13 + this.r(4) }, 11, 5);
-      this.stump(m.upper, ...(at ?? [0, th * 1.05, 0.1] as const), 0);
+      this.stump(m.upper, ...(at ?? [0, th * 1.05, 0.1] as const), 0, m.stumpSize?.head);
     } else {
       this.debris.throw(obj, { x: out.x * 11 + dir.x * 8, y: 14, z: out.z * 11 + dir.z * 8 }, 6, 9);
-      this.stump(m.upper, ...(at ?? [side * m.spec.shoulderWidth * 0.75, th * 0.8, 0] as const), side);
+      this.stump(m.upper, ...(at ?? [side * m.spec.shoulderWidth * 0.75, th * 0.8, 0] as const), side, m.stumpSize?.[part]);
     }
     m.crouchVel += 9;
   }

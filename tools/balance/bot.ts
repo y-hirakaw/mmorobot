@@ -204,9 +204,10 @@ export function hunt(build: Build, map: MapId, minutes: number, seed: number, ar
   const out: Hunt = { kills: {}, downs: 0, mats: 0, parts: {}, chips: 0, sell: 0 };
   let target: Enemy | null = null;
   let chase = 0;
-  const count = (list: GameEvent[]) => {
+  /** foes は、進める前にいた敵。相打ちで街へ運ばれると、そのコマのうちに入れ替わる */
+  const count = (foes: Enemy[], list: GameEvent[]) => {
     for (const e of list) {
-      if (e.type === 'enemyDown') out.kills[g.enemies[e.enemy].type] = (out.kills[g.enemies[e.enemy].type] ?? 0) + 1;
+      if (e.type === 'enemyDown') out.kills[foes[e.enemy].type] = (out.kills[foes[e.enemy].type] ?? 0) + 1;
       if (e.type === 'playerDown') out.downs++;
       if (e.type !== 'pickup') continue;
       const l = e.loot;
@@ -246,7 +247,7 @@ export function hunt(build: Build, map: MapId, minutes: number, seed: number, ar
       else if (target) input = bot.go(target.pos.x, target.pos.z);
     }
     if (close || (target && distXZ(target.pos, p.pos) < 75)) g.lock.enabled = true;
-    count(stepGame(g, input, DT));
+    count(g.enemies, stepGame(g, input, DT));
   }
   return out;
 }

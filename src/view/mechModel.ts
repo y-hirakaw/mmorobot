@@ -56,6 +56,8 @@ export interface Mech {
   kneels?: boolean;
   /** 壊れた断面を付ける所。省くと2本脚の体に合わせた場所 */
   stumps?: Partial<Record<PartId, [number, number, number]>>;
+  /** 断面の大きさ。体の細い機体では小さくする */
+  stumpSize?: Partial<Record<PartId, number>>;
   /** 爆発で飛ばす、ほかの手足 */
   limbs?: THREE.Object3D[];
   /** 最後に地面を踏んだ所。脚の広い体で、土煙を足元から上げる */

@@ -114,7 +114,7 @@ export function cue(s: Scene, e: Cue) {
     h.pose = 'open';
     const time = e.size!;
     sound.play('latch', { gain: 1.1, rate: 0.6, at: e.pos });
-    for (let i = 0; i < 26; i++) clock.after((i / 26) * time * 0.85, () => h.pose === 'open' && fx.puffs(muzzle(mech), 2, 3.2, 1.9, '#e4ddcd', 1.5));
+    for (let i = 0; i < 26; i++) clock.after((0.14 + (i / 26) * 0.76) * time, () => h.pose === 'open' && fx.puffs(muzzle(mech), 2, 3.2, 1.9, '#e4ddcd', 1.5));
     for (const [k, rate] of [[0.3, 1.2], [0.52, 1.25], [0.74, 1.3], [0.93, 0.8]]) clock.after(time * k, () => h.pose === 'open' && sound.play('latch', { gain: 0.9, rate, at: enemy.pos }));
   } else if (e.cue === 'ease') {
     h.pose = 'none';
