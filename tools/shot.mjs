@@ -469,9 +469,11 @@ if (mode === 'enemy') {
     // 地図は、土地と、そこの敵1体を選んだ形も撮る
     if (name === 'atlas') {
       await page.evaluate(() => game.inv.beaten.push('hound', 'hound::elite', 'hound::leader', 'hornet', 'warden', 'mortar'));
-      await page.click('[data-do=land][data-arg=valley]');
+      // 敵の絵を作る間は重いので、場所ではなくボタンへじかに送る
+      const push = (q) => page.evaluate((q) => document.querySelector(q).click(), q);
+      await push('[data-do=land][data-arg=valley]');
       await page.waitForTimeout(900);
-      await page.click('.cell[data-arg="hound::leader"]');
+      await push('.cell[data-arg="hound::leader"]');
       await page.waitForTimeout(600);
       await snap(page);
       if (w < 900) {
