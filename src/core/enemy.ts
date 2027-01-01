@@ -1,6 +1,7 @@
 import melee from '../data/melee.json';
 import arts from '../data/arts.json';
 import data from '../data/enemies';
+import kin from '../data/kin.json';
 import ruins from '../data/ruins.json';
 import type { MechSpec } from './look';
 import { attack, steer, type Fight, type Reach, type SteerId } from './attacks';
@@ -91,6 +92,8 @@ export interface Power {
   damage: number;
   /** 倒したときの経験の倍率。書かなければ hp と同じ */
   exp?: number;
+  /** その土地の姿。名前と色が変わる（data/kin.json） */
+  kin?: KinId;
 }
 
 export interface Enemy {
@@ -170,11 +173,27 @@ export const ENEMIES = data as unknown as Record<EnemyType, EnemyDef>;
 /** 演出を大きく見せる敵か */
 export const isBig = (e: Pick<Enemy, 'type'>) => ['medium', 'large'].includes(ENEMIES[e.type].size);
 export const ENEMY_TYPES = Object.keys(data) as EnemyType[];
-export const enemyDef = (e: { type: EnemyType }): EnemyDef => ENEMIES[e.type];
+export type KinId = keyof typeof kin;
+const kins = new Map<string, EnemyDef>();
+/** 敵の型の数値。その土地の姿も、ここで重ねる */
+export function enemyDef(e: { type: EnemyType; power?: Power }): EnemyDef {
+  const base = ENEMIES[e.type];
+  const of = e.power?.kin;
+  // その土地にしか居ない機械は、初めからその土地の姿をしている
+  if (!of || base.look.same) return base;
+  const key = `${e.type}:${of}`;
+  let d = kins.get(key);
+  if (!d) {
+    const k = kin[of];
+    d = { ...base, name: k.name + base.name, look: { ...base.look, colors: { ...base.look.colors, ...k.colors } } };
+    kins.set(key, d);
+  }
+  return d;
+}
 export const alive = (e: Enemy, part: PartId) => e.parts[part] > 0;
 
 export function createEnemy(id: number, type: EnemyType, x: number, z: number, group = id, power: Power = { hp: 1, damage: 1 }): Enemy {
-  const def = ENEMIES[type];
+  const def = enemyDef({ type, power });
   return {
     id, type, group, power,
     goal: vec(x, 0, z),

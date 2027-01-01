@@ -354,15 +354,16 @@ export class Hud {
   }
 
   /** 狙っている敵の名前と、見つけた弱点。まだの分は「？」にする */
-  private showName(g: Game, { type }: Enemy) {
+  private showName(g: Game, { type, power }: Enemy) {
     const { name, weak } = this.el;
     const known = g.inv.known[type] ?? [];
-    const key = `${type}:${known.join()}`;
+    const title = enemyDef({ type, power }).name;
+    const key = `${title}:${known.join()}`;
     if (key === this.nameKey) return;
     // 同じ敵を狙ったまま増えたときだけ、新しい印を弾ませる
-    const before = this.nameKey.startsWith(`${type}:`) ? this.nameKey.slice(type.length + 1).split(',') : null;
+    const before = this.nameKey.startsWith(`${title}:`) ? this.nameKey.slice(title.length + 1).split(',') : null;
     this.nameKey = key;
-    name.textContent = enemyDef({ type }).name;
+    name.textContent = title;
     const all = weakOf(type);
     const found = ATTRS.filter((a) => all.includes(a) && known.includes(a));
     weak.innerHTML = `弱点${found.map(attrIcon).join('')}${unknownIcon.repeat(all.length - found.length)}`;

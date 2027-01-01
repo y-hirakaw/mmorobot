@@ -70,7 +70,7 @@ describe('地図の手帳', () => {
     const list = chances(inv);
     expect(list.map((c) => c.type)).toEqual(['kiln', 'strider', 'mortar']);
     expect(list[0].once).toBe(true);
-    expect(list[1].lands.map((l) => l.id)).toEqual(['valley', 'graveyard', 'brine']);
+    expect(list[1].lands.map((l) => l.id)).toEqual(['valley', 'graveyard']);
   });
   it('ほしい物の印は、倒したことのある敵の、残っている部位にだけ付く', () => {
     const inv = createInventory();

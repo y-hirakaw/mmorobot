@@ -55,6 +55,16 @@ describe('設定とのずれ', () => {
       expect(stages[lands[id].stage].makes, `${id}（${stages[lands[id].stage].label}）に ${t}`).toContain(foes[t].make);
     }
   });
+  it('古い土地を出たら、その土地の姿をした敵が多数派になる（W38）', () => {
+    const homes = (type: string) => mapIds.filter((id) => mapDef(id).groups.some((g) => g.type === type));
+    for (const id of mapIds) {
+      const { groups, kin } = mapDef(id);
+      if (!groups.length || STAGES.indexOf(lands[id].stage) < STAGES.indexOf('edge')) continue;
+      const all = groups.reduce((n, g) => n + g.count, 0);
+      const own = groups.reduce((n, g) => n + (kin || homes(g.type).length === 1 ? g.count : 0), 0);
+      expect(own / all, id).toBeGreaterThan(0.5);
+    }
+  });
   it('仕上がった土地には空気が無い', () => {
     for (const id of mapIds) if (lands[id].stage === 'done') expect(mapDef(id).look.stars, `${id} の空`).toBe(true);
   });

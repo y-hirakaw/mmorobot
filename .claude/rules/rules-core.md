@@ -21,6 +21,7 @@ paths:
 - 店で売る装備は `items.json` に `price`（値段）を書く。敵の落とし物には入れない。強化の成功率は `drops.json` の `level`（`safe` までは必ず成功、`rates` がその先、`slip` は失敗したときに下がる割合）。
 - 重さは `core/weight.ts` と `weight.json`。重さ ÷ 浮揚力を負荷と呼び、負荷ごとの倍率を表で決める。装備を足すときは `weight`（トン）も書く。
 - 建物は `ruins.json` の耐久を持ち、撃たれたり体当たりされたりすると崩れる（`core/world.ts` の `hitBlock`、見た目は `view/stage.ts` の Ruins）。敵は `core/path.ts` の `wayTo` で建物を迂回し、隠れられると見えなくても撃ち込む。大きな敵は踏み潰して進む。一方的に攻撃できる場所を作らないためなので、敵を足すときも近づけない相手への手立てを持たせる。
+- 土地の姿は `maps.json` の `kin` と `kin.json`（名前の頭、色、塩の結晶）。書くと、どこにでも居る型もその土地の見た目と名前になる。結晶は `view/encrust.ts`。はっきり違う土地には、その土地の姿の敵を多数派で置く（W38。`canon.test.ts`）。名前や色を画面に出すときは、`power` も付けて `enemyDef` を呼ぶ。
 - 土地の経験の多さは `maps.json` の `power.exp`（書かなければ `hp` と同じ）。乗り手ごとの経験の倍率は作らない（本人）。2人目からが早く育つのは、装備が強いから。
 - 熱で気づかれる土地は `maps.json` に `heat: true` を書く。自機の熱、敵が床から組み上がる所、冷えて戻る所は `core/heat.ts`、数値は `heat.json`、床の反応は `view/still.ts` の `feelHeat`（`lattice` の土地だけ。ほかの土地で使うなら見た目も作る）。その土地の敵は最初は居らず、倒しても代わりは降りてこない（`tests/heat.test.ts`）。`npm run shot -- land heat` で撮れる。
 - マップは `maps.json` に書く。移動ポイントは行きと帰りを対で置く。街では、その向きに門が建つ。宙の物は建物の `base` に下の面の高さを書くと、下をくぐれる（`tests/maps.test.ts` が確かめる）。

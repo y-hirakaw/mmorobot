@@ -1,4 +1,4 @@
-import { ENEMY_TYPES, enemyDef, type Enemy, type EnemyType, type PartId } from './enemy';
+import { ENEMY_TYPES, enemyDef, type Enemy, type EnemyType, type PartId, type Power } from './enemy';
 import type { ChipId, Inventory, ItemId } from './inventory';
 import maps from '../data/maps.json';
 import drops from '../data/drops.json';
@@ -20,12 +20,13 @@ export const ROADS = AREAS.flatMap((a) => mapDef(a.id).portals.flatMap((p) => {
   return b && AREAS.indexOf(b) > AREAS.indexOf(a) ? [[a, b] as const] : [];
 }));
 
-export interface Foe { type: EnemyType; count: number; spots: { x: number; z: number }[]; /** ダンジョンの主 */ once: boolean }
+export interface Foe { type: EnemyType; /** その土地での姿。名前に出る */ power?: Power; count: number; spots: { x: number; z: number }[]; /** ダンジョンの主 */ once: boolean }
 /** その土地にいる敵。出てくる順にまとめる。母工廠などが送り出す仲間は、数に入れず種類だけ載せる */
 export function foesIn(map: MapId): Foe[] {
   const out = new Map<EnemyType, Foe>();
+  const of = mapDef(map).kin;
   const at = (type: EnemyType) => {
-    if (!out.has(type)) out.set(type, { type, count: 0, spots: [], once: false });
+    if (!out.has(type)) out.set(type, { type, power: of ? { hp: 1, damage: 1, kin: of } : undefined, count: 0, spots: [], once: false });
     return out.get(type)!;
   };
   for (const g of mapDef(map).groups) {

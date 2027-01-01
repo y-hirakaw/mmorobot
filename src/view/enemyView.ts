@@ -10,6 +10,8 @@ import { asActor } from './layers';
 import { animateMech } from './mechMotion';
 import { Wounds, woundSize } from './wounds';
 import { box, solid, toon } from './shapes';
+import { encrust } from './encrust';
+import kins from '../data/kin.json';
 
 /** 霧で見えなくなる距離。これより遠い敵は描かない */
 const FAR = 235;
@@ -76,6 +78,9 @@ export class EnemyView {
       this.mech.root.scale.setScalar(this.scale);
       this.tint.set('#ffffff');
     } else for (const list of Object.values(this.mech.plates)) for (const m of list) if (rng() < WORN && !m.userData.keep) m.removeFromParent();
+    const { kin: of } = this.enemy.power;
+    if (of && !same) encrust(this.mech, kins[of].crystal, kins[of].crystal.count, rng);
+    if (of && !same) this.tint.setHSL(0.1, 0.06, 0.9 + rng() * 0.1);
     this.mech.root.rotation.order = 'YXZ';
     this.stumps = [];
     this.sag = this.gush = this.going.left = 0;

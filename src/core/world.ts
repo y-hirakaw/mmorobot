@@ -1,3 +1,4 @@
+import type { KinId } from './enemy';
 import maps from '../data/maps.json';
 import ruins from '../data/ruins.json';
 import shops from '../data/shops.json';
@@ -54,6 +55,8 @@ export interface MapDef {
   blocksPerCluster: number[];
   blockHalfSize: number[];
   blockHeight: number[];
+  /** この土地に居る敵の姿（data/kin.json）。書くと、どこにでも居る型も、この土地の見た目になる */
+  kin?: KinId;
   /** この場所の敵の強さと、部品の個体差への上乗せ */
   power: { grade: number; hp: number; damage: number; roll: number; /** 倒したときの経験の倍率。書かなければ hp と同じ */ exp?: number };
   /** reach は霧の始まりと終わり。stars を書くと、空気の無い黒い空になる */

@@ -1,0 +1,7 @@
+{
+  "salt": {
+    "name": "塩被りの",
+    "colors": { "main": "#d9d5c8", "sub": "#7fa8a6", "frame": "#59625f", "glow": "#7ff2e4" },
+    "crystal": { "count": 9, "size": [0.35, 1.0], "tones": ["#f3ece4", "#e9d8d0", "#dfe3e0", "#f7f5ef"] }
+  }
+}

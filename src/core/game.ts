@@ -291,7 +291,8 @@ function explode(g: Game, pos: Vec3, radius: number, damage: number, except: num
 
 /** 群れは中心の周りに輪になるように並べる */
 function placeEnemies(map: MapId): Enemy[] {
-  const { groups, power } = mapDef(map);
+  const { groups, power: base, kin: of } = mapDef(map);
+  const power = of ? { ...base, kin: of } : base;
   const list: Enemy[] = [];
   groups.forEach((g, group) => {
     const ring = (type: string, count: number, near: number) => Array.from({ length: count }, (_, i) => {
