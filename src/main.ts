@@ -11,7 +11,7 @@ import playerCfg from './data/player.json';
 import { alive, enemyDef, isBig, jamAt, lifeRatio } from './core/enemy';
 import type { GameEvent } from './core/events';
 import { act, applyLoadout, createGame, droneOn, lapAgain, launchDrone, startAt, stepGame, type Action } from './core/game';
-import { createInventory, deserialize, dressUp, equipped, giveTrial, picksOf, serialize, starters, startPicks } from './core/inventory';
+import { createInventory, deserialize, dressUp, equipped, giveTrial, picksOf, serialize, starters, startPicks, type ItemId } from './core/inventory';
 import { loadOf } from './core/player';
 import { loadEffect } from './core/weight';
 import { floorAt, mapDef, type MapId } from './core/world';
@@ -129,6 +129,10 @@ function visitor(map: MapId) {
   if (dungeon) {
     inv.arts.level = 30;
     for (const p of inv.parts) p.level = 7;
+    // 落ちるのを待たずに触れるように、新しい装備を所持品に入れておく
+    for (const item of ['hookClaw', 'chokeScatter', 'tubePack', 'tieThread', 'petalSkirt'] as ItemId[]) {
+      inv.cargo.parts.push({ uid: inv.nextUid++, item, roll: 0, level: 7, sockets: 1, chips: [] });
+    }
   }
   return inv;
 }
