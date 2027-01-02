@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ACTOR, MAIN_ONLY, PARTICLE_DEPTH_HEAD, PARTICLE_DEPTH_TEST, particleDepth } from './layers';
+import { ACTOR, MAIN_ONLY, overlay, PARTICLE_DEPTH_HEAD, PARTICLE_DEPTH_TEST, particleDepth } from './layers';
 import { JETS, JET_ROOT } from './jets';
 import { blendArm, bothHands } from './hold';
 import type { Mech } from './mechModel';
@@ -19,6 +19,8 @@ const SILVER = { time: 0.26, wide: 0.34, thin: 0.1, smooth: 12, head: 9 };
 const MAX = 60;
 /** 爪の筋。残像の長さの中での、3本の根元と先 */
 const NAILS = [[0.0, 0.2], [0.46, 0.68], [0.92, 1.16]];
+/** 残像の濃さ。根元側と、刃先側。濃いと敵と部位が隠れる（本人「ちょっと透過できる？強すぎる気がして」） */
+const CLEAR = [0.06, 0.7];
 const DOWN = new THREE.Vector3(0, -1, 0);
 /** 大剣の炎。長さと太さ（m）、根元の濃さ */
 const FLAME = { long: 5, wide: 0.44, opacity: 0.8 };
@@ -124,7 +126,7 @@ export class Fencer {
   power = 0;
   private readonly sweep: THREE.Mesh;
   private readonly pos = new Float32Array(MAX * 6 * NAILS.length);
-  private readonly col = new Float32Array(MAX * 6 * NAILS.length);
+  private readonly col = new Float32Array(MAX * 8 * NAILS.length);
 
   constructor(scene: THREE.Scene) {
     // 薄いひし形の刃。芯を白く、外を青くする
@@ -146,13 +148,15 @@ export class Fencer {
     this.jets.visible = false;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
-    g.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(this.col, 4));
     const index: number[] = [];
     for (let j = 0; j < NAILS.length; j++) for (let i = j * MAX; i < (j + 1) * MAX - 1; i++) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
     g.setIndex(index);
-    this.sweep = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false }));
+    this.sweep = new THREE.Mesh(g, overlay(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false, transparent: true, depthWrite: false })));
     this.sweep.frustumCulled = false;
-    this.sweep.layers.set(ACTOR);
+    this.sweep.renderOrder = 2;
+    // 機体と同じ層では透けないので、粒の層に描く
+    this.sweep.layers.set(MAIN_ONLY);
     scene.add(this.sweep);
   }
 
@@ -367,7 +371,7 @@ export class Fencer {
   private clawed = false;
   /** 3本の筋を、残像と同じ入れ物に並べて書く。使わない所は最後の点に畳む。描く点の数を返す */
   private nails(near: number[], far: number[]): number {
-    const { trail, pos, col } = this;
+    const { trail, pos } = this;
     const p = new THREE.Vector3();
     NAILS.forEach(([from, to], j) => {
       for (let i = 0; i < MAX; i++) {
@@ -379,17 +383,24 @@ export class Fencer {
         const at = (j * MAX + i) * 6;
         p.lerpVectors(s.a, s.b, mid - half).toArray(pos, at);
         p.lerpVectors(s.a, s.b, mid + half).toArray(pos, at + 3);
-        const w = (1 - k) ** 2;
-        col.set(near, at);
-        col.set(far.map((c) => c + (1 - c) * w), at + 3);
+        this.tint(j * MAX + i, near, far, k);
       }
     });
     return NAILS.length * MAX;
   }
 
-  /** 古い所ほど細くする。半透明にせず、ドットの絵柄でも形が残るようにする */
+  /** 振ったばかりの刃先は白く光り、古い所と根元側ほど透ける */
+  private tint(i: number, near: number[], far: number[], k: number) {
+    const w = (1 - k) ** 2;
+    const a = (1 - k) ** 0.5;
+    // 透けた所がくすんで煙に見えないように、根元側の色も刃先へ寄せる
+    this.col.set([...near.map((c, j) => c + (far[j] - c) * 0.6), CLEAR[0] * a], i * 8);
+    this.col.set([...far.map((c) => c + (1 - c) * w), CLEAR[1] * a], i * 8 + 4);
+  }
+
+  /** 古い所ほど細く、薄くする */
   private draw() {
-    const { trail, pos, col } = this;
+    const { trail, pos } = this;
     const [near, far] = TRAIL_COLOR[this.silver ? 'silver' : this.stroke.color];
     const p = new THREE.Vector3();
     let n = trail.length;
@@ -403,10 +414,7 @@ export class Fencer {
       if (this.silver && i > SILVER.head && wide < SILVER.thin) n = Math.min(n, i + 1);
       p.lerpVectors(s.a, s.b, 1 - wide).toArray(pos, i * 6);
       s.b.toArray(pos, i * 6 + 3);
-      // 振ったばかりの刃先は白く光る
-      const w = (1 - k) ** 2;
-      col.set(near, i * 6);
-      col.set(far.map((c) => c + (1 - c) * w), i * 6 + 3);
+      this.tint(i, near, far, k);
     });
     if (this.clawed) n = this.nails(near, far);
     const g = this.sweep.geometry;
