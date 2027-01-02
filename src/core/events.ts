@@ -39,7 +39,7 @@ export type GameEvent =
   /** arm は、自機のどちらの腕の弾か。武器ごとの光の色に使う */
   | { type: 'hit'; enemy: number; part: PartId; heavy: boolean; damage: number; pos: Vec3; dir: Vec3; arm?: Shot['arm'] }
   /** 敵に与えたダメージ。rate は掛かった倍率、why はその理由 */
-  | { type: 'damage'; enemy: number; part: PartId; amount: number; attr: Attr; rate: number; why: string[]; crit: boolean; pos: Vec3 }
+  | { type: 'damage'; enemy: number; part: PartId; amount: number; attr: Attr; rate: number; why: string[]; crit: boolean; pos: Vec3; /** カナデの残像がなぞった分。数字は元の一撃に足す */ echo?: boolean }
   /** 敵の弱点を初めて突いた */
   /** 初めて倒した敵が、地図の手帳に載った */
   | { type: 'foeKnown'; enemy: number }
@@ -100,7 +100,7 @@ export type GameEvent =
   | { type: 'cast'; art: ArtId; pos: Vec3; radius: number }
   /** 落星の着地 */
   | { type: 'quake'; pos: Vec3; radius: number; power: number }
-  | { type: 'slash'; by: 'rush' | 'blaze' | 'cross' | 'armR' | 'armL'; enemy: number; pos: Vec3; dir: Vec3 }
+  | { type: 'slash'; by: 'rush' | 'chainRush' | 'rondo' | 'blaze' | 'cross' | 'armR' | 'armL'; enemy: number; pos: Vec3; dir: Vec3 }
   /** 近接武器を振り始めた。time 秒後に刃が届き、swingHit になる */
   | { type: 'swing'; arm: 'armR' | 'armL'; step: number; move: string; time: number; /** 重さに負けた大剣の振り */ tired?: boolean }
   | { type: 'swingHit'; arm: 'armR' | 'armL'; step: number; move: string; last: boolean; hits: number; tired?: boolean }
@@ -150,6 +150,8 @@ export type GameEvent =
   | { type: 'gauge'; how: 'grasp' | 'send'; pos: Vec3; enemy?: number; part?: PartId }
   /** 敵ごとの特別な出来事。演出は play/foes に書く */
   | { type: 'foe'; enemy: number; cue: string; pos: Vec3; to?: Vec3; size?: number }
+  /** カナデ（core/kanade.ts）。調子の段が変わった（n は段）、残像が当てた（n は何体めか）、続けて踏み込める、輪が広がる、斬りが飛ぶ、総奏で囲む、斬り込む（n は何人めか） */
+  | { type: 'kanade'; cue: 'step' | 'echo' | 'again' | 'ring' | 'volley' | 'gather' | 'cut'; n: number; pos: Vec3; radius?: number; part?: PartId; enemy?: number }
   | { type: 'castFail' }
   | { type: 'levelUp'; level: number };
 

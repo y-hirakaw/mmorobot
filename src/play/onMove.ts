@@ -1,4 +1,6 @@
 import { artDef } from '../core/arts';
+import { isKanade } from '../core/kanade';
+import { kanadeCast, kanadeCue, kanadeSlash } from './kanade';
 import type { Stroke } from '../view/blade';
 import { hueOf } from '../view/arms/hue';
 import * as THREE from 'three';
@@ -90,9 +92,11 @@ export function onMove(s: Scene) {
     },
     cast(e) {
       const { school } = artDef(e.art);
-      artView.cast(e.art, e.pos, e.radius, player.pos);
+      // カナデは残像と輪が主役なので、足元の陣は出さない
+      if (!isKanade(e.art)) artView.cast(e.art, e.pos, e.radius, player.pos);
       sound.art(e.art, e.pos);
       rig.shake(school === '重' ? 0.3 : 0.12);
+      if (isKanade(e.art)) kanadeCast(s, e);
       if (e.art === 'rush') {
         rig.kickFov(16);
         fencer.ready(great() ? GREAT : RUSH);
@@ -111,6 +115,7 @@ export function onMove(s: Scene) {
       if (e.art === 'press') rig.punch(6);
       s.mech.crouchVel += 5;
     },
+    kanade: (e) => kanadeCue(s, e),
     castFail() {
       sound.deny();
     },
@@ -120,16 +125,17 @@ export function onMove(s: Scene) {
       clock.stop(0.05);
     },
     slash(e) {
-      if (e.by === 'rush' || e.by === 'blaze' || e.by === 'cross') {
+      if (e.by === 'chainRush' || e.by === 'rondo' || e.by === 'rush' || e.by === 'blaze' || e.by === 'cross') {
         fencer.strike(s.mech, true);
+        if (e.by === 'chainRush') kanadeSlash(s, e.pos, e.dir);
         sound.slash(e.pos);
-        clock.stop(0.07);
+        clock.stop(e.by === 'chainRush' || e.by === 'rondo' ? 0.05 : 0.07);
       }
       // 群れを剣で薙いだとき、煙で切り口が隠れないようにする
       fx.hit(e.pos, e.dir, e.by === 'armL', e.by === 'armR' || e.by === 'armL' ? hueOf(game.stats[e.by]) : null);
       // 槌は、倒しきらなくても当たった所から火花が扇に散る
       if (e.by === 'armL' && game.stats.armL.melee?.blunt) s.crushed.shower(e.pos, 0.6, 46, 0.8);
-      s.enemies[e.enemy].hit(game.lock.part, true);
+      s.enemies[e.enemy].hit(s.ensemble && e.enemy !== game.lock.enemy ? 'core' : game.lock.part, true);
       s.enemies[e.enemy].wound(game.lock.part, e.pos, e.dir, 60);
     },
     strain(e) {

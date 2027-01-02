@@ -27,6 +27,6 @@ export default defineConfig({
   build: page
     ? { chunkSizeWarningLimit: 1200, outDir: `dist-${page}`, rolldownOptions: { input: `${page}.html` } }
     : process.env.LAND
-      ? { chunkSizeWarningLimit: 1200, outDir: 'dist-land' }
+      ? { chunkSizeWarningLimit: 1200, outDir: process.env.LAND === 'kanade' ? 'dist-kanade' : 'dist-land' }
       : { chunkSizeWarningLimit: 1200, outDir: site ? 'site' : 'dist' },
 });

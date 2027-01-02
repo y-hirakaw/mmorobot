@@ -64,6 +64,16 @@ export class Quality {
     if (c.wish) this.go(this.first());
   }
 
+  /** 速さの数字を出す。設定には残さない */
+  show() {
+    this.meter = true;
+    this.tag.hidden = false;
+  }
+  /** もうこれ以上軽くできないか。最後の段を比べている間は、まだ決めない */
+  get spent() {
+    return this.level === LEVELS.length - 1 && !this.before;
+  }
+
   private go(level: number) {
     this.level = level;
     this.settle = 1;

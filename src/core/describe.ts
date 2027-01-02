@@ -1,5 +1,6 @@
 import artCfg from '../data/arts.json';
 import dmg from '../data/damage.json';
+import kanade from '../data/kanade.json';
 import { artDef, passiveOf, worth, type ArtId, type Passive } from './arts';
 import { figures, PLAIN, tuneOf, type Skilled } from './tune';
 import { attrName, stateDef, STATES, type Bonus, type BonusKey, type State } from './damage';
@@ -97,6 +98,10 @@ export function artFacts(id: ArtId, s: Skilled = PLAIN): ArtFacts {
     case 'onrush': return { rows: [...both(l.onrush.damage, l.onrush.might, `${attrName('blast')}ダメージ`), area], notes: [`${l.onrush.reach}m先まで届く。武器は何でもよい`, `突っ込んでいる間、正面からのダメージを${l.onrush.shield * 100}%減らす`] };
     case 'fissure': return { rows: [...both(l.fissure.damage, l.fissure.might, `${attrName('blast')}ダメージ`), { name: '幅', at: (lv) => `${n(f(lv).radius * 2)}m` }], notes: [`${l.fissure.length}m先まで走り、脚を傷つける`, '飛んでいる敵には届かない'] };
     case 'dome': return { rows: [long('続く時間', l.dome.time, true), area], notes: ['自分の弾は通る', '中に入った敵は、動きも攻撃も遅くなる'] };
+    case 'chainRush': return { rows: [...both(l.chainRush.damage, l.chainRush.might, `${attrName('slash')}ダメージ`)], notes: [`部位を落とすか倒すと、続けて${kanade.chain.times}回まで踏み込める`, `${l.chainRush.reach}m先まで届く`] };
+    case 'rondo': return { rows: [...both(l.rondo.damage, l.rondo.might, `${attrName('slash')}ダメージ`), area], notes: [`残像の輪は、外側へ${kanade.rondo.wider}mずつ広がり、威力は${kanade.echo.rate * 100}%`] };
+    case 'salvo': return { rows: [...both(l.salvo.damage, l.salvo.might, 'ダメージ（全部が当たったとき）')], notes: [] };
+    case 'finale': return { rows: [...both(l.finale.damage, l.finale.might, '調子が満ちているとき'), area], notes: ['調子が1段も無いと使えない', `周りの敵にも${kanade.finale.side * 100}%が入る`] };
     default: throw new Error(`${id} の説明がない`);
   }
 }

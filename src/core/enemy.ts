@@ -305,9 +305,9 @@ export function alert(e: Enemy, events: GameEvent[]) {
 /** その種類の弱点の属性 */
 export const weakOf = (type: EnemyType) => Object.keys(enemyDef({ type }).weak ?? {}) as Attr[];
 
-export function damagePart(e: Enemy, part: PartId, amount: number, dir: Vec3, events: GameEvent[], show?: { attr: Attr; rate: number; why: string[]; pos?: Vec3; crit?: boolean }) {
+export function damagePart(e: Enemy, part: PartId, amount: number, dir: Vec3, events: GameEvent[], show?: { attr: Attr; rate: number; why: string[]; pos?: Vec3; crit?: boolean; echo?: boolean }) {
   if (e.mode === 'dead' || e.arrive > 0 || !alive(e, part)) return;
-  if (show) events.push({ type: 'damage', enemy: e.id, part, amount, attr: show.attr, rate: show.rate, why: show.why, crit: !!show.crit, pos: show.pos ?? partPos(e, part) });
+  if (show) events.push({ type: 'damage', enemy: e.id, part, amount, attr: show.attr, rate: show.rate, why: show.why, crit: !!show.crit, pos: show.pos ?? partPos(e, part), ...(show.echo ? { echo: true } : {}) });
   e.provoked = ruins.grudge;
   const max = partMax(e, part);
   const stage = (hp: number) => (hp <= max * 0.33 ? 2 : hp <= max * 0.66 ? 1 : 0);

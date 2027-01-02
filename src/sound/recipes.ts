@@ -1,6 +1,7 @@
 import { makeRng } from '../core/math';
 import { ARM_SOUNDS } from './arms';
 import { FOE_SOUNDS } from './foes';
+import { KANADE_SOUNDS } from './kanade';
 import { STORY_SOUNDS } from './story';
 import { add, anvil, clang, arcing, blast, boom, brown, comb, crack, crackle, creak, decay, drive, filter, fracture, gale, growl, howl, iron, level, loop, lower, noise, plate, RATE, ring, rubble, scatter, scrape, shape, sizzle, swell, thunderclap, turbine, wave, weigh, type Rng, type Wave } from './dsp';
 
@@ -904,7 +905,7 @@ const BASE = {
     return level(w, 0.7);
   } },
 } satisfies Record<string, Recipe>;
-export const RECIPES = { ...BASE, ...ARM_SOUNDS, ...FOE_SOUNDS, ...STORY_SOUNDS };
+export const RECIPES = { ...BASE, ...ARM_SOUNDS, ...FOE_SOUNDS, ...STORY_SOUNDS, ...KANADE_SOUNDS };
 export type SoundId = keyof typeof RECIPES;
 export const SOUND_IDS = Object.keys(RECIPES) as SoundId[];
 

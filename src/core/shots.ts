@@ -23,8 +23,10 @@ export interface Shot {
   attr?: Attr;
   /** 弾の大きさ（倍率）。当たりの広さにも効く */
   size: number;
-  /** 種類とは別の見た目。part は、街の帯を流れるのと同じ部品、chick は束ね筒の小さい弾（core/arms/swarm.ts） */
-  look?: 'part' | 'chick';
+  /** 種類とは別の見た目。part は、街の帯を流れるのと同じ部品、chick は束ね筒の小さい弾（core/arms/swarm.ts）、wave は飛ぶ斬り（core/kanade.ts） */
+  look?: 'part' | 'chick' | 'wave';
+  /** カナデの斉射で出した弾か。share は、全体の何分の1か */
+  salvo?: { share: number };
 }
 
 /** 動く相手へ当てるための、着弾点の先読み */

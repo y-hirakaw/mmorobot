@@ -356,6 +356,9 @@ export class Sound {
     else if (id === 'ward' || id === 'brace' || id === 'dome') this.play('brace', { gain: 0.95, rate: id === 'dome' ? 0.86 : id === 'ward' ? 1.12 : 1 });
     else if (id === 'onrush') { this.play('dash', { gain: 0.85, rate: 0.85 }); this.play('brace', { gain: 0.6, rate: 1.1 }); }
     else if (id === 'volley' || id === 'scan' || id === 'strip' || id === 'snare') this.play('tinker', { gain: 0.9, rate: { volley: 1.12, scan: 1.25, strip: 0.95, snare: 0.82 }[id] });
+    else if (id === 'chainRush') this.play('kanadeDart', { gain: 1, rate: 0.95 + Math.random() * 0.12 });
+    else if (id === 'rondo') this.play('kanadeWheel', { gain: 1 });
+    else if (id === 'salvo') this.play('kanadeVolley', { gain: 0.9 });
     else if (id === 'feather') this.play('liftOn', { gain: 0.8, rate: 1.15 });
   }
   /** スキルや付与が当たった。量が多いほど大きく、低く鳴る */

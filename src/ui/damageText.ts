@@ -54,6 +54,13 @@ export class DamageText {
     this.list = [];
   }
 
+  /** その敵の数字をすぐに下げる。合計（sumText.ts）へ切り替える時に使う */
+  protected lift(enemy: number) {
+    this.list = this.list.filter((k) => !k.key.startsWith(`${enemy}:`) || void this.drop(k));
+  }
+  /** いま出ている数字の、画面の上の場所 */
+  protected boxes: { x: number; y: number; w: number; h: number }[] = [];
+
   add(e: Extract<GameEvent, { type: 'damage' }>) {
     if (e.amount < 0.5) return;
     const key = `${e.enemy}:${e.part}`;
@@ -111,6 +118,7 @@ export class DamageText {
   }
 
   update(cam: THREE.Camera, dt: number) {
+    this.boxes = [];
     this.list = this.list.filter((k) => {
       k.age += dt;
       k.idle += dt;
@@ -122,7 +130,11 @@ export class DamageText {
       this.v.set(k.pos.x, k.pos.y, k.pos.z).project(cam);
       const f = Math.max(0, t);
       k.node.style.visibility = this.v.z < 1 ? '' : 'hidden';
-      k.node.style.translate = `${((this.v.x + 1) / 2) * innerWidth + k.dx + k.drift * f}px ${((1 - this.v.y) / 2) * innerHeight + k.dy - 18 - 46 * f}px`;
+      const [x, y] = [((this.v.x + 1) / 2) * innerWidth + k.dx + k.drift * f, ((1 - this.v.y) / 2) * innerHeight + k.dy - 18 - 46 * f];
+      k.node.style.translate = `${x}px ${y}px`;
+      const size = parseFloat(k.node.style.fontSize);
+      const w = k.main.textContent!.length * size * 0.6;
+      if (this.v.z < 1) this.boxes.push({ x: k.crit ? x : x + w / 2, y: y + size / 2, w, h: size });
       k.node.style.opacity = String(INK * Math.min(1, (1 - f) * 2.2));
       return true;
     });

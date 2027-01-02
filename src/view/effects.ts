@@ -14,6 +14,9 @@ export class Effects {
   readonly sparks = new Particles(1500, true);
   private readonly flash = new THREE.PointLight('#ffc070', 0, 70, 1.6);
 
+  /** 当たりの閃光の強さ（0〜1）。下げると、近くの機体が白く飛ばない */
+  glare = 1;
+
   constructor(scene: THREE.Scene) {
     this.flash.layers.enableAll();
     scene.add(this.smoke.points, this.sparks.points, this.flash);
@@ -38,6 +41,7 @@ export class Effects {
   /** color は武器ごとの光の色。景色まで染まらないよう、薄めて弱く照らす */
   light(p: Vec3, power: number, color?: string) {
     if (color) power *= 0.5;
+    power *= this.glare;
     if (power * 100 < this.flash.intensity) return;
     this.flash.color.set(color ?? '#ffc070');
     if (color) this.flash.color.lerp(WHITE, 0.4);
@@ -80,7 +84,7 @@ export class Effects {
       else this.sparks.emit({ ...q, color: i % 3 ? '#ffb347' : '#fff6d8' });
     }
     if (hue) this.orb(hue, p, heavy ? 2.6 : 1.9, heavy ? 0.12 : 0.07);
-    else this.sparks.emit({ ...p, size: heavy ? 5 : 1.7, grow: 0.3, life: heavy ? 0.12 : 0.06, color: '#ffdf9a' });
+    else this.sparks.emit({ ...p, size: (heavy ? 5 : 1.7) * (0.35 + 0.65 * this.glare), grow: 0.3, life: heavy ? 0.12 : 0.06, color: '#ffdf9a' });
     if (heavy) {
       if (hue) this.haze(p, 2, hue);
       else this.puffs(p, 5, 5, 1.8, '#4b4741');
@@ -121,12 +125,12 @@ export class Effects {
       else this.sparks.emit({ ...q, color: i % 4 ? '#ff9a3c' : '#fff3cf' });
     }
     for (let i = 0; i < 9; i++) {
-      const q = { x: p.x + rnd(1), y: p.y + rnd(1), z: p.z + rnd(1), vx: rnd(8), vy: rnd(8), vz: rnd(8), size: 3.2 * scale + Math.random() * 2, grow: 1.7, life: 0.16 + Math.random() * 0.16, drag: 4 };
+      const q = { x: p.x + rnd(1), y: p.y + rnd(1), z: p.z + rnd(1), vx: rnd(8), vy: rnd(8), vz: rnd(8), size: (3.2 * scale + Math.random() * 2) * (0.4 + 0.6 * this.glare), grow: 1.7, life: 0.16 + Math.random() * 0.16, drag: 4 };
       if (hue) this.bit(hue, i % 3 === 0, { ...q, size: q.size * 0.34, life: q.life * 0.7 });
       else this.sparks.emit({ ...q, color: i % 2 ? '#ff7a2b' : '#ffd27a' });
     }
     if (hue) this.orb(hue, p, 3.6 * scale, 0.07);
-    else this.sparks.emit({ ...p, size: 11 * scale, grow: 0.5, life: 0.09, color: '#fff1cc' });
+    else this.sparks.emit({ ...p, size: 11 * scale * (0.3 + 0.7 * this.glare), grow: 0.5, life: 0.09, color: '#fff1cc' });
     if (hue) this.haze(p, Math.round(5 * scale), hue);
     else this.puffs(p, Math.round(16 * scale), 9, 2.4, '#35322f', 1.5);
     // 敵の全身が光で染まると部位が見えないので、武器の色の爆発では照らさない

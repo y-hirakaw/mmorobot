@@ -6,6 +6,7 @@ import { alert, alive, enemyDef, PART_IDS, partPos, partRadius, partRatio, type 
 import type { GameEvent } from './events';
 import type { Game } from './game';
 import type { Blow } from './inventory';
+import { played } from './kanade';
 import { foePlates, shut } from './plates';
 import { spend } from './player';
 import { cratesOf } from './crates';
@@ -175,6 +176,7 @@ export function stepSwings(g: Game, target: Enemy | null, dt: number, events: Ga
       p.hp -= damage;
       events.push({ type: 'strain', damage });
     }
+    const from = events.length;
     for (const e of hits) {
       const main = e === target;
       const part = reachable(g, e, main && alive(e, g.lock.part) ? g.lock.part : 'core');
@@ -183,6 +185,7 @@ export function stepSwings(g: Game, target: Enemy | null, dt: number, events: Ga
       slash(g, e, part, g.stats[arm].damage * rate * (main || !target ? 1 : cfg.sweep), dir, arm === 'armL' ? -tilt : tilt, events, m.blunt ? 'gravity' : 'slash', m.blunt ? { flat: blow.move !== 'bash' } : null);
       enchantHit(g, e, part, arm, rate * (main || !target ? 1 : cfg.sweep), events);
     }
+    played(g, arm, events, from);
     // 前にある箱と、敵の起こした板も、まとめて壊す。板は幅があるので、いちばん近い所で測る
     for (const b of [...cratesOf(g), ...foePlates(g.world)]) {
       const [x, z] = b.plate ? [clamp(p.pos.x, b.x - b.hx, b.x + b.hx), clamp(p.pos.z, b.z - b.hz, b.z + b.hz)] : [b.x, b.z];

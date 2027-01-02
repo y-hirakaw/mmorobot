@@ -1,0 +1,40 @@
+{
+  "name": "カナデ",
+  "tempo": { "max": 100, "steps": [22, 50, 80], "perSecond": 6, "longest": 1.2, "art": 7, "change": 6, "changeGap": 0.8, "hold": 4, "fall": 6 },
+  "pace": 1.12,
+  "echo": { "rate": 0.3, "ghosts": [0, 0, 1, 2], "delay": [0.17, 0.33], "join": 0.28 },
+  "chain": { "times": 3, "again": 0.12 },
+  "rondo": { "hit": 0.14, "lag": 0.17, "wider": 4.5, "perStep": 1 },
+  "salvo": { "beats": 6, "slashes": 3, "gap": 0.075, "wind": 0.1, "speed": 150, "homing": 4, "life": 1.1, "size": 1.25 },
+  "finale": { "wind": 0.42, "gap": 0.05, "cuts": 4, "least": 0.35, "side": 0.5, "stand": 17 },
+  "build": {
+    "level": 40,
+    "body": { "scheme": "night" },
+    "learned": { "chainRush": 7, "rondo": 3, "salvo": 3, "finale": 3, "reachOut": 10, "aimed": 3 },
+    "set": ["chainRush", "rondo", "salvo", "finale"],
+    "abilities": { "magic": 0, "handling": 50, "sense": 33, "tough": 12 },
+    "picks": { "armR": "sword", "armL": "cannon" },
+    "forged": 10,
+    "fire": 1480
+  },
+  "trial": {
+    "map": "waste",
+    "at": [-36, 20, 0],
+    "clear": { "x": -36, "z": 90, "r": 84 },
+    "back": 6,
+    "power": { "hp": 12, "damage": 1.7, "grade": 3 },
+    "groups": [
+      { "type": "halfling", "x": -36, "z": 84, "count": 6, "make": { "fit": 3 } },
+      { "type": "howitzer", "x": -4, "z": 138, "count": 2 },
+      { "type": "graft", "x": -72, "z": 132, "count": 1 },
+      { "type": "warden", "x": -88, "z": 64, "count": 1 }
+    ],
+    "boss": { "map": "proof", "at": [0, -34, 0] },
+    "arms": [
+      { "name": "長剣と砲", "armR": "sword", "armL": "cannon" },
+      { "name": "長剣と戦斧", "armR": "sword", "armL": "axe" },
+      { "name": "噴進大剣", "armR": "greatBlade", "armL": "cannon" },
+      { "name": "機関銃と砲", "armR": "rifle", "armL": "cannon" }
+    ]
+  }
+}

@@ -12,6 +12,7 @@ import { beside, slash } from './melee';
 import { clamp, damp, dist, distXZ, vec, type Vec3 } from './math';
 import type { Input } from './input';
 import { heading, spend } from './player';
+import { isKanade, perform, played, short } from './kanade';
 import { figures, tuneOf } from './tune';
 
 /** 術の途中経過。時間は残り秒数 */
@@ -20,7 +21,7 @@ export interface Casting {
   ward: number;
   feather: number;
   drop: { rise: number; top: number; level: number } | null;
-  rush: { enemy: number | null; part: PartId; level: number; art: 'rush' | 'blaze' | 'onrush' } | null;
+  rush: { enemy: number | null; part: PartId; level: number; art: 'rush' | 'chainRush' | 'blaze' | 'onrush' } | null;
   pulls: { pos: Vec3; left: number; level: number }[];
   pillars: { pos: Vec3; left: number; tick: number; level: number }[];
   /** 轟雷。残りの回数と、次に落ちるまでの秒 */
@@ -139,10 +140,11 @@ export function stepBlink(g: Game, input: Input, dt: number, events: GameEvent[]
 }
 
 /** 使えない理由。使えるなら null */
-export function whyNot(g: Game, id: ArtId): 'wait' | 'energy' | 'blade' | null {
+export function whyNot(g: Game, id: ArtId): 'wait' | 'energy' | 'blade' | 'tempo' | null {
   const p = g.player;
   if (p.down > 0 || (g.casting.wait[id] ?? 0) > 0) return 'wait';
   if (needsBlade(id) && !g.stats.fire.melee) return 'blade';
+  if (short(g, id)) return 'tempo';
   return p.overheated || p.energy < figures(g.stats, id, Math.max(1, artLevel(g.inv.arts, id))).energy * 0.5 ? 'energy' : null;
 }
 
@@ -159,7 +161,7 @@ export function cast(g: Game, id: ArtId, events: GameEvent[]): boolean {
   const { hit, rate, time, count, radius, cooldown, energy } = figures(g.stats, id, level);
   p.dashFast = 0;
   const ahead = (d: number) => vec(p.pos.x + s * d, p.pos.y, p.pos.z + z * d);
-  const own = ['storm', 'blink', 'volley', 'brace', 'release', 'onrush', 'fissure', 'dome'].includes(id) || id === 'blaze' || id === 'cross' || id === 'wall' || id === 'fireEnchant' || id === 'iceEnchant' || id === 'drop' || id === 'ward' || id === 'feather' || id === 'shards' || id === 'rush';
+  const own = isKanade(id) || ['storm', 'blink', 'volley', 'brace', 'release', 'onrush', 'fissure', 'dome'].includes(id) || id === 'blaze' || id === 'cross' || id === 'wall' || id === 'fireEnchant' || id === 'iceEnchant' || id === 'drop' || id === 'ward' || id === 'feather' || id === 'shards' || id === 'rush';
   c.wait[id] = cooldown;
   events.push({ type: 'cast', art: id, pos: own ? { ...p.pos } : at, radius });
 
@@ -197,13 +199,13 @@ export function cast(g: Game, id: ArtId, events: GameEvent[]): boolean {
       p.vel.y = cfg.list.drop.jump;
       p.grounded = false;
     }
-  } else if (id === 'rush') {
+  } else if (id === 'rush' || id === 'chainRush') {
     const d = target ? distXZ(target.pos, p.pos) : cfg.reach;
     if (target && d > 1) p.dashDir = beside(p.pos, target.pos);
     else p.dashDir = { x: s, z };
-    p.dashTime = Math.min(cfg.list.rush.reach, d + 5) / playerCfg.dash.speed;
+    p.dashTime = Math.min(cfg.list[id].reach, d + 5) / playerCfg.dash.speed;
     p.vel.y = target ? clamp((target.pos.y - p.pos.y) / p.dashTime, 0, 60) : 0;
-    c.rush = { enemy: target?.id ?? null, part: target ? g.lock.part : 'core', level, art: 'rush' };
+    c.rush = { enemy: target?.id ?? null, part: target ? g.lock.part : 'core', level, art: id };
   } else if (id === 'shards') {
     const a = cfg.list.shards;
     for (let i = 0; i < count(a.count); i++) {
@@ -366,6 +368,7 @@ export function cast(g: Game, id: ArtId, events: GameEvent[]): boolean {
   } else if (id === 'feather') {
     c.feather = time(cfg.list.feather.time);
   }
+  if (isKanade(id)) perform(g, id, level, target, events);
   spend(p, energy, events);
   return true;
 }
@@ -429,9 +432,11 @@ export function afterMove(g: Game, dt: number, events: GameEvent[]) {
     if (e) {
       const part = alive(e, c.rush.part) ? c.rush.part : 'core';
       const dir = vec(p.dashDir.x, 0, p.dashDir.z);
-      if (art === 'rush') {
-        events.push({ type: 'slash', by: 'rush', enemy: e.id, pos: partPos(e, part), dir });
-        slash(g, e, part, hit(cfg.list.rush.damage, cfg.list.rush.might), dir, cfg.list.rush.tilt, events);
+      if (art === 'rush' || art === 'chainRush') {
+        const from = events.length;
+        events.push({ type: 'slash', by: art, enemy: e.id, pos: partPos(e, part), dir });
+        slash(g, e, part, hit(cfg.list[art].damage, cfg.list[art].might), dir, cfg.list[art].tilt, events);
+        played(g, art, events, from);
       } else if (art === 'onrush') {
         const a = cfg.list.onrush;
         events.push({ type: 'quake', pos: { ...e.pos }, radius: r, power: 1 });
@@ -451,7 +456,7 @@ export function afterMove(g: Game, dt: number, events: GameEvent[]) {
           slash(g, k, alive(k, to) ? to : 'core', hit(a.damage, a.might, true), dir, a.tilt, events, 'fire');
         }
       }
-      if (!alive(e, 'core') || art !== 'rush') {
+      if (!alive(e, 'core') || (art !== 'rush' && art !== 'chainRush')) {
         // 倒したら追い越さず、手前で踏みとどまる。崩れるところが見える
         p.dashTime = 0;
         p.vel.x *= meleeCfg.slayBrake;

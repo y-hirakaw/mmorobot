@@ -71,8 +71,8 @@
  },
  "cutter": {
   "win": 0.8,
-  "time": 32.1,
-  "hurt": 488
+  "time": 32.3,
+  "hurt": 532
  },
  "leveler": {
   "win": 1,
@@ -91,7 +91,7 @@
  },
  "strider": {
   "win": 1,
-  "time": 44.8,
+  "time": 44.7,
   "hurt": 140
  },
  "colossus": {
@@ -107,7 +107,7 @@
  "bailer": {
   "win": 0,
   "time": null,
-  "hurt": 1502
+  "hurt": 1440
  },
  "gauger": {
   "win": 0,

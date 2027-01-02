@@ -20,6 +20,43 @@ const BEAT = 0.05;
 const FAN = [[0.5, 0.12], [0.18, 0.5], [-0.3, 0.3]];
 
 type Side = 'L' | 'R';
+export interface MoldPart { o: THREE.Object3D; side: Side | null }
+/** 機体の面を1つの形にまとめる。parts は元の部品と、どの腕に付いているか。関節の番号は parts の順。毎コマ形の変わる布は写せないので除く */
+export function moldOf(mech: Mech): { geo: THREE.BufferGeometry; parts: MoldPart[] } {
+  const parts: MoldPart[] = [];
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const joint: number[] = [];
+  const index: number[] = [];
+  mech.root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || !(o.material instanceof THREE.MeshToonMaterial)) return;
+    const g: THREE.BufferGeometry = o.geometry;
+    const p = g.getAttribute('position');
+    const q = g.getAttribute('normal');
+    if ((p as THREE.BufferAttribute).usage === THREE.DynamicDrawUsage) return;
+    const from = pos.length / 3;
+    for (let i = 0; i < p.count; i++) {
+      pos.push(p.getX(i), p.getY(i), p.getZ(i));
+      nor.push(q?.getX(i) ?? 0, q?.getY(i) ?? 1, q?.getZ(i) ?? 0);
+      joint.push(parts.length);
+    }
+    const n = g.index?.count ?? p.count;
+    for (let i = 0; i < n; i++) index.push(from + (g.index ? g.index.getX(i) : i));
+    let side: Side | null = null;
+    for (let k: THREE.Object3D | null = o; k && !side; k = k.parent) side = k === mech.parts.armR ? 'R' : k === mech.parts.armL ? 'L' : null;
+    parts.push({ o, side });
+  });
+  const n = joint.length;
+  const skin = new Uint16Array(n * 4);
+  const weight = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    skin[i * 4] = joint[i];
+    weight[i * 4] = 1;
+  }
+  const geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)).setAttribute('skinIndex', new THREE.BufferAttribute(skin, 4)).setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4));
+  geo.setIndex(index);
+  return { geo, parts };
+}
 interface Ghost { mesh: THREE.SkinnedMesh; left: number; life: number; alpha: number; color: THREE.Color; vel: THREE.Vector3 }
 
 /**
@@ -29,7 +66,7 @@ interface Ghost { mesh: THREE.SkinnedMesh; left: number; life: number; alpha: nu
 export class Afterimage {
   private mech: Mech | null = null;
   /** まとめた面の元になった部品と、どの腕に付いているか */
-  private parts: { o: THREE.Object3D; side: Side | null }[] = [];
+  private parts: MoldPart[] = [];
   private geo: THREE.BufferGeometry | null = null;
   private ghosts: Ghost[] = [];
   private next = 0;
@@ -86,36 +123,9 @@ export class Afterimage {
     }
     this.geo?.dispose();
     this.mech = mech;
-    this.parts = [];
-    const pos: number[] = [];
-    const joint: number[] = [];
-    const index: number[] = [];
-    mech.root.traverse((o) => {
-      if (!(o instanceof THREE.Mesh) || !(o.material instanceof THREE.MeshToonMaterial)) return;
-      const g: THREE.BufferGeometry = o.geometry;
-      const p = g.getAttribute('position');
-      // 毎コマ形の変わる布は、まとめた形に写せない
-      if ((p as THREE.BufferAttribute).usage === THREE.DynamicDrawUsage) return;
-      const from = pos.length / 3;
-      for (let i = 0; i < p.count; i++) {
-        pos.push(p.getX(i), p.getY(i), p.getZ(i));
-        joint.push(this.parts.length);
-      }
-      const n = g.index?.count ?? p.count;
-      for (let i = 0; i < n; i++) index.push(from + (g.index ? g.index.getX(i) : i));
-      let side: Side | null = null;
-      for (let k: THREE.Object3D | null = o; k && !side; k = k.parent) side = k === mech.parts.armR ? 'R' : k === mech.parts.armL ? 'L' : null;
-      this.parts.push({ o, side });
-    });
-    const n = joint.length;
-    const skin = new Uint16Array(n * 4);
-    const weight = new Float32Array(n * 4);
-    for (let i = 0; i < n; i++) {
-      skin[i * 4] = joint[i];
-      weight[i * 4] = 1;
-    }
-    this.geo = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('skinIndex', new THREE.BufferAttribute(skin, 4)).setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4));
-    this.geo.setIndex(index);
+    const mold = moldOf(mech);
+    this.parts = mold.parts;
+    this.geo = mold.geo;
     this.ghosts = Array.from({ length: MOST }, (): Ghost => {
       const mesh = new THREE.SkinnedMesh(this.geo!, this.mat);
       mesh.bindMode = THREE.DetachedBindMode;

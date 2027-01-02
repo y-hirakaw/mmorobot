@@ -329,6 +329,7 @@ export function onFight(s: Scene) {
     damage(e) {
       nums.add(e);
       // 武器に乗せた付与や火柱の細かな分は、鳴らすとうるさい
+      if (e.echo) return;
       if (e.amount >= ART_HIT) sound.artHit(e.attr, e.amount, e.pos);
       if (e.crit) {
         // 当たった所を、細い刃の光が横切って裂ける。威力が大きいほど長い
@@ -336,7 +337,8 @@ export function onFight(s: Scene) {
         const tilt = rnd(1.1) + (Math.random() < 0.5 ? 0.5 : -0.5);
         const [rx, rz] = [-Math.cos(player.yaw), Math.sin(player.yaw)];
         const n = 12 + Math.round(big * 16);
-        for (let i = -n; i <= n; i++) {
+        // カナデは斬り跡が続くので、白い筋は足さない
+        if (!s.ensemble) for (let i = -n; i <= n; i++) {
           const f = i / n;
           const l = f * (2.4 + big * 6.5);
           const at = { x: e.pos.x + rx * l * Math.cos(tilt), y: e.pos.y + l * Math.sin(tilt), z: e.pos.z + rz * l * Math.cos(tilt) };
@@ -491,7 +493,7 @@ export function onFight(s: Scene) {
       track('down', { map: game.map });
       sound.explode();
       fx.burst({ x: player.pos.x, y: player.pos.y + 5, z: player.pos.z }, { x: 0, y: 1, z: 0 }, 1.6);
-      hud.call('大破', '街へ運ばれる');
+      hud.call('大破', game.stage ? '少し待つと、戻ります' : '街へ運ばれる');
       hud.nearly(game);
       clock.slow(0.8);
     },

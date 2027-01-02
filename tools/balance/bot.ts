@@ -1,4 +1,4 @@
-import { alive, chargeTime, createEnemy, enemyDef, isDeadly, type Enemy, type EnemyType, type PartId } from '../../src/core/enemy';
+import { alive, chargeTime, createEnemy, enemyDef, isDeadly, type Enemy, type EnemyType, type PartId, type Power } from '../../src/core/enemy';
 import { abilityTotal } from '../../src/core/abilities';
 import { artDef, type ArtId, type PilotType } from '../../src/core/arts';
 import { storeMax, whyNot } from '../../src/core/cast';
@@ -6,6 +6,8 @@ import type { GameEvent } from '../../src/core/events';
 import { applyLoadout, createGame, stepGame, type Game } from '../../src/core/game';
 import { emptyInput, type Input } from '../../src/core/input';
 import { createInventory, deriveStats, dressUp, itemDef, startBody, startPicks, type ItemId, type Picks } from '../../src/core/inventory';
+import { createKanade, stepOf } from '../../src/core/kanade';
+import { kanadeInventory } from '../../src/core/kanadeTrial';
 import { matPrice, type MatId } from '../../src/core/materials';
 import { distXZ, wrapAngle } from '../../src/core/math';
 import maps from '../../src/data/maps';
@@ -15,7 +17,7 @@ import { mapDef, type MapId } from '../../src/core/world';
  * 画面なしで戦う乗り手。強さの比べっこに使う目安で、人の上手さや気持ちよさは表さない。
  * 狙った距離を保って横へ動き続け、砲撃の溜めが見えたら避け、スキルは「衝天で浮かせて重圧で落とす」か、炎と氷の使える物を順に使う。
  */
-export interface Build { name: string; picks: Partial<Picks>; type?: PilotType; set?: ArtId[]; skills?: number; /** 付けている装備の強化。2人目からの乗り手が、倉庫の装備を借りたときを見る */ forged?: number; /** 本人が実際に育てた機体（2027-01-02 の画面）に合わせる */ like?: 'owner' | 'later' }
+export interface Build { name: string; picks: Partial<Picks>; type?: PilotType; set?: ArtId[]; skills?: number; /** 付けている装備の強化。2人目からの乗り手が、倉庫の装備を借りたときを見る */ forged?: number; /** 本人が実際に育てた機体（2027-01-02 の画面）に合わせる */ like?: 'owner' | 'later'; /** カナデの試しのページと同じ機体 */ kanade?: boolean }
 export const BUILDS: Build[] = [
   { name: '初期（機関銃＋砲）', picks: {} },
   { name: '剣＋砲', picks: { armR: 'sword' } },
@@ -46,6 +48,11 @@ const REACT = 0.28;
 const MISS = 0.3;
 
 export function start(build: Build, seed: number): Game {
+  if (build.kanade) {
+    const g = createGame(seed, kanadeInventory(build.picks as { armR: string; armL: string }));
+    g.kanade = createKanade();
+    return g;
+  }
   const picks = { ...startPicks(), ...build.picks } as Picks;
   const inv = createInventory(startBody(), picks, build.type);
   if (build.set) {
@@ -134,6 +141,7 @@ export class Bot {
       const danger = g.enemies.some((k) => k.mode === 'fight' && k.charge > 0 && k.charge < 0.5) || g.shots.some((k) => !k.arm);
       const k = set.findIndex((a) => a && p.energy > artDef(a).energy + 12 && !whyNot(g, a) && (
         a === 'brace' ? danger : a === 'release' ? d < 14 && g.casting.store > storeMax(g) * 0.3 : a === 'onrush' ? d < 40 && (d > 16 || g.casting.store < storeMax(g) * 0.3) : a === 'rush' ? d < 20
+        : a === 'chainRush' ? d < 50 : a === 'rondo' ? d < 12 : a === 'salvo' ? d < 55 : a === 'finale' ? stepOf(g.kanade!) >= 3 && d < 60
         : a === 'volley' ? d < 60 : a === 'scan' ? e.mark <= 0 && d < 70 : a === 'strip' ? e.bare <= 0 && d < 50 : a === 'fissure' ? d < 40 : a === 'ward' ? g.shots.some((s) => !s.arm) && d < 30 : false));
       if (k >= 0) i.art = k;
     } else if (e.air > 3 && e.float < 0.5 && ready('press')) i.art = set.indexOf('press');
@@ -173,13 +181,13 @@ export interface Duel { won: boolean; time: number; hurt: number }
 const lairOf = (type: EnemyType) => (Object.keys(maps) as MapId[]).find((m) => mapDef(m).groups.some((g) => g.once && g.type === type));
 
 /** 平らな場所で、同じ型の敵 n 体と戦う */
-export function duel(build: Build, type: EnemyType, map: MapId, n: number, seed: number, arts: boolean, limit = 120): Duel {
+export function duel(build: Build, type: EnemyType, map: MapId, n: number, seed: number, arts: boolean, limit = 120, power: Power = mapDef(map).power): Duel {
   const g = start(build, seed);
   g.world = { radius: 400, blocks: [] };
   g.map = map;
   g.enemies = Array.from({ length: n }, (_, i) => {
     const a = (i / n) * Math.PI * 2;
-    return createEnemy(i, type, Math.sin(a) * (n > 1 ? 7 : 0), 55 + Math.cos(a) * (n > 1 ? 7 : 0), 1, mapDef(map).power);
+    return createEnemy(i, type, Math.sin(a) * (n > 1 ? 7 : 0), 55 + Math.cos(a) * (n > 1 ? 7 : 0), 1, power);
   });
   Object.assign(g.player.pos, { x: 0, y: 0, z: 0 });
   g.player.yaw = 0;

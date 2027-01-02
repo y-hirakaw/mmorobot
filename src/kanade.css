@@ -1,0 +1,73 @@
+/* カナデの試しのページと、調子の表示。本編では tempo も kanade-card も作られない */
+.tempo { position: absolute; left: 0; right: 0; bottom: calc(100% + 5px); display: flex; align-items: center; gap: 4px; height: 17px; padding: 0 8px; background: #0c1514d9; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); pointer-events: none; }
+.tempo small { position: static !important; display: block !important; margin-right: 3px; font-size: 11px; line-height: 17px; font-weight: 600; opacity: 1 !important; color: #e6efe9; }
+/* 待ち時間のゲージ（style.css の .art-bar .cool i）と同じ太さにする */
+.tempo i { position: relative; inset: auto; flex: 1; height: 5px; background: #ffffff33; }
+.tempo b { position: absolute; inset: 0; transform-origin: 0 50%; background: #6fb594; }
+.tempo b.on { background: #a5ffd0; }
+.tempo.falling b { opacity: 0.7; }
+.kanade .art-bar button > svg { position: absolute; left: 50%; top: 9px; width: 24px; height: 24px; translate: -50% 0; fill: none; stroke: var(--c); stroke-width: 1.7; }
+.kanade .art-bar button > span { position: absolute; left: 0; right: 0; bottom: 13px; font-size: 11px; line-height: 1.1; text-align: center; letter-spacing: 0; }
+.kanade .art-bar .cool > svg, .kanade .art-bar .dry > svg { opacity: 0.4; }
+/* 使えない理由も、赤い札で塞がず、ゲージと同じ段に小さく置く */
+.kanade .art-bar .dry > span { visibility: hidden; }
+.kanade .art-bar em { bottom: 12px; padding: 0; font-size: 10px; background: none; color: #ffb896; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+
+/* 敵1体に1つだけ出す数字。残像の薄緑とも、当たりの白とも違う色にする */
+.kanade .call { top: 15%; font-size: clamp(22px, 3vw, 34px); }
+.kanade .call small { margin-top: 4px; font-size: 13px; }
+@media (max-width: 560px) { .kanade .call { top: 262px; font-size: 24px; } }
+
+.kanade .help, .kanade .cargo, .kanade .wants { display: none !important; }
+.kanade-card { position: absolute; inset: 0; display: grid; place-items: center; padding: calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left)); background: rgb(10 14 13 / 0.38); overflow: auto; touch-action: pan-y; z-index: 30; }
+.kanade-card[hidden] { display: none; }
+.kanade-card > div { width: min(620px, 100%); padding: 18px 22px 20px; background: #141c1af0; clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); border-top: 3px solid #8fe9bb; }
+.kanade-card h2 { display: flex; align-items: baseline; gap: 12px; margin: 0 0 8px; font-size: 22px; }
+.kanade-card h2 small { font-size: 12px; opacity: 0.7; }
+.kanade-card p { margin: 0; font-size: 14px; line-height: 1.55; }
+.kanade-card .beat b { margin: 0 2px; color: #a8f2cc; }
+.kanade-card ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.4; }
+.kanade-card ol em { display: flex; gap: 3px; margin-bottom: 4px; }
+.kanade-card ol i { width: 22px; height: 6px; background: #8fe9bb; clip-path: polygon(3px 0, 100% 0, calc(100% - 3px) 100%, 0 100%); }
+.kanade-card ul { display: grid; gap: 7px; margin: 14px 0; padding: 12px 0; list-style: none; border-block: 1px solid #ffffff1f; }
+.kanade-card ul span, .kanade-card ol li { text-wrap: balance; }
+.kanade-card ul li { display: grid; grid-template-columns: 26px 132px 1fr; align-items: center; gap: 0 10px; font-size: 13px; line-height: 1.4; }
+.kanade-card ul b { font-size: 15px; white-space: nowrap; }
+.kanade-card svg { width: 26px; height: 26px; fill: none; stroke: var(--c); stroke-width: 1.6; }
+.kanade-card kbd { display: inline-block; min-width: 20px; margin-right: 7px; padding: 1px 5px; background: #ffffff1c; font: inherit; font-size: 12px; text-align: center; }
+.kanade-card .by-key, .kanade-card .by-touch { font-size: 12px; line-height: 1.8; opacity: 0.9; }
+.kanade-card .by-key b, .kanade-card .by-touch b { color: #a8f2cc; }
+.kanade-card .by-touch, .uses-touch .kanade-card .by-key { display: none; }
+.uses-touch .kanade-card .by-touch { display: block; }
+.uses-touch .kanade-card kbd { display: none; }
+.kanade-card .pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; font-size: 13px; }
+.kanade-card .pick span { width: 34px; opacity: 0.75; }
+.kanade-card button { min-height: 36px; padding: 0 12px; background: #ffffff14; cursor: pointer; touch-action: manipulation; }
+.kanade-card button[aria-pressed='true'] { background: #2f6b52; }
+.kanade-card button:hover { background: #ffffff2b; }
+.kanade-card button[aria-pressed='true']:hover { background: #3a8265; }
+.kanade-card button:focus-visible { outline: 2px solid #a8f2cc; outline-offset: 2px; }
+.kanade-card .go { display: block; width: 100%; min-height: 46px; margin-top: 16px; background: #8fe9bb; color: #10201a; font-size: 17px; font-weight: 800; }
+.kanade-card .go:hover { background: #b9ffd9; }
+@media (max-width: 560px) {
+  .kanade .menu [data-a='view'] { display: none; }
+  .kanade-card > div { padding: 14px 14px 16px; }
+  .kanade-card ul li { grid-template-columns: 26px 1fr; }
+  .kanade-card ul svg { grid-row: span 2; }
+  .kanade-card ul { gap: 9px; margin: 10px 0; padding: 10px 0; }
+  .kanade-card .pick button { padding: 0 9px; }
+}
+@media (max-height: 480px) {
+  .kanade-card { place-items: start center; }
+  .kanade-card > div { width: min(780px, 100%); padding: 10px 16px 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
+  .kanade-card h2, .kanade-card .go { grid-column: 1 / -1; }
+  .kanade-card .beat, .kanade-card .by-key, .kanade-card .by-touch, .kanade-card .pick { grid-column: 1; }
+  .kanade-card h2 { margin-bottom: 4px; font-size: 18px; }
+  .kanade-card ul { grid-area: 2 / 2 / span 4 / auto; align-content: start; margin: 0; padding: 0; gap: 9px; border: 0; }
+  .kanade-card ul li { grid-template-columns: 22px 1fr; font-size: 12px; }
+  .kanade-card ul svg { grid-row: span 2; width: 22px; }
+  .kanade-card .beat p, .kanade-card ol { font-size: 12px; }
+  .kanade-card .pick { margin-top: 6px; gap: 5px; }
+  .kanade-card .pick button { min-height: 32px; padding: 0 9px; font-size: 12px; }
+  .kanade-card .go { min-height: 38px; margin-top: 8px; }
+}

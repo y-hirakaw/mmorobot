@@ -59,32 +59,32 @@ export function rateOf(bonus: Bonus, e: Enemy, part: PartId, attr: Attr): Rate {
   return { rate: state * (1 + (bonus[attr] ?? 0)) * (1 + weak) * (part === 'core' ? 1 : 1 + (bonus.part ?? 0)), why };
 }
 
-/** 倍率を掛けて敵を傷つける。浮いている間に与えた分は溜まる。与えた量を返す */
-export function deal(g: { stats: { bonus: Bonus; critRate?: number }; rng?: () => number }, e: Enemy, part: PartId, base: number, attr: Attr, dir: Vec3, events: GameEvent[], pos?: Vec3): number {
+/** 倍率を掛けて敵を傷つける。浮いている間に与えた分は溜まる。与えた量を返す。echo は、カナデの残像がなぞった分。元の攻撃に掛かった倍率がもう入っているので、ここでは何も掛けず、浮遊の溜めにも数えない */
+export function deal(g: { stats: { bonus: Bonus; critRate?: number }; rng?: () => number }, e: Enemy, part: PartId, base: number, attr: Attr, dir: Vec3, events: GameEvent[], pos?: Vec3, echo = false): number {
   if (e.mode === 'dead' || !alive(e, part)) return 0;
   // 盾を構えた敵は、正面からの攻撃を盾で受ける。止められるか浮かされると、構えが崩れる
   const { shield } = enemyDef(e);
   const flat = Math.hypot(dir.x, dir.z);
-  if (shield && part !== shield.part && attr !== 'wreck' && alive(e, shield.part) && flat > 0.3 && e.stun <= 0 && e.air <= 0.5) {
+  if (shield && !echo && part !== shield.part && attr !== 'wreck' && alive(e, shield.part) && flat > 0.3 && e.stun <= 0 && e.air <= 0.5) {
     const front = -(dir.x * Math.sin(e.yaw) + dir.z * Math.cos(e.yaw)) / flat;
     if (front > Math.cos((shield.arc * Math.PI) / 360)) {
       events.push({ type: 'foe', enemy: e.id, cue: 'block', pos: pos ?? partPos(e, shield.part) });
       return deal(g, e, shield.part, base * shield.rate, attr, dir, events, pos);
     }
   }
-  const { rate, why } = rateOf(g.stats.bonus, e, part, attr);
+  const { rate, why } = echo ? { rate: 1, why: [] } : rateOf(g.stats.bonus, e, part, attr);
   const { crit } = cfg;
-  const chance = attr === 'wreck' ? 0 : Math.min(CRIT_MAX, crit.chance + (e.mark > 0 ? arts.list.scan.crit : 0) + (g.stats.bonus.crit ?? 0) + (partRatio(e, part) <= cfg.brokenAt ? crit.broken : 0));
+  const chance = attr === 'wreck' || echo ? 0 : Math.min(CRIT_MAX, crit.chance + (e.mark > 0 ? arts.list.scan.crit : 0) + (g.stats.bonus.crit ?? 0) + (partRatio(e, part) <= cfg.brokenAt ? crit.broken : 0));
   const times = crit.rate + (g.stats.critRate ?? 0);
   const lucky = !!g.rng && g.rng() < chance;
   const amount = base * rate * (lucky ? times : 1);
-  if (e.air > 0.5) {
+  if (e.air > 0.5 && !echo) {
     e.stored += amount;
     // 撃ち込むほど長く、高く浮く
     const more = Math.min(e.extend, amount / 900);
     e.extend -= more;
     if (e.float > 0) e.float += more;
   }
-  damagePart(e, part, amount, dir, events, { attr, rate: rate * (lucky ? times : 1), why, pos, crit: lucky });
+  damagePart(e, part, amount, dir, events, { attr, rate: rate * (lucky ? times : 1), why, pos, crit: lucky, ...(echo ? { echo } : {}) });
   return amount;
 }

@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 import type { GameEvent } from '../core/events';
 import type { Game } from '../core/game';
-import type { DamageText } from '../ui/damageText';
+import type { SumText } from '../ui/sumText';
 import type { Hud } from '../ui/hud';
 import type { ArtView } from '../view/artView';
 import type { Sound } from '../view/audio';
@@ -9,6 +9,7 @@ import type { Fencer } from '../view/blade';
 import type { CameraRig } from '../view/cameraRig';
 import type { Debris } from '../view/debris';
 import type { Effects } from '../view/effects';
+import type { Ensemble } from '../view/ensemble';
 import type { EnemyView } from '../view/enemyView';
 import type { Crushed } from '../view/crushed';
 import type { Halves } from '../view/halves';
@@ -30,7 +31,7 @@ export interface Scene {
   rig: CameraRig;
   sound: Sound;
   hud: Hud;
-  nums: DamageText;
+  nums: SumText;
   debris: Debris;
   halves: Halves;
   crushed: Crushed;
@@ -44,6 +45,8 @@ export interface Scene {
   mech: ReturnType<typeof buildPlayer>;
   wounds: Wounds;
   enemies: EnemyView[];
+  /** カナデの残像。試しのページだけにある */
+  ensemble: Ensemble | null;
   /** このコマに斬って倒した敵。外装は剥がさず、割れた形のまま見せる */
   severed: Set<number>;
   /** 自機からの近さ。遠くの音と揺れを弱める */

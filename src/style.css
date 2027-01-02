@@ -519,6 +519,13 @@ body.in-garage .art-bar { visibility: hidden; }
 .spread i:nth-child(3) { rotate: 180deg; }
 .spread i:nth-child(4) { rotate: 270deg; }
 .spread.tight i { border-color: #ffb640; border-width: 4px; opacity: 1; }
+/* 続けて当たった合計と「+」（ui/sumText.ts） */
+.sums { z-index: 1; overflow: hidden; }
+.sums b { position: absolute; left: 0; top: 0; font-weight: 800; font-style: italic; line-height: 1; letter-spacing: -0.03em; white-space: nowrap; font-variant-numeric: tabular-nums; color: #fff3d0; -webkit-text-stroke: 0.2em #1d1710; paint-order: stroke fill; }
+.sums i { font-style: normal; position: absolute; left: 0; top: 0; font-weight: 800; line-height: 1; letter-spacing: -0.02em; white-space: nowrap; font-variant-numeric: tabular-nums; -webkit-text-stroke: 0.2em #1d1710e6; paint-order: stroke fill; }
+.sums .crit { font-style: italic; font-weight: 900; }
+.sums .hot { color: #ffc83d; }
+.sums .grand { color: #ffd75e; -webkit-text-stroke-width: 0.16em; }
 .nums { --rim: #2e2418b8; text-shadow: 0 0 3px #2e241899; z-index: 1; overflow: hidden; }
 .nums > div { position: absolute; left: 0; top: 0; width: 0; display: grid; justify-items: center; line-height: 1; white-space: nowrap; }
 .nums b { font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; -webkit-text-stroke: 0.12em var(--rim); paint-order: stroke fill; }

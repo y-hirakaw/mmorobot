@@ -21,7 +21,7 @@ const MAX = 60;
 /** 爪の筋。残像の長さの中での、3本の根元と先 */
 const NAILS = [[0.0, 0.2], [0.46, 0.68], [0.92, 1.16]];
 /** 残像の濃さ。根元側と、刃先側。濃いと敵と部位が隠れる（本人「ちょっと透過できる？強すぎる気がして」） */
-const CLEAR = [0.06, 0.7];
+export const CLEAR = [0.06, 0.7];
 const DOWN = new THREE.Vector3(0, -1, 0);
 /** 大剣の炎。長さと太さ（m）、根元の濃さ */
 const FLAME = { long: 5, wide: 0.44, opacity: 0.8 };
@@ -86,7 +86,7 @@ function flame(size: typeof FLAME, clock: { value: number }, power: { value: num
   return mesh;
 }
 /** 残像の色。根元側と、刃先側 */
-const TRAIL_COLOR = { art: [[0.12, 0.4, 0.95], [0.35, 0.68, 1]], steel: [[0.62, 0.6, 0.56], [0.96, 0.93, 0.84]], silver: [[0.36, 0.46, 0.62], [0.82, 0.91, 1]], burner: [[0.16, 0.42, 1], [0.78, 0.92, 1]], heavy: [[0.75, 0.26, 0.07], [1, 0.72, 0.34]], fire: [[1, 0.3, 0.05], [1, 0.8, 0.3]], ice: [[0.3, 0.72, 0.95], [0.85, 0.98, 1]] };
+const TRAIL_COLOR = { choir: [[0.16, 0.55, 0.38], [0.66, 1, 0.8]], art: [[0.12, 0.4, 0.95], [0.35, 0.68, 1]], steel: [[0.62, 0.6, 0.56], [0.96, 0.93, 0.84]], silver: [[0.36, 0.46, 0.62], [0.82, 0.91, 1]], burner: [[0.16, 0.42, 1], [0.78, 0.92, 1]], heavy: [[0.75, 0.26, 0.07], [1, 0.72, 0.34]], fire: [[1, 0.3, 0.05], [1, 0.8, 0.3]], ice: [[0.3, 0.72, 0.95], [0.85, 0.98, 1]] };
 
 export interface Stroke {
   move: MoveId;
@@ -100,6 +100,8 @@ export interface Stroke {
   wind?: number;
   /** 大剣の加速器を噴かす */
   jets?: boolean;
+  /** 刃の跡を引かない */
+  bare?: boolean;
   /** 武器ごとの帯の色（data/hues.json）。書くと color より優先し、帯を縁の色と刃先の色の2本に塗り分ける */
   hue?: Hue | null;
   /** 重さに負けて、震えながら振る。残像は出ない */
@@ -161,6 +163,16 @@ export class Fencer {
     // 機体と同じ層では透けないので、粒の層に描く
     this.sweep.layers.set(MAIN_ONLY);
     scene.add(this.sweep);
+  }
+
+  /** 構えたばかりの振りの、刃の跡の幅を縮める。k は残す割合で、0 なら跡を引かない */
+  narrow(k: number) {
+    const [a, b] = this.stroke.span;
+    this.stroke = { ...this.stroke, span: [b - (b - a) * k, b], bare: k <= 0 };
+  }
+  /** いま引いている刃の跡。カナデの残像が写す */
+  get ribbon(): { pos: Float32Array; n: number } {
+    return { pos: this.pos, n: this.sweep.visible ? this.trail.length : 0 };
   }
 
   /** 溜める */
@@ -293,7 +305,7 @@ export class Fencer {
         face.y = yaw - spin * (1 - k);
       }
       this.t += dt / n;
-      if (this.stroke.tired || this.t > time + SETTLE * (this.isSilver(mech) ? 1 : 0.4)) continue;
+      if (this.stroke.tired || this.stroke.bare || this.t > time + SETTLE * (this.isSilver(mech) ? 1 : 0.4)) continue;
       const p = this.shape();
       mech.upper.rotation.set(p.lean, p.chest, p.roll);
       blendArm(arm, arm.reach(p.fist, p.elbow, p.weapon), 1);

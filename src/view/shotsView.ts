@@ -3,7 +3,8 @@ import type { Attr } from '../core/damage';
 import type { ShotKind } from '../core/events';
 import type { Shot } from '../core/shots';
 import { lumpMesh } from './foes/reeler';
-import { ACTOR } from './layers';
+import { CLEAR } from './blade';
+import { ACTOR, MAIN_ONLY, overlay } from './layers';
 import type { Effects } from './effects';
 import type { Hue } from './arms/hue';
 
@@ -30,11 +31,34 @@ const isRay = (s: Shot) => s.kind === 'cannon' && Math.hypot(s.vel.x, s.vel.y, s
 /** 杖の弾の色。乗り手のタイプの属性で変わる */
 const ORB: Partial<Record<Attr, string>> = { gravity: '#c78bff', thunder: '#ffe14d', fire: '#ff7a3c', ice: '#8fe4ff', bullet: '#8ff08a' };
 
+/** 飛ぶ斬りが、当たったあとも抜けていくコマ数 */
+const WAVE = 9;
+/** 細い三日月を3つ、横に並べて1つの形にする。どれも進む向きへ反り、両端が尖る。片側の縁だけを濃くし、ほかは透かす（本人「斬撃の軌跡、ちょっと透過できる？」） */
+function crescent(): THREE.BufferGeometry {
+  const N = 8;
+  const pos: number[] = [];
+  const col: number[] = [];
+  const index: number[] = [];
+  for (const [row, x] of [-2.5, 0, 2.5].entries()) for (let i = 0; i <= N; i++) {
+    const k = (i / N) * 2 - 1;
+    const thick = 0.42 * (1 - k * k);
+    const o = row * (N + 1) * 2;
+    // 縦に長い刃。真ん中ほど前へ出る
+    for (const q of [-thick, thick]) pos.push(x + q, k * 2.3, 1.1 * (1 - k * k) - (row === 1 ? 0 : 0.9));
+    for (const a of CLEAR) col.push(1, 1, 1, a);
+    if (i < N) index.push(...[0, 1, 2, 1, 3, 2].map((n) => o + i * 2 + n));
+  }
+  return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)).setAttribute('color', new THREE.Float32BufferAttribute(col, 4)).setIndex(index);
+}
+
 export class ShotsView {
   private readonly live = new Map<number, THREE.Mesh>();
   private readonly fading: { m: THREE.Mesh; left: number }[] = [];
   private readonly rayMat = new THREE.MeshBasicMaterial({ color: RAY.color, fog: false });
-  private readonly pool: Record<ShotKind | 'ray' | 'part' | 'chick', THREE.Mesh[]> = { ray: [], part: [], chick: [], rifle: [], cannon: [], shell: [], missile: [], shard: [], blade: [], orb: [], water: [] };
+  /** 飛ぶ斬り。弓なりの薄い刃 */
+  private readonly waveGeo = crescent();
+  private readonly waveMat = overlay(new THREE.MeshBasicMaterial({ color: '#c9ffe2', side: THREE.DoubleSide, fog: false, vertexColors: true, transparent: true, depthWrite: false }));
+  private readonly pool: Record<ShotKind | 'ray' | 'part' | 'chick' | 'wave', THREE.Mesh[]> = { ray: [], part: [], chick: [], wave: [], rifle: [], cannon: [], shell: [], missile: [], shard: [], blade: [], orb: [], water: [] };
   private readonly geo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5);
   private readonly mats = Object.fromEntries(
     Object.entries(LOOK).map(([k, v]) => [k, new THREE.MeshBasicMaterial({ color: v.color, fog: false })]),
@@ -68,13 +92,17 @@ export class ShotsView {
       const hue = s.arm === 'armR' || s.arm === 'armL' ? hues[s.arm] ?? null : null;
       if (!m) {
         const look = isRay(s) ? 'ray' : (s.look ?? s.kind);
-        m = hue && look !== 'ray' && look !== 'part' ? this.two(hue) : this.pool[look].pop() ?? (look === 'part' ? lumpMesh() : new THREE.Mesh(this.geo, look === 'ray' ? this.rayMat : this.mats[s.kind]));
+        m = hue && look !== 'ray' && look !== 'part' ? this.two(hue) : this.pool[look].pop() ?? (look === 'part' ? lumpMesh() : look === 'wave' ? new THREE.Mesh(this.waveGeo, this.waveMat) : new THREE.Mesh(this.geo, look === 'ray' ? this.rayMat : this.mats[s.kind]));
         m.name = look;
         // 敵の散弾は、自分の弾と見分けられるよう赤くする
         if (look === 'rifle' && !m.userData.key) m.material = s.arm ? this.mats.rifle : this.mats.shell;
-        m.layers.set(ACTOR);
+        // 機体と同じ層では透けないので、斬撃は粒の層に描く
+        m.layers.set(look === 'wave' ? MAIN_ONLY : ACTOR);
         const [w, l] = LOOK[s.kind].size;
-        if (look === 'chick') m.scale.set(CHICK[0], CHICK[0], CHICK[1]);
+        if (look === 'wave') {
+          m.scale.setScalar(s.size * 1.5);
+          m.userData.tilt = s.id % 2 ? 0.32 : -0.32;
+        } else if (look === 'chick') m.scale.set(CHICK[0], CHICK[0], CHICK[1]);
         else if (look !== 'part') m.scale.set(w * s.size, w * s.size, l * s.size);
         if (m.userData.key) m.children[0].visible = s.kind !== 'orb';
         // 太い弾は、縁まで同じ割合で広げると枠に見えるので細くする
@@ -83,6 +111,9 @@ export class ShotsView {
         if (m.userData.key) m.scale.multiply(new THREE.Vector3(HUED.core, HUED.core, 1));
         // 自機の弾は、画面に見えている銃口から実際の弾道へ寄せていく
         const from = s.arm === 'armR' || s.arm === 'armL' ? muzzles[s.arm] : null;
+        // 斉射の弾は、ふつうの1発より少し太い。主役は束の線（view/ensemble.ts の bundle）
+        if (s.salvo && look !== 'wave') m.scale.multiplyScalar(1.3);
+        m.userData.tilt ??= 0;
         m.userData.off = from ? from.clone().sub(s.pos as THREE.Vector3) : new THREE.Vector3();
         m.userData.born = s.life;
         this.scene.add(m);
@@ -91,6 +122,12 @@ export class ShotsView {
       const k = Math.max(0, 1 - (m.userData.born - s.life) / 0.14);
       m.position.set(s.pos.x, s.pos.y, s.pos.z).addScaledVector(m.userData.off, k);
       m.lookAt(m.position.x + s.vel.x, m.position.y + s.vel.y, m.position.z + s.vel.z);
+      if (m.name === 'wave') {
+        m.rotateZ(m.userData.tilt);
+        m.userData.go = new THREE.Vector3(s.vel.x, s.vel.y, s.vel.z);
+        this.fx.sparks.emit({ x: s.pos.x + (Math.random() - 0.5) * 4, y: s.pos.y + (Math.random() - 0.5) * 2, z: s.pos.z + (Math.random() - 0.5) * 4, size: 0.4, grow: 0.2, life: 0.14, color: '#b9ffd9' });
+        continue;
+      }
       if (m.name === 'part') {
         // 回りながら飛ぶ形を見せ、敵の弾の赤は、後ろに引く尾だけに付ける
         const t = m.userData.born - s.life;
@@ -104,6 +141,7 @@ export class ShotsView {
         this.streak(m, s);
         continue;
       }
+      if (s.salvo) this.fx.sparks.emit({ ...s.pos, size: 1 * s.size, grow: 0.2, life: 0.16, color: '#ffe2a0' });
       if (s.kind === 'shard') this.fx.sparks.emit({ ...s.pos, size: 0.9, grow: 0.3, life: 0.16, color: '#c78bff' });
       if (enchant && (s.arm === 'armR' || s.arm === 'armL') && s.kind !== 'orb') this.fx.sparks.emit({ ...s.pos, size: 1.1 * s.size, grow: 0.2, life: 0.12, color: ORB[enchant]! });
       if (s.kind === 'orb') {
@@ -132,16 +170,24 @@ export class ShotsView {
         this.fading.push({ m, left: RAY.linger });
         continue;
       }
+      if (m.name === 'wave') {
+        // 当たっても止まらず、敵の向こうまで抜けて薄れる。速いので、残さないと飛んだことが見えない
+        this.fading.push({ m, left: WAVE });
+        continue;
+      }
       this.scene.remove(m);
       if (m.userData.key) this.hued.get(m.userData.key)!.pool.push(m);
-      else this.pool[m.name as ShotKind | 'part' | 'chick'].push(m);
+      else this.pool[m.name as ShotKind | 'part' | 'chick' | 'wave'].push(m);
     }
     for (const f of this.fading) {
-      f.m.scale.x = f.m.scale.y *= 0.72;
+      if (f.m.name === 'wave') {
+        f.m.position.addScaledVector(f.m.userData.go as THREE.Vector3, 1 / 60);
+        f.m.scale.z *= 0.86;
+      } else f.m.scale.x = f.m.scale.y *= 0.72;
       if (--f.left > 0) continue;
       this.scene.remove(f.m);
       f.m.userData = {};
-      this.pool.ray.push(f.m);
+      this.pool[f.m.name as 'ray' | 'wave'].push(f.m);
     }
     this.fading.splice(0, this.fading.length, ...this.fading.filter((f) => f.left > 0));
   }

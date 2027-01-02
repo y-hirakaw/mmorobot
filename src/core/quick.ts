@@ -10,6 +10,6 @@ export function quickened(g: Pick<Game, 'casting' | 'player'>): { body: ArtId | 
   const { casting: c, player: p } = g;
   if (p.down > 0) return { body: null, arms: null };
   const moving = p.dashTime > 0 || p.boosting || p.rising || Math.hypot(p.vel.x, p.vel.z) > MOVING;
-  const body = p.dashTime > 0 && p.dashFast > 0 ? 'blink' : p.dashTime > 0 && c.rush?.art === 'rush' ? 'rush' : c.feather > 0 && moving ? 'feather' : null;
+  const body = p.dashTime > 0 && p.dashFast > 0 ? 'blink' : p.dashTime > 0 && (c.rush?.art === 'rush' || c.rush?.art === 'chainRush') ? 'rush' : c.feather > 0 && moving ? 'feather' : null;
   return { body, arms: c.volley ? 'volley' : null };
 }

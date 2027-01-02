@@ -34,6 +34,9 @@ const tmp = new THREE.Vector3();
 const WORN = 0.12;
 
 export class EnemyView {
+  /** 当たった部位の光の強さ（0〜1）と、材質に足す手入れ。カナデの試しのページが使う */
+  static glare = 1;
+  static tune: ((m: THREE.Material) => void) | null = null;
   mech!: Mech;
   private get scale() {
     return enemyDef(this.enemy).scale;
@@ -87,6 +90,7 @@ export class EnemyView {
     Object.assign(this.reel, { x: 0, z: 0, vx: 0, vz: 0 });
     this.wounds = new Wounds(this.mech.root);
     this.seen = { ...this.enemy.parts };
+    if (EnemyView.tune) for (const m of Object.values(this.mech.materials)) EnemyView.tune(m);
     this.scene.add(asActor(this.mech.root));
   }
 
@@ -129,6 +133,11 @@ export class EnemyView {
       this.seen[id] = now[id];
     }
     this.shot.clear();
+  }
+
+  /** このコマにその部位が受けた分では、傷を足さない */
+  spare(part: PartId) {
+    this.shot.add(part);
   }
 
   hit(part: PartId, heavy: boolean) {
@@ -369,7 +378,7 @@ export class EnemyView {
       mat.emissiveIntensity = glow;
       if (this.flash[id] > 0.02) {
         mat.emissive.lerp(WHITE, this.flash[id]);
-        mat.emissiveIntensity = Math.max(glow, this.flash[id] * 0.9);
+        mat.emissiveIntensity = Math.max(glow, this.flash[id] * 0.9 * EnemyView.glare);
       }
       // 傷んだ部位は煙を出す
       if (alive(e, id) && wear > 0.5 && Math.random() < dt * 9 * wear) {

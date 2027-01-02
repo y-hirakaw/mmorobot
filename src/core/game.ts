@@ -22,6 +22,7 @@ import { createHeat, feelsHeat, hush, quiet, stepHeat, type Heat } from './heat'
 import { berths, swapPilot } from './pilots';
 import { bulky, cargoCount, createInventory, deriveStats, equipped, fits, itemDef, loseCargo, totalMass, townPlace, type Inventory, type ItemId, type Slot, type Stats } from './inventory';
 import { grasp, send, stepGauge } from './gauge';
+import { paceUp, played, stepKanade, type Kanade } from './kanade';
 import { lapGain, mayLap, nextLap } from './streak';
 import { guideFoes, stepGuide } from './guide';
 import { crateAhead, crateAt, crateKey, crateLoot, isCrate } from './crates';
@@ -76,6 +77,10 @@ export interface Game {
   swing: Record<'armR' | 'armL', Swing>;
   /** 話の中の戦い */
   duel: Duel | null;
+  /** カナデの調子と残像。カナデのほかは null */
+  kanade: Kanade | null;
+  /** 試しのページ用。場所に入ったあとの置き直しと、大破したとき街の代わりに戻る所 */
+  stage: { set: (g: Game) => void; home: Inventory['place'] } | null;
   rng: () => number;
 }
 
@@ -108,6 +113,8 @@ export function createGame(seed = 1, inv = createInventory()): Game {
     supplyWait: {},
     swing: createSwings(),
     duel: null,
+    kanade: null,
+    stage: null,
     rng: makeRng(seed),
   };
   enter(g, inv.place);
@@ -157,6 +164,7 @@ function enter(g: Game, place: Inventory['place']) {
   p.pitch = 0;
   // 話の始まる所が決まっていれば、どこから来てもそこに立つ
   if (g.duel) Object.assign(p, { pos: vec(g.duel.at.x, 0, g.duel.at.z), yaw: g.duel.at.yaw });
+  g.stage?.set(g);
 }
 
 /** もう1周する */
@@ -188,7 +196,7 @@ export type Action =
 
 /** いまの立ち位置でできること。画面のボタンになる */
 export function actions(g: Game): Action[] {
-  if (g.player.down > 0 || g.duel) return [];
+  if (g.player.down > 0 || g.duel || g.stage) return [];
   if (g.foot?.hang) return [];
   if (g.world.safe) {
     const { pos } = g.player;
@@ -426,7 +434,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
     p.down -= dt;
     if (p.down <= 0) {
       Object.assign(p, createPlayer(g.stats.maxHp, g.stats.speed, g.stats.energy));
-      g.leaving = townPlace();
+      g.leaving = g.stage?.home ?? townPlace();
       events.push({ type: 'playerSpawn' });
     }
   }
@@ -448,11 +456,12 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   stepSwings(g, target, dt, events);
   stepHook(g, dt, events);
   stepChoke(g, dt);
+  stepKanade(g, dt, events);
 
   // 自機の射撃
   for (const arm of ['armR', 'armL'] as const) {
     const w = g.stats[arm];
-    g.wait[arm] = Math.max(input.fire ? -dt : 0, g.wait[arm] - dt * (g.casting.volley?.rate ?? 1));
+    g.wait[arm] = Math.max(input.fire ? -dt : 0, g.wait[arm] - dt * (g.casting.volley?.rate ?? 1) * paceUp(g));
     // 左手がふさがっていると、左腕の武器は撃てない
     if (!input.fire || g.wait[arm] > 0 || (arm === 'armL' && g.inv.cargo.hand) || !mayUse(g, arm)) continue;
     if (w.hook) {
@@ -659,6 +668,7 @@ function stepShot(g: Game, s: Shot, dt: number, events: GameEvent[]): boolean {
       }
     }
     if (hit && !blocked(g.world, a, at(hit.t))) {
+      const from = events.length;
       events.push({ type: 'hit', enemy: hit.e.id, part: hit.part, heavy: s.damage >= weapons.heavyDamage, damage: s.damage, pos: at(hit.t), dir, arm: s.arm });
       alert(hit.e, events);
       deal(g, hit.e, hit.part, s.damage * (s.arm === 'art' ? 1 : bore(g, s.arm, hit.e.id, hit.part)), shotAttr(s), dir, events, at(hit.t));
@@ -666,6 +676,8 @@ function stepShot(g: Game, s: Shot, dt: number, events: GameEvent[]): boolean {
       const { thread } = s.arm === 'art' ? { thread: undefined } : g.stats[s.arm];
       if (thread) tie(g, hit.e, hit.part, thread, events);
       if (s.blast > 0) explode(g, at(hit.t), s.blast, s.damage * weapons.blastRate, hit.e.id, events, s.arm);
+      if (s.salvo) played(g, 'salvo', events, from, s.salvo.share);
+      else if (s.arm !== 'art') played(g, s.arm, events, from);
       return false;
     }
   } else if (p.down <= 0) {

@@ -17,7 +17,8 @@ import { loadEffect } from './core/weight';
 import { floorAt, mapDef, type MapId } from './core/world';
 import { Controls } from './input/controls';
 import { ArtButtons } from './ui/artButtons';
-import { DamageText } from './ui/damageText';
+import { SumText } from './ui/sumText';
+import { peepAt, peephole, VEILED } from './view/peephole';
 import { Menu, type Page } from './ui/menu';
 import { SupplyButtons } from './ui/supplyButtons';
 import { Hud } from './ui/hud';
@@ -57,6 +58,13 @@ import { LootView, setRim } from './view/lootView';
 import { blinkTo, paceOf } from './core/cast';
 import { ArtView } from './view/artView';
 import { Afterimage } from './view/afterimage';
+import { Ensemble } from './view/ensemble';
+import { kanadeInventory, keepTrial, moveTrial, startTrial, TRIAL } from './core/kanadeTrial';
+import { ghostsOf } from './core/kanade';
+import { kanadeReset } from './play/kanade';
+import { KanadePanel } from './ui/kanadePanel';
+import { addMarks, TempoMeter } from './ui/tempoMeter';
+import './kanade.css';
 import { Fencer } from './view/blade';
 import { HumanView } from './view/human';
 import { Icons } from './view/icons';
@@ -99,7 +107,7 @@ app.append(renderer.domElement);
 document.body.classList.toggle('uses-touch', matchMedia('(pointer: coarse)').matches);
 
 /** LAND=名前 を付けて作ると、その土地にすぐ立つ。景色を試すためのページ用で、ふだんの記録には触らない */
-const visit = __LAND__ as MapId | '';
+const visit = __LAND__;
 const SAVE_KEY = visit ? `mmorobot.${visit}` : 'mmorobot.save';
 function load() {
   try {
@@ -124,6 +132,8 @@ function save() {
   }
 }
 
+/** LAND=kanade を付けて作ると、シラベの上位タイプ「カナデ」の試しになる（docs/memo/kanade.md）。本編にはつながない */
+const trial = __LAND__ === 'kanade';
 /** 景色を見に来た人の持ち物。機体作りと案内は飛ばす */
 function visitor(map: MapId) {
   const { dungeon } = mapDef(map);
@@ -139,12 +149,13 @@ function visitor(map: MapId) {
   }
   return inv;
 }
-const saved = visit ? visitor(visit) : load();
-if (saved) {
+const saved = trial ? kanadeInventory() : visit ? visitor(visit as MapId) : load();
+if (saved && !trial) {
   giveTrial(saved);
   if (saved.created) trackOnce('continue');
 }
 const game = createGame(Date.now(), saved ?? createInventory());
+if (trial) startTrial(game);
 const player = game.player;
 const stage = createStage();
 const rig = new CameraRig(stage.scene);
@@ -164,6 +175,17 @@ const halves = new Halves(stage.scene, fx);
 const crushed = new Crushed(stage.scene, fx);
 const fencer = new Fencer(stage.scene);
 const afterimage = new Afterimage(stage.scene);
+// 自機に重なる敵はくり抜く。砲口だけが自機の腰に貼り付いて見えるのを防ぐ
+EnemyView.tune = peephole;
+rig.camera.layers.enable(VEILED);
+if (trial) {
+  // 当たりの閃光で敵が白く飛ばないようにする
+  fx.glare = 0.12;
+  EnemyView.glare = 0.5;
+}
+// 試しのページは重さも見てもらうので、初めから速さの数字を出す
+if (trial) quality.show();
+const ensemble = trial ? new Ensemble(stage.scene, fx, fencer) : null;
 const shotsView = new ShotsView(stage.scene, fx);
 const armsView = new ArmsView(stage.scene);
 const lootView = new LootView(stage.scene);
@@ -181,6 +203,7 @@ function loadPlace() {
   crushed.clear();
   fencer.clear();
   afterimage.clear();
+  kanadeReset(scene);
   fx.smoke.clear();
   fx.sparks.clear();
   drone.clear();
@@ -211,7 +234,13 @@ halves.onThud = debris.onThud = (p, heavy) => {
 };
 
 const controls = new Controls(app);
-const nums = new DamageText(app);
+const nums = new SumText(app, (id) => {
+  const e = game.enemies.find((k) => k.id === id);
+  if (!e) return null;
+  const { parts, scale } = enemyDef(e);
+  const high = Math.max(...Object.values(parts).map((p) => p.offset[1] + p.radius)) * scale;
+  return { top: { x: e.pos.x, y: e.pos.y + high + 0.6, z: e.pos.z }, main: id === game.lock.enemy };
+});
 const spreadMark = new SpreadMark(app);
 const hud = new Hud(app);
 /** 出来事の演出が触る物。演出は play/ の3つに分けてある */
@@ -222,6 +251,7 @@ const scene: Scene = {
   mech: firstMech,
   wounds: new Wounds(firstMech.root),
   enemies: [],
+  ensemble,
   severed: new Set(),
   near: (p) => Math.max(0, 1 - Math.hypot(p.x - player.pos.x, p.z - player.pos.z) / 150),
   mote, save, refit, showCarry,
@@ -249,7 +279,10 @@ let wasYaw = 0;
 const { muzzle } = scene;
 const director: Director = new Director(scene, storyView, painter, (on) => pause(on));
 const handlers: Handlers = { ...onMove(scene), ...onFight(scene), ...onGoods(scene), ...onArms(scene, armsView) };
-const handle = (e: GameEvent) => (handlers[e.type] as (e: GameEvent) => void)(e);
+const handle = (e: GameEvent) => {
+  (handlers[e.type] as (e: GameEvent) => void)(e);
+  if (trial && e.type === 'cleared') clock.after(4, () => hud.note('右上の「説明」から、もう一度戦えます'));
+};
 /** 最初の画面の後ろで流す見せ場。動きを減らす設定の人には流さない */
 const icons = new Icons(renderer);
 const attract = new Attract({
@@ -275,6 +308,8 @@ const showy = !saved && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 if (!showy) loadPlace();
 const artButtons = new ArtButtons(app);
 artButtons.onPress = (i) => controls.pressArt(i);
+if (trial) addMarks(document.querySelector('.art-bar')!, game.inv.arts.set);
+const tempo = trial ? new TempoMeter(document.querySelector('.art-bar')!) : null;
 const supplyButtons = new SupplyButtons(app);
 supplyButtons.onPress = (i) => controls.pressSupply(i);
 controls.onView = hud.onView = () => {
@@ -420,8 +455,10 @@ function reflect(slot: number, then = () => {}) {
   });
 }
 garage.onMirror = (slot) => reflect(slot);
-const free = () => !director.active && !ask.isOpen && !rateCard.isOpen && !settings.isOpen && !maker && !mirror && !title;
+const panel = trial ? new KanadePanel(app) : null;
+const free = () => !panel?.isOpen && !director.active && !ask.isOpen && !rateCard.isOpen && !settings.isOpen && !maker && !mirror && !title;
 const openMenu = (page: Page) => {
+  if (panel) return panel.open();
   if (!free()) return;
   // 案内で腕を付ける段では、迷わないよう左腕の装備を開く
   if (stepOf(game.inv) === 'equip') garage.open('gear', true, 'armL');
@@ -672,6 +709,28 @@ function recruit(slot: number) {
 }
 showCarry();
 showGuide();
+if (panel) {
+  document.body.classList.add('kanade');
+  const b = Object.assign(document.createElement('button'), { textContent: '説明' });
+  b.addEventListener('click', () => { b.blur(); panel.open(); });
+  document.querySelector('.hud .menu')!.append(b);
+  panel.onToggle = (open) => {
+    pause(open);
+    if (!open) sound.start();
+  };
+  panel.onFoes = (to) => {
+    moveTrial(game, to);
+    refit();
+    player.hp = player.maxHp;
+  };
+  panel.onArms = (i) => {
+    const { place } = game.inv;
+    Object.assign(game.inv, kanadeInventory(TRIAL.arms[i]), { place });
+    refit();
+    player.hp = player.maxHp;
+  };
+  panel.open();
+}
 controls.onFirstInput = () => sound.start();
 controls.onHelp = () => hud.toggleHelp();
 
@@ -715,7 +774,7 @@ function mote(rise = 0) {
 }
 
 function thrusters() {
-  const power = player.dashTime > 0 ? 3 : player.boosting ? 1 : 0;
+  const power = player.dashTime > 0 ? ((game.kanade?.chain.age ?? 9) < 0.5 ? 0 : 3) : player.boosting ? 1 : 0;
   if (power === 0 && !player.rising) return;
   for (const n of scene.mech.nozzles) {
     n.getWorldPosition(tmp);
@@ -791,17 +850,20 @@ function frame(now: number) {
   }
   if (director.active) {
     time += real;
+    // 話の中ではカメラが別の所にあるので、隠した敵を戻しておく
+    peepAt(player.pos, false, rig.camera, scene.enemies, null);
     director.frame(real, time);
     return;
   }
-  const dt = settings.isOpen || rateCard.isOpen ? 0 : real * clock.scale(real) * paceOf(game);
+  const dt = settings.isOpen || rateCard.isOpen || panel?.isOpen ? 0 : real * clock.scale(real) * paceOf(game);
   if (!settings.isOpen && !attract.active) trackPlay(real, () => ({ map: game.map, right: equipped(game.inv, 'armR')?.item ?? '', left: equipped(game.inv, 'armL')?.item ?? '', style: painter.style }));
   time += dt;
 
   controls.locked = game.lock.enemy !== null;
   const { part, enemy: foe } = game.lock;
   const input = attract.active ? attract.read(real) : controls.read(real);
-  const events = settings.isOpen || ask.isOpen || rateCard.isOpen ? [] : stepGame(game, input, dt);
+  if (trial) keepTrial(game);
+  const events = settings.isOpen || ask.isOpen || rateCard.isOpen || panel?.isOpen ? [] : stepGame(game, input, dt);
   if ((part !== game.lock.part || foe !== game.lock.enemy) && (input.partX || input.partY || input.partStep || input.side || input.pick)) sound.tick();
   scene.severed = new Set(events.flatMap((e) => (e.type === 'enemyDown' && (e.cut || e.crush) ? [e.enemy] : [])));
   events.forEach(handle);
@@ -816,7 +878,7 @@ function frame(now: number) {
   mech.root.visible = (rig.mode === 'chase' || !!foot || rig.afoot > 0.02) && player.down <= 0;
   if (foot) mech.root.position.set(foot.mech.x, 0, foot.mech.z);
   else mech.root.position.set(player.pos.x, player.pos.y, player.pos.z);
-  mech.root.rotation.y = foot ? foot.mech.yaw : player.yaw;
+  mech.root.rotation.y = foot ? foot.mech.yaw : player.yaw + (ensemble?.turn(dt) ?? 0);
   // 街、工場の中、動く床の街は硬い床。ほかは土
   const paved = !!(game.world.safe || game.world.ceiling || game.world.belts);
   if (walker.update(game, dt, time)) sound.walk(paved);
@@ -860,6 +922,8 @@ function frame(now: number) {
   if (game.tight >= 1 && tightWas < 1 && !settings.isOpen) sound.play('chokeLock', { gain: 0.5 });
   tightWas = game.tight;
   afterimage.update(dt, game, mech, events, mech.root.visible && !foot);
+  ensemble?.pacer.step(real, !!game.kanade && ghostsOf(game.kanade) > 0, quality.spent);
+  ensemble?.update(dt, game, mech, events, mech.root.visible);
   if (player.down <= 0 && !foot) thrusters();
   // 雷の乗り手は、板と板の間でときどき放電する
   if (game.inv.type === 'thunder' && rig.mode === 'chase' && player.down <= 0 && Math.random() < dt * 1.6) {
@@ -890,6 +954,7 @@ function frame(now: number) {
   clock.run(dt);
   artView.update(dt, game.casting, player.pos, time);
   artButtons.update(game);
+  tempo?.update(game);
   supplyButtons.update(game);
 
   for (const v of scene.enemies) {
@@ -906,6 +971,7 @@ function frame(now: number) {
   }
 
   rig.update(player, dt, real, time, game.lock.enemy !== null, !!foot);
+  peepAt(player.pos, mech.root.visible && !foot && !attract.active, rig.camera, scene.enemies, game.lock.enemy);
   if (attract.active) attract.film(rig.camera);
   berthView.update(dt, time);
   findMuzzles();
@@ -947,4 +1013,4 @@ renderer.setAnimationLoop(frame);
 
 // 開発中だけ、確認用にコンソールから触れるようにする
 // 確認の道具（tools/）は、先に __tool を置いてから開く
-if (import.meta.env.DEV || '__tool' in window) Object.assign(window, { __hit: handle, armsView, game, renderer, garage, painter, booth, save, frame, sound, controls, rig, hud, refit, scene, loadPlace, stage, player, fx, halves, fencer, afterimage, nums, director, rateCard, walker, reflect, HumanView, attract });
+if (import.meta.env.DEV || '__tool' in window) Object.assign(window, { __hit: handle, armsView, game, renderer, garage, painter, booth, save, frame, sound, controls, rig, hud, refit, scene, loadPlace, stage, player, fx, halves, fencer, afterimage, nums, director, ensemble, panel, rateCard, walker, reflect, HumanView, attract });

@@ -73,6 +73,10 @@
     "hoard": { "name": "溜め込み", "type": "bulwark", "road": "守り", "from": "release", "need": 2, "school": "守", "desc": "受けた攻撃を、より多く力に変える", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"keep": 0.1} },
     "parry": { "name": "受け流し", "max": 10, "type": "bulwark", "road": "守り", "from": "brace", "need": 2, "school": "守", "desc": "攻撃を斜めに受けて弱める", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"ease": 0.015} },
     "plated": { "name": "重装", "max": 10, "type": "bulwark", "road": "近接", "from": "fissure", "need": 2, "school": "守", "desc": "機体を厚くする", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"hp": 45} },
-    "bastion": { "name": "堅陣", "type": "bulwark", "road": "魔導", "from": "dome", "need": 2, "school": "守", "desc": "守りのスキルが長く続く", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"tune": {"dome": {"time": 0.06}, "ward": {"time": 0.06}, "brace": {"time": 0.04}}} }
+    "bastion": { "name": "堅陣", "type": "bulwark", "road": "魔導", "from": "dome", "need": 2, "school": "守", "desc": "守りのスキルが長く続く", "cooldown": 0, "energy": 0, "radius": 0, "passive": {"tune": {"dome": {"time": 0.06}, "ward": {"time": 0.06}, "brace": {"time": 0.04}}} },
+    "chainRush": {"name": "連ね縮地", "short": "連ね", "max": 10, "type": "kanade", "road": "近接", "school": "刃", "desc": "狙った部位へ踏み込んで斬り抜ける。部位を落とすか敵を倒すと、待たずにもう1回踏み込める。続けて3回まで", "cooldown": 4.5, "energy": 16, "radius": 8, "damage": 76, "might": 84, "reach": 60, "tilt": 0.5},
+    "rondo": {"name": "輪舞", "max": 10, "type": "kanade", "road": "近接", "school": "技", "desc": "自分の周りをぐるりと斬り払う。残像は、その外側をもう1周ずつ回る。調子が高いほど広い", "cooldown": 6, "energy": 20, "radius": 11, "damage": 60, "might": 68, "tilt": 0.05},
+    "salvo": {"name": "斉射", "max": 10, "type": "kanade", "road": "射撃", "school": "技", "desc": "左右の腕に付けている武器を、狙った部位へ一気に出し切る。近接武器は、斬りを飛ばす", "cooldown": 9, "energy": 22, "radius": 0, "damage": 95, "might": 110},
+    "finale": {"name": "総奏", "max": 10, "type": "kanade", "school": "技", "desc": "調子を使い切り、残像が四方から一斉に斬り込む。調子が高いほど強い", "cooldown": 14, "energy": 26, "radius": 11, "damage": 320, "might": 360, "tilt": 0.9}
   }
 }
