@@ -38,6 +38,14 @@ it('W の番号が重なっていない', () => {
   const all = [...world.matchAll(/^- (W\d+)【/gm)].map((m) => m[1]);
   expect(all.filter((w, i) => all.indexOf(w) !== i)).toEqual([]);
 });
+it('1行ずつ足す一覧に、同じ名前の行が2つ無い', () => {
+  // 並べて作った物を合わせると両方の行が残るので、同じ行を2人が直すと重なる（.gitattributes）
+  const raw = import.meta.glob<string>('../src/data/{canon,items}.json', { eager: true, query: '?raw', import: 'default' });
+  for (const [path, text] of Object.entries(raw)) for (const part of text.split(/^ {2}\S.*\{$/m)) {
+    const keys = [...part.matchAll(/^ +"([^"]+)": /gm)].map((m) => m[1]);
+    expect(keys.filter((k, i) => keys.indexOf(k) !== i), path).toEqual([]);
+  }
+});
 /** 読み込む場所が変わって、何も見ないまま通るのを防ぐ */
 it('文を読めている', () => {
   expect(SHOWN.length).toBeGreaterThan(500);
