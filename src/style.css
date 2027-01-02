@@ -1374,6 +1374,8 @@ html[lang=en] .on-foot .boost::after { content: 'Run'; }
   .menu-screen:not(.wide) footer > span > u { display: none; }
   .menu-screen:not(.wide) footer { justify-content: space-between; gap: 3px 6px; }
   .menu-screen[data-page='gear'] nav.slots { position: sticky; top: 0; z-index: 4; margin: 0 -14px 8px; padding: 6px 14px; background: #161c1c; box-shadow: 0 -18px 0 #161c1c; }
+  /* 上の帯は少し上まで塗るので、注意書きがあるときは間を空ける */
+  .menu-screen[data-page='gear'] .note + nav.slots { margin-top: 20px; }
   .menu-screen[data-page='gear'] .fit .grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
   .menu-screen[data-page='gear'] .fit article { padding: 8px 12px 9px; gap: 8px 10px; align-items: center; }
   .menu-screen[data-page='gear'] .fit article > h3 { grid-area: 1 / 1; margin: 0; }
