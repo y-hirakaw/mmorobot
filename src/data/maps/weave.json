@@ -49,6 +49,7 @@
         {"type": "halfling", "x": -16, "z": 40, "count": 3, "make": {"fit": 2}},
         {"type": "halfling", "x": -12, "z": 82, "count": 3, "make": {"fit": 3}},
         {"type": "reeler", "x": 18, "z": 92, "count": 1},
+        {"type": "layer", "x": -9, "z": 100, "count": 1},
         {"type": "warden", "x": 21, "z": 106, "count": 1, "elite": 1},
         {"type": "howitzer", "x": -21, "z": 104, "count": 1}
       ]
@@ -91,6 +92,7 @@
         {"type": "warden", "x": 10, "z": 46, "count": 1},
         {"type": "reeler", "x": -76, "z": 74, "count": 1},
         {"type": "halfling", "x": -54, "z": 64, "count": 3, "make": {"undo": true}},
+        {"type": "layer", "x": -60, "z": 88, "count": 1},
         {"type": "sniper", "x": -70, "z": -34, "count": 1, "elite": 1}
       ]
     }

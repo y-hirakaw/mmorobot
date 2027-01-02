@@ -8,6 +8,7 @@ import type { Outcome, TaleId } from './story';
 import type { Vec3 } from './math';
 import type { PartId } from './enemy';
 import type { Block, MapId, ShopId } from './world';
+import type { Plate } from './plates';
 
 /** 斬って倒した。tilt は切り口の傾き（ラジアン。右上がりが +、縦に割ると π/2 に近い）、clean は無傷の相手を一撃で倒したとき */
 export interface Cut { dir: Vec3; tilt: number; clean: boolean }
@@ -127,6 +128,8 @@ export type GameEvent =
   /** 建物が傷ついた、崩れた */
   | { type: 'blockHit'; block: Block; pos: Vec3; amount: number }
   | { type: 'blockDown'; block: Block }
+  /** 床の板に印が出た、起きた、撃たれた、びょうで留まった、床へ戻った、崩れた */
+  | { type: 'plate'; how: 'mark' | 'rise' | 'hit' | 'pin' | 'fall' | 'break'; plate: Plate; pos?: Vec3 }
   /** 敵ごとの特別な出来事。演出は play/foes に書く */
   | { type: 'foe'; enemy: number; cue: string; pos: Vec3; to?: Vec3; size?: number }
   | { type: 'castFail' }

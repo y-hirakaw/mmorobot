@@ -2,6 +2,7 @@ import playerCfg from '../data/player.json';
 import weapons from '../data/weapons.json';
 import { alive, enemyDef, PART_IDS, partPos, type Enemy, type PartId } from './enemy';
 import { distXZ, wrapAngle } from './math';
+import { peek } from './plates';
 import type { Player } from './player';
 import { blocked, type World } from './world';
 
@@ -14,6 +15,8 @@ export interface Lock {
   range: number;
   /** 自分で選んだ敵。近くで襲われても、勝手に移らない */
   chosen?: number | null;
+  /** 自分の板に隠れた敵の、見えている部位へ移すための控え（core/plates.ts） */
+  peek?: { enemy: number; part: PartId; picked: boolean; away: boolean; clear: number };
 }
 
 export const createLock = (range: number): Lock => ({ enabled: true, enemy: null, part: 'armR', wait: 0, range });
@@ -122,6 +125,7 @@ export function updateLock(lock: Lock, p: Player, enemies: Enemy[], world: World
     }
   }
   if (e && !alive(e, lock.part)) lock.part = defaultPart(e);
+  if (e) peek(lock, p.pos, e, world, dt);
   return e;
 }
 

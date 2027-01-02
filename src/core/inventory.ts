@@ -10,6 +10,7 @@ import starterData from '../data/starter.json';
 import type { Attr, Bonus, BonusKey } from './damage';
 import { ENEMY_TYPES, weakOf, type EnemyType } from './enemy';
 import type { ShotKind } from './events';
+import type { Lifter } from './plates';
 import { addTo, passives, createBook, fixBook, PILOT_TYPES, pilotType, type ArtBook, type ArtId, type PilotType } from './arts';
 import { abilityEffects } from './abilities';
 import { cleanName, nameIdea } from './names';
@@ -69,6 +70,8 @@ export interface Weapon {
   /** 杖の弾が、魔導力の何倍を威力に足すか。属性は乗り手のタイプで決まる */
   magic?: number;
   attr?: Attr;
+  /** 弾を撃たず、狙った敵の足元の床を起こす腕 */
+  plate?: Lifter;
   /** 同じ部位に当て続けると深く切れる。time 秒で、ダメージが max だけ増える */
   bore?: { time: number; max: number };
   /** 近接武器。reach は刃の届く距離、lunge は踏み込める距離、arc は巻き込む角度（度）、windup は振り始めから届くまで、recover は振ったあとにもう片方の腕を使えるまで（秒）。pair は、両手とも近接武器のときの振り方 */

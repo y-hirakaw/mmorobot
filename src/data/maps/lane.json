@@ -73,7 +73,8 @@
         {"type": "reeler", "x": -58, "z": 104, "count": 1},
         {"type": "howitzer", "x": 76, "z": -36, "count": 1, "elite": 1},
         {"type": "warden", "x": -76, "z": -34, "count": 1, "elite": 1},
-        {"type": "mortar", "x": 72, "z": 96, "count": 1}
+        {"type": "mortar", "x": 72, "z": 96, "count": 1},
+        {"type": "layer", "x": -70, "z": 122, "count": 1}
       ]
     }
   }

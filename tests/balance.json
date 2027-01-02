@@ -59,6 +59,11 @@
   "time": 8.8,
   "hurt": 0
  },
+ "layer": {
+  "win": 1,
+  "time": 7.6,
+  "hurt": 0
+ },
  "graft": {
   "win": 1,
   "time": 6.1,

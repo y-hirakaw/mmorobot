@@ -66,7 +66,7 @@ const go = (args, quiet) => new Promise((done) => {
 });
 console.log(run.length < tests.length ? `${tests.length} 個のうち、変わった物に関わる ${run.length} 個のテストを動かします` : `${tests.length} 個のテストをすべて動かします`);
 mkdirSync(dirname(CACHE), { recursive: true });
-clock(run.length < tests.length ? 'check' : 'check-all');
+clock(run.length < tests.length * 0.6 ? 'check' : 'check-all');
 if (run.length > 8) await turn('テスト');
 const [types, result] = await Promise.all([
   go(['tsc', '--noEmit'], true),

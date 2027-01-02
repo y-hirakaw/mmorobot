@@ -1,0 +1,18 @@
+# 敷き手
+敷き手 = Paver
+厚い胴 = Thick Body
+床を起こす腕 = Floor-Raising Arm
+びょう留め = Rivet Setter
+踏ん張る脚 = Braced Legs
+板を起こせず、体当たりしかできなくなる = It can't raise the floor and can only ram you
+板を留められず、すぐ倒れるようになる = It can't rivet its plates, so they soon fall back down
+板を起こす所がずれる = Its plates rise in the wrong places
+板を起こしてはね上げる 24、囲んだ中の床をはね上げる 36、びょう 8×4発 = Flips you with a rising plate for 24, flips the floor inside the pen for 36, rivets 8x4
+起こした床板 = Raised Floor Plate
+目のそろった床板 = Even Floor Plate
+継ぎ目の無い床板 = Seamless Floor Plate
+起こし梃 = Pry Bar
+敷き手の腕から取った、先の平たい長い梃。1回目で下から起こし、2回目で上から打ち下ろす。剣より遠くまで届く。重の攻撃 = A long flat-tipped lever taken from a Paver's arm. The first swing pries up, the second slams down. Reaches farther than a sword. Gravity damage
+床起こし = Floor Lifter
+狙った敵の足元の床を起こす左腕。敵を手前へはね出し、起きた板は向こう側で壁になって、弾と逃げ道をふさぐ。板は2枚まで。飛んでいる敵には当たらない。重の攻撃 = A left arm that raises the floor under your target. It flings the enemy toward you, and the plate stands behind it as a wall, blocking shots and its way out. Up to two plates. Misses flying enemies. Gravity damage
+敷き手のチップ = Paver Chip

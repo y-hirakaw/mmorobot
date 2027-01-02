@@ -24,6 +24,7 @@ import { emptyInput, type Input } from './input';
 import { dropFromKill, dropFromPart, stepLoot, type Loot, type LootContent } from './loot';
 import { clamp, dist, distXZ, lerp, makeRng, toWorld, vec, type Vec3 } from './math';
 import { createPlayer, spend, stepPlayer, type Player } from './player';
+import { liftUnder, shut, stepPlates } from './plates';
 import { leadPoint, sweepSphere, velocityTo, type Shot } from './shots';
 import { choose, createLock, enemyBeside, nextPart, partInDirection, turnAbout, updateLock, type Lock } from './targeting';
 import { SUPPLY_IDS, useSupply, type SupplyId } from './supplies';
@@ -368,7 +369,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   }
   let aim = null;
   // 狙う敵が居ないか、壁の向こうなら、撃つと前にある箱へ向く
-  const box = input.fire && !g.foot && (!target || blocked(g.world, eye(p), partPos(target, 'core'))) ? crateAhead(g) : null;
+  const box = input.fire && !g.foot && (!target || (blocked(g.world, eye(p), partPos(target, 'core')) && !shut(g.world, p.pos, target))) ? crateAhead(g) : null;
   if (target || box) {
     const from = eye(p);
     const to = box ? crateAt(box) : partPos(target!, g.lock.part);
@@ -431,6 +432,10 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
       if (startSwing(g, arm, box ? null : target, input.moveY, events)) g.wait[arm] += w.interval + (g.swing[arm].tired ? w.melee.great!.slow : 0);
       continue;
     }
+    if (w.plate) {
+      if (liftUnder(g, w.plate, w.damage, target, events)) g.wait[arm] += w.interval;
+      continue;
+    }
     g.wait[arm] += w.interval;
     const [mx, my, mz] = weapons.muzzle[arm];
     const from = toWorld(p.pos, p.yaw, vec(mx, my + Math.sin(p.pitch) * mz, mz * Math.cos(p.pitch)));
@@ -468,16 +473,14 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
         return true;
       },
       fallen: (type) => same(type).length,
-      shove: (v) => {
-        push(p, v, 1);
-        if (v.y > 0) Object.assign(p, { dive: 0, grounded: false, vel: { ...p.vel, y: Math.max(p.vel.y, v.y) } });
-      },
+      shove: (v) => toss(p, v),
       mates: () => g.enemies.filter((m) => m.group === e.group && m.type === e.type && m.mode !== 'dead'),
     });
     if (ram) hurt(g, enemyDef(e).attacks.ram.damage * e.power.damage, vec(Math.sin(e.yaw), 0, Math.cos(e.yaw)), events);
   }
 
   separate(g.enemies);
+  stepPlates(g, dt, events, (damage, dir) => hurt(g, damage, dir, events), (v) => toss(p, v));
 
   g.zones = g.zones.filter((z) => {
     if ((z.left -= dt) > 0) return true;
@@ -669,6 +672,12 @@ const worn = (g: Game, slot: Slot) => {
 function push(p: Player, dir: Vec3, force: number) {
   p.vel.x += (dir.x * force) / p.mass;
   p.vel.z += (dir.z * force) / p.mass;
+}
+
+/** 突き飛ばす。y があれば、宙へはね上げる */
+function toss(p: Player, v: Vec3) {
+  push(p, v, 1);
+  if (v.y > 0) Object.assign(p, { dive: 0, grounded: false, vel: { ...p.vel, y: Math.max(p.vel.y, v.y) } });
 }
 
 /** 正面からの攻撃を盾で受け、残りのダメージを返す。左手で荷を抱えている間と、光の盾の力が切れている間は受けられない */

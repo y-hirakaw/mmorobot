@@ -1,4 +1,5 @@
 import type { Enemy, KinId, Power } from './enemy';
+import type { Plate } from './plates';
 import maps from '../data/maps';
 import crate from '../data/crate.json';
 import ruins from '../data/ruins.json';
@@ -26,6 +27,8 @@ export interface Block {
   scarred?: boolean;
   /** 宙に浮いた物の、下の面の高さ。下はくぐれる */
   base?: number;
+  /** 床から起こした板（core/plates.ts） */
+  plate?: Plate;
 }
 
 export type MapId = keyof typeof maps;
@@ -160,6 +163,8 @@ export interface World {
   belts?: Belt[];
   /** 床に自分の帯を敷く敵（core/foes/reeler.ts） */
   reels?: Enemy[];
+  /** 床から起こした板。立っている間は blocks にも入る */
+  plates?: Plate[];
 }
 
 export function createWorld(id: MapId, pattern?: string): World {
@@ -289,6 +294,7 @@ export function collide(world: World, pos: Vec3, vel: Vec3, radius: number, unde
 export function hitBlock(world: World, b: Block, amount: number, pos: Vec3, events: GameEvent[]) {
   if (b.hp === undefined || b.hp <= 0 || amount <= 0) return;
   b.hp -= amount;
+  if (b.plate) return void events.push({ type: 'plate', how: b.hp > 0 ? 'hit' : 'break', plate: b.plate, pos });
   if (b.hp > 0) return void events.push({ type: 'blockHit', block: b, pos, amount });
   world.blocks = world.blocks.filter((k) => k !== b);
   events.push({ type: 'blockDown', block: b });

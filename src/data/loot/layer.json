@@ -1,0 +1,17 @@
+{
+  "items": {
+    "pryBar": {
+      "name": "起こし梃", "slot": "armR", "weight": 6, "sell": 2500,
+      "desc": "敷き手の腕から取った、先の平たい長い梃。1回目で下から起こし、2回目で上から打ち下ろす。剣より遠くまで届く。重の攻撃",
+      "weapon": { "kind": "blade", "damage": 190, "interval": 0.86, "speed": 0, "spread": 0, "life": 0, "homing": 0, "blast": 0, "size": 1, "melee": { "blunt": true, "reach": 12, "lunge": 16, "arc": 100, "windup": 0.24, "recover": 0.3, "span": [2.6, 6.2], "combo": [{ "move": "rise", "rate": 1, "tilt": 0.9 }, { "move": "kesa", "rate": 1.5, "tilt": 0.9 }] } },
+      "gear": "pryBar"
+    },
+    "floorLifter": {
+      "name": "床起こし", "slot": "armL", "weight": 7.5, "sell": 4600,
+      "desc": "狙った敵の足元の床を起こす左腕。敵を手前へはね出し、起きた板は向こう側で壁になって、弾と逃げ道をふさぐ。板は2枚まで。飛んでいる敵には当たらない。重の攻撃",
+      "weapon": { "kind": "cannon", "damage": 330, "interval": 2.3, "speed": 0, "spread": 0, "life": 0, "homing": 0, "blast": 0, "size": 1, "attr": "gravity", "plate": { "range": 55, "mark": 0.3, "stay": 5, "hp": 420, "half": 4.5, "h": 6, "fling": 60, "most": 2 } },
+      "gear": "floorLifter"
+    }
+  },
+  "chips": { "layer": { "name": "敷き手のチップ", "bonus": { "gravity": 0.22, "pinned": 0.25 } } }
+}

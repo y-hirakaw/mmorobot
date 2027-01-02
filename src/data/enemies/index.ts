@@ -12,6 +12,7 @@ import sniper from './sniper.json';
 import mortar from './mortar.json';
 import howitzer from './howitzer.json';
 import warden from './warden.json';
+import layer from './layer.json';
 import graft from './graft.json';
 import cutter from './cutter.json';
 import leveler from './leveler.json';
@@ -24,4 +25,4 @@ import hinano from './hinano.json';
 import rival from './rival.json';
 import bailer from './bailer.json';
 
-export default { crawler, hornet, stacker, watcher, halfling, hound, reeler, jammer, sniper, mortar, howitzer, warden, graft, cutter, leveler, wringer, carrier, strider, colossus, kiln, hinano, rival, bailer };
+export default { crawler, hornet, stacker, watcher, halfling, hound, reeler, jammer, sniper, mortar, howitzer, warden, layer, graft, cutter, leveler, wringer, carrier, strider, colossus, kiln, hinano, rival, bailer };

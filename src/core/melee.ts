@@ -6,6 +6,7 @@ import { alert, alive, enemyDef, PART_IDS, partPos, partRadius, partRatio, type 
 import type { GameEvent } from './events';
 import type { Game } from './game';
 import type { Blow } from './inventory';
+import { foePlates, shut } from './plates';
 import { spend } from './player';
 import { cratesOf } from './crates';
 import { clamp, damp, distXZ, vec, wrapAngle, type Vec3 } from './math';
@@ -97,7 +98,9 @@ export function startSwing(g: Game, arm: 'armR' | 'armL', target: Enemy | null, 
   // 頭上に浮いている敵へは、跳び上がって切り上げる
   const leap = !tired && !!target && climb(target, p.pos.y) > 0;
   if (leap && p.overheated) return false;
-  if (target) {
+  // 目の前の板に隠れているなら、踏み込まずに板を斬る
+  const walled = !!target && shut(g.world, p.pos, target) && foePlates(g.world).some((b) => boxGap(p.pos, b) < m.reach);
+  if (target && !walled) {
     const d = distXZ(p.pos, target.pos) - size(target);
     if (d > m.reach) {
       const wary = !leap && arm === 'armL' && !g.stats.armR.melee && forward < cfg.charge;
@@ -164,7 +167,7 @@ export function stepSwings(g: Game, target: Enemy | null, dt: number, events: Ga
       if (low - p.pos.y > m.reach || top - p.pos.y < -cfg.low) return false;
       return e === target || distXZ(e.pos, p.pos) < size(e) || Math.abs(wrapAngle(Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z) - p.yaw)) < (arc * Math.PI) / 360;
     };
-    const hits = g.enemies.filter(inReach);
+    const hits = g.enemies.filter((e) => inReach(e) && !shut(g.world, p.pos, e));
     events.push({ type: 'swingHit', arm, step: s.step, move: blow.move, last: s.step === combo.length - 1, hits: hits.length, ...(tired ? { tired } : {}) });
     if (tired) {
       const damage = Math.min(p.hp - 1, p.maxHp * m.great!.self);
@@ -179,10 +182,11 @@ export function stepSwings(g: Game, target: Enemy | null, dt: number, events: Ga
       slash(g, e, part, g.stats[arm].damage * rate * (main || !target ? 1 : cfg.sweep), dir, arm === 'armL' ? -tilt : tilt, events, m.blunt ? 'gravity' : 'slash', m.blunt ? { flat: blow.move !== 'bash' } : null);
       enchantHit(g, e, part, arm, rate * (main || !target ? 1 : cfg.sweep), events);
     }
-    // 前にある箱も、まとめて壊す
-    for (const b of cratesOf(g)) {
-      if (boxGap(p.pos, b) > m.reach || p.pos.y > b.h + cfg.low || Math.abs(wrapAngle(Math.atan2(b.x - p.pos.x, b.z - p.pos.z) - p.yaw)) > (arc * Math.PI) / 360) continue;
-      hitBlock(g.world, b, g.stats[arm].damage * rate, vec(b.x, b.h * 0.6, b.z), events);
+    // 前にある箱と、敵の起こした板も、まとめて壊す。板は幅があるので、いちばん近い所で測る
+    for (const b of [...cratesOf(g), ...foePlates(g.world)]) {
+      const [x, z] = b.plate ? [clamp(p.pos.x, b.x - b.hx, b.x + b.hx), clamp(p.pos.z, b.z - b.hz, b.z + b.hz)] : [b.x, b.z];
+      if (boxGap(p.pos, b) > m.reach || p.pos.y > b.h + cfg.low || Math.abs(wrapAngle(Math.atan2(x - p.pos.x, z - p.pos.z) - p.yaw)) > (arc * Math.PI) / 360) continue;
+      hitBlock(g.world, b, g.stats[arm].damage * rate, vec(x, b.h * 0.6, z), events);
     }
     // 切り上げたあとは、続けて斬れるようしばらく宙にとどまる
     if (hits.some((e) => e.air > 0.5)) p.vel.y = Math.max(p.vel.y, cfg.leap.hang);
