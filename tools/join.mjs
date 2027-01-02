@@ -6,7 +6,7 @@
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 
-const MADE = ['docs/balance.md', 'docs/enemies.md', 'tests/balance.json', ...['data/maps', 'data/enemies', 'data/loot', 'core/foes', 'play/foes', 'sound/foes', 'view/foes'].map((d) => `src/${d}/index.ts`)];
+const MADE = ['docs/balance.md', 'docs/enemies.md', 'tests/balance.json', 'docs/dps.md', 'tests/dps.json', ...['data/maps', 'data/enemies', 'data/loot', 'core/foes', 'play/foes', 'sound/foes', 'view/foes'].map((d) => `src/${d}/index.ts`)];
 const git = (...a) => execFileSync('git', a, { stdio: ['ignore', 'pipe', 'inherit'] }).toString().trim();
 const lines = (s) => s.split('\n').filter(Boolean);
 const [name] = process.argv.slice(2);
@@ -32,7 +32,7 @@ if (left.length) {
   console.error(`両方が直した所があります。直して git add してから npm run join -- --finish\n- ${left.join('\n- ')}`);
   process.exit(1);
 }
-for (const args of [['foes'], ['balance'], ['docs'], ['check', '--silent']]) {
+for (const args of [['foes'], ['balance'], ['dps'], ['docs'], ['check', '--silent']]) {
   const { status } = spawnSync('npm', ['run', ...args], { stdio: 'inherit' });
   if (status) {
     console.error(`npm run ${args[0]} で止まりました。直したら npm run join -- --finish`);

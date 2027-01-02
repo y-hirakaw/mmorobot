@@ -34,6 +34,7 @@ GitHub の Actions >「site を公開」> Run workflow を押すと、いまの 
 | `npm test` | ルールとデータの整合。敵の書き漏れ、名前の打ち間違い、昔の保存が読めるか |
 | `npm run build && npm run screens` | 画面の大きさ5種類で実際に開き、崩れを見て `screens/` に画像を残す |
 | `npm run balance` | 装備と敵の組み合わせを自動で戦わせ、[強さと稼ぎの表](docs/balance.md) を作り直す |
+| `npm run dps` | 装備を整えていくと毎秒のダメージがどこまで伸びるかを測り、[その表](docs/dps.md) を作り直す。`-- ミカボシ` で1タイプだけ、`-- try` で数値を変えた時の試算 |
 | `npm run docs` | [敵と落とし物の一覧](docs/enemies.md) をデータから作り直す |
 
 push のたびに、上の2つは GitHub でも動きます。

@@ -35,6 +35,7 @@
     "screens": "node tools/screens.mjs",
     "docs": "node tools/foes.mjs && vitest run tests/enemies.test.ts -u",
     "balance": "node tools/balance/run.mjs",
+    "dps": "node tools/balance/dps.mjs",
     "far": "node tools/far.mjs"
   },
   "dependencies": {
