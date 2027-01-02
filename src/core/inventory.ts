@@ -394,6 +394,12 @@ export function equip(inv: Inventory, p: Part): boolean {
   return true;
 }
 
+/** その部品に付け替えたら、性能がどうなるか。持ち物は変えない。付けられない物と、いま付けている物は null */
+export function statsWith(inv: Inventory, p: Part): Stats | null {
+  if (isEquipped(inv, p) || !canWear(inv.type, p.item)) return null;
+  return deriveStats({ ...inv, parts: inv.parts.includes(p) ? inv.parts : [...inv.parts, p], equip: { ...inv.equip, [itemDef(p.item).slot]: p.uid } });
+}
+
 /** 空けてよい場所の部品を外す */
 export function unequip(inv: Inventory, p: Part): boolean {
   const { slot } = itemDef(p.item);

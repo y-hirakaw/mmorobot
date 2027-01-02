@@ -1,5 +1,5 @@
 import {
-  canWear, chipDef, deriveStats, equipped, insertChip, isEquipped, itemDef, power, removeChip, room, sell, sellMats, setBody, spares, unequip, isOptional, sellPrice, SLOTS, upgrade, upgradeCost, upgradeRate, buyItem, SHOP_ITEMS,
+  canWear, chipDef, deriveStats, equipped, insertChip, isEquipped, itemDef, power, removeChip, room, sell, sellMats, setBody, spares, statsWith, unequip, isOptional, sellPrice, SLOTS, upgrade, upgradeCost, upgradeRate, buyItem, SHOP_ITEMS,
   type ItemId, type Body, type ChipId, type Inventory, type Part, type Slot, type Stats,
 } from '../core/inventory';
 import { currency, matName, matPrice, matValue, money } from '../core/materials';
@@ -56,6 +56,17 @@ function raise(p: Part): string {
   return list.slice(0, 2).join('、');
 }
 
+/** 機体の性能の列。then を渡すと、付け替えたあとの値を、良し悪しの色で見せる */
+function figures(s: Stats, then?: Stats): string {
+  const speed = (k: Stats) => Math.round(k.speed * loadEffect('speed', k.mass / k.lift) * 100);
+  const row = (name: string, of: (k: Stats) => number, text: (v: number) => string = String) => {
+    const v = of(then ?? s);
+    const gap = v - of(s);
+    return `<span>${name} <b${gap ? ` class="${gap > 0 ? 'up' : 'down'}"` : ''}>${text(v)}</b></span>`;
+  };
+  return row('火力', (k) => Math.round(k.fire.any)) + row('魔導力', (k) => k.magic) + row('耐久', (k) => k.maxHp) + row('速さ', speed, (v) => `${v}%`) + row('積載 <u>部品 </u>', (k) => k.capacity, roomText);
+}
+
 /** 画面いっぱいのメニュー。所持品と倉庫、装備、スキル、素体 */
 export class Menu {
   onChange = () => {};
@@ -102,6 +113,10 @@ export class Menu {
   private shown = '';
   /** 装備の画面で説明を開いている物 */
   private look = 0;
+  /** 縦の狭い画面で、説明を全部開いているか。ふだんは、一覧を隠さないよう低い札だけを出す */
+  private full = false;
+  /** いま説明を出している部品 */
+  private eyed = 0;
   /** 一覧で見ている乗り手と、消してよいか確かめている所 */
   private seat = 0;
   private sure = -1;
@@ -117,6 +132,8 @@ export class Menu {
   private picking = 0;
   private readonly root = document.createElement('section');
   private readonly map: MapView;
+  /** 帯の高さは、訳や書体が後から入っても変わる */
+  private readonly sizer = new ResizeObserver(() => this.measure());
 
   constructor(app: HTMLElement, private readonly inv: Inventory, private readonly icons: Icons) {
     this.root.className = 'garage menu-screen';
@@ -212,6 +229,7 @@ export class Menu {
     if (what === 'slot') {
       this.slot = arg as Slot;
       this.look = 0;
+      this.full = false;
       this.shown = '';
       return this.draw(true);
     }
@@ -287,6 +305,12 @@ export class Menu {
     if (what === 'look') {
       this.look = uid;
       this.picking = 0;
+      this.full = false;
+      this.draw();
+      return this.reveal();
+    }
+    if (what === 'full') {
+      this.full = !this.full;
       return this.draw();
     }
     if (what === 'more') {
@@ -370,6 +394,7 @@ export class Menu {
 
   /** 付けられる物をマス目に並べ、選んだ1つだけ説明を出す。同じ物の余りは、いちばん良い1つのマスにまとめる。余りは性能が違うので、同じ物が n 個あるようには書かない */
   private fit(list: Part[], where: Map<Part, Place>): string {
+    this.eyed = 0;
     if (!list.length) return '';
     const { inv } = this;
     const on = (p: Part) => isEquipped(inv, p);
@@ -383,6 +408,7 @@ export class Menu {
     // 選んでいた物が売れたり、まとめられたりしたら、付けている物に戻す
     const seen = list.filter((p) => !hidden.has(p) || this.shown === p.item);
     const now = seen.find((p) => p.uid === this.look) ?? seen[0];
+    this.eyed = now.uid;
     const n = rest.get(now)?.length ?? 0;
     const cells = seen.map((p) => {
       const more = this.shown === p.item ? 0 : (rest.get(p)?.length ?? 0);
@@ -409,8 +435,9 @@ export class Menu {
     const insert = this.picking === p.uid && p.chips.length < p.sockets
       ? kinds.map((c) => `<button data-do="chip" data-uid="${p.uid}" data-arg="${c}" ${lock}>${chipDef(c).name}を差す<small>${chipLines(c).join('、')}</small></button>`).join('')
       : '';
-    return `<article class="${on ? 'on' : ''}">
+    return `<article class="${on ? 'on' : ''} ${this.full ? 'full' : ''}">
       <img alt="" src="${this.icons.item(p.item)}"><h3>${title(p)}${kindTag(p.item)}${on ? '<b>装備中</b>' : `<b class="at">${PLACE_NAME[where.get(p)!]}</b>`}</h3>
+      <button class="fold" data-do="full" aria-expanded="${this.full}">${this.full ? 'たたむ' : p.sockets && !forge ? '説明とチップ' : 'くわしく'}</button>
       ${sheet(inv, p)}
       <div class="say"><p>${d.desc}</p>${focusText(p)}</div>
       ${sockets && !forge ? `<div class="sockets">${sockets}</div>` : ''}
@@ -462,6 +489,19 @@ export class Menu {
     if (this.showsMech) this.onLook(pilotAt(this.inv, this.seat)!);
   }
 
+  /** 選んだマスが札の下に隠れないよう、見える所まで送る */
+  private reveal() {
+    const cell = this.panel.querySelector('.fit .cell[aria-pressed="true"]')?.getBoundingClientRect();
+    const card = this.panel.querySelector('.fit article');
+    if (!cell || !card || getComputedStyle(card).position !== 'sticky') return;
+    const over = cell.bottom + 6 - card.getBoundingClientRect().top;
+    if (over > 0) this.panel.scrollTop += over;
+  }
+
+  private measure() {
+    this.panel.style.setProperty('--foot', `${Math.max(0, (this.panel.querySelector('footer')?.offsetHeight ?? 24) - 14)}px`);
+  }
+
   private draw(top = false) {
     const { inv, page } = this;
     const { room } = this;
@@ -480,6 +520,10 @@ export class Menu {
     const on = document.activeElement instanceof HTMLElement && this.panel.contains(document.activeElement) ? { ...document.activeElement.dataset } : null;
     // 基板を横に送っているときは、描き直してもその位置を保つ
     const slid = this.panel.querySelector('.pcb')?.scrollLeft ?? 0;
+    const main = page === 'bag' || page === 'trade' || page === 'depot' ? this.bag() : page === 'gear' || page === 'forge' ? this.gear() : '';
+    // 装備の画面で、まだ付けていない物を選んでいる間は、付け替えたあとの重さも見せる
+    const eyed = page === 'gear' ? allParts(inv).find((k) => k.part.uid === this.eyed)?.part : undefined;
+    const then = eyed ? statsWith(inv, eyed) ?? undefined : undefined;
     this.panel.innerHTML = `
       <header>
         <h2>${room ? shopDef(room).name : PAGES.find((k) => k.id === page)!.name}</h2>
@@ -487,10 +531,13 @@ export class Menu {
       </header>
       ${this.inTown || page === 'atlas' ? '' : `<p class="note">${page === 'bag' ? '売るのは交易所、預けるのは倉庫です。どちらもコロニーにあります。' : '変えられるのはコロニーだけです。'}</p>`}
       ${room ? `<p class="lead">${shopDef(room).lead}</p>` : ''}
-      ${page === 'bag' || page === 'trade' || page === 'depot' ? this.bag() : page === 'gear' || page === 'forge' ? this.gear() : page === 'pilots' ? this.pilots() : page === 'arts' ? this.growth(s, lock) : page === 'atlas' ? atlasPanel(inv, this.icons) : `<p>素体は見た目だけを決めます。性能は変わりません。</p>${bodyPicker(inv.body, lock)}<h3 class="sub">乗る人</h3><div class="acts"><button data-do="mirror" data-arg="${inv.slot}" ${lock}>乗り手の見た目を変える</button></div>`}
-      ${this.showsMech ? `<footer>${loadMeter(s.mass, s.lift)}<span>火力 <b>${Math.round(s.fire.any)}</b></span><span>魔導力 <b>${s.magic}</b></span><span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * loadEffect('speed', s.mass / s.lift) * 100)}%</b></span><span>積載 部品 <b>${roomText(s.capacity)}</b></span></footer>` : ''}`;
+      ${main ? main : page === 'pilots' ? this.pilots() : page === 'arts' ? this.growth(s, lock) : page === 'atlas' ? atlasPanel(inv, this.icons) : `<p>素体は見た目だけを決めます。性能は変わりません。</p>${bodyPicker(inv.body, lock)}<h3 class="sub">乗る人</h3><div class="acts"><button data-do="mirror" data-arg="${inv.slot}" ${lock}>乗り手の見た目を変える</button></div>`}
+      ${this.showsMech ? `<footer>${loadMeter(s.mass, s.lift, then)}${figures(s, then)}</footer>` : ''}`;
     // 説明の札は、下の帯の上に置く。帯は折り返しで高さが変わる
-    this.panel.style.setProperty('--foot', `${Math.max(0, (this.panel.querySelector('footer')?.offsetHeight ?? 24) - 14)}px`);
+    this.measure();
+    const band = this.panel.querySelector('footer');
+    this.sizer.disconnect();
+    if (band) this.sizer.observe(band);
     const [id, fit] = atlasFit();
     this.map.attach(id, page === 'atlas' ? this.panel.querySelector('.map-frame') : null, fit);
     if (top) this.panel.scrollTop = 0;
