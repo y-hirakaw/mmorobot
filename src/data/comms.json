@@ -1,0 +1,41 @@
+{
+  "voices": {
+    "hinano": { "cast": "hinano", "color": "#f0b632" },
+    "murk": { "color": "#5d6b66" }
+  },
+  "tales": {
+    "valley": { "voice": "murk", "who": ["？？？"] },
+    "valleyEnd": { "voice": "murk", "who": ["？？？"] },
+    "sameMid": { "voice": "hinano", "who": [] },
+    "sameEnd": { "voice": "hinano", "who": ["ヒナノ"], "out": "camp" },
+    "part": { "voice": "hinano", "who": ["ヒナノ"] }
+  },
+  "bouts": {
+    "valley": { "voice": "murk", "of": "foe" },
+    "rescue": { "voice": "hinano", "of": "friend" },
+    "unpick": { "voice": "hinano" }
+  },
+  "faces": {
+    "calm": { "brow": "calm", "eye": "calm", "mouth": ["calm", "smile", "oh"] },
+    "smile": { "brow": "smile", "eye": "smile", "mouth": ["calm", "smile", "glad"] },
+    "glad": { "brow": "glad", "eye": "glad", "mouth": ["smile", "glad", "oh"] },
+    "oh": { "brow": "oh", "eye": "oh", "mouth": ["oh", "smile", "glad"] },
+    "doubt": { "brow": "doubt", "eye": "doubt", "mouth": ["doubt", "oh", "smile"] },
+    "sorry": { "brow": "sorry", "eye": "sorry", "mouth": ["sorry", "oh", "smile"], "nod": 0.14 },
+    "brave": { "brow": "sorry", "eye": "calm", "mouth": ["waver", "oh", "waver2"], "nod": 0.05, "slant": 0.42, "wet": true },
+    "worry": { "brow": "sorry", "eye": "oh", "mouth": ["sorry", "oh", "smile"], "slant": 0.3 }
+  },
+  "lines": {
+    "今のやば！　うますぎて、途中からふつうに見てたわ。": "glad",
+    "当たったー！　あんたがずっと引きつけてくれたおかげ！": "glad",
+    "あっぶな……！　立てる？　あんたが粘ってくれたから、当てられた。": "worry",
+    "ちょっと降りてきてよ。ちゃんと顔見て話したい。": "smile",
+    "黄色い腕、もいで！": "oh",
+    "うちも狙ってる！": "smile",
+    "来る！　横！": "oh",
+    "撃ってくるよ！": "oh",
+    "弾切れ！　今！": "glad",
+    "もげそう！　いける！": "glad",
+    "もげたー！": "glad"
+  }
+}

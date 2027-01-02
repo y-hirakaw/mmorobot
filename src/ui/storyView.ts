@@ -1,5 +1,7 @@
 import { lang, tr } from '../i18n';
+import { phrases, type OnAir, type VoiceId } from '../core/comms';
 import type { Beat } from '../core/story';
+import type { CommWindow } from './comm';
 
 /** 1文字を出す間隔と、続けて押したときに読み飛ばさないための間（ミリ秒） */
 const PACE = lang === 'ja' ? 34 : 18;
@@ -16,6 +18,8 @@ export class StoryView {
   private readonly root = document.createElement('div');
   private readonly el: Record<'veil' | 'title' | 'who' | 'text' | 'asks', HTMLElement>;
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /** 機体に乗っている人が話す間の、通信の窓 */
+  comm: CommWindow | null = null;
   private letters: HTMLElement[] = [];
   private shown = 0;
   private timer = 0;
@@ -56,7 +60,14 @@ export class StoryView {
     }, true);
   }
 
-  open(title: string) {
+  /** 通信の窓を、台詞の帯の上に置く */
+  wire(comm: CommWindow) {
+    this.comm = comm;
+    this.root.querySelector('.say')!.prepend(comm.root);
+  }
+
+  open(title: string, voice: VoiceId | null = null) {
+    this.comm?.tune(voice);
     this.isOpen = true;
     this.el.title.textContent = title;
     this.root.hidden = false;
@@ -66,6 +77,7 @@ export class StoryView {
 
   close() {
     this.isOpen = false;
+    this.comm?.show(null);
     clearInterval(this.timer);
     this.root.classList.remove('on');
     this.root.hidden = true;
@@ -86,7 +98,9 @@ export class StoryView {
     return { top: h('.top'), low: h('.low') };
   }
 
-  show(b: Beat) {
+  /** air は、機体に乗って話している人。居なければ、通信の窓を閉じる */
+  show(b: Beat, air: OnAir | null = null) {
+    this.comm?.show(air);
     const { who, text, asks } = this.el;
     const line = tr(b.text);
     clearInterval(this.timer);
@@ -94,13 +108,18 @@ export class StoryView {
     who.hidden = !b.who;
     this.root.classList.toggle('plain', !b.who);
     text.setAttribute('aria-label', line);
-    text.replaceChildren(...[...line].map((c) => {
-      const s = document.createElement('span');
-      s.textContent = c;
-      s.setAttribute('aria-hidden', 'true');
-      return s;
+    // 1文字ずつ出すが、折り返しは文節で行う
+    text.replaceChildren(...phrases(line).map((t) => {
+      const u = document.createElement('u');
+      u.append(...[...t].map((c) => {
+        const s = document.createElement('span');
+        s.textContent = c;
+        s.setAttribute('aria-hidden', 'true');
+        return s;
+      }));
+      return u;
     }));
-    this.letters = [...text.children] as HTMLElement[];
+    this.letters = [...text.querySelectorAll('span')];
     this.shown = 0;
     this.since = performance.now();
     this.asking = false;
@@ -122,6 +141,8 @@ export class StoryView {
     const prev = this.letters[this.shown - 1]?.textContent ?? '';
     if ('。、…！？.,!?'.includes(prev) && prev && Math.random() < 0.72 && this.shown < this.letters.length) return;
     this.letters[this.shown++]?.classList.add('on');
+    // 「……」と句読点の間は、口を閉じる
+    this.comm?.talk(/[。、…！？.,!?\s]/.test(this.letters[this.shown - 1]?.textContent ?? '') ? 0 : 130);
     if (this.shown >= this.letters.length) this.all();
   }
 

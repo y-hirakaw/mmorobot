@@ -644,7 +644,7 @@ body[data-guide='tear'] .fire, .art-bar button.try, body[data-guide='equip'] .ca
   /* 大きな知らせは、札のすぐ下へ */
   .call { top: calc(284px + env(safe-area-inset-top)); font-size: 30px; }
   /* 声は、収納の枠の下へ */
-  .call.voice { top: calc(306px + env(safe-area-inset-top)); font-size: 25px; }
+  .call.voice { top: calc(330px + env(safe-area-inset-top)); font-size: 22px; }
 }
 
 .settings .volume { display: grid; grid-template-columns: 4.5em 1fr 2.6em; align-items: center; gap: 12px; min-height: 48px; font-size: 15px; font-weight: 700; }

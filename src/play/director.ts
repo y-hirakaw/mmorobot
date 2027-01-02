@@ -1,3 +1,4 @@
+import { Tuner, voiceOfTale } from '../core/comms';
 import { humanOf } from '../core/human';
 import { enemyDef } from '../core/enemy';
 import { itemDef } from '../core/inventory';
@@ -22,6 +23,7 @@ export class Director {
   /** 話が終わってゲームへ戻るとき。次の知らせは next で出す */
   onEnd = (_id: TaleId, next: () => void) => next();
   private teller: Teller | null = null;
+  private tuner: Tuner | null = null;
   private set: StorySet | null = null;
   private setId = '';
   private shot: (() => Shot) | null = null;
@@ -64,7 +66,8 @@ export class Director {
       settleDuel(s.game);
       s.fencer.clear();
     }
-    this.view.open(TALES[id].title);
+    this.tuner = new Tuner(id);
+    this.view.open(TALES[id].title, voiceOfTale(id));
     this.show(this.teller.now);
   }
 
@@ -82,7 +85,7 @@ export class Director {
       this.film.cut();
     }
     if (b.cue) this.cue(b.cue);
-    this.view.show(b);
+    this.view.show(b, this.tuner!.hear(b));
   }
 
   private stageOn(id: string) {

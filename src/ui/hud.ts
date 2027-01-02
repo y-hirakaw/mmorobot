@@ -10,7 +10,10 @@ import { attrIcon, unknownIcon } from './attrIcons';
 import { actions, droneOn, dronesLeft, type Action, type Game } from '../core/game';
 import { cargoWeight, itemDef, totalMass } from '../core/inventory';
 import { matTotal, matValue, money } from '../core/materials';
-import { storyOf, tower } from '../core/story';
+import { storyOf, tower, type BoutId } from '../core/story';
+import { bodyOfVoice, faceOf, phrases, voiceOfBout, type VoiceId } from '../core/comms';
+import { tr } from '../i18n';
+import type { CommWindow } from './comm';
 import { towerDoor, doorOf, isLair, mapDef, shopDef, SHOP_IDS, SITE_RADIUS } from '../core/world';
 import { clamp, wrapAngle, type Vec3 } from '../core/math';
 
@@ -53,6 +56,8 @@ const MARK_GAP = 40;
 /** 部位の札の大きさ（px） */
 const TAG_W = 126;
 const TAG_H = 40;
+/** 声を出しておく秒数。長い台詞ほど、読む時間を足す */
+const talkTime = (text: string) => Math.max(1.6, 0.7 + text.length * 0.11);
 export class Hud {
   onView = () => {};
   onLock = () => {};
@@ -69,6 +74,10 @@ export class Hud {
   private cam!: THREE.Camera;
   private readonly v = new THREE.Vector3();
   private callTimer = 0;
+  /** 戦いながら話す人の、通信の窓 */
+  comm: CommWindow | null = null;
+  private bout: BoutId | undefined;
+  private life = 1;
   private cargoHtml = '';
   private actsKey = '?';
   private nameKey = '';
@@ -333,7 +342,11 @@ export class Hud {
     const c = this.el.call;
     c.classList.toggle('voice', voice);
     c.textContent = text;
-    if (sub) {
+    const who = voice && this.comm ? voiceOfBout(this.bout) : null;
+    c.classList.toggle('with-comm', !!who);
+    if (who) this.onAir(c, text, who);
+    // 名前の分からない人は、窓だけで伝える
+    if (sub && !(who && sub === '？？？')) {
       const s = document.createElement('small');
       s.textContent = sub;
       c.append(s);
@@ -341,7 +354,35 @@ export class Hud {
     c.classList.remove('show');
     void c.offsetWidth;
     c.classList.add('show');
-    this.callTimer = 1.5;
+    this.callTimer = who ? talkTime(text) : 1.5;
+  }
+
+  /** 話す人の機体が傷つくほど、像が乱れる。当たった時は、しばらく強く乱れる */
+  private scar(g: Game) {
+    const id = bodyOfVoice(g.duel);
+    const e = id === null ? undefined : g.enemies[id];
+    if (!this.comm || !e) return;
+    const life = lifeRatio(e);
+    if (life < this.life) this.comm.jar(0.4);
+    this.life = life;
+    this.comm.worn = (1 - life) * 0.25;
+  }
+
+  /** 台詞の左に、通信の窓を付ける */
+  private onAir(c: HTMLElement, text: string, voice: VoiceId) {
+    const words = text.replace(/^[「"]|[」"]$/g, '');
+    const said = tr(words);
+    const say = document.createElement('span');
+    // 文節で折り返す
+    say.append(...(said === words ? phrases(`「${said}」`) : [`"${said}"`]).map((t) => {
+      const s = document.createElement('u');
+      s.textContent = t;
+      return s;
+    }));
+    c.replaceChildren(this.comm!.root, say);
+    this.comm!.onClosed = () => c.classList.remove('with-comm');
+    this.comm!.show({ voice, face: faceOf(words) });
+    this.comm!.talk(words.length * 95);
   }
 
   /** 大破したとき、狙っていた部位と胴体を、あとどれだけで壊せたか。まだ傷を付けていない相手なら出さない */
@@ -485,7 +526,15 @@ export class Hud {
     e.unseen.hidden = !unseen(g);
     e.peril.style.setProperty('--k', (0.45 + 0.55 * peril).toFixed(2));
     this.root.querySelector('[data-a=lock]')!.classList.toggle('off', !g.lock.enabled);
-    if (this.callTimer > 0 && (this.callTimer -= dt) <= 0) e.call.classList.remove('show');
+    if (this.callTimer > 0 && (this.callTimer -= dt) <= 0) {
+      e.call.classList.remove('show');
+      this.comm?.show(null);
+    }
+    this.scar(g);
+    if (this.bout !== g.duel?.bout) {
+      this.bout = g.duel?.bout;
+      this.comm?.tune(voiceOfBout(this.bout));
+    }
 
     // 主の体力。戦っている間と、倒した直後だけ出す
     const boss = g.enemies.find((k) => k.once);

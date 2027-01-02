@@ -67,6 +67,8 @@ import { addMarks, TempoMeter } from './ui/tempoMeter';
 import './kanade.css';
 import { Fencer } from './view/blade';
 import { HumanView } from './view/human';
+import { CommWindow } from './ui/comm';
+import { CommFaces } from './view/commFace';
 import { Icons } from './view/icons';
 import { Walker } from './view/walker';
 import { Crushed } from './view/crushed';
@@ -285,6 +287,10 @@ const handle = (e: GameEvent) => {
 };
 /** 最初の画面の後ろで流す見せ場。動きを減らす設定の人には流さない */
 const icons = new Icons(renderer);
+// 通信の窓。絵は1か所で作り、話の帯と戦いの声の両方で使う
+const faces = new CommFaces(renderer);
+hud.comm = new CommWindow(faces);
+storyView.wire(new CommWindow(faces));
 const attract = new Attract({
   game, fx,
   reel: new Reel(app, icons),
