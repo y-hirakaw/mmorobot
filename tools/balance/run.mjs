@@ -5,6 +5,7 @@
  *   npm run balance -- --all        前の答えを使わずに、全部を計算し直す
  * 始めた時点のファイルを読み込んで計算するので、動いている間に続きを書いてよい
  */
+import { clock } from '../clock.mjs';
 import { groupsOf, readMaps } from '../maps.mjs';
 import { turn } from '../turn.mjs';
 import { createHash } from 'node:crypto';
@@ -56,6 +57,7 @@ if (!isMainThread) {
   parentPort.on('message', (id) => parentPort.postMessage({ id, value: m.solve(id, RUNS, MINUTES) }));
   parentPort.postMessage({});
 } else {
+  clock(process.argv.slice(2).some((t) => t !== '--all') ? 'balance' : 'balance-all');
   await turn('強さの表');
   const began = Date.now();
   const only = process.argv.slice(2).filter((t) => t !== '--all');

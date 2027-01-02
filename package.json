@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check": "node tools/check.mjs",
+    "times": "node tools/clock.mjs",
     "tree": "node tools/tree.mjs",
     "join": "node tools/join.mjs",
     "foes": "node tools/foes.mjs",

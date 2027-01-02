@@ -249,7 +249,8 @@ export class Controls {
       if (e.code === 'KeyR') this.onAction();
       if (e.code === 'KeyF') this.pressLock();
       if (e.code === 'KeyX') this.input.about = true;
-      if (e.code === 'KeyQ' || e.code === 'KeyE') this.input.side = e.code === 'KeyE' ? 1 : -1;
+      if (e.code === 'KeyQ') this.input.side = 1;
+      if (e.code === 'KeyE') this.input.partStep = 1;
       const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
       if (n >= 0) this.input.art = n;
       const m = ['Digit5', 'Digit6'].indexOf(e.code);

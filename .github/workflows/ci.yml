@@ -14,6 +14,7 @@ jobs:
     permissions:
       contents: read
     steps:
+      - run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -22,6 +23,9 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # 目安を超えたら、実行結果の上に警告を出す。落とさない
+      - if: always()
+        run: n=$(( $(date +%s) - T0 )); [ $n -le 240 ] || echo "::warning::遅い：この確認に ${n}秒。目安は 240秒"
   # 実際にページを開き、画面の大きさごとに崩れていないかを見る。画像は実行結果の下から取れる。
   # 1つの大きさに1分半ほどかかるので、大きさごとに分けて同時に走らせる
   screens:
@@ -34,6 +38,7 @@ jobs:
     permissions:
       contents: read
     steps:
+      - run: echo "T0=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -49,3 +54,6 @@ jobs:
           name: screens-${{ matrix.size }}
           path: screens/
           retention-days: 14
+      # 目安を超えたら、実行結果の上に警告を出す。落とさない
+      - if: always()
+        run: n=$(( $(date +%s) - T0 )); [ $n -le 240 ] || echo "::warning::遅い：この確認に ${n}秒。目安は 240秒"

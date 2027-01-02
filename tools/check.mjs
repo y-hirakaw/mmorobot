@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
+import { clock } from './clock.mjs';
 import { turn } from './turn.mjs';
 
 const CACHE = 'node_modules/.cache/mmorobot-check.json';
@@ -65,6 +66,7 @@ const go = (args, quiet) => new Promise((done) => {
 });
 console.log(run.length < tests.length ? `${tests.length} 個のうち、変わった物に関わる ${run.length} 個のテストを動かします` : `${tests.length} 個のテストをすべて動かします`);
 mkdirSync(dirname(CACHE), { recursive: true });
+clock(run.length < tests.length ? 'check' : 'check-all');
 if (run.length > 8) await turn('テスト');
 const [types, result] = await Promise.all([
   go(['tsc', '--noEmit'], true),

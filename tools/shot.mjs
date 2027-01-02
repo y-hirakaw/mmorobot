@@ -25,8 +25,10 @@ import { PNG } from 'pngjs';
 import { createServer } from 'vite';
 import { lens, openBrowser } from './browser.mjs';
 import { groupsOf, readMaps } from './maps.mjs';
+import { clock } from './clock.mjs';
 import { turn } from './turn.mjs';
 
+clock('shot');
 await turn('撮影');
 
 const [mode, name, size] = process.argv.slice(2);

@@ -44,6 +44,7 @@
 - `npm run shot -- enemy hornet` で見た目を1枚の画像にまとめて撮る（`shots/`。ほかに `tree`、`art`、`focus`、`nums`、`page`、`loot`、`town`、`dungeon`、`story`、`human`、`land`）。敵の攻撃のひと回りは、後ろに `long` を付ける。見た目を直したら、撮影の道具を自作せずにこれを使う。`shots/enemy-hornet/1.png` のように切り分けた物も一緒にできるので、見直す役にはそのフォルダを渡す。装備は `npm run shot -- loot spoils 装備の名前` で1つだけ撮れる
 - `npm run screens -- tate`（先に build）で画面の崩れを見る。1つ45秒ほど。大きさを省くと4つ全部。手元では絞り、全部は GitHub に任せる
 - `npm run balance -- hornet` でその敵だけの強さを数秒で見る。決まったら `npm run balance` で表を作り直す。前と変わった物が関わる分だけを計算するので、敵1種類なら数秒〜1分半、全部でも2分ほど
+- `npm run times` で、確かめにかかった時間のまとめを見る。check、shot、screens、balance は、目安（`tools/limits.json`）を超えると終わりに「遅い：」と出す。「3回続けて」と出たら、本人に知らせ、`docs/next.md` に短くする作業を足す。目安を上げて済ませない
 - `npm run tree -- 名前` で並べて作るための作業場所（`../trees/名前`）、`npm run join -- 名前` で合わせる
 - `npm run foes` で敵と土地の登録（各 `index.ts`）、`npm run docs` で登録と敵の一覧を作り直す。生成した docs と `tests/balance.json` もコミットする
 

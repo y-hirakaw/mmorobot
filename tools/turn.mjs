@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { addWait } from './clock.mjs';
 
 const LOCK = join(tmpdir(), 'mmorobot-turn');
 const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
@@ -11,6 +12,7 @@ const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { 
  * 作業場所が別でも効く。終わるか落ちると、次の人の番になる
  */
 export async function turn(what) {
+  const from = Date.now();
   let told = false;
   for (;;) {
     try {
@@ -29,6 +31,7 @@ export async function turn(what) {
     told ||= !!who;
     await new Promise((r) => setTimeout(r, 300));
   }
+  addWait(Date.now() - from);
   writeFileSync(join(LOCK, 'who'), `${process.pid} ${what} ${process.cwd()}`);
   const back = () => rmSync(LOCK, { recursive: true, force: true });
   process.on('exit', back);

@@ -1,0 +1,9 @@
+{
+  "check": { "label": "テスト（変わった分）", "seconds": 20 },
+  "check-all": { "label": "テスト（全部）", "seconds": 45 },
+  "screens": { "label": "画面の崩れ（1つの大きさ）", "seconds": 75 },
+  "shot": { "label": "撮影（1種類）", "seconds": 90 },
+  "balance": { "label": "強さの表（敵1種類）", "seconds": 100 },
+  "balance-all": { "label": "強さの表（全部）", "seconds": 150 },
+  "wait": { "label": "順番待ち", "seconds": 90 }
+}

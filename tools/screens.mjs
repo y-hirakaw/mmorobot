@@ -9,8 +9,10 @@ import { PNG } from 'pngjs';
 import { preview } from 'vite';
 import { lens, openBrowser } from './browser.mjs';
 import { readMaps } from './maps.mjs';
+import { clock } from './clock.mjs';
 import { turn } from './turn.mjs';
 
+clock('screens', process.argv.length - 2 || 4);
 await turn('画面の確認');
 
 const OUT = 'screens';
