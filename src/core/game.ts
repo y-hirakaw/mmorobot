@@ -316,8 +316,8 @@ function scatter(g: Game, at: Vec3, list: LootContent[], events: GameEvent[]) {
 }
 
 /** 爆発。狙った敵を除き、胴体へ距離に応じたダメージを与える */
-function explode(g: Game, pos: Vec3, radius: number, damage: number, except: number | null, events: GameEvent[]) {
-  events.push({ type: 'blast', pos, radius });
+function explode(g: Game, pos: Vec3, radius: number, damage: number, except: number | null, events: GameEvent[], arm?: Shot['arm']) {
+  events.push({ type: 'blast', pos, radius, arm });
   for (const b of g.world.blocks) {
     if (Math.hypot(Math.max(0, Math.abs(pos.x - b.x) - b.hx), Math.max(0, Math.abs(pos.z - b.z) - b.hz)) < radius) hitBlock(g.world, b, damage * ruins.player, pos, events);
   }
@@ -655,13 +655,13 @@ function stepShot(g: Game, s: Shot, dt: number, events: GameEvent[]): boolean {
       }
     }
     if (hit && !blocked(g.world, a, at(hit.t))) {
-      events.push({ type: 'hit', enemy: hit.e.id, part: hit.part, heavy: s.damage >= weapons.heavyDamage, damage: s.damage, pos: at(hit.t), dir });
+      events.push({ type: 'hit', enemy: hit.e.id, part: hit.part, heavy: s.damage >= weapons.heavyDamage, damage: s.damage, pos: at(hit.t), dir, arm: s.arm });
       alert(hit.e, events);
       deal(g, hit.e, hit.part, s.damage * (s.arm === 'art' ? 1 : bore(g, s.arm, hit.e.id, hit.part)), shotAttr(s), dir, events, at(hit.t));
       if (s.arm !== 'art') enchantHit(g, hit.e, hit.part, s.arm, 1 / (g.stats[s.arm].pellets ?? 1), events);
       const { thread } = s.arm === 'art' ? { thread: undefined } : g.stats[s.arm];
       if (thread) tie(g, hit.e, hit.part, thread, events);
-      if (s.blast > 0) explode(g, at(hit.t), s.blast, s.damage * weapons.blastRate, hit.e.id, events);
+      if (s.blast > 0) explode(g, at(hit.t), s.blast, s.damage * weapons.blastRate, hit.e.id, events, s.arm);
       return false;
     }
   } else if (p.down <= 0) {
@@ -675,13 +675,13 @@ function stepShot(g: Game, s: Shot, dt: number, events: GameEvent[]): boolean {
   const wall = wallBetween(g.world, a, b);
   if (b.y <= 0 || wall) {
     const t = wall ? wall.t : a.y > 0 ? a.y / (a.y - b.y) : 0;
-    events.push({ type: 'spark', pos: at(t), kind: s.kind });
+    events.push({ type: 'spark', pos: at(t), kind: s.kind, arm: s.arm });
     if (wall) hitBlock(g.world, wall.block, s.damage * (s.arm ? ruins.player : s.kind === 'missile' ? ruins.missile : ruins.shell), at(t), events);
-    if (s.blast > 0) explode(g, at(t), s.blast, s.damage * weapons.blastRate, null, events);
+    if (s.blast > 0) explode(g, at(t), s.blast, s.damage * weapons.blastRate, null, events, s.arm);
     return false;
   }
   s.pos = b;
-  if (s.life <= 0 && s.kind === 'missile') events.push({ type: 'spark', pos: b, kind: s.kind });
+  if (s.life <= 0 && s.kind === 'missile') events.push({ type: 'spark', pos: b, kind: s.kind, arm: s.arm });
   return s.life > 0;
 }
 

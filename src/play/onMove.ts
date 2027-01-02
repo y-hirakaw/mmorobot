@@ -1,5 +1,6 @@
 import { artDef } from '../core/arts';
 import type { Stroke } from '../view/blade';
+import { hueOf } from '../view/arms/hue';
 import * as THREE from 'three';
 import { rnd, type Handlers, type Scene } from './scene';
 
@@ -125,7 +126,7 @@ export function onMove(s: Scene) {
         clock.stop(0.07);
       }
       // 群れを剣で薙いだとき、煙で切り口が隠れないようにする
-      fx.hit(e.pos, e.dir, e.by === 'armL');
+      fx.hit(e.pos, e.dir, e.by === 'armL', e.by === 'armR' || e.by === 'armL' ? hueOf(game.stats[e.by]) : null);
       // 槌は、倒しきらなくても当たった所から火花が扇に散る
       if (e.by === 'armL' && game.stats.armL.melee?.blunt) s.crushed.shower(e.pos, 0.6, 46, 0.8);
       s.enemies[e.enemy].hit(game.lock.part, true);
@@ -159,7 +160,7 @@ export function onMove(s: Scene) {
         return;
       }
       const heavy = e.arm === 'armL';
-      fencer.ready({ move: e.move as Stroke['move'], side: heavy ? 'L' : 'R', color: game.casting.enchant?.attr ?? (heavy ? 'heavy' : 'steel'), span: game.stats[e.arm].melee?.span ?? (heavy ? [2.6, 5.4] : [1, 6.2]), wind: e.time });
+      fencer.ready({ move: e.move as Stroke['move'], side: heavy ? 'L' : 'R', color: game.casting.enchant?.attr ?? (heavy ? 'heavy' : 'steel'), span: game.stats[e.arm].melee?.span ?? (heavy ? [2.6, 5.4] : [1, 6.2]), wind: e.time, hue: game.casting.enchant ? null : hueOf(game.stats[e.arm]) });
       if (e.move === 'leap') {
         // 地面を蹴って跳ぶ
         if (player.grounded) fx.ring(player.pos, 20, 14, 2.8);

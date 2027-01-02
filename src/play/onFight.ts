@@ -17,6 +17,7 @@ import { floorAt } from '../core/world';
 import { track, trackOnce } from '../track';
 import { ATTR_COLOR } from '../ui/damageText';
 import { woundSize } from '../view/wounds';
+import { hueOf } from '../view/arms/hue';
 import { rnd, type Handlers, type Scene } from './scene';
 import schemes from '../data/schemes.json';
 import weapons from '../data/weapons.json';
@@ -145,6 +146,9 @@ export function onFight(s: Scene) {
     clock.slow(0.25);
     if (part) hud.call(`${itemDef(part.item).name}が吹き飛んだ`, `${itemDef(part.item).weight} t 軽くなった。街で直せる`);
   }
+
+  /** その腕の武器の、光の色。術や敵の弾は無し */
+  const hue = (arm?: 'armR' | 'armL' | 'art' | null) => hueOf(arm && arm !== 'art' ? game.stats[arm] : null);
 
   return {
     reflect(e) {
@@ -289,8 +293,8 @@ export function onFight(s: Scene) {
       const heavy = e.arm === 'armL';
       const v = muzzle[e.arm];
       if (e.kind === 'water') fx.splash(v, 1, 3);
-      else if (rig.mode === 'chase') fx.muzzle(v, player.yaw, heavy);
-      else fx.light(v, heavy ? 5 : 1);
+      else if (rig.mode === 'chase') fx.muzzle(v, player.yaw, heavy, hue(e.arm));
+      else fx.light(v, heavy ? 5 : 1, hue(e.arm)?.main);
       if (heavy) {
         sound.gun(equipped(game.inv, 'armL')!.item);
         rig.shake(0.3);
@@ -312,7 +316,7 @@ export function onFight(s: Scene) {
     hit(e) {
       const { heavy } = e;
       if (!heavy && game.stats.armR.kind === 'water') fx.splash(e.pos, 2 + Math.round(3 * (game.bore?.deep ?? 0)), 8 + 8 * (game.bore?.deep ?? 0));
-      else fx.hit(e.pos, e.dir, heavy);
+      else fx.hit(e.pos, e.dir, heavy, hue(e.arm));
       s.enemies[e.enemy].hit(e.part, heavy);
       s.enemies[e.enemy].wound(e.part, e.pos, e.dir, e.damage);
       if (heavy) {
@@ -363,14 +367,14 @@ export function onFight(s: Scene) {
     spark(e) {
       // 自機に当たったときは、壊れた所が見えるよう煙を抑える
       if (Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) < 5 && e.kind !== 'rifle') fx.light(e.pos, 3);
-      else fx.impact(e.pos, e.kind);
+      else fx.impact(e.pos, e.kind, hue(e.arm));
       if (e.kind === 'shell') {
         sound.heavyHit(e.pos);
         rig.shake(0.5 * s.near(e.pos));
       }
     },
     blast(e) {
-      fx.burst(e.pos, { x: 0, y: 1, z: 0 }, Math.min(1.5, e.radius / 11));
+      fx.burst(e.pos, { x: 0, y: 1, z: 0 }, Math.min(1.5, e.radius / 11), hue(e.arm));
       sound.blast(e.pos);
       rig.shake(0.3 * s.near(e.pos));
     },
@@ -469,10 +473,10 @@ export function onFight(s: Scene) {
     },
     guard(e) {
       const at = { x: player.pos.x - e.dir.x * 3, y: player.pos.y + 5, z: player.pos.z - e.dir.z * 3 };
-      const c = e.beam ? pilotType(game.inv.type).glow : '#ffd79a';
+      const c = hue('armL')?.main ?? (e.beam ? pilotType(game.inv.type).glow : '#ffd79a');
       sound.guard(e.beam, e.damage);
       if (e.beam) s.shieldView.strike(e.dir, c, e.damage);
-      fx.light(at, 3);
+      fx.light(at, hue('armL') ? 7.2 : 3, hue('armL')?.main);
       for (let i = 0; i < 14 + Math.min(30, e.damage / 12); i++) fx.sparks.emit({ ...at, vx: rnd(20) - e.dir.x * 8, vy: rnd(14) + 6, vz: rnd(20) - e.dir.z * 8, size: 0.5, grow: 0.2, life: 0.15 + Math.random() * 0.3, color: i % 3 ? c : '#ffffff', gravity: 30 });
     },
     playerHit(e) {

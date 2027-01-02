@@ -18,6 +18,8 @@ export interface Swarm {
   /** 分け先にする距離と、正面からの角度（度） */
   range: number;
   arc: number;
+  /** 箱がこれより近いと、ばらけを減らして箱へ向けて出す（m）。ばらけたままだと曲がりきれず、箱のまわりを回る */
+  near: number;
 }
 interface Aim { enemy: number; part: PartId }
 interface Nest { left: number; sent: number; wait: number; w: Weapon; aims: Aim[]; spot: Vec3 | null }
@@ -66,7 +68,15 @@ export function stepSwarm(g: Game, dt: number, events: GameEvent[]) {
     const yaw = p.yaw + side;
     const [mx, my, mz] = weapons.muzzle.armR;
     const pos = toWorld(p.pos, p.yaw, vec(mx, my + 0.6, mz - 1.5));
-    const vel: Vec3 = vec(Math.sin(yaw) * Math.cos(up) * w.speed, Math.sin(up) * w.speed, Math.cos(yaw) * Math.cos(up) * w.speed);
+    let way = vec(Math.sin(yaw) * Math.cos(up), Math.sin(up), Math.cos(yaw) * Math.cos(up));
+    if (n.spot) {
+      const to = vec(n.spot.x - pos.x, n.spot.y - pos.y, n.spot.z - pos.z);
+      const far = Math.hypot(to.x, to.y, to.z) || 1;
+      const k = Math.min(1, far / s.near) ** 2;
+      way = vec(way.x * k + (to.x / far) * (1 - k), way.y * k + (to.y / far) * (1 - k), way.z * k + (to.z / far) * (1 - k));
+    }
+    const pace = w.speed / (Math.hypot(way.x, way.y, way.z) || 1);
+    const vel: Vec3 = vec(way.x * pace, way.y * pace, way.z * pace);
     g.shots.push({ id: g.nextShot++, kind: w.kind, arm: 'armR', blast: w.blast, pos, vel, life: w.life, damage: w.damage, homing: w.homing, size: w.size, attr: w.attr, look: 'chick', ...(n.spot ? { spot: n.spot } : {}), aim: n.aims.length ? n.aims[i % n.aims.length] : null });
     events.push({ type: 'hatch', pos, n: i });
     if (!n.left) nests.delete(g.world);

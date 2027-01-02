@@ -1,0 +1,8 @@
+{
+  "ink": {"deep": "#15111d", "main": "#231d2e", "edge": "#ffffff", "mist": "#2a2633", "line": 0.95},
+  "twilight": {"deep": "#2b2f8f", "main": "#5661c9", "edge": "#efb8dd", "mist": "#6a6a9c"},
+  "magenta": {"deep": "#a3006b", "main": "#ff1fa8", "edge": "#ffd0ee", "mist": "#a8497f"},
+  "pearl": {"deep": "#5a6a98", "main": "#aebbe0", "edge": "#ffffff", "mist": "#cfd6e6"},
+  "teal": {"deep": "#00525e", "main": "#0a8f9c", "edge": "#c4fff6", "mist": "#1f7f88"},
+  "emerald": {"deep": "#00703f", "main": "#00b866", "edge": "#b8ffdc", "mist": "#3f8f68"}
+}

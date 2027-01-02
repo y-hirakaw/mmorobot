@@ -76,6 +76,8 @@ export interface Weapon {
   /** 杖の弾が、魔導力の何倍を威力に足すか。属性は乗り手のタイプで決まる */
   magic?: number;
   attr?: Attr;
+  /** 弾、斬撃、銃口、当たった光の色の組（data/hues.json）。見た目だけで、属性も強さも変わらない */
+  hue?: string;
   /** 弾を撃たず、狙った敵の足元の床を起こす腕 */
   plate?: Lifter;
   /** 弾を撃たず、狙った敵をつかんで引き寄せる腕と、床に沿って枠を通す腕（core/gauge.ts） */

@@ -1,0 +1,13 @@
+# 攻撃は今ある武器と同じで、形と光の色が違う武器6つ
+寸取り = Caliper Blade
+検め手が機体の寸法を測っていた物差し。長剣と同じように3回続けて斬る。長剣より重く、少し遅い = The rule a Gauger used to measure machines. Slashes three times in a row, just like the Longsword. Heavier than the Longsword and a little slower
+錨落とし = Anchor Maul
+海から持ち上がった船の錨に、長い柄を付けた物。戦斧と同じように、叩き付けと薙ぎ払いを交互に出す。重の攻撃で、倒した敵は潰れる = The anchor of a ship lifted from the sea, on a long haft. Alternates a slam and a sweep, just like the Battle Axe. Gravity damage, and enemies it kills are crushed
+三枚鋸 = Triple Saw
+帯に絡んだ残骸を切り落とすための丸鋸を3枚、腕に並べた物。裂き爪と同じように、飛び込んで4回続けて切る = Three circular saws for cutting away wreckage tangled in the belts, set side by side on an arm. Leaps in and cuts four times in a row, just like the Hound Claw
+起重機銃 = Crane Rifle
+砲を吊っていた起重機の腕に、銃身を通した物。長銃と同じように、遠くの部位を1発ずつ撃ち抜く。長銃より一発が重く、間も少し長い = A barrel run through the crane arm that once lifted cannons. Picks off distant parts one shot at a time, just like the Long Rifle. Each shot hits harder, with a slightly longer wait
+弾棚 = Ammo Rack
+母工廠が、生んだ機械に弾を積むための六角の棚。ミサイル腕と同じように、追いかけて着弾で周りも巻き込む = The six-sided rack the Mother Factory used to arm the machines it built. Chases the target and catches others in the blast, just like the Missile Arm
+炉蓋 = Furnace Door
+炉に材料を投げ込む口の扉に、魔導シールドの発生器を付けた物。攻撃を受けた瞬間だけ光の壁を張る。扉の分だけ重く、硬い。エネルギーの最大値を割く = The door of a hatch for feeding a furnace, fitted with an Arcane Shield generator. Throws up a wall of light only when you are hit. The door makes it heavier and tougher. Takes up part of your maximum energy

@@ -9,6 +9,7 @@ import type { Vec3 } from './math';
 import type { PartId } from './enemy';
 import type { Block, MapId, ShopId } from './world';
 import type { Plate } from './plates';
+import type { Shot } from './shots';
 
 /** 斬って倒した。tilt は切り口の傾き（ラジアン。右上がりが +、縦に割ると π/2 に近い）、clean は無傷の相手を一撃で倒したとき */
 export interface Cut { dir: Vec3; tilt: number; clean: boolean }
@@ -33,7 +34,8 @@ export type GameEvent =
   | { type: 'hatch'; pos: Vec3; n: number }
   /** 繋ぎ糸（core/arms/thread.ts）。結んだ、時間を戻した、ダメージが伝わった、切れた */
   | { type: 'thread'; how: 'tie' | 'again' | 'pass' | 'cut'; from: Vec3; to: Vec3; amount?: number }
-  | { type: 'hit'; enemy: number; part: PartId; heavy: boolean; damage: number; pos: Vec3; dir: Vec3 }
+  /** arm は、自機のどちらの腕の弾か。武器ごとの光の色に使う */
+  | { type: 'hit'; enemy: number; part: PartId; heavy: boolean; damage: number; pos: Vec3; dir: Vec3; arm?: Shot['arm'] }
   /** 敵に与えたダメージ。rate は掛かった倍率、why はその理由 */
   | { type: 'damage'; enemy: number; part: PartId; amount: number; attr: Attr; rate: number; why: string[]; crit: boolean; pos: Vec3 }
   /** 敵の弱点を初めて突いた */
@@ -54,7 +56,7 @@ export type GameEvent =
   | { type: 'duelEnd'; id: TaleId; how: Outcome; torn: boolean; worn: boolean }
   /** 街の施設に入った */
   | { type: 'enterShop'; shop: ShopId }
-  | { type: 'blast'; pos: Vec3; radius: number }
+  | { type: 'blast'; pos: Vec3; radius: number; arm?: Shot['arm'] }
   | { type: 'loot'; loot: Loot }
   | { type: 'pickup'; loot: Loot }
   | { type: 'cargoFull' }
@@ -66,7 +68,7 @@ export type GameEvent =
   /** 消耗品を使った */
   | { type: 'supply'; id: SupplyId }
   | { type: 'cargoLost'; cargo: Cargo }
-  | { type: 'spark'; pos: Vec3; kind: ShotKind }
+  | { type: 'spark'; pos: Vec3; kind: ShotKind; arm?: Shot['arm'] }
   /** 部位の傷みが進んだ。stage は 1 か 2 */
   | { type: 'damageStage'; enemy: number; part: PartId; stage: number; dir: Vec3 }
   | { type: 'partBreak'; enemy: number; part: PartId; pos: Vec3; dir: Vec3 }

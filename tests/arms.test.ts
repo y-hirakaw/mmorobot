@@ -204,7 +204,7 @@ describe('束ね筒', () => {
     expect(new Set(share(g, g.stats.armR.swarm!, null).map((k) => k.enemy))).toEqual(new Set([1]));
   });
   it('部品の箱を狙うと、近くても遠くても2回撃つうちに壊せる', () => {
-    for (const d of [8, 12, 20, 30, 42]) {
+    for (const d of [6, 8, 12, 20, 30, 42]) {
       const box: Block = { kind: 'crate', x: 3, z: d, hx: 1.8, hz: 1.8, h: 3.2, id: 0, hp: crate.hp };
       const g = arena('tubePack', [], [box]);
       mute(g);

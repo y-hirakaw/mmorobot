@@ -3,6 +3,7 @@ import { ACTOR, MAIN_ONLY, overlay, PARTICLE_DEPTH_HEAD, PARTICLE_DEPTH_TEST, pa
 import { JETS, JET_ROOT } from './jets';
 import { blendArm, bothHands } from './hold';
 import type { Mech } from './mechModel';
+import { inks, type Hue } from './arms/hue';
 import { between, bodies, during, MOVES, type Body, type MoveId } from './moves';
 import { plant, type Foot } from './stance';
 
@@ -99,6 +100,8 @@ export interface Stroke {
   wind?: number;
   /** 大剣の加速器を噴かす */
   jets?: boolean;
+  /** 武器ごとの帯の色（data/hues.json）。書くと color より優先し、帯を縁の色と刃先の色の2本に塗り分ける */
+  hue?: Hue | null;
   /** 重さに負けて、震えながら振る。残像は出ない */
   tired?: boolean;
 }
@@ -389,9 +392,37 @@ export class Fencer {
     return NAILS.length * MAX;
   }
 
+  /**
+   * 武器ごとの色の帯。身の側を縁の色、刃先を芯の色に塗り分け、境目を残す。
+   * 透け方はほかの帯と同じで、根元ほど薄く、刃先だけを濃くする。濃さは帯の中の位置で決まる
+   */
+  private bands(hue: Hue): number {
+    const { trail, pos } = this;
+    const { deep, main, edge } = inks(hue);
+    const p = new THREE.Vector3();
+    NAILS.forEach((_, j) => {
+      // 線を引く組は、身を1色にし、刃先との間に線を置く
+      const c = (hue.line ? [main, deep, edge] : [deep, main, edge])[j];
+      const [from, to] = (hue.line ? [[0, 0.58], [0.58, 0.81], [0.81, 1]] : [[0, 0.3], [0.3, 0.8], [0.8, 1]])[j];
+      for (let i = 0; i < MAX; i++) {
+        const s = trail[Math.min(i, trail.length - 1)];
+        const k = Math.min(1, s.age / TRAIL);
+        const wide = Math.max(0.01, (1 - k) * 0.65);
+        const at = j * MAX + i;
+        const a = (1 - k) ** 0.5;
+        ([from, to] as const).forEach((t, q) => {
+          p.lerpVectors(s.a, s.b, 1 - wide * (1 - t)).toArray(pos, (at * 2 + q) * 3);
+          this.col.set([...c, (hue.line && j === 1 ? hue.line : CLEAR[0] + (CLEAR[1] - CLEAR[0]) * t) * a], (at * 2 + q) * 4);
+        });
+      }
+    });
+    return NAILS.length * MAX;
+  }
+
   /** 振ったばかりの刃先は白く光り、古い所と根元側ほど透ける */
   private tint(i: number, near: number[], far: number[], k: number) {
-    const w = (1 - k) ** 2;
+    // 武器ごとの色は、白へ寄せすぎると分からなくなる
+    const w = (1 - k) ** 2 * (this.stroke.hue ? 0.25 : 1);
     const a = (1 - k) ** 0.5;
     // 透けた所がくすんで煙に見えないように、根元側の色も刃先へ寄せる
     this.col.set([...near.map((c, j) => c + (far[j] - c) * 0.6), CLEAR[0] * a], i * 8);
@@ -401,7 +432,8 @@ export class Fencer {
   /** 古い所ほど細く、薄くする */
   private draw() {
     const { trail, pos } = this;
-    const [near, far] = TRAIL_COLOR[this.silver ? 'silver' : this.stroke.color];
+    const { hue } = this.stroke;
+    const [near, far] = hue ? [inks(hue).main, inks(hue).main] : TRAIL_COLOR[this.silver ? 'silver' : this.stroke.color];
     const p = new THREE.Vector3();
     let n = trail.length;
     // コマごとに腰の高さや傾きが変わる分の段をならし、1本のなめらかな弧にする。刃に付いた先は動かさない
@@ -417,6 +449,7 @@ export class Fencer {
       this.tint(i, near, far, k);
     });
     if (this.clawed) n = this.nails(near, far);
+    else if (hue) n = this.bands(hue);
     const g = this.sweep.geometry;
     g.setDrawRange(0, Math.max(0, n - 1) * 6);
     g.getAttribute('position').needsUpdate = g.getAttribute('color').needsUpdate = true;

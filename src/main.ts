@@ -72,6 +72,7 @@ import { ArmsView } from './view/arms';
 import { onArms } from './play/arms';
 import { SpreadMark } from './ui/spreadMark';
 import { ShotsView } from './view/shotsView';
+import { hueOf } from './view/arms/hue';
 import { Quality } from './view/quality';
 import { Painter, STYLE_IDS, STYLE_INFO, type StyleId } from './view/painter';
 import { createStage } from './view/stage';
@@ -132,7 +133,7 @@ function visitor(map: MapId) {
     inv.arts.level = 30;
     for (const p of inv.parts) p.level = 7;
     // 落ちるのを待たずに触れるように、新しい装備を所持品に入れておく
-    for (const item of ['hookClaw', 'chokeScatter', 'tubePack', 'tieThread', 'petalSkirt'] as ItemId[]) {
+    for (const item of ['hookClaw', 'chokeScatter', 'tubePack', 'tieThread', 'petalSkirt', 'caliper', 'anchor', 'saws', 'boomRifle', 'hexRack', 'furnaceDoor'] as ItemId[]) {
       inv.cargo.parts.push({ uid: inv.nextUid++, item, roll: 0, level: 7, sockets: 1, chips: [] });
     }
   }
@@ -911,7 +912,7 @@ function frame(now: number) {
   shieldView.update(player.pos, dt);
   shieldView.cover(game.casting.dome, time);
   zoneView.update(game.zones, time);
-  shotsView.update(game.shots, muzzle, game.casting.enchant?.attr ?? null);
+  shotsView.update(game.shots, muzzle, game.casting.enchant?.attr ?? null, { armR: hueOf(game.stats.armR), armL: hueOf(game.stats.armL) });
   // 早業の間は、両腕から緑の火花が散る
   if (game.casting.volley && rig.mode === 'chase' && player.down <= 0) for (const a of ['armR', 'armL'] as const) if (Math.random() < dt * 26) fx.sparks.emit({ x: muzzle[a].x + rnd(0.4), y: muzzle[a].y + rnd(0.4), z: muzzle[a].z + rnd(0.4), vx: rnd(6), vy: 2 + Math.random() * 6, vz: rnd(6), size: 0.45, grow: 0.1, life: 0.2, color: '#8ff08a' });
   // 武器にまとわせた炎や氷を、両腕の先に見せる
