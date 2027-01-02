@@ -5,7 +5,7 @@ import type { Game } from '../core/game';
 import { edged } from './skin';
 import { SCHOOL } from '../view/artView';
 
-/** スキルのボタン。待ち時間を暗い幕の高さで見せる */
+/** スキルのボタン。待ち時間は、下の細いゲージと隅の小さい秒で見せる */
 export class ArtButtons {
   onPress = (_i: number) => {};
   private readonly root = document.createElement('div');
@@ -42,10 +42,10 @@ export class ArtButtons {
         }
       }
       if (!id) return;
-      // 待っている間は、暗い幕が時計の針のように減り、残りの秒を真ん中に大きく出す
       const wait = g.casting.wait[id] ?? 0;
-      k.veil.style.setProperty('--p', `${Math.min(1, wait / figures(g.stats, id, artLevel(g.inv.arts, id) || 1).cooldown) * 360}deg`);
-      const text = wait > 0 ? (wait < 1 ? wait.toFixed(1) : String(Math.ceil(wait))) : '';
+      const all = figures(g.stats, id, artLevel(g.inv.arts, id) || 1).cooldown;
+      k.veil.style.setProperty('--p', (1 - Math.min(1, wait / all)).toFixed(3));
+      const text = wait > 0 ? String(Math.ceil(wait)) : '';
       if (k.left.textContent !== text) k.left.textContent = text;
       // 使えるようになった瞬間に、1度だけ光らせる
       if (k.b.classList.contains('cool') && wait <= 0) k.b.animate([{ filter: 'brightness(3)' }, { filter: 'none' }], { duration: 420, easing: 'ease-out' });

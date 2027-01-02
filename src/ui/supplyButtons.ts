@@ -11,7 +11,7 @@ export class SupplyButtons {
     this.root.className = 'hud supply-bar';
     this.items = SUPPLY_IDS.map((id, i) => {
       const b = document.createElement('button');
-      b.innerHTML = `<small>${i + 5}</small><span>${supplyDef(id).name}</span><b></b><u></u>`;
+      b.innerHTML = `<small>${i + 5}</small><span>${supplyDef(id).name}</span><b></b><u></u><i></i>`;
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         this.onPress(i);
@@ -33,6 +33,7 @@ export class SupplyButtons {
       const left = b.querySelector('u')!;
       const sec = wait > 0 ? String(Math.ceil(wait)) : '';
       if (left.textContent !== sec) left.textContent = sec;
+      if (wait > 0) b.querySelector('i')!.style.setProperty('--p', (1 - wait / supplyDef(id).cooldown).toFixed(3));
       if (num.textContent !== text) num.textContent = text;
       b.classList.toggle('dry', wait > 0);
       // 傷んだときだけ目立たせる
