@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import canon from '../src/data/canon.json';
 import { ENEMY_TYPES } from '../src/core/enemy';
-import maps from '../src/data/maps.json';
+import maps from '../src/data/maps';
 import story from '../src/data/story.json';
 import { mapDef, type MapId } from '../src/core/world';
 import world from '../docs/world.md?raw';
@@ -26,18 +26,24 @@ function shown(): { at: string; text: string }[] {
     if (typeof v === 'string') out.push({ at, text: v });
     else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(`${at}.${k}`, x);
   };
-  const base = (path: string) => path.split('/').at(-1)!.replace('.json', '');
+  const base = (path: string) => path.replace(/^.*\/(?=maps\/)/, '').replace('maps/', 'maps.').split('/').at(-1)!.replace('.json', '');
   // 古い名前を読み替える表と、この決まり自身は見ない
   for (const [path, v] of Object.entries(DATA)) if (!['canon', 'renames'].includes(base(path))) walk(base(path), v);
   for (const [path, code] of Object.entries(CODE)) out.push({ at: base(path), text: code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\s\/\/ .*$/gm, '') });
   return out;
 }
 const SHOWN = shown();
+it('W の番号が重なっていない', () => {
+  // 何人かで並べて足すと、同じ番号を使ってしまうことがある
+  const all = [...world.matchAll(/^- (W\d+)【/gm)].map((m) => m[1]);
+  expect(all.filter((w, i) => all.indexOf(w) !== i)).toEqual([]);
+});
 /** 読み込む場所が変わって、何も見ないまま通るのを防ぐ */
 it('文を読めている', () => {
   expect(SHOWN.length).toBeGreaterThan(500);
   expect(SHOWN.some((s) => s.text.includes('マガネ'))).toBe(true);
   expect(LAWS.size).toBeGreaterThan(15);
+  expect(SHOWN.some((s) => s.at.startsWith('maps.yard.'))).toBe(true);
 });
 
 describe('設定とのずれ', () => {

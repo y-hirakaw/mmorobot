@@ -1,0 +1,43 @@
+{
+  "order": 0,
+  "name": "コロニー カスミ", "chart": [60, 72],
+  "music": "town", "safe": true, "seed": 11, "radius": 78,
+  "clusters": 0, "blocksPerCluster": [0, 0], "blockHalfSize": [1, 1], "blockHeight": [1, 1],
+  "power": { "grade": 0, "hp": 1, "damage": 1, "roll": 0 },
+  "look": { "haze": "#a9bdb6", "sky": "#2f535c", "ground": "#8f988c" },
+  "groups": [],
+  "portals": [
+    { "x": 0, "z": 62, "to": "waste", "at": [0, 4, 0] },
+    { "x": -60, "z": 12, "to": "brine", "at": [10, -198, 0] },
+    { "x": 60, "z": 12, "to": "still", "at": [0, -186, 0] },
+    { "x": 0, "z": -64, "to": "yard", "at": [12, 214, 3.1416] }
+  ],
+  "arrive": [0, 40, 3.1416],
+  "hub": { "x": 15, "z": 46 },
+  "berth": { "at": [[-10, 11], [10, 11], [-14, 1], [14, 1], [-11, -11]], "reach": 8, "size": 2.6 },
+  "shops": {
+    "trade": { "x": 31, "z": 28, "hx": 8, "hz": 9, "h": 9 },
+    "forge": { "x": -31, "z": 28, "hx": 8, "hz": 9, "h": 12 },
+    "depot": { "x": 37, "z": -7, "hx": 9, "hz": 10, "h": 13 },
+    "hangar": { "x": -37, "z": -7, "hx": 10, "hz": 10, "h": 15 }
+  },
+  "reach": 11,
+  "roof": { "base": 11, "rise": 45 },
+  "buildings": [
+    { "kind": "spire", "x": 0, "z": -44, "hx": 6.5, "hz": 6.5, "h": 7 },
+    { "kind": "farm", "x": 21, "z": -37, "hx": 4.5, "hz": 4.5, "h": 21 },
+    { "kind": "farm", "x": -21, "z": -37, "hx": 4.5, "hz": 4.5, "h": 25 },
+    { "kind": "farm", "x": 33, "z": -40, "hx": 4.5, "hz": 4.5, "h": 16 },
+    { "kind": "home", "x": -36, "z": -43, "hx": 7, "hz": 7, "h": 14 },
+    { "kind": "home", "x": 52, "z": -34, "hx": 8, "hz": 8, "h": 18 },
+    { "kind": "home", "x": -55, "z": -31, "hx": 8, "hz": 8, "h": 21 },
+    { "kind": "home", "x": 64, "z": -14, "hx": 7, "hz": 9, "h": 14 },
+    { "kind": "home", "x": -64, "z": -14, "hx": 7, "hz": 9, "h": 18 },
+    { "kind": "home", "x": 50, "z": 40, "hx": 8, "hz": 8, "h": 14 },
+    { "kind": "home", "x": -50, "z": 41, "hx": 8, "hz": 8, "h": 18 },
+    { "kind": "home", "x": 30, "z": 55, "hx": 8, "hz": 7, "h": 11 },
+    { "kind": "home", "x": -30, "z": 56, "hx": 8, "hz": 7, "h": 14 },
+    { "kind": "home", "x": 27, "z": -60, "hx": 8, "hz": 7, "h": 14 },
+    { "kind": "home", "x": -28, "z": -61, "hx": 8, "hz": 7, "h": 18 }
+  ]
+}

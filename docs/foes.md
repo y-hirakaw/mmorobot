@@ -10,7 +10,7 @@
 | `src/view/foes/<敵>.ts` | 体の形（2本脚でないとき）、新しい装備の形、素材の絵 | `body`、`gear`、`mat` |
 | `src/play/foes/<敵>.ts` | 特別な攻撃の演出（光、煙、音、揺れ） | `cue` |
 | `src/sound/foes/<敵>.ts` | 新しい音（要るときだけ） | `sounds` |
-| `src/data/maps.json` | どの土地に何体置くか | `groups` のいちばん下 |
+| `src/data/maps/<土地>.json` | どの土地に何体置くか | `groups` のいちばん下 |
 
 ファイルを足したら `npm run foes` を動かす。上の表の名前で書き出した物が、各 `index.ts` に自動でつながる。`index.ts` は手で直さない。何人かで分けて作ったときは、合わせたあとに `npm run foes`、`npm run docs`、`npm run balance` の順に動かせばよい（`index.ts` や作り直す表がぶつかったら、どちらを採ってもかまわない）。
 
@@ -27,7 +27,7 @@
 - `special.arms` に部位の名前（空白区切り）を書くと、その部位が残っている間は「まだ撃てる」とみなし、体当たりをしない。止められた（浮いた、凍ったなど）あとは `f.e.mem.held` が 1 になるので、溜めをやり直す
 - 部位の `lost` に、壊したときに出す言葉を書ける
 - `stilts` は胴の高い敵。脚が立っている間、地上の近接は脚にしか届かず、脚を壊すと胴がその長さだけ下がる
-- `maps.json` の `groups` に `brood: { "type", "count" }` を書くと、その敵が母機になり、同じ群れの連れが付く。連れはひとりでには出直さず、母機の special が `f.revive` で送り出す。`f.fallen` で、いま出せる数が分かる
+- `maps/<土地>.json` の `groups` に `brood: { "type", "count" }` を書くと、その敵が母機になり、同じ群れの連れが付く。連れはひとりでには出直さず、母機の special が `f.revive` で送り出す。`f.fallen` で、いま出せる数が分かる
 - `groups` に `once: true` を書くと、ダンジョンの主になる。倒すと、同じ `dungeon` の土地にいる間は連れも含めて出直さない
 - `hang` は天井から吊られた敵。`legs`（吊り索）を壊すと、胴がその長さだけ落ちる
 - 装備の形は `view/sculpt.ts` の shell、slab、loft で作る。箱を並べて済ませない

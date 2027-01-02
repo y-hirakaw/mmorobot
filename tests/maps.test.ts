@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import maps from '../src/data/maps.json';
+import maps from '../src/data/maps';
 import { partMax } from '../src/core/enemy';
 import type { GameEvent } from '../src/core/events';
 import { act, actions, applyLoadout, createGame, droneOn, launchDrone, stepGame, type Game } from '../src/core/game';

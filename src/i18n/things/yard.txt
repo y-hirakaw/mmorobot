@@ -1,0 +1,24 @@
+# 鳴り町と組みかけ
+鳴り町 = The Humming Town
+荷役の = Hauler 
+組みかけ = Half-Built
+籠の胴 = Cage Body
+打ち槌 = Press Maul
+びょう打ち = Riveter
+測り目 = Gauge Eyes
+4本の脚 = Four Legs
+寄ってこなくなる = It stops closing in
+撃ってこなくなる = It stops shooting
+狙いが散らばる = Its aim scatters
+帯に流されるだけになる = It can only drift with the belts
+槌で打つ 34、びょうを打つ 7×4発。部品を付けて手を増やす = Maul 34, rivets 7x4. Fits new parts onto itself
+組み残しの梁 = Leftover Beam
+そろった梁 = Even Beam
+継ぎ目の無い梁 = Seamless Beam
+組みかけの槌に握りを付けた物。剣より遅いが、2回目の打ち下ろしが重い。重の攻撃で、倒した敵は潰れる = A Half-Built's maul with a grip. Slower than a sword, but the second blow is heavy. Gravity damage; enemies it kills are crushed
+3つの口から順にびょうを打つ、左腕の連射銃。1発は軽いが、途切れずに部位を削る。遠くでは散らばる = A left arm rapid gun that fires rivets from three mouths in turn. Light shots that wear parts down without a break. Scatters at range
+組みかけのチップ = Half-Built Chip
+梁の肩 = Girder Pauldrons
+荷役の機械が積んでいた梁を切り、大袖に重ねた物。塩晶の肩より重くて硬い = Girders cut from a hauler's load, layered over Great Sleeves. Heavier and tougher than the Salt Crystal Pauldrons
+荷締めの草摺 = Strapped Tassets
+荷を留める帯と金具を草摺に回した物。守りながら、持ち帰れる重さも増える = Tassets bound with cargo straps and buckles. Protects you, and lets you carry more weight home

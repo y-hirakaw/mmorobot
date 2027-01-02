@@ -1,0 +1,41 @@
+{
+  "order": 90,
+  "name": "無人工廠", "chart": [29, 58],
+  "music": "works", "dungeon": "works", "ceiling": 24, "seed": 41, "radius": 78,
+  "clusters": 0, "blocksPerCluster": [0, 0], "blockHalfSize": [1, 1], "blockHeight": [1, 1],
+  "power": { "grade": 0, "hp": 1.25, "damage": 1.15, "roll": 0.05 },
+  "look": { "haze": "#4a4742", "sky": "#26282b", "ground": "#8d8a84" },
+  "groups": [
+    { "type": "crawler", "x": 18, "z": -27, "count": 4, "elite": 1 },
+    { "type": "watcher", "x": -30, "z": 13, "count": 1 },
+    { "type": "howitzer", "x": 27, "z": 13, "count": 1 },
+    { "type": "hornet", "x": 4, "z": 13, "count": 3, "elite": 1 },
+    { "type": "watcher", "x": 24, "z": -9, "count": 1 },
+    { "type": "crawler", "x": 24, "z": 33, "count": 6 },
+    { "type": "warden", "x": -22, "z": 36, "count": 1, "elite": 1 }
+  ],
+  "portals": [
+    { "x": 0, "z": -54, "to": "waste", "at": [224, -10, -1.5708] },
+    { "x": 0, "z": 54, "to": "foundry", "at": [0, -34, 0] }
+  ],
+  "buildings": [
+    { "kind": "wall", "x": -41, "z": 0, "hx": 3, "hz": 68, "h": 26 },
+    { "kind": "wall", "x": 41, "z": 0, "hx": 3, "hz": 68, "h": 26 },
+    { "kind": "wall", "x": 0, "z": -65, "hx": 38, "hz": 3, "h": 26 },
+    { "kind": "wall", "x": 0, "z": 65, "hx": 38, "hz": 3, "h": 26 },
+    { "kind": "wall", "x": -30, "z": -18, "hx": 8, "hz": 1.5, "h": 26 },
+    { "kind": "wall", "x": 17, "z": -18, "hx": 21, "hz": 1.5, "h": 26 },
+    { "kind": "wall", "x": -15, "z": 23, "hx": 23, "hz": 1.5, "h": 26 },
+    { "kind": "wall", "x": 32, "z": 23, "hx": 6, "hz": 1.5, "h": 26 },
+    { "kind": "tank", "x": -29, "z": -52, "hx": 5, "hz": 5, "h": 13 },
+    { "kind": "tank", "x": 29, "z": -52, "hx": 5, "hz": 5, "h": 13 },
+    { "kind": "rack", "x": -33, "z": -33, "hx": 3, "hz": 8, "h": 10 },
+    { "kind": "rack", "x": 34, "z": -36, "hx": 3, "hz": 7, "h": 10 },
+    { "kind": "press", "x": -24, "z": 2, "hx": 4.5, "hz": 4, "h": 15 },
+    { "kind": "press", "x": -2, "z": 2, "hx": 4.5, "hz": 4, "h": 15 },
+    { "kind": "press", "x": 20, "z": 2, "hx": 4.5, "hz": 4, "h": 15 },
+    { "kind": "tank", "x": -30, "z": 54, "hx": 5, "hz": 5, "h": 13 },
+    { "kind": "tank", "x": 30, "z": 54, "hx": 5, "hz": 5, "h": 13 },
+    { "kind": "rack", "x": 34, "z": 37, "hx": 3, "hz": 7, "h": 10 }
+  ]
+}

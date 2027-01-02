@@ -5,6 +5,8 @@
  *   npm run balance -- --all        前の答えを使わずに、全部を計算し直す
  * 始めた時点のファイルを読み込んで計算するので、動いている間に続きを書いてよい
  */
+import { readMaps } from '../maps.mjs';
+import { turn } from '../turn.mjs';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
@@ -26,11 +28,11 @@ const QUIET = ['body', 'canon', 'music', 'names', 'people', 'renames', 'schemes'
 function stamps() {
   const text = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : '');
   const sha = (...parts) => createHash('sha1').update(parts.join('\n')).digest('hex');
-  const maps = JSON.parse(text('src/data/maps.json'));
+  const maps = readMaps();
   const types = readdirSync('src/data/enemies').filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5));
   const common = sha(...[
     ...readdirSync('src/core').filter((f) => f.endsWith('.ts')).map((f) => `src/core/${f}`),
-    ...readdirSync('src/data').filter((f) => /\.(json|ts)$/.test(f) && f !== 'maps.json' && !QUIET.includes(f.replace(/\..*/, ''))).map((f) => `src/data/${f}`),
+    ...readdirSync('src/data').filter((f) => /\.(json|ts)$/.test(f) && !QUIET.includes(f.replace(/\..*/, ''))).map((f) => `src/data/${f}`),
     'tools/balance/bot.ts', 'tools/balance/report.ts',
   ].sort().map((f) => f + text(f)), `${RUNS} ${MINUTES}`);
   const own = Object.fromEntries(types.map((t) => [t, text(`src/core/foes/${t}.ts`) + text(`src/data/enemies/${t}.json`)]));
@@ -54,6 +56,7 @@ if (!isMainThread) {
   parentPort.on('message', (id) => parentPort.postMessage({ id, value: m.solve(id, RUNS, MINUTES) }));
   parentPort.postMessage({});
 } else {
+  await turn('強さの表');
   const began = Date.now();
   const only = process.argv.slice(2).filter((t) => t !== '--all');
   const cache = existsSync(CACHE) && !process.argv.includes('--all') ? JSON.parse(readFileSync(CACHE, 'utf8')) : {};

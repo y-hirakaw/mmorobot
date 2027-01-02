@@ -1,0 +1,35 @@
+{
+  "order": 10,
+  "name": "錆の荒野", "chart": [51, 55],
+  "music": "waste", "seed": 20261229, "radius": 300,
+  "clusters": 26, "blocksPerCluster": [2, 5], "blockHalfSize": [3, 9], "blockHeight": [3, 26],
+  "power": { "grade": 0, "hp": 1, "damage": 1, "roll": 0 },
+  "look": { "haze": "#bdb089", "sky": "#4a6c78", "ground": "#ffffff" },
+  "buildings": [{ "kind": "hatch", "x": 261, "z": -10, "hx": 7, "hz": 13, "h": 11 }],
+  "groups": [
+    { "type": "watcher", "x": -8, "z": 78, "count": 1 },
+    { "type": "jammer", "x": 132, "z": 22, "count": 1 },
+    { "type": "watcher", "x": 100, "z": 8, "count": 1 },
+    { "type": "watcher", "x": -88, "z": 25, "count": 1, "elite": 1 },
+    { "type": "watcher", "x": -45, "z": -85, "count": 1 },
+    { "type": "crawler", "x": 65, "z": 135, "count": 6, "elite": 1 },
+    { "type": "crawler", "x": -170, "z": -20, "count": 7, "elite": 1 },
+    { "type": "howitzer", "x": 150, "z": -45, "count": 1 },
+    { "type": "howitzer", "x": -95, "z": 150, "count": 1 },
+    { "type": "jammer", "x": -120, "z": 128, "count": 1 },
+    { "type": "colossus", "x": 20, "z": -185, "count": 1 },
+    { "type": "hornet", "x": 115, "z": -130, "count": 5, "leader": true, "elite": 1 },
+    { "type": "hornet", "x": -190, "z": 75, "count": 4 },
+    { "type": "hound", "x": -110, "z": -150, "count": 2, "elite": 1 },
+    { "type": "hound", "x": 190, "z": 95, "count": 2 },
+    { "type": "mortar", "x": 165, "z": 165, "count": 1 },
+    { "type": "warden", "x": -180, "z": 75, "count": 1 },
+    { "type": "sniper", "x": -150, "z": -150, "count": 1 }
+  ],
+  "portals": [
+    { "x": 0, "z": -20, "to": "town", "at": [0, 44, 3.1416] },
+    { "x": -20, "z": 272, "to": "valley", "at": [0, -226, 0] },
+    { "x": 246, "z": -10, "to": "works", "at": [0, -42, 0] }
+  ],
+  "site": { "x": 20, "z": 205, "cost": 600 }
+}

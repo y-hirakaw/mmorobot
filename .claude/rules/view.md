@@ -22,4 +22,4 @@ paths:
 - 見た目の細かさは、ドット1つの大きさから決める。標準の絵柄では、距離 d メートルでドット1つが約 0.005 × d メートル（10m先で5cm、30m先で14cm、60m先で29cm）。普段見る距離でドット1つに満たない凹凸は作らない。
 - 同じ型の敵は `enemyView.ts` で1体ずつ色と大きさと外れた外装を変える。歩きは `mechMotion.ts` の `scale` で歩幅を速度に合わせ、足を滑らせない。
 - 絵柄は `styles.json` と `view/painter.ts`。自機の形は `view/sculpt.ts` の loft（断面をつなぐ）、shell（縁を折った装甲）、slab（自由な輪郭の板）で作る。箱を並べて済ませない。敵の形はまだ `view/shapes.ts` の box、armor（面取りした装甲）、tube を組み合わせて作る。
-- コロニー（`town`）は決まった配置で、施設 `shops` と建物 `buildings` を `maps.json` に、施設の名前と色を `shops.json` に書く。見た目は `view/colony.ts`、入ったあとの画面は `ui/menu.ts` の ROOMS。`npm run shot -- town all` と `npm run shot -- page forge` で撮れる。
+- コロニー（`town`）は決まった配置で、施設 `shops` と建物 `buildings` を `maps/<土地>.json` に、施設の名前と色を `shops.json` に書く。見た目は `view/colony.ts`、入ったあとの画面は `ui/menu.ts` の ROOMS。`npm run shot -- town all` と `npm run shot -- page forge` で撮れる。

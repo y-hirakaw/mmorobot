@@ -1,0 +1,20 @@
+# 裁ち手
+裁ち手 = Cutter
+胴の板 = Body Plates
+測りの板 = Gauge Plate
+噴進の刃 = Jet Blade
+畳んだ銃 = Folded Rifle
+脚の板 = Leg Plates
+先読みをされなくなった = It can't predict you any more
+光の銃を開いた = It unfolds its ray rifle
+もう撃てない = It can't shoot any more
+床へもぐれなくなった = It can't slip through the floor any more
+刃を噴かして踏み込む 48、光の銃 20×3発、床へもぐって近くへ出る = Jet-blade lunge 48, ray rifle 20x3, slips through the floor to come up nearby
+冷えた裁ち屑 = Cold Offcut
+ぬるい裁ち屑 = Warm Offcut
+熱の残る裁ち屑 = Hot Offcut
+裁ち刃 = Cutting Blade
+裁ち手の右腕だった、継ぎ目の無い刃に、柄を付けた物。背の噴き口で、遠くから一息に踏み込む。3回目がいちばん重い = The seamless blade that was a Cutter's right arm, fitted with a grip. Jets along its spine carry you in from far away. The third swing is the heaviest
+畳み光銃 = Folding Ray Rifle
+裁ち手が腕に畳んでいた光の銃。撃った瞬間に届き、光条砲より軽くて間が短い。そのぶん1発の威力は低く、エネルギーを少し割く = The ray rifle a Cutter keeps folded in its arm. Hits the moment you fire, lighter and quicker than the Beam Cannon. Each shot is weaker, and it uses some of your energy
+裁ち手のチップ = Cutter Chip

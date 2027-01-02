@@ -8,9 +8,11 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
+import { turn } from './turn.mjs';
 
 const CACHE = 'node_modules/.cache/mmorobot-check.json';
-const REPORT = 'node_modules/.cache/mmorobot-report.json';
+// 作業場所ごとに node_modules を共にするので、途中のファイルは名前を分ける
+const REPORT = `node_modules/.cache/mmorobot-report-${process.pid}.json`;
 const t0 = Date.now();
 const files = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? files(join(dir, d.name)) : [join(dir, d.name)]));
 const read = new Map();
@@ -63,18 +65,22 @@ const go = (args, quiet) => new Promise((done) => {
 });
 console.log(run.length < tests.length ? `${tests.length} 個のうち、変わった物に関わる ${run.length} 個のテストを動かします` : `${tests.length} 個のテストをすべて動かします`);
 mkdirSync(dirname(CACHE), { recursive: true });
-rmSync(REPORT, { force: true });
+if (run.length > 8) await turn('テスト');
 const [types, result] = await Promise.all([
   go(['tsc', '--noEmit'], true),
   run.length ? go(['vitest', 'run', ...run, '--reporter=default', '--reporter=json', `--outputFile.json=${REPORT}`]) : { code: 0 },
 ]);
 if (types.code) console.error(`\n型が合っていません\n${types.out}`);
-// 通ったテストだけを覚える。元に戻したときも省けるよう、通った形を5つまで残す
+// 通ったテストだけを覚える。元に戻したときも省けるよう、通った形をいくつか残す
 const passed = Object.fromEntries(tests.map((t) => [t, before[t] ?? []]));
 if (existsSync(REPORT)) for (const r of JSON.parse(readFileSync(REPORT, 'utf8')).testResults) {
   const t = tests.find((k) => r.name.endsWith(k));
-  if (t && r.status === 'passed' && now[t]) passed[t] = [now[t], ...passed[t].filter((k) => k !== now[t])].slice(0, 5);
+  if (t && r.status === 'passed' && now[t]) passed[t] = [now[t], ...passed[t].filter((k) => k !== now[t])];
 }
+rmSync(REPORT, { force: true });
+// 待っている間に、ほかの人が足した分を消さない
+const late = existsSync(CACHE) ? JSON.parse(readFileSync(CACHE, 'utf8')) : {};
+for (const t of tests) passed[t] = [...new Set([...passed[t], ...(late[t] ?? [])])].slice(0, 12);
 writeFileSync(CACHE, JSON.stringify(passed));
 console.log(`${types.code || result.code ? '落ちました' : '通りました'}（${((Date.now() - t0) / 1000).toFixed(1)}秒）`);
 process.exit(types.code || result.code ? 1 : 0);

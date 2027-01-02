@@ -8,6 +8,10 @@ import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { PNG } from 'pngjs';
 import { preview } from 'vite';
 import { lens, openBrowser } from './browser.mjs';
+import { readMaps } from './maps.mjs';
+import { turn } from './turn.mjs';
+
+await turn('画面の確認');
 
 const OUT = 'screens';
 const only = process.argv.slice(2);
@@ -143,7 +147,7 @@ for (const s of SIZES) {
 
     // 物を持って街の施設の前に立っている状態の保存を読ませて、入る
     const save = JSON.parse(readFileSync(new URL('./screens-save.json', import.meta.url), 'utf8'));
-    const { shops } = JSON.parse(readFileSync(new URL('../src/data/maps.json', import.meta.url), 'utf8')).town;
+    const { shops } = readMaps().town;
     const visit = async (id, name) => {
       const { x, z, hx } = shops[id];
       const side = Math.sign(x);

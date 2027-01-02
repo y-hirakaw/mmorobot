@@ -1,6 +1,6 @@
 import { enemyDef, foeKey, rankOf, type Enemy, type EnemyType, type KinId, type PartId, type Power, type RankId } from './enemy';
 import type { ChipId, Inventory, ItemId } from './inventory';
-import maps from '../data/maps.json';
+import maps from '../data/maps';
 import drops from '../data/drops.json';
 import { spoilsOf, tornBonus, type Source, type Spoil } from './loot';
 import { mapDef, type MapId } from './world';

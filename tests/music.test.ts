@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { makeRng } from '../src/core/math';
 import cfg from '../src/data/music.json';
 import { Band } from '../src/sound/band';
-import maps from '../src/data/maps.json';
+import maps from '../src/data/maps';
 import { RATE, wave } from '../src/sound/dsp';
 import { ARC, LAYER_IDS, layerOf, makeHits, partSec, PART_STEPS, pick, SCENE_IDS, sceneOf, Score, SONGS, stepSec, type LayerId, type SceneId } from '../src/sound/music';
 import { gainOf, PARTS } from '../src/sound/volume';

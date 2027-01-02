@@ -1,0 +1,6 @@
+# 何人かで並べて行を足すだけのファイルは、両方の行を残す。壊れた形になればテストが見つける
+src/i18n/**/*.txt merge=union
+src/data/canon.json merge=union
+src/data/items.json merge=union
+src/data/spoils.json merge=union
+docs/world.md merge=union

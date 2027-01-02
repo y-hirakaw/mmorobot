@@ -1,0 +1,35 @@
+{
+  "order": 20,
+  "name": "灰の谷", "chart": [49, 34],
+  "music": "valley", "seed": 7302, "radius": 280,
+  "clusters": 32, "blocksPerCluster": [3, 6], "blockHalfSize": [4, 11], "blockHeight": [8, 38],
+  "power": { "grade": 1, "hp": 1.8, "damage": 1.4, "roll": 0.1 },
+  "look": { "haze": "#8f9499", "sky": "#3d4650", "ground": "#a7adb8" },
+  "groups": [
+    { "type": "watcher", "x": 30, "z": -150, "count": 3, "elite": 1 },
+    { "type": "crawler", "x": -90, "z": -90, "count": 9, "elite": 2 },
+    { "type": "howitzer", "x": 95, "z": -70, "count": 2, "elite": 1 },
+    { "type": "jammer", "x": 0, "z": -10, "count": 1 },
+    { "type": "crawler", "x": 130, "z": 70, "count": 8 },
+    { "type": "howitzer", "x": -130, "z": 60, "count": 2 },
+    { "type": "colossus", "x": -40, "z": 165, "count": 1 },
+    { "type": "hornet", "x": -200, "z": -110, "count": 6, "elite": 1 },
+    { "type": "hornet", "x": 155, "z": -150, "count": 5, "leader": true, "elite": 1 },
+    { "type": "hound", "x": 85, "z": -190, "count": 3, "leader": true, "elite": 1 },
+    { "type": "hound", "x": -170, "z": 150, "count": 2 },
+    { "type": "mortar", "x": 190, "z": -120, "count": 2, "elite": 1 },
+    { "type": "mortar", "x": -30, "z": 78, "count": 1 },
+    { "type": "warden", "x": 45, "z": 45, "count": 2, "elite": 1 },
+    { "type": "warden", "x": -120, "z": -150, "count": 1 },
+    { "type": "sniper", "x": -170, "z": 140, "count": 1 },
+    { "type": "sniper", "x": 200, "z": 130, "count": 1 },
+    { "type": "strider", "x": 195, "z": -25, "count": 1 },
+    { "type": "carrier", "x": -200, "z": -20, "count": 1, "brood": { "type": "crawler", "count": 5 } },
+    { "type": "graft", "x": -110, "z": 210, "count": 1 }
+  ],
+  "portals": [
+    { "x": 0, "z": -252, "to": "waste", "at": [-20, 248, 3.1416] },
+    { "x": 90, "z": 240, "to": "graveyard", "at": [0, -206, 0] }
+  ],
+  "site": { "x": 60, "z": 130, "cost": 1400 }
+}

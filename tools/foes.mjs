@@ -1,9 +1,10 @@
 /**
- * 敵ごとのファイルを数えて、各 index.ts の登録を書き直す。敵のファイルを足したり消したりしたら npm run foes。
+ * 敵と土地のファイルを数えて、各 index.ts の登録を書き直す。ファイルを足したり消したりしたら npm run foes。
  * 登録を手で書かないので、何人かで別々の敵を足しても、合わせるときに動かし直すだけで済む
  */
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { readMaps } from './maps.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const MARK = '// ここから下は npm run foes が書く。手で直さない\n';
@@ -25,7 +26,9 @@ function bodies() {
   const play = having('play/foes', 'ts');
   const sound = having('sound/foes', 'ts');
   const of = (dir, word) => having(dir, 'ts', word);
+  const lands = Object.entries(readMaps()).map(([id]) => id);
   return {
+    'data/maps': `${imports(lands, 'json')}export default { ${lands.join(', ')} };\n`,
     'data/enemies': `${imports(names, 'json')}export default { ${names.join(', ')} };\n`,
     'data/loot': `${imports(loot, 'json')}export const items = ${spread(loot, 'items')};\nexport const chips = ${spread(loot, 'chips')};\n`,
     'core/foes': `${imports(core)}export const SPECIALS: Record<string, Special> = ${spread(of('core/foes', 'specials'), 'specials')};\nexport const FOE_STEERS: Record<string, Steer> = ${spread(of('core/foes', 'steers'), 'steers')};\n`,

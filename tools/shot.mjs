@@ -22,6 +22,10 @@ import { mkdirSync, rmSync, readdirSync, readFileSync, writeFileSync } from 'nod
 import { PNG } from 'pngjs';
 import { createServer } from 'vite';
 import { lens, openBrowser } from './browser.mjs';
+import { readMaps } from './maps.mjs';
+import { turn } from './turn.mjs';
+
+await turn('撮影');
 
 const [mode, name, size] = process.argv.slice(2);
 const read = (f) => JSON.parse(readFileSync(new URL(`../src/data/${f}`, import.meta.url), 'utf8'));
@@ -39,7 +43,7 @@ const loot = (id) => {
   const every = Object.assign({}, read('items.json'), ...readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => read(`loot/${f}`).items));
   return [...new Set([...own, ...strong].flatMap((k) => k.items))].map((id) => [id, every[id]]).filter(([, d]) => d.gear?.includes('@'));
 };
-const names = { enemy: Object.values(read('maps.json')).flatMap((m) => m.groups.map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).concat('spoils'), rank: Object.entries(read('maps.json')).filter(([, m]) => m.groups.some((g) => g.leader || g.elite)).map(([id]) => id), land: ['still', 'brine', 'yard', 'heat'], town: ['all', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], dungeon: ['all', 'fight', 'boss', 'gap', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight', 'spar', 'rescue'] }[mode];
+const names = { enemy: Object.values(readMaps()).flatMap((m) => m.groups.map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).concat('spoils'), rank: Object.entries(readMaps()).filter(([, m]) => m.groups.some((g) => g.leader || g.elite)).map(([id]) => id), land: ['still', 'brine', 'yard', 'heat'], town: ['all', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], dungeon: ['all', 'fight', 'boss', 'gap', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight', 'spar', 'rescue'] }[mode];
 if (!names?.includes(name)) {
   console.error(names ? `${mode} に使える名前：${[...new Set(names)].join(' ')}` : '使い方：npm run shot -- enemy|tree|art|focus|page|town|dungeon|loot|nums 名前');
   process.exit(1);
@@ -113,7 +117,7 @@ const stageUp = (page, type, map, gap) => page.evaluate(async ([type, map, gap])
 if (mode === 'enemy') {
   const { size: bulk } = read(`enemies/${name}.json`);
   const page = await open(720, 520);
-  await stageUp(page, name, Object.entries(read('maps.json')).find(([, m]) => m.groups.some((g) => g.type === name))[0], { large: 44, small: 17, tiny: 16 }[bulk] ?? 24);
+  await stageUp(page, name, Object.entries(readMaps()).find(([, m]) => m.groups.some((g) => g.type === name))[0], { large: 44, small: 17, tiny: 16 }[bulk] ?? 24);
   for (const yaw of [Math.PI, 0.8, -Math.PI / 2, 0]) {
     await page.evaluate((y) => { Object.assign(foe, { yaw: y, stun: 0.8 }); foe.vel.x = foe.vel.z = 0; }, yaw);
     await page.waitForTimeout(250);
@@ -258,7 +262,7 @@ if (mode === 'enemy') {
   }
 } else if (mode === 'rank') {
   const page = await open(900, 560);
-  for (const type of new Set(read('maps.json')[name].groups.filter((g) => g.leader || g.elite).map((g) => g.type))) {
+  for (const type of new Set(readMaps()[name].groups.filter((g) => g.leader || g.elite).map((g) => g.type))) {
     const large = read(`enemies/${type}.json`).size === 'large';
     await stageUp(page, type, name, large ? 52 : 26);
     await page.evaluate(([type, step, gap]) => {

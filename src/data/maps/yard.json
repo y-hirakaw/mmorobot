@@ -1,0 +1,33 @@
+{
+  "order": 50,
+  "name": "鳴り町", "chart": [68, 86],
+  "music": "yard", "kin": "haul",
+  "seed": 79, "radius": 260,
+  "clusters": 0, "blocksPerCluster": [0, 0], "blockHalfSize": [1, 1], "blockHeight": [1, 1],
+  "power": { "grade": 3, "hp": 3.9, "damage": 2.4, "roll": 0.3, "exp": 6 },
+  "look": { "haze": "#a3a67c", "sky": "#20322f", "ground": "#59645c", "glow": "#f0dfa0", "reach": [60, 470] },
+  "yard": { "pitch": [76, 80], "half": [18, 26], "height": [27, 36], "steps": 4, "belt": 8, "speed": 9 },
+  "groups": [
+    {"type": "halfling", "x": 0, "z": 112, "count": 5},
+    {"type": "halfling", "x": -76, "z": 84, "count": 5},
+    {"type": "halfling", "x": 76, "z": 96, "count": 4},
+    {"type": "halfling", "x": 0, "z": 44, "count": 5},
+    {"type": "halfling", "x": -76, "z": -6, "count": 5},
+    {"type": "halfling", "x": 76, "z": -30, "count": 5},
+    {"type": "halfling", "x": -38, "z": -80, "count": 6},
+    {"type": "halfling", "x": 76, "z": -120, "count": 5},
+    {"type": "halfling", "x": 0, "z": -160, "count": 6},
+    {"type": "halfling", "x": 152, "z": 80, "count": 4},
+    {"type": "halfling", "x": -152, "z": -80, "count": 5},
+    {"type": "graft", "x": 0, "z": -64, "count": 2, "leader": true, "elite": 1},
+    {"type": "graft", "x": -152, "z": 60, "count": 1, "elite": 1},
+    {"type": "warden", "x": 76, "z": 36, "count": 2, "elite": 1},
+    {"type": "howitzer", "x": -76, "z": 160, "count": 2, "elite": 1},
+    {"type": "mortar", "x": 152, "z": 0, "count": 2, "leader": true},
+    {"type": "colossus", "x": 0, "z": -222, "count": 1},
+    {"type": "sniper", "x": 152, "z": -90, "count": 2, "elite": 1},
+    {"type": "carrier", "x": -152, "z": 0, "count": 1, "brood": {"type": "crawler", "count": 3}}
+  ],
+  "portals": [{ "x": 12, "z": 238, "to": "town", "at": [12, -52, 0] }],
+  "site": { "x": 14, "z": 0, "cost": 3800 }
+}

@@ -1,5 +1,5 @@
 import type { KinId } from './enemy';
-import maps from '../data/maps.json';
+import maps from '../data/maps';
 import ruins from '../data/ruins.json';
 import shops from '../data/shops.json';
 import type { GameEvent } from './events';

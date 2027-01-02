@@ -8,7 +8,7 @@
 2. `docs/taste.md`：本人が触って言った好みと、合否の目安
 3. `docs/next.md`：次に作る物の順番と、それぞれの終わりの条件
 
-決めた理由と仕様は `docs/memo.md`（必要な節だけ）、初期の企画は `docs/plan.md`。場所ごとの作りの決まりは `.claude/rules/` にあり、その場所のファイルを開くと読み込まれる。読み込まれていなければ自分で開く。
+決めた理由と仕様は `docs/memo.md`（必要な節だけ）と、物ごとの `docs/memo/<名前>.md`（新しい物はこちら）、初期の企画は `docs/plan.md`。場所ごとの作りの決まりは `.claude/rules/` にあり、その場所のファイルを開くと読み込まれる。読み込まれていなければ自分で開く。
 
 ## 自分で決めてよいこと、聞くこと
 
@@ -30,7 +30,7 @@
 4. コミット文に、作る前の4行（`/tasu` の手順1）と「触って確かめる点」を書いた。操作感と見た目の最後の判定は、本人が実機で行う
 5. `docs/next.md` の印を直した
 
-話は書き手（`.claude/agents/writer.md`）に任せ、ほかの作業と並べて進めてよい。敵、土地、装備、スキル、話を足す手順は `/tasu`、次の物を自分で選んで進めるときは `/susumeru`。
+2つの物を並べて作るときは、`builder` に1つずつ渡し、自分はまとめる側に回る（手順は `/susumeru` の「並べて作る」）。話は書き手（`.claude/agents/writer.md`）に任せ、ほかの作業と並べて進めてよい。敵、土地、装備、スキル、話を足す手順は `/tasu`、次の物を自分で選んで進めるときは `/susumeru`。
 
 ## コマンド
 
@@ -44,22 +44,23 @@
 - `npm run shot -- enemy hornet` で見た目を1枚の画像にまとめて撮る（`shots/`。ほかに `tree`、`art`、`focus`、`nums`、`page`、`loot`、`town`、`dungeon`、`story`、`human`、`land`）。敵の攻撃のひと回りは、後ろに `long` を付ける。見た目を直したら、撮影の道具を自作せずにこれを使う。`shots/enemy-hornet/1.png` のように切り分けた物も一緒にできるので、見直す役にはそのフォルダを渡す。装備は `npm run shot -- loot spoils 装備の名前` で1つだけ撮れる
 - `npm run screens -- tate`（先に build）で画面の崩れを見る。1つ45秒ほど。大きさを省くと4つ全部。手元では絞り、全部は GitHub に任せる
 - `npm run balance -- hornet` でその敵だけの強さを数秒で見る。決まったら `npm run balance` で表を作り直す。前と変わった物が関わる分だけを計算するので、敵1種類なら数秒〜1分半、全部でも2分ほど
-- `npm run foes` で敵の登録（各 `index.ts`）、`npm run docs` で登録と敵の一覧を作り直す。生成した docs と `tests/balance.json` もコミットする
+- `npm run tree -- 名前` で並べて作るための作業場所（`../trees/名前`）、`npm run join -- 名前` で合わせる
+- `npm run foes` で敵と土地の登録（各 `index.ts`）、`npm run docs` で登録と敵の一覧を作り直す。生成した docs と `tests/balance.json` もコミットする
 
 ## 構成
 
-- `src/data/*.json` 調整する数値。ここを触るだけで手応えを変えられるようにする
+- `src/data/*.json` 調整する数値。土地は `maps/`、敵は `enemies/`、敵の装備とチップは `loot/` に1つずつ。ここを触るだけで手応えを変えられるようにする
 - `src/core/` ゲームのルール。Three.js と DOM を import しない。テスト対象
 - `src/view/` Three.js での描画。ルールの状態を読み、イベントを受けて演出する
 - `src/input/` キーボードとタッチを同じ `Input` にまとめる
 - `src/ui/` HUDと格納庫（DOM）
-- `src/i18n/` 英語の辞書（`en-*.txt`、1行に「日本語 = 英語」）と置き換え。コードと JSON には日本語だけを書く。画面に出る文を足したら辞書にも足す（`tests/words.test.ts` が見る）。英語の画面は `SAY=en npm run screens -- tate`
+- `src/i18n/` 英語の辞書（`en-*.txt` と、物ごとの `things/`。1行に「日本語 = 英語」）と置き換え。コードと JSON には日本語だけを書く。画面に出る文を足したら辞書にも足す（`tests/words.test.ts` が見る）。英語の画面は `SAY=en npm run screens -- tate`
 
 座標は Y が上、単位はメートル。ヨー角 0 の正面は +Z、右手側は -X。
 
 ## 進め方
 
-- `docs/next.md` の順に進める。当面はブランチを切らず、`main` に小さい単位で直接コミットする（コントリビューターが1人のため）
+- `docs/next.md` の順に進める。ふだんは `main` に小さい単位で直接コミットする（コントリビューターが1人のため）。並べて作るときだけ、`npm run tree` の作業場所とブランチを使い、`npm run join` で合わせる
 - 決めたことが変わったら `docs/memo.md` も直す。古い決定は消さず、変えた日と理由を「変わったこと」へ移す
 - コミット文に「触って確かめる点」を書く。操作感と見た目の判定は本人が実機で行う
 - 画像生成AIは使わない。素材はコードで作る。既存ロボの名前や画像を入力に使わない

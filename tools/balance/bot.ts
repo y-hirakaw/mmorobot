@@ -8,7 +8,7 @@ import { emptyInput, type Input } from '../../src/core/input';
 import { createInventory, dressUp, itemDef, startBody, startPicks, type ItemId, type Picks } from '../../src/core/inventory';
 import { matPrice, type MatId } from '../../src/core/materials';
 import { distXZ, wrapAngle } from '../../src/core/math';
-import maps from '../../src/data/maps.json';
+import maps from '../../src/data/maps';
 import { mapDef, type MapId } from '../../src/core/world';
 
 /**

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { build, isJa, parse } from '../src/i18n/tr';
 
-const texts = Object.values(import.meta.glob<string>('../src/i18n/*.txt', { eager: true, query: '?raw', import: 'default' }));
+const texts = Object.values(import.meta.glob<string>('../src/i18n/**/*.txt', { eager: true, query: '?raw', import: 'default' }));
 const data = import.meta.glob(['../src/data/**/*.json', '!../src/data/{canon,music,lineup,sounds}*.json'], { eager: true, import: 'default' });
 const { tr } = build(texts);
 

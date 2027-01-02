@@ -7,7 +7,7 @@ import { foes } from '../tools/foes.mjs';
 import chips from '../src/data/chips';
 import items from '../src/data/items';
 import story from '../src/data/story.json';
-import maps from '../src/data/maps.json';
+import maps from '../src/data/maps';
 import { steerOf } from '../src/core/attacks';
 import { SPECIALS } from '../src/core/foes';
 import { FOE_BODIES } from '../src/view/foes';

@@ -1,7 +1,7 @@
-import data from './en-data.txt?raw';
-import story from './en-story.txt?raw';
-import ui from './en-ui.txt?raw';
 import { build } from './tr';
+
+/** 英語の辞書。足した物ごとに things/<名前>.txt を作ると、ほかの人の行とぶつからない */
+const books = import.meta.glob<string>('./**/*.txt', { eager: true, query: '?raw', import: 'default' });
 
 export type Lang = 'ja' | 'en';
 const KEY = 'mmorobot.lang';
@@ -18,7 +18,7 @@ function pick(): Lang {
 }
 
 export const lang: Lang = pick();
-const book = lang === 'en' ? build([data, story, ui]) : null;
+const book = lang === 'en' ? build(Object.values(books)) : null;
 export const tr = (s: string) => (book ? book.tr(s) : s);
 
 /** 選び直して、開き直す。進みは閉じるときに保存される */

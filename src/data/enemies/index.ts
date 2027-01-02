@@ -1,4 +1,4 @@
-/** 敵の一覧。増やすときは、1種類を1つのJSONに書いて npm run foes を動かし、maps.json で置く */
+/** 敵の一覧。増やすときは、1種類を1つのJSONに書いて npm run foes を動かし、maps/<土地>.json で置く */
 // ここから下は npm run foes が書く。手で直さない
 import crawler from './crawler.json';
 import hornet from './hornet.json';
