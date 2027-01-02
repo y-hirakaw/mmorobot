@@ -1,3 +1,4 @@
+import { makeRng } from '../core/math';
 import { FOE_SOUNDS } from './foes';
 import { STORY_SOUNDS } from './story';
 import { add, anvil, clang, arcing, blast, boom, brown, comb, crack, crackle, creak, decay, drive, filter, fracture, gale, growl, howl, iron, level, loop, lower, noise, plate, RATE, ring, rubble, scatter, scrape, shape, sizzle, swell, thunderclap, turbine, wave, weigh, type Rng, type Wave } from './dsp';
@@ -210,13 +211,18 @@ const swoop = (from: number, to: number, sec: number): Wave => {
 
 /** 強化で打つ響きの高さ（シ）。成功の音の和音（ミ、シ）に合わせる */
 export const ANVIL = 988;
-/** 強化で打つ「カン」。鋼の響きのまま、短く止める。響きの高さはどの打ちも同じにし、強さだけを変える */
-export const strike = (r: Rng, hz = ANVIL, tau = 0.1, edge = 1): Wave => {
-  const w = wave(tau * 6);
+/**
+ * 強化で打つ。鋼の短い響き「カン」に、剣で斬り当てた音（clash）の、食い込む「ガッ」を混ぜる。blade はその量。
+ * 剣の音は打つたびに響きが変わり、続けて鳴らすと濁るので、いつも同じ1本を使う。響きの高さもどの打ちも同じにし、強さだけを変える
+ */
+export const strike = (r: Rng, blade = 1, hz = ANVIL): Wave => {
+  const w = wave(0.6);
   add(w, boom(170, 90, 0.018), 0, 0.32);
-  add(w, anvil(r, hz, tau, 0.85 + r() * 0.3, edge), 0, 1);
-  // 打った瞬間だけが飛び出すので、頭を丸めて、響きを前に出す
-  return level(drive(level(w, 1), 1.9), 0.8);
+  add(w, anvil(r, hz, 0.1, 0.85 + r() * 0.3), 0, 1);
+  const kan = level(drive(level(w, 1), 1.9), 0.8);
+  const bite = shape(cut(makeRng(29), SWORD).slice(0, kan.length), (t) => Math.exp(-t / 0.075));
+  add(kan, bite, 0, 0.62 * blade);
+  return level(kan, 0.85);
 };
 /** 強化に成功。最後の一打ちが長く響き、その上で鋼の響きが下から上へ3つ伸びる */
 export const forged = (r: Rng, hz = ANVIL, edge = 1): Wave => {

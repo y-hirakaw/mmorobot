@@ -134,7 +134,7 @@ app.innerHTML = `
   <section><h2>BGM</h2>
     <p>狩り場は、戦うとキックと低音が入ります。場所ごとに速さと、合間に刺す音が変わります。流したまま下の「場面で聴く」を押すと、戦闘の音との釣り合いを確かめられます。</p>
     <div class="grid">${[...SCENE_IDS.map((id) => [id, `${sceneOf(id).label}（${sceneOf(id).bpm}）`]), ['', '止める']].map(([v, l]) => `<button data-mood="${v}" aria-pressed="${v === ''}">${l}</button>`).join('')}<button data-tense aria-pressed="false">戦闘中にする</button><button data-peak aria-pressed="false">追い込んだときの厚み</button></div></section>
-  ${TRIALS.map((t, n) => `<section><h2>候補：${t.title}</h2><p>${t.note}</p><div class="far" role="radiogroup" aria-label="${t.title}">${t.picks.map((p, i) => `<button role="radio" aria-checked="${!i}" data-trial="${n}" data-pick="${i}">${p.label}</button>`).join('')}</div></section>`).join('')}
+  ${TRIALS.map((t, n) => `<section><h2>候補：${t.title}</h2><p>${t.note}</p><div class="far" role="radiogroup" aria-label="${t.title}">${t.picks.map((p, i) => `<button role="radio" aria-checked="${p.label.includes('いまの音')}" data-trial="${n}" data-pick="${i}">${p.label}</button>`).join('')}</div></section>`).join('')}
   <section><h2>場面で聴く</h2><div class="grid">${SCENES.map(([l], i) => `<button data-scene="${i}">${l}</button>`).join('')}</div></section>
   ${groups.map((g) => `<section><h2>${g}</h2><div class="grid">${SOUND_IDS.filter((id) => RECIPES[id].group === g).map((id) => `<button data-id="${id}" disabled>${RECIPES[id].label}</button>`).join('')}</div></section>`).join('')}`;
 

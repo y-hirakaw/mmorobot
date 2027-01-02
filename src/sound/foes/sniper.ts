@@ -25,7 +25,7 @@ export const sounds = {
     add(w, iron(r, { base: 150, top: 3000, tau: 0.09, sec: 0.5 }), 0.47, 0.14);
     const shot = level(weigh(drive(w, 1.35), 1, 0.42), 0.95);
     // 撃った直後に、耳の奥でかすかに「キーン」と鳴る。高さは1つだけにして、濁らせない
-    add(shot, shape(wave(2.6).map((_, i) => Math.sin((i / RATE) * Math.PI * 2 * 4700)), (t) => Math.min(1, t / 0.16) * Math.exp(-t / 0.62)), 0.09, 0.034);
+    add(shot, shape(wave(2.6).map((_, i) => Math.sin((i / RATE) * Math.PI * 2 * 4700)), (t) => Math.min(1, t / 0.16) * Math.exp(-t / 0.62)), 0.09, 0.017);
     return level(shape(shot, (t) => Math.min(1, (2.9 - t) / 0.2)), 0.99);
   } },
   sniperAim: { label: '狙撃の溜め', group: '機体', takes: 2, echo: 0.3, make: (r) => {
