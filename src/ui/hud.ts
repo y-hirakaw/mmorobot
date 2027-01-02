@@ -90,6 +90,7 @@ export class Hud {
       <button class="cargo" data-a="menu" data-e="cargo"></button>
       <div class="log" data-e="log" aria-live="polite"></div>
       <div class="call" data-e="call"></div>
+      <div class="nearly" data-e="nearly"></div>
       <div class="menu">
         <button data-a="off" hidden>降りる<kbd>R</kbd></button><button data-a="lock">ロック</button><button data-a="view">視点</button><button data-a="settings">設定</button>
       </div>
@@ -333,6 +334,21 @@ export class Hud {
     void c.offsetWidth;
     c.classList.add('show');
     this.callTimer = 1.5;
+  }
+
+  /** 大破したとき、狙っていた部位と胴体を、あとどれだけで壊せたか。まだ傷を付けていない相手なら出さない */
+  nearly(g: Game) {
+    const e = g.enemies.find((k) => k.id === g.lock.enemy);
+    if (!e || e.mode === 'dead' || PART_IDS.every((id) => !enemyDef(e).parts[id] || partRatio(e, id) >= 1)) return;
+    const ids: PartId[] = g.lock.part === 'core' ? ['core'] : [g.lock.part, 'core'];
+    const n = this.el.nearly;
+    n.innerHTML = `<b>${enemyDef(e).name}</b>${ids.map((id) => {
+      const left = partRatio(e, id);
+      return `<div><span>${partLabel(e, id)}</span><div class="bar"><i style="scale:${left} 1"></i></div><em>残り ${Math.max(1, Math.round(left * 100))}%</em></div>`;
+    }).join('')}`;
+    n.classList.remove('show');
+    void n.offsetWidth;
+    n.classList.add('show');
   }
 
   /** 小さい攻撃は薄く光らせる */

@@ -479,6 +479,7 @@ export function onFight(s: Scene) {
       sound.explode();
       fx.burst({ x: player.pos.x, y: player.pos.y + 5, z: player.pos.z }, { x: 0, y: 1, z: 0 }, 1.6);
       hud.call('大破', '街へ運ばれる');
+      hud.nearly(game);
       clock.slow(0.8);
     },
     gearLost(e) {
