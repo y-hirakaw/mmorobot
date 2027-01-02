@@ -30,7 +30,8 @@
     "preview": "vite preview",
     "screens": "node tools/screens.mjs",
     "docs": "node tools/foes.mjs && vitest run tests/enemies.test.ts -u",
-    "balance": "node tools/balance/run.mjs"
+    "balance": "node tools/balance/run.mjs",
+    "far": "node tools/far.mjs"
   },
   "dependencies": {
     "three": "^0.188.0"
