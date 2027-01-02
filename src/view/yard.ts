@@ -14,6 +14,8 @@ type Geo = THREE.BufferGeometry;
 const REACH = 620;
 /** 帯の流れの時計。棟の中の部屋（passage.ts）も同じ物を進める */
 export const time = { value: 0 };
+/** 吊り荷を高く上げてよける所（x、z と半径）。下で大事な物を見せる戦いで使う。r が 0 なら、よけない */
+export const raised = { x: 0, z: 0, r: 0 };
 /** 継ぎ目の無い、釉薬のような外皮。棟ごとに明るさだけを変える */
 const SKIN = ['#dcdcc6', '#cbd0b6', '#e6e3d0'];
 const DARK = '#27332c';
@@ -223,7 +225,9 @@ export function buildYard(world: World, y: Yard, cutaway: <T extends THREE.Mater
     time.value = t;
     hung.forEach((h, n) => {
       const x = ((h.at + t * 5) % span) - span / 2;
-      put.position.set(h.row % 2 ? -x : x, HIGH - 9, h.row * y.pitch[1]);
+      const [hx, hz] = [h.row % 2 ? -x : x, h.row * y.pitch[1]];
+      const up = raised.r ? Math.max(0, Math.min(1, (raised.r + 14 - Math.hypot(hx - raised.x, hz - raised.z)) / 14)) : 0;
+      put.position.set(hx, HIGH - 9 + up * 8.5, hz);
       put.rotation.set(0, 0, Math.sin(t * 1.3 + h.sway) * 0.05);
       put.updateMatrix();
       bodies.setMatrixAt(n, put.matrix);

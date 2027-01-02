@@ -43,6 +43,15 @@ export function cue(s: Scene, e: Cue) {
   } else if (e.cue === 'wind') {
     half.hammer = 1;
     sound.play('charge', { gain: 0.45, rate: 1.25, at: e.pos });
+  } else if (e.cue === 'tap') {
+    // ヒナノの機体を外す手。振り上げて、軽く打つ。もうすぐ外れるときは、間が詰まる
+    half.hammer = 0.55;
+    clock.after(0.22, () => {
+      half.hammer = -0.55;
+      sound.play('latch', { gain: e.size ? 1.05 : 0.7, rate: e.size ? 1.15 : 0.85, at: e.pos });
+      for (let i = 0; i < (e.size ? 9 : 5); i++) fx.sparks.emit({ ...e.pos, vx: rnd(8), vy: 3 + Math.random() * 6, vz: rnd(8), size: 0.45, grow: 0.3, life: 0.3, color: i % 2 ? '#ffd34d' : '#fff6d8', gravity: 30 });
+    });
+    clock.after(0.36, () => half.hammer < 0 && (half.hammer = 0));
   } else if (e.cue === 'pound' || e.cue === 'miss') {
     half.hammer = -1;
     clock.after(0.28, () => half.hammer < 0 && (half.hammer = 0));

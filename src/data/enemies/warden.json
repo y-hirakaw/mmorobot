@@ -16,7 +16,7 @@
   "respawn": 22,
   "exp": 52,
   "sense": {"aggroRange": 62, "giveUpRange": 130, "leash": 150},
-  "move": {"armed": "warden", "unarmed": "close", "range": 17, "speed": 12.5, "speedNoLegs": 4, "turnRate": 1.35, "turnRateNoLegs": 0.7, "wander": 14},
+  "move": {"armed": "warden", "unarmed": "wardenRam", "range": 17, "speed": 12.5, "speedNoLegs": 4, "turnRate": 1.35, "turnRateNoLegs": 0.7, "wander": 14},
   "attacks": {
     "range": 46,
     "spread": 0.075,

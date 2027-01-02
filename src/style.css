@@ -130,6 +130,9 @@ button { font: inherit; color: inherit; border: 0; touch-action: none; -webkit-t
   font-size: 13px;
   white-space: nowrap;
 }
+/* 盾に遮られて届かない間。枠は薄い点線になり、札も薄くなる */
+.aim.covered::before { background: none; border: 2px dashed #f4efe0; box-sizing: border-box; opacity: 0.6; }
+.aim.covered .tag { opacity: 0.5; outline: 1px dashed #f4efe0; }
 .aim.left .tag { left: auto; right: calc(var(--s, 60px) / 2 + 8px); }
 .tag .bar { height: 5px; background: #0006; }
 .tag .bar i { background: var(--hot); }
@@ -1478,3 +1481,54 @@ body:not(.uses-touch) .acts-bar .first:not(:only-child) { filter: brightness(1.3
 
 .fps { position: fixed; left: 50%; bottom: calc(2px + env(safe-area-inset-bottom)); translate: -50% 0; z-index: 30; padding: 1px 8px; font-size: 11px; font-variant-numeric: tabular-nums; color: #e6efe9; background: rgb(6 10 10 / 0.6); pointer-events: none; white-space: nowrap; }
 .fps:empty { display: none; }
+
+/* 第4話の戦い。動けないヒナノの機体の図。真ん中の上に置き、狙っている敵の図は右へずらす */
+.captive-doll { position: absolute; z-index: 1; top: calc(10px + env(safe-area-inset-top)); left: 50%; translate: -50% 0; width: 116px; padding: 5px 8px 8px; background: #10151ce0; border-radius: 4px; pointer-events: none; }
+.captive-doll[hidden] { display: none; }
+.in-story .captive-doll, .in-garage .captive-doll { display: none; }
+.captive-doll b { display: block; font-size: 12px; line-height: 1.2; text-align: center; }
+.captive-doll svg { display: block; width: 100%; }
+.captive-doll svg.back { scale: -1 1; }
+.captive-doll path { fill: #f0b632; }
+.captive-doll .body { fill: #6a7389; }
+.captive-doll .seat { fill: #f4efe0; }
+.captive-doll .gone { fill: #10151c; stroke: #cfd6e4; stroke-width: 1.8; stroke-dasharray: 3.2 2.6; }
+.captive-doll .soon { stroke: #fff; stroke-width: 3; paint-order: stroke; animation: unpick-soon 0.36s steps(2) infinite; }
+.captive-doll [data-h] { visibility: hidden; }
+.captive-doll [data-h] path { fill: #ff7a3c; }
+.captive-doll [data-h].on { visibility: visible; }
+.captive-doll [data-h].on path { transform-origin: 0 12px; animation: unpick-tap 0.95s infinite; }
+.captive-doll [data-h].fast path { animation-duration: 0.42s; }
+.captive-doll .mouth { position: relative; height: 5px; margin-top: 5px; background: #0009; }
+.captive-doll .mouth svg { position: absolute; top: 50%; right: -5px; width: 17px; translate: 0 -50%; overflow: visible; }
+.captive-doll .mouth circle { fill: #ff7a3c; stroke: #10151c; stroke-width: 2; }
+.captive-doll .mouth path { fill: none; stroke: #10151c; stroke-width: 2.4; }
+.captive-tag { position: absolute; z-index: 1; top: 0; left: 0; padding: 1px 9px 2px; background: #10151ce6; border-bottom: 3px solid #f0b632; color: #fff; font-size: 14px; font-weight: 700; line-height: 1.4; white-space: nowrap; pointer-events: none; }
+.captive-tag::after { content: ''; position: absolute; top: 100%; left: 50%; translate: -50% 3px; border: 6px solid transparent; border-top-color: #f0b632; border-bottom: 0; }
+.captive-tag[hidden], .captive-tag.out, .in-story .captive-tag, .in-garage .captive-tag { display: none; }
+/* 声は、明るい壁や吊り荷に重なっても読めるよう、板に載せる */
+.has-captive .call.voice:not(.with-comm) { width: fit-content; max-width: calc(100vw - 24px); margin-inline: auto; padding: 2px 14px 4px; background: #10151cd9; }
+.captive-doll .mouth i { position: absolute; inset: 0; background: #f4efe0; transform-origin: 0 50%; }
+.captive-doll .mouth.close i { background: #ff4a2c; }
+.captive-doll .mouth.done { visibility: hidden; }
+@keyframes unpick-soon { to { stroke: #ff4a2c; fill: #fff3cf; } }
+@keyframes unpick-tap { 0%, 60% { rotate: 0deg; } 80% { rotate: -32deg; } 92% { rotate: 14deg; } }
+.has-captive .hud .doll { left: calc(50% + 158px); }
+@media (max-width: 760px) {
+  /* 縦持ち。狙っている敵の図の下、収納の枠の右 */
+  .captive-doll { top: calc(157px + env(safe-area-inset-top)); left: auto; right: calc(12px + env(safe-area-inset-right)); translate: 0; width: 104px; }
+  .has-captive .hud .doll { left: auto; }
+  .has-captive .call.voice:not(.with-comm) { font-size: 20px; text-wrap: balance; }
+}
+@media (max-height: 460px) {
+  .captive-doll { width: 92px; padding: 3px 7px 6px; top: calc(6px + env(safe-area-inset-top)); }
+  .captive-doll b { display: none; }
+  .has-captive .hud .doll { left: calc(50% + 140px); }
+}
+@media (prefers-reduced-motion: reduce) { .captive-doll .soon, .captive-doll [data-h].on path { animation: none; } }
+/* 第4話の試しのページの、場面と機体を選ぶ画面 */
+.tale-door > div { max-height: calc(100vh - 24px); overflow-y: auto; display: grid; gap: 6px; text-align: left; }
+.tale-door h2 { margin: 0; }
+.tale-door b { margin-top: 8px; font-size: 14px; }
+.tale-door button { min-height: 44px; font-size: 15px; }
+.tale-door button[aria-pressed='true'] { color: #ffb45a; }

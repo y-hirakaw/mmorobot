@@ -8,7 +8,9 @@ import { buildStatue, outfitOf } from '../machine';
 import { armor, axle, box, paint, solid, toon } from '../shapes';
 import type { Shot, StorySet } from './film';
 import { CAST, humanOf } from '../../core/human';
-import { HumanView } from '../human';
+import { HumanView, type Gesture } from '../human';
+import { Bound } from '../captive';
+import type { Mood } from '../humanFace';
 import { Person, type Look } from './people';
 
 const WHITE = '#d8d6c6';
@@ -148,7 +150,12 @@ export function buildHall(inv: Inventory): StorySet {
     hero.at(-0.2, 0, Math.PI, 0);
     hero.root.visible = false;
   };
-  const near = (mood: 'smile' | 'sorry' | 'glad', act: 'easy' | 'wave' | 'fists' | 'sorry' = 'easy') => {
+  /** 南のほうを向いて、遠くの音を聴いている */
+  let far = 0;
+  /** 第4話のあとに置いてある、組み直しの途中の黄色い機体。耳は片方だけで、脚はまだ無い */
+  let patient: Bound | null = null;
+  const near = (mood: Mood, act: Gesture = 'easy') => {
+    far = act === 'hark' ? 1 : 0;
     keeper.root.visible = false;
     guest.feel(mood);
     guest.act = act;
@@ -169,6 +176,11 @@ export function buildHall(inv: Inventory): StorySet {
       guestHi: () => near('glad', 'wave'),
       guestSorry: () => near('sorry', 'sorry'),
       guestGlad: () => near('glad', 'fists'),
+      // 奥の黄色い機体の、残った片耳まで入れる
+      guestEar: () => ({ ...near('glad', 'wave'), from: [-0.5, 1.5, 1.7], to: [2.6, 2.35, -4.2], fov: 44 }),
+      // 笑うのをやめて、南のほうへ耳をすます
+      guestFar: () => near('calm', 'hark'),
+      guestLean: () => near('oh', 'lean'),
       back: () => ({ from: [1.25, 1.35, 3.1], to: [-0.25, 1.25, -2.6], drift: [-0.02, 0.01, -0.02], fov: 40 }),
       mech: () => ({ from: [2.1, 1.25, -0.9], to: [-0.1, 4.7, -9], drift: [-0.05, 0.03, 0], fov: 52 }),
       ring: () => ({ from: [-0.35, 1.62, 0.5], to: [-1.42, 1.24, -0.78], drift: [-0.012, -0.004, -0.012], fov: 42 }),
@@ -200,10 +212,25 @@ export function buildHall(inv: Inventory): StorySet {
         chat();
         guest.root.visible = true;
       },
+      guest4: () => {
+        chat();
+        guest.root.visible = true;
+        patient = new Bound();
+        for (const k of ['earL', 'legL', 'legR', 'armR'] as const) patient.drop(k);
+        patient.mech.root.scale.setScalar(0.92);
+        patient.sit({ x: 4.3, y: 0.5, z: -6.9 }, -0.5, 0, 0.16);
+        patient.hatch.door.visible = false;
+        // 受け台と、つり下げる枠、まだ付いていない部品
+        scene.add(patient.mech.root, asActor(solid([armor(DEEP, 3.4, 0.5, 2.6, 4.3, 0.25, -7), box(DEEP, 0.3, 6.6, 0.3, 2.5, 3.3, -8), box(DEEP, 0.3, 6.6, 0.3, 6.1, 3.3, -8), box(PALE, 4.1, 0.34, 0.4, 4.3, 6.5, -8), armor('#39405a', 0.9, 0.8, 2.4, 2.4, 0.4, -5.2), armor('#edb431', 0.7, 0.3, 1.6, 2.6, 0.95, -5.1), armor('#39405a', 1.2, 0.7, 0.8, 5.9, 0.36, -5)], toon())));
+      },
+      listen: () => void (far = 1),
     },
     update(dt, time) {
       hero.update(dt, time);
-      if (guest.root.visible) guest.update(dt, time);
+      if (guest.root.visible) {
+        guest.look.y += (far * 0.75 - guest.look.y) * damp(3, dt);
+        guest.update(dt, time);
+      }
       for (const p of [keeper, tester]) p.update(dt, time);
       if (!talk) for (const p of crowd) p.update(dt, time);
       power += (want - power) * damp(2.4, dt);

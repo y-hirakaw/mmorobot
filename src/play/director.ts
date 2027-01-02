@@ -3,15 +3,19 @@ import { humanOf } from '../core/human';
 import { enemyDef } from '../core/enemy';
 import { itemDef } from '../core/inventory';
 import { afterTale, BOUTS, finish, settleDuel, TALES, Teller, type Beat, type Tag, type TaleId } from '../core/story';
+import { CAPTIVE_PARTS } from '../core/unpick';
 import type { StoryView } from '../ui/storyView';
 import { track } from '../track';
 import type { Painter } from '../view/painter';
 import { Film, type Shot, type StorySet } from '../view/story/film';
 import { buildHall } from '../view/story/hall';
 import { buildRoom } from '../view/story/room';
+import { buildRim } from '../view/story/rim';
+import { buildShade } from '../view/story/shade';
 import { buildYard } from '../view/story/yard';
 import type { Scene } from './scene';
 import { valley } from './valley';
+import { unpick } from './unpick';
 import { wreck } from './wreck';
 
 /** 鐘を撞く間隔（秒） */
@@ -93,10 +97,18 @@ export class Director {
     this.set?.dispose();
     this.setId = id;
     this.bell = 0;
-    this.set = id === 'room' ? buildRoom(humanOf(s.game.inv, s.game.inv.slot)) : id === 'hall' ? buildHall(s.game.inv) : id === 'yard' ? buildYard(s.game.inv, () => s.sound.step()) : id === 'wreck' ? wreck(s, this.painter, this.film) : valley(s, this.painter, this.film);
+    this.set = id === 'room' ? buildRoom(humanOf(s.game.inv, s.game.inv.slot)) : id === 'hall' ? buildHall(s.game.inv) : id === 'yard' ? buildYard(s.game.inv, () => s.sound.step()) : id === 'wreck' ? wreck(s, this.painter, this.film) : id === 'belt' ? unpick(s, this.painter, this.film) : id === 'shade' ? buildShade(this.rescued()) : id === 'rim' ? buildRim(this.rescued()) : valley(s, this.painter, this.film);
     this.view.veil('black', 0);
     // 覆いを置いてから外すので、1コマ待つ
     requestAnimationFrame(() => requestAnimationFrame(() => this.active && this.view.veil('none', 0.9)));
+  }
+
+  /** 第4話の、助けたあとの舞台へ渡す物。外された部位は、戦いの終わりのまま */
+  private rescued() {
+    const { game, sound } = this.s;
+    const off = CAPTIVE_PARTS.filter((k) => !game.duel?.captive || game.duel.captive.off[k]);
+    const only = !game.duel?.captive || game.duel.how !== 'win';
+    return { inv: game.inv, off, only, sound: (id: Parameters<typeof sound.play>[0], gain: number, rate: number) => void sound.play(id, { gain, rate }) };
   }
 
   private cue(id: string) {
@@ -147,7 +159,7 @@ export class Director {
     this.onEnd(id, () => {
       if (todo) s.hud.call(title, todo);
       if (!after?.gift) return;
-      s.hud.note(`部品 ${itemDef(after.gift.item).name}を倉庫に入れた`, 'part');
+      if (after.gift.item) s.hud.note(`部品 ${itemDef(after.gift.item).name}を倉庫に入れた`, 'part');
       s.hud.note(`${enemyDef({ type: after.gift.foe }).name}の落とし物が、地図に載った`, 'part');
     });
   }
@@ -159,7 +171,7 @@ export class Director {
       this.bell = BELL;
     }
     // 2027年の部屋は鐘だけ。谷で向き合う間は、土地の曲を小さく続ける
-    s.sound.music(this.setId === 'room' ? { on: false } : this.setId === 'field' ? { on: true, scene: 'valley', quiet: true } : this.setId === 'wreck' ? { on: true, scene: 'graveyard', quiet: true } : { on: true, scene: 'hall' });
+    s.sound.music(this.setId === 'room' ? { on: false } : this.setId === 'field' ? { on: true, scene: 'valley', quiet: true } : this.setId === 'wreck' ? { on: true, scene: 'graveyard', quiet: true } : ['belt', 'shade', 'rim'].includes(this.setId) ? { on: true, scene: 'yard', quiet: true } : { on: true, scene: 'hall' });
     this.set!.update(dt, time);
     if (this.shot) film.aim(this.shot(), dt, this.view.bands);
     s.fx.layered = painter.layered;

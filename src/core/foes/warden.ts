@@ -1,19 +1,53 @@
 import type { Fight, Steer } from '../attacks';
-import { alive, place } from '../enemy';
+import { alive, partMax, place, type Enemy } from '../enemy';
 import { clamp, vec } from '../math';
 import { velocityTo } from '../shots';
 import type { Params, Special } from './index';
 
 const params = (f: Fight) => f.def.special as unknown as Params;
+/** 第4話の戦いで、ヒナノの前に立ちふさがる楯守か。立つ所（gx、gz）と、走ってくる間の印（come）は core/unpick.ts が毎コマ mem に入れる */
+const posted = (e: Enemy) => e.power.make?.guard;
+
+/** 持ち場へ寄る。着いたら、そこから離れて追うことはしない */
+function stay({ e, nx, nz }: Fight, run: number) {
+  const to = vec((e.mem.gx ?? e.pos.x) - e.pos.x, 0, (e.mem.gz ?? e.pos.z) - e.pos.z);
+  const far = Math.hypot(to.x, to.z);
+  const k = (Math.min(1, far / 4) * (e.mem.come ? run : 1)) / (far || 1);
+  return { near: (to.x * nx + to.z * nz) * k, side: (to.x * nz - to.z * nx) * k };
+}
+
+/** 短い間にまとめて盾へ当てると、はじかれてひるみ、道が空く。盾が砕けたときも同じ */
+function jarred(f: Fight, g: NonNullable<ReturnType<typeof posted>>): boolean {
+  const { e, dt } = f;
+  const m = e.mem;
+  const max = partMax(e, 'armL');
+  m.jar = Math.max(0, (m.jar ?? 0) - max * g.jar * 0.05 * dt) + (m.shield ?? max) - e.parts.armL;
+  m.shield = e.parts.armL;
+  if (m.jar < max * g.jar && (alive(e, 'armL') || m.bare)) return false;
+  Object.assign(m, { jar: 0, bare: alive(e, 'armL') ? 0 : 1, brace: 0, rush: 0, shot: 0 });
+  e.charge = e.missilesLeft = 0;
+  e.stun = g.reel;
+  f.cue('ease', e.pos);
+  f.cue('jarred', e.pos);
+  return true;
+}
 
 /** 盾の陰からじりじり寄る。盾を失うと、間合いを詰めて回り込む */
 export const wardenSteer: Steer = (f) => {
   const { e, def, d, sees } = f;
   if (e.mem.brace > 0 || e.mem.rush > 0) return { near: 0, side: 0 };
+  const g = posted(e);
+  if (g) return stay(f, g.run);
   const p = params(f);
   const bare = !alive(e, 'armL');
   const want = !sees ? def.attacks.ram.range - 2 : def.move.range * (bare ? p.rageRange : 1);
   return { near: clamp((d - want) / (bare ? 6 : 12), -1, 1) * (bare ? p.rageSpeed : 1), side: sees ? e.strafe * (bare ? 1.1 : 0.4) : 0 };
+};
+
+/** 撃てなくなったあと。体ごとぶつかりに来る。持ち場を守る物は、そこから離れない */
+export const wardenRam: Steer = (f) => {
+  const g = posted(f.e);
+  return g ? stay(f, g.run) : { near: clamp((f.d - f.def.attacks.ram.range + 2) / 12, -1, 1), side: 0 };
 };
 
 /** 盾で突き飛ばす。盾を引いて溜め、まっすぐ踏み込む。動いている間は true */
@@ -61,7 +95,11 @@ function shove(f: Fight, p: Params): boolean {
 export const warden: Special = (f, p) => {
   const { e, def, dt, rng } = f;
   const m = e.mem;
+  const g = posted(e);
+  if (g && (m.come || jarred(f, g))) return;
   if (shove(f, p)) return;
+  // 持ち場を守っている間は、遠くの相手は撃たない
+  if (g && !m.shot && f.d > g.near) return;
   if (!alive(e, 'armR') || e.glitch.armR > 0) {
     m.shot = 0;
     return;
@@ -90,4 +128,4 @@ export const warden: Special = (f, p) => {
 
 /** この敵が持つ攻撃（special.id）と動き方（move） */
 export const specials = { warden };
-export const steers = { warden: wardenSteer };
+export const steers = { warden: wardenSteer, wardenRam };

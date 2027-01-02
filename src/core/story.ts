@@ -6,6 +6,7 @@ import type { GameEvent } from './events';
 import type { Game } from './game';
 import { rollPart, type Inventory, type ItemId } from './inventory';
 import { clamp, damp, turnToward, vec, type Vec3 } from './math';
+import { beginUnpick, setUnpick, settleUnpick, stepUnpick, type Captive, type CaptiveCfg } from './unpick';
 import { collide, floorAt, mapDef, type MapId, type World } from './world';
 
 /** 話のひとまとまり。塔や土地で始まる */
@@ -13,7 +14,9 @@ export type TaleId = keyof typeof data.tales;
 /** 戦いの終わり方。どれでも話は続き、台詞だけが変わる */
 export type Outcome = 'win' | 'lose' | 'time';
 /** torn は腕をもいだとき、worn は外装がほとんど残らないほど削ったとき */
-export type Tag = Outcome | 'torn' | 'worn';
+export type Tag = Outcome | 'torn' | 'worn' | 'told' | Kept;
+/** 第4話で助けたとき、ヒナノの機体に残った部位の数。4つ以上、1〜3つ、胴だけ（勝ったのに0）、操縦席だけ。told は、戦いの間に「逃げて」と言われた印 */
+export type Kept = 'kept' | 'few' | 'bare' | 'none';
 /** 胴の耐久がこの割合を切ると、外装が無くなって中身が見えている */
 const BARE = 0.33;
 
@@ -25,8 +28,8 @@ export interface Say {
   cue?: string;
   /** 乗り手のタイプごとの言い方 */
   type?: Record<PilotType, string>;
-  /** この終わり方のときだけ言う */
-  if?: Tag;
+  /** この終わり方のときだけ言う。並べて書くと、どれか1つに当てはまれば言う */
+  if?: Tag | Tag[];
   /** 主人公の返事。必ず3つ。選んだあとの1〜2言だけが変わり、話は同じ所へ進む */
   ask?: Choice[];
   /** 返事を選ぶ間も、話している人を写したままにする */
@@ -41,8 +44,8 @@ export const tower = data.tower;
 /** 何話まで見たか。乗り手全員で共有する */
 export const storyOf = (inv: Inventory) => inv.story ?? 0;
 /** 塔で始まる話 */
-export const taleAt = (inv: Inventory): TaleId => (['tower', 'rest1', 'rest2', 'rest3'] as const)[Math.min(3, storyOf(inv))];
-const DONE: Partial<Record<TaleId, number>> = { tower: 1, valleyEnd: 2, sameEnd: 3 };
+export const taleAt = (inv: Inventory): TaleId => (['tower', 'rest1', 'rest2', 'rest3', 'rest4'] as const)[Math.min(4, storyOf(inv))];
+const DONE: Partial<Record<TaleId, number>> = { tower: 1, valleyEnd: 2, sameEnd: 3, partEnd: 4 };
 export function finish(inv: Inventory, id: TaleId) {
   inv.story = Math.max(storyOf(inv), DONE[id] ?? 0);
 }
@@ -60,7 +63,7 @@ export class Teller {
   }
 
   private ready(lines: Say[], set: string): Beat[] {
-    return lines.filter((l) => !l.if || this.tags.includes(l.if)).map((l) => ({ ...l, set, text: l.type?.[this.type] ?? l.text }));
+    return lines.filter((l) => !l.if || [l.if].flat().some((t) => this.tags.includes(t))).map((l) => ({ ...l, set, text: l.type?.[this.type] ?? l.text }));
   }
 
   /** 次の1言へ。返事を待っている間は進まない */
@@ -125,8 +128,10 @@ export interface Bout {
   shouts?: Record<string, string>;
   /** 一緒に戦う人の、間合い、横の位置、速さ、撃つ間隔（秒）と、掛け声の間（秒） */
   ally?: { back: number; side: number; speed: number; every: number; hush: number };
-  /** 終わると手に入る装備と、手帳に載る敵 */
-  gift?: { item: ItemId; roll: number; foe: EnemyType };
+  /** 終わると手に入る装備と、手帳に載る敵。装備は無くてもよい */
+  gift?: { item?: ItemId; roll?: number; foe: EnemyType };
+  /** 動けない機体を助ける戦い（core/unpick.ts） */
+  captive?: CaptiveCfg;
 }
 export const BOUTS = data.bouts as unknown as Record<BoutId, Bout>;
 
@@ -150,6 +155,8 @@ export interface Duel {
   rest: number;
   hush: number;
   aid: number;
+  /** 助ける機体と、外していく敵 */
+  captive?: Captive;
 }
 
 export const ahead = (at: Duel['at'], far: number, side = 0) => ({ x: at.x + Math.sin(at.yaw) * far + Math.cos(at.yaw) * side, z: at.z + Math.cos(at.yaw) * far - Math.sin(at.yaw) * side });
@@ -172,6 +179,7 @@ export function setDuel(inv: Inventory, map: MapId, list: Enemy[], place: number
   // 話に出てこない敵は、離れていても、戦いが終わるまで居ないことにする（本人）
   const others = list.filter((e) => e.mode !== 'dead');
   others.forEach((e) => asleep(e));
+  if (cfg.captive) return setUnpick(bout, cfg, list, at, others.map((e) => e.id), map);
   const { power } = mapDef(map);
   const add = (type: EnemyType, tough = 1) => {
     const e = createEnemy(list.length, type, 0, 0, -2, { ...power, hp: power.hp * tough });
@@ -204,6 +212,7 @@ export function beginDuel(g: Game) {
   const d = g.duel;
   if (!d) return;
   d.phase = 'fight';
+  if (d.captive) return beginUnpick(g, d);
   const cfg = BOUTS[d.bout];
   const foe = g.enemies[d.foe];
   stand(foe, duelSpot(d, 'near'), d.at.yaw + Math.PI);
@@ -253,6 +262,7 @@ function aid(g: Game, d: Duel, part: 'core' | 'armR', events: GameEvent[]): Vec3
 export function stepDuel(g: Game, dt: number, events: GameEvent[]) {
   const d = g.duel;
   if (d?.phase !== 'fight') return;
+  if (d.captive) return stepUnpick(g, d, dt, events);
   const cfg = BOUTS[d.bout];
   const foe = g.enemies[d.foe];
   const say = (text?: string, hush = cfg.ally?.hush ?? 0) => {
@@ -316,6 +326,7 @@ export function stepDuel(g: Game, dt: number, events: GameEvent[]) {
 export function settleDuel(g: Game) {
   const d = g.duel;
   if (!d) return;
+  if (d.captive) return settleUnpick(g, d);
   const cfg = BOUTS[d.bout];
   Object.assign(g.player.pos, { x: d.at.x, y: 0, z: d.at.z });
   Object.assign(g.player, { vel: vec(), yaw: d.at.yaw, pitch: 0 });
@@ -345,7 +356,7 @@ export function afterTale(g: Game, id: TaleId): { fight: boolean; gift?: Bout['g
   }
   closeDuel(g);
   if (cfg.gift) {
-    g.inv.parts.push(rollPart(g.inv, cfg.gift.item, g.rng, cfg.gift.roll));
+    if (cfg.gift.item) g.inv.parts.push(rollPart(g.inv, cfg.gift.item, g.rng, cfg.gift.roll ?? 0));
     recordFoe(g.inv, { type: cfg.gift.foe });
   }
   return { fight: false, gift: cfg.gift };

@@ -21,7 +21,7 @@
  *   npm run shot -- dungeon all      屋内のダンジョンを、入口から奥まで。fight は主の攻撃を順に
  *                                    後ろに形の名前（a、b）を付けると、その形で撮る。省くと1つめの形
  *                                    proof は、鳴り町の口から検め台まで。主の確かめを1つずつ、もいだ後、縦の画面も
- *   npm run shot -- story tower      話を1言ずつ進めて撮る（tower rest1 rest2 rest3 valley valleyEnd same sameMid sameEnd。戦いは fight spar rescue）。後ろに tate か yoko でスマホの大きさ
+ *   npm run shot -- story tower      話を1言ずつ進めて撮る（tower rest1 rest2 rest3 valley valleyEnd same sameMid sameEnd。第4話は part partEnd rest4。戦いは fight spar rescue unpick）。後ろに tate か yoko でスマホの大きさ。partEnd は、さらに後ろに kept few bare none で、残った部位の数
  *   npm run shot -- human all        乗り手のお手本を、顔と、前と後ろの全身で。hair は髪型、wear は服をひととおり、turn は顔を水平に、eyes は目と身長をひととおり
  * dev サーバーは自分で立てて、終わると止める
  */
@@ -59,7 +59,7 @@ const loot = (id) => {
   const every = Object.assign({}, read('items.json'), ...readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => read(`loot/${f}`).items));
   return [...new Set([...own, ...strong].flatMap((k) => k.items))].map((id) => [id, every[id]]).filter(([, d]) => d.gear?.includes('@'));
 };
-const names = { enemy: Object.values(readMaps()).flatMap((m) => groupsOf(m).map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).concat('spoils', 'finery', 'arms', 'hues'), rank: Object.entries(readMaps()).filter(([, m]) => groupsOf(m).some((g) => g.leader || g.elite)).map(([id]) => id), land: ['still', 'brine', 'yard', 'heat'], town: ['all', 'sold', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], move: ['ram', 'trail'], dungeon: ['all', 'fight', 'boss', 'gap', 'passage', 'crate', 'proof', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight', 'spar', 'rescue'] }[mode];
+const names = { enemy: Object.values(readMaps()).flatMap((m) => groupsOf(m).map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).concat('spoils', 'finery', 'arms', 'hues'), rank: Object.entries(readMaps()).filter(([, m]) => groupsOf(m).some((g) => g.leader || g.elite)).map(([id]) => id), land: ['still', 'brine', 'yard', 'heat'], town: ['all', 'sold', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], move: ['ram', 'trail'], dungeon: ['all', 'fight', 'boss', 'gap', 'passage', 'crate', 'proof', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight', 'spar', 'rescue', 'unpick'] }[mode];
 if (!names?.includes(name)) {
   console.error(names ? `${mode} に使える名前：${[...new Set(names)].join(' ')}` : '使い方：npm run shot -- enemy|tree|art|focus|page|town|dungeon|loot|nums 名前');
   process.exit(1);
@@ -779,11 +779,55 @@ if (mode === 'enemy') {
 } else if (mode === 'story') {
   const [w, h] = { tate: [390, 844], yoko: [844, 390] }[size] ?? [800, 500];
   const page = await open(w, h);
-  if (size && size !== 'worn') await page.evaluate(() => document.body.classList.add('uses-touch'));
-  await page.evaluate((id) => {
+  if (['tate', 'yoko'].includes(size)) await page.evaluate(() => document.body.classList.add('uses-touch'));
+  /** 第4話は、その場面へ直接移る（src/play/trial.ts）。戦いは、始め、撃つ、外された瞬間、もいだ瞬間、口に着く所まで */
+  const fourth = { part: 'part', unpick: 'fight', partEnd: 'end', rest4: 'tower' }[name];
+  if (fourth) await page.evaluate(([to, how]) => jump(to, how), [fourth, process.argv[5] ?? (['kept', 'few', 'bare', 'none'].includes(size) ? size : 'kept')]);
+  if (name === 'unpick') {
+    const until = (f) => page.waitForFunction(f, null, { timeout: 60000, polling: 30 });
+    await page.evaluate(() => void Object.assign(player, { hp: 1e7, maxHp: 1e7 }));
+    for (const ms of [900, 1200]) {
+      await page.waitForTimeout(ms);
+      await snap(page);
+    }
+    await page.keyboard.down('j');
+    await until(() => game.duel.captive.hands[0].wait > 0);
+    await page.waitForTimeout(500);
+    await snap(page);
+    await page.keyboard.up('j');
+    // 扇が外れる
+    await page.evaluate(() => Object.assign(game.duel.captive.hands[0], { t: 10, wait: 0 }));
+    await page.waitForTimeout(1500);
+    await snap(page);
+    await page.evaluate(() => void (game.duel.captive.hands[0].t = 13.8));
+    await until(() => game.duel.captive.off.fan);
+    for (const ms of [500, 1200]) {
+      await page.waitForTimeout(ms);
+      await snap(page);
+    }
+    // 左の槌をもぐ
+    await page.evaluate(() => { const e = game.enemies[game.duel.captive.hands[0].foe]; e.parts.armR = 1; game.lock.part = 'armR'; });
+    await page.keyboard.down('j');
+    await until(() => game.duel.captive.hands[0].torn);
+    for (const ms of [300, 1800]) {
+      await page.waitForTimeout(ms);
+      await snap(page);
+    }
+    await page.keyboard.up('j');
+    // 奥の帯繰りを狙う
+    await page.evaluate(() => { const c = game.duel.captive; Object.assign(c.hands[1], { t: 41 }); game.duel.left = 20; game.enemies[c.id].pos.z = -62; Object.assign(player.pos, { x: -16, z: -52 }); Object.assign(game.lock, { enemy: c.drum, chosen: c.drum, part: 'armR' }); });
+    await page.waitForTimeout(2200);
+    await snap(page);
+    await page.evaluate(() => void (game.duel.left = 0.2));
+    await until(() => game.duel.captive.bitten);
+    await page.waitForTimeout(200);
+    await snap(page);
+  } else if (fourth) await page.waitForFunction(() => document.body.classList.contains('in-story'));
+  else {  await page.evaluate((id) => {
     game.inv.story = { rest1: 1, valley: 1, valleyEnd: 1, fight: 1, rest2: 2, rest3: 3, same: 2, spar: 2, sameMid: 2, rescue: 2, sameEnd: 2 }[id] ?? 0;
     game.leaving = game.inv.story === 2 && id !== 'rest2' ? { map: 'graveyard', at: [0, -206, 0] } : ['valley', 'valleyEnd', 'fight'].includes(id) ? { map: 'valley', at: [0, -226, 0] } : { map: 'town', at: [0, -30, Math.PI] };
   }, name);
+  }
   await page.waitForTimeout(2600);
   const skip = async () => {
     await page.click('[data-skip]');
@@ -803,7 +847,7 @@ if (mode === 'enemy') {
     await page.evaluate(() => { game.duel.left = 0.01; });
     await page.waitForFunction(() => document.body.classList.contains('in-story'), null, { timeout: 60000 });
   };
-  const fights = ['fight', 'spar', 'rescue'].includes(name);
+  const fights = ['fight', 'spar', 'rescue', 'unpick'].includes(name);
   if (['spar', 'sameMid', 'rescue', 'sameEnd'].includes(name)) {
     await skip();
     if (name === 'spar') {
@@ -846,7 +890,7 @@ if (mode === 'enemy') {
       }
     } else await page.evaluate(() => { game.duel.left = 0.01; });
     await page.waitForTimeout(900);
-  } else if (!['valley', 'same'].includes(name)) await page.click('.acts-bar button');
+  } else if (!['valley', 'same'].includes(name) && !fourth) await page.click('.acts-bar button');
   for (let i = 0; !fights && i < 60; i++) {
     await page.waitForTimeout(1500);
     // 文字が出そろうまで待たず、全部出してから撮る

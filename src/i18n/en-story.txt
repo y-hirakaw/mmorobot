@@ -209,7 +209,7 @@
 どの腕？ = Which arm?
 黄色いほう！　太刀持ってる腕ね！ = The yellow one! The one with the sword!
 撃つと、継ぎ武者は荷を下ろして、初めてこちらを向いた。 = You fire. The Patchwork Samurai sets down its load and, for the first time, turns to face you.
-塔でヒナノと話せる。次は東の積み潮へ = Talk to Hinano at the tower. Next: the Stacked Tides, to the east
+塔でヒナノと話せる = Talk to Hinano at the tower
 右腕をなくした継ぎ武者は、荷を拾い直して、列を追いかけていった。 = Missing its right arm, the Patchwork Samurai picks its load back up and hurries after the line.
 今のやば！　うますぎて、途中からふつうに見てたわ。 = That was insane! You were so good I ended up just watching.
 当たったー！　あんたがずっと引きつけてくれたおかげ！ = I hit it! All thanks to you keeping it busy!

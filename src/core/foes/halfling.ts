@@ -1,7 +1,7 @@
 import type { Fight, Steer } from '../attacks';
 import { alive, enemyDef, partMax, partPos, place, type Enemy, type PartId } from '../enemy';
 import type { GameEvent } from '../events';
-import { clamp, vec } from '../math';
+import { clamp, turnToward, vec } from '../math';
 import { velocityTo } from '../shots';
 import type { Params, Special } from './index';
 import { board, handout } from './reeler';
@@ -63,10 +63,45 @@ export function unmake(e: Enemy, dt: number, events: GameEvent[]) {
   }
 }
 
+/** かがんで下がる高さ（m。拡大する前） */
+const LOW = 1.35;
+
+/** 第4話の戦いで、ヒナノの機体を外している組みかけか（core/unpick.ts） */
+const posted = (e: Enemy) => !!e.power.make?.post;
+
+/**
+ * 持ち場を離れずに、彼女の機体を外す。撃たれて手を止めている間（turn）だけこちらを向き、いつもの攻撃をする。true なら仕事中。
+ * mem の中身：turn（こちらを向いている残り秒数）、face（仕事の向き）、toil（外す物がある）、rush（もうすぐ外れる）、look（いまの向き）、tap（次に叩くまで）
+ */
+function toil(f: Fight): boolean {
+  const { e, dt, t } = f;
+  const m = e.mem;
+  // 働く間は身をかがめ、こちらを向くと立つ
+  const low = m.turn > 0 || !m.toil ? 0 : LOW;
+  m.low = (m.low ?? 0) + clamp(low - (m.low ?? 0), -5 * dt, 5 * dt);
+  m.ahead = m.low * 1.7;
+  const at = m.turn > 0 ? Math.atan2(t.pos.x - e.pos.x, t.pos.z - e.pos.z) : m.face;
+  e.yaw = m.look = turnToward(m.look ?? e.yaw, at, 5 * dt);
+  // 付け直す部品は持っていない
+  m.stock = 0;
+  if (m.turn > 0) return false;
+  if (m.phase) {
+    Object.assign(m, { phase: FREE, left: 0, swing: 0.3 });
+    f.cue('ease', e.pos);
+  }
+  m.tap = (m.tap ?? 0.5) - dt;
+  if (m.toil && m.tap <= 0) {
+    m.tap = m.rush ? 0.42 : 0.95;
+    f.cue('tap', place(e, [-0.8, 1.9 + m.low, 4.2]), undefined, m.rush);
+  }
+  return true;
+}
+
 /** 槌があれば寄り、びょうだけなら少し離れる。付ける間と打つ間は止まる */
 export const trudge: Steer = (f: Fight) => {
   const { e, def, d } = f;
   const m = e.mem;
+  if (posted(e)) return { near: 0, side: 0 };
   const ride = board(f, !undone(e) && ORDER.filter((k) => !alive(f.e, k)).length > 1);
   if (m.phase || m.off > 0) return { near: 0, side: 0 };
   if (ride) return ride;
@@ -76,6 +111,7 @@ export const trudge: Steer = (f: Fight) => {
 
 /** 手がまだ何も無ければ、体ごとぶつかりに来る */
 export const shamble: Steer = (f: Fight) => {
+  if (posted(f.e)) return { near: 0, side: 0 };
   const ride = board(f, !undone(f.e) && ORDER.filter((k) => !alive(f.e, k)).length > 1);
   if (f.e.mem.phase || f.e.mem.off > 0) return { near: 0, side: 0 };
   return ride ?? { near: clamp((f.d - f.def.attacks.ram.range + 2) / 12, -1, 1), side: 0 };
@@ -90,6 +126,7 @@ export const shamble: Steer = (f: Fight) => {
 export const assemble: Special = (f, p) => {
   const { e, t, dt, d, rng } = f;
   const m = e.mem;
+  if (posted(e) && toil(f)) return;
   m.stock ??= ORDER.filter((k) => unfit(e, k)).length + p.spare;
   m.fit ??= p.first + (e.id % 4) * 0.7;
   m.swing ??= 0.6;

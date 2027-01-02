@@ -4,7 +4,7 @@ import type { Cargo, ItemId, Slot } from './inventory';
 import type { SupplyId } from './supplies';
 import type { Step } from './guide';
 import type { Loot } from './loot';
-import type { Outcome, TaleId } from './story';
+import type { Outcome, Tag, TaleId } from './story';
 import type { Vec3 } from './math';
 import type { PartId } from './enemy';
 import type { Block, MapId, ShopId } from './world';
@@ -55,7 +55,7 @@ export type GameEvent =
   /** 話の相手が戦いながら話す、一緒に戦う人が撃つ（last は部位を撃ち落とす1発）、戦いが終わった。id は続きの話 */
   | { type: 'duelWord'; text: string; who: string }
   | { type: 'duelAid'; by: number; to: Vec3; last: boolean }
-  | { type: 'duelEnd'; id: TaleId; how: Outcome; torn: boolean; worn: boolean }
+  | { type: 'duelEnd'; id: TaleId; how: Outcome; torn: boolean; worn: boolean; /** ほかに渡す札 */ tags?: Tag[] }
   /** 街の施設に入った */
   | { type: 'enterShop'; shop: ShopId }
   | { type: 'blast'; pos: Vec3; radius: number; arm?: Shot['arm'] }

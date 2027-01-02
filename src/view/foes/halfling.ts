@@ -30,6 +30,8 @@ export interface Half {
   /** 槌を引く（1）、打ち下ろす（-1）、戻す（0） */
   hammer: number;
   kick: number;
+  /** ひざを折って身をかがめる（0〜1）。第4話で、寝ている機体の部位を外す間 */
+  squat: number;
   grow(slot: Slot): void;
 }
 export const halfOf = (m: Mech) => m.root.userData.half as Half;
@@ -57,6 +59,11 @@ const gauge = () => join([
   move(slab('dark', [[-0.85, 0.2], [0.85, 0.2], [0.85, -0.2], [-0.85, -0.2]], 0.06), 0, 0.88, 0.57),
 ]);
 
+/** ひざの高さ（股から） */
+const KNEE = -1.4;
+/** かがんだときに下がる高さ。core/foes/halfling.ts の当たりの高さとそろえる */
+const LOW = 1.35;
+
 /** 組みかけ。梁だけの箱が、太い4本の脚で歩く。付ける間だけ、受け口が光る */
 export function body(spec: MechSpec): Mech {
   const k = skeleton(spec, { accent: '#e08a34', metal: '#dfe6cf' });
@@ -81,8 +88,17 @@ export function body(spec: MechSpec): Mech {
   const legs = [-1, 1].flatMap((x) => [-1, 1].map((z) => {
     const hip = new THREE.Group();
     hip.position.set(x * 1.15, 2.6, z * 0.75);
-    k.put('legs', hip, disc('metal', 0.34, 0.5, 'x', 'dark'), loft('main', [{ y: -1.5, w: 0.62, f: 0.34, e: 6 }, { y: -0.2, w: 0.78, f: 0.42, e: 6 }], 12), loft('frame', [{ y: -2.35, w: 0.4, f: 0.22, e: 5 }, { y: -1.45, w: 0.44, f: 0.24, e: 5 }], 10), loft('dark', [{ y: -2.6, w: 0.95, f: 0.55, e: 6 }, { y: -2.3, w: 0.8, f: 0.46, e: 6 }], 12));
-    return { hip, x, z, step: (x * z > 0 ? 0 : 0.5) };
+    k.put('legs', hip, disc('metal', 0.34, 0.5, 'x', 'dark'), loft('main', [{ y: -1.5, w: 0.62, f: 0.34, e: 6 }, { y: -0.2, w: 0.78, f: 0.42, e: 6 }], 12), disc('metal', 0.26, 0.62, 'x', 'dark').translate(0, KNEE, 0));
+    // ひざから下。歩くときは伸ばしたまま、かがむときだけ折る
+    const knee = new THREE.Group();
+    knee.position.y = KNEE;
+    hip.add(knee);
+    k.put('legs', knee, loft('frame', [{ y: -2.35 - KNEE, w: 0.4, f: 0.22, e: 5 }, { y: 0, w: 0.44, f: 0.24, e: 5 }], 10));
+    const foot = new THREE.Group();
+    foot.position.y = -2.35 - KNEE;
+    knee.add(foot);
+    k.put('legs', foot, loft('dark', [{ y: -0.25, w: 0.95, f: 0.55, e: 6 }, { y: 0.05, w: 0.8, f: 0.46, e: 6 }], 12));
+    return { hip, knee, foot, x, z, step: (x * z > 0 ? 0 : 0.5) };
   }));
   const side = (x: number) => {
     const thigh = new THREE.Group();
@@ -105,7 +121,7 @@ export function body(spec: MechSpec): Mech {
   const FROM = new THREE.Vector3(0, 1.3, 2.6);
   const way = new THREE.Vector3();
   const half: Half = {
-    has: { armR: false, armL: false, head: false }, fit: null, hammer: 0, kick: 0,
+    has: { armR: false, armL: false, head: false }, fit: null, hammer: 0, kick: 0, squat: 0,
     bring(slot, time) {
       half.fit = { slot, t: 0, time };
       half.hammer = 0;
@@ -145,13 +161,18 @@ export function body(spec: MechSpec): Mech {
     const go = Math.min(1, speed / 4);
     for (const l of legs) {
       const a = (turn + l.step) * Math.PI * 2;
-      l.hip.rotation.x = Math.sin(a) * 0.5 * go;
+      // 前の脚は前へ、後ろの脚は後ろへ、ひざを張り出す
+      const fold = half.squat * l.z;
+      l.hip.rotation.x = Math.sin(a) * 0.5 * go - fold * 1.12;
+      l.knee.rotation.x = fold * 1.95;
+      l.foot.rotation.x = -fold * 0.83;
       l.hip.position.y = 2.6 + Math.max(0, Math.cos(a)) * 0.4 * go;
     }
     // 付けている間は腰を落とす
     const low = half.fit ? 1 : 0;
     m.crouch += (low * 0.7 - m.crouch) * damp(9, dt);
-    k.body.position.y = -m.crouch + Math.abs(Math.sin(turn * Math.PI * 2)) * 0.16 * go;
+    k.body.rotation.x = half.squat * 0.36;
+    k.body.position.y = -m.crouch - half.squat * LOW + Math.abs(Math.sin(turn * Math.PI * 2)) * 0.16 * go;
     for (const r of SLOTS) {
       const now = half.fit?.slot === r ? half.fit : null;
       // 空いた受け口は、付けている間だけ光る。光り続けると、撃てる所に見える
@@ -177,7 +198,7 @@ export function body(spec: MechSpec): Mech {
     }
     if (half.fit && (half.fit.t += dt) > half.fit.time + 0.3) half.keep();
     pull += (half.hammer - pull) * damp(half.hammer < 0 ? 34 : 10, dt);
-    m.parts.armR.rotation.x = half.has.armR ? -pull * (pull > 0 ? 1.9 : 0.9) : 0;
+    m.parts.armR.rotation.x = half.has.armR ? -half.squat * 1.25 - pull * (pull > 0 ? 1.9 : 0.9) * (1 - half.squat * 0.45) : 0;
     half.kick = Math.max(0, half.kick - dt * 7);
     m.parts.armL.position.z = SOCKET.armL[2] - half.kick * 0.5;
     return go > 0.3 && Math.floor(turn * 2) !== before;

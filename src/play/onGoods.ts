@@ -7,6 +7,7 @@ import { outdone } from '../core/storage';
 import { lapGain, laps, mayLap } from '../core/streak';
 import { supplyDef, supplyIds } from '../core/supplies';
 import { mapDef } from '../core/world';
+import { tr } from '../i18n';
 import { track, trackOnce } from '../track';
 import type { Handlers, Scene } from './scene';
 
@@ -24,7 +25,9 @@ export function onGoods(s: Scene) {
       s.tell(e.id);
     },
     duelWord(e) {
-      hud.call(`「${e.text}」`, e.who, true);
+      // かっこの中は、文ごと訳す。かっこと一緒に渡すと、読点で切れて訳せない
+      const text = tr(e.text);
+      hud.call(text === e.text ? `「${text}」` : `"${text}"`, e.who, true, e.text);
     },
     duelAid(e) {
       // 一緒に戦う人の1発。見えている銃口から、弾道に残る光を引く
@@ -41,7 +44,7 @@ export function onGoods(s: Scene) {
     },
     duelEnd(e) {
       track('duel_end', { how: e.how, torn: e.torn, tale: e.id });
-      s.tell(e.id, [e.how, ...(e.torn ? ['torn' as const] : []), ...(e.worn ? ['worn' as const] : [])]);
+      s.tell(e.id, e.tags ?? [e.how, ...(e.torn ? ['torn' as const] : []), ...(e.worn ? ['worn' as const] : [])]);
     },
     lapAsk(e) {
       s.askLap(e.next, e.left);

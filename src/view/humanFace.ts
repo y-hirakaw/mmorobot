@@ -4,8 +4,8 @@ import { tintOf, type Human } from '../core/human';
 
 const mix = (c: string, d: string, k: number) => `#${new THREE.Color(c).lerp(new THREE.Color(d), k).getHexString()}`;
 const LINE = '#2a1c22';
-/** 話の中で見せる表情。smile は眉をゆるめて口を開け、glad は目を細めて笑う、oh は驚く、doubt は疑う、sorry は目をつぶって眉を下げる */
-export type Mood = 'calm' | 'smile' | 'glad' | 'oh' | 'doubt' | 'sorry';
+/** 話の中で見せる表情。smile は眉をゆるめて口を開け、glad は目を細めて笑う、oh は驚く、doubt は疑う、sorry は目をつぶって眉を下げる、teary は目をうるませたまま笑う、weep は目を細めて泣き笑い */
+export type Mood = 'calm' | 'smile' | 'glad' | 'oh' | 'doubt' | 'sorry' | 'teary' | 'weep';
 
 /**
  * 目の形。長さは顔の絵を64に割ったうちのいくつか（1つが4mm）。high は開いた高さ、tilt は目尻の上がり、flat は上まぶたの平たさ、
@@ -46,6 +46,8 @@ function draw(N: number, h: Human, shut: boolean, mood: Mood): HTMLCanvasElement
   const ink = mix(tintOf(h), LINE, 0.62);
   const far = N < 64;
   /** 線の太さの倍率 */
+  /** 目を細めて、口を開けて笑う */
+  const joy = mood === 'glad' || mood === 'weep';
   const fat = N >= 256 ? 1 : N === 128 ? 1.1 : N === 64 ? 1.4 : N === 32 ? 1.9 : 2.4;
   /** 前髪で隠れる側の目とまゆ。毛の間から切れ端が出ないよう、描かない */
   const hidden = (side: number) => h.front === 'veil' && side < 0;
@@ -90,8 +92,8 @@ function draw(N: number, h: Human, shut: boolean, mood: Mood): HTMLCanvasElement
     g.lineTo(64, 0);
   });
   // ほおの赤み。ぼかさず、薄い色を1つ置く
-  if ((girl && !manly) || h.eyes === 'round' || mood === 'glad') both(() => {
-    fill(mix(skin, '#f0604e', dusky ? 0.16 : mood === 'glad' ? 0.26 : 0.17), () => g.ellipse(17.6, 46.4, 4.4, 1.9, 0, 0, 7));
+  if ((girl && !manly) || h.eyes === 'round' || joy || mood === 'teary') both(() => {
+    fill(mix(skin, '#f0604e', dusky ? 0.16 : joy || mood === 'teary' ? 0.26 : 0.17), () => g.ellipse(17.6, 46.4, 4.4, 1.9, 0, 0, 7));
     if (N >= 128 && girl) line(mix(skin, '#e0503e', 0.42), 0.4, () => {
       for (const x of [16, 17.8, 19.6]) {
         g.moveTo(x + 0.5, 45.6);
@@ -114,12 +116,12 @@ function draw(N: number, h: Human, shut: boolean, mood: Mood): HTMLCanvasElement
     g.bezierCurveTo(x0 + 0.5, lid + d + high * 0.16, mid - k, lid + d, mid + 0.4, lid + d - e.tilt * 0.12);
     g.bezierCurveTo(mid + k + 0.6, lid + d - e.tilt * 0.25, x1 - 0.5 + out, lid + d + high * 0.16 - e.tilt * 0.6, x1 + out, outY);
   };
-  const closed = shut || mood === 'sorry' || mood === 'glad';
+  const closed = shut || mood === 'sorry' || joy;
   both((side) => {
     if (hidden(side)) return;
     if (closed) {
       // 笑った目は上へ、つぶった目は下へふくらむ弧。真ん中ほど太い
-      const up = mood === 'glad';
+      const up = joy;
       const y = up ? low - 1.5 : low - 3.4;
       const c = up ? -high * 0.82 : high * 0.42;
       fill(LINE, () => {
@@ -133,6 +135,8 @@ function draw(N: number, h: Human, shut: boolean, mood: Mood): HTMLCanvasElement
         g.moveTo(x1 - 2.2, y + c * 0.35);
         g.lineTo(x1 + 0.7, y + c * 0.35 + (up ? -0.7 : 1.5));
       });
+      // 目尻にたまった涙
+      if (mood === 'weep' && !far) drop(g, x1 - 1.5, low + 0.3, 1);
       return;
     }
     g.save();
@@ -191,6 +195,20 @@ function draw(N: number, h: Human, shut: boolean, mood: Mood): HTMLCanvasElement
     const hi = Math.max(cy - ry * 0.46, lid + 2.1 + r * 0.3);
     dot(-r * 0.4, hi, r * 0.3 * big, r * 0.4 * big, '#ffffff');
     if (!far) dot(r * 0.44, cy + ry * 0.48, r * 0.17 * big, r * 0.17 * big, '#ffffff');
+    if (mood === 'teary') {
+      // うるんだ目。下の縁にたまった涙と、揺れる光を足す
+      dot(r * 0.02, cy + ry * 0.66, r * 0.34, r * 0.2, 'rgba(255,255,255,0.9)');
+      dot(-r * 0.62, cy + ry * 0.2, r * 0.13, r * 0.13, '#ffffff');
+      fill('rgba(214,242,255,0.95)', () => {
+        g.moveTo(x0 + 2.4, low - 1.3);
+        g.quadraticCurveTo(mid, low + 0.1, x1 - 1.4, low - 2.6);
+        g.quadraticCurveTo(x1 + 0.2, low + 1.2, x1 - 2.4, low + 1.3);
+        g.quadraticCurveTo(mid, low + 1.7, x0 + 2.4, low - 1.3);
+      });
+      // こぼれる手前の1粒
+      fill('#9fd4ea', () => g.ellipse(x1 - 2.2, low + 2.9, 1.35, 1.9, 0, 0, 7));
+      fill('#f2fcff', () => g.ellipse(x1 - 2.4, low + 2.7, 0.85, 1.35, 0, 0, 7));
+    }
     // 上まぶた。この顔でいちばん濃い線。目頭は細く、目尻へ太くなって下へ回り込む
     const t = (girl && !manly ? 1.75 : 1.45) * fat;
     const wing = girl && !manly ? 1.5 : 0.5;
@@ -227,7 +245,7 @@ function draw(N: number, h: Human, shut: boolean, mood: Mood): HTMLCanvasElement
 
   // まゆ。細い1本の弧。目から離し、眉間の側が少し太い
   const B = { soft: [0.5, -0.9, 0.9, 0.95], keen: [1.9, -0.3, -0.9, 1.05], mild: [-0.5, -0.7, 1.7, 0.95], flat: [0.7, 0.2, 0.6, 1.05], bold: [1.3, -0.5, 0.5, 1.9], fierce: [2.9, 0.1, -0.9, 1.9] }[e.brow];
-  const M = { calm: [0, 0, 0], smile: [-0.7, -1.2, -0.3], glad: [-1, -1.6, -0.2], oh: [-2, -2.8, -1.8], doubt: [2.6, 1, 0.2], sorry: [-2.8, -0.4, 2.2] }[mood];
+  const M = { calm: [0, 0, 0], smile: [-0.7, -1.2, -0.3], glad: [-1, -1.6, -0.2], oh: [-2, -2.8, -1.8], doubt: [2.6, 1, 0.2], sorry: [-2.8, -0.4, 2.2], teary: [-2.6, -1, 1.2], weep: [-2.9, -1.2, 1.5] }[mood];
   const by = (closed ? FLOOR - 13 : low - high) - (manly ? 4.4 : 5.6);
   const w = B[3] * (girl ? 0.85 : 1.1) * (far ? fat * 0.8 : 1);
   both((side) => {
@@ -252,10 +270,10 @@ function draw(N: number, h: Human, shut: boolean, mood: Mood): HTMLCanvasElement
     });
   }
   if (N >= 32) {
-    const wide = mood === 'glad' ? 5 : mood === 'smile' ? 3.9 : mood === 'oh' ? 1.7 : 2.5;
-    if (mood === 'glad' || mood === 'smile' || mood === 'oh') {
+    const wide = mood === 'glad' ? 5 : mood === 'weep' ? 4.6 : mood === 'smile' || mood === 'teary' ? 3.9 : mood === 'oh' ? 1.7 : 2.5;
+    if (joy || mood === 'smile' || mood === 'teary' || mood === 'oh') {
       // 開けた口。上の線はまっすぐに近く、下はまるい
-      const deep = mood === 'glad' ? 4.6 : mood === 'oh' ? 3.1 : 2.7;
+      const deep = joy ? 4.4 : mood === 'oh' ? 3.1 : 2.7;
       g.save();
       g.beginPath();
       if (mood === 'oh') g.ellipse(32, y + 1, wide, deep * 0.62, 0, 0, 7);
@@ -272,7 +290,7 @@ function draw(N: number, h: Human, shut: boolean, mood: Mood): HTMLCanvasElement
       g.beginPath();
       g.ellipse(32, y + deep * 0.95, wide * 0.66, deep * 0.42, 0, 0, 7);
       g.fill();
-      if (mood === 'glad') {
+      if (joy) {
         g.fillStyle = '#ffffff';
         g.fillRect(32 - wide, y - 2, wide * 2, 2.9);
       }
@@ -300,7 +318,7 @@ function draw(N: number, h: Human, shut: boolean, mood: Mood): HTMLCanvasElement
       });
     }
     // 下唇の影は、ごく短く
-    if (N >= 128 && mood !== 'glad') line(shade, 0.5, () => {
+    if (N >= 128 && !joy) line(shade, 0.5, () => {
       const d = mood === 'oh' ? 4.4 : mood === 'smile' ? 3.9 : 2.5;
       g.moveTo(31, y + d);
       g.lineTo(33, y + d);
@@ -320,6 +338,69 @@ function draw(N: number, h: Human, shut: boolean, mood: Mood): HTMLCanvasElement
     });
   }
   return cv;
+}
+
+/** 涙の1粒。明るい縁と、白い光。汗に見えないよう、ふちを水色にして、目の端から始める */
+function drop(g: CanvasRenderingContext2D, x: number, y: number, size: number) {
+  const one = (c: string, dx: number, dy: number, a: number, b: number) => {
+    g.fillStyle = c;
+    g.beginPath();
+    g.ellipse(x + dx * size, y + dy * size, a * size, b * size, 0, 0, 7);
+    g.fill();
+  };
+  one('#7fc0e2', 0, 0, 1.45, 2);
+  one('#d9f3ff', -0.1, -0.1, 0.95, 1.45);
+  one('#ffffff', -0.3, 0.45, 0.45, 0.6);
+}
+/** 1粒が流れて消えるまでと、もう片方が遅れる秒数 */
+const FALL = 1.35;
+const LATE = 0.55;
+/** 涙が流れ終わるまでの秒数 */
+export const TEARS = FALL + LATE + 0.35;
+/** 目の端から頬へ、あごの手前まで。頬の丸みに沿って、少しふくらんでから内へ入る */
+const path = (x: number, y: number, u: number): [number, number] => [x + Math.sin(u * Math.PI * 0.8) * 0.9 - u * u * 2.4, y + u * 12];
+let sheet: { cv: HTMLCanvasElement; map: THREE.CanvasTexture } | null = null;
+/** 泣き笑いの顔に、流れる途中の涙を描き足した絵。t は流れ始めてからの秒数。動いている間だけ呼ぶ */
+export function tearMap(h: Human, t: number): THREE.Texture {
+  const base = faceMap(h, false, 'weep').image as HTMLCanvasElement;
+  const N = base.width;
+  if (!sheet) {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = N;
+    const map = new THREE.CanvasTexture(cv);
+    map.generateMipmaps = false;
+    map.minFilter = THREE.LinearFilter;
+    map.colorSpace = THREE.SRGBColorSpace;
+    sheet = { cv, map };
+  }
+  const g = sheet.cv.getContext('2d')!;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.drawImage(base, 0, 0);
+  g.scale(N / 64, N / 64);
+  const [x, y] = [FROM + EYES[h.eyes].wide - 1.5, FLOOR + 1.2];
+  for (const [side, late] of [[1, 0], [-1, LATE]]) {
+    const s = (t - late) / FALL;
+    if (s <= 0 || s > 1 + 0.35 / FALL) continue;
+    g.save();
+    g.translate(32, 0);
+    g.scale(side, 1);
+    // ゆっくり動き出して、途中から速く
+    const u = Math.min(1, s) ** 1.9;
+    const from = Math.max(0, u - 0.42 * Math.min(1, u * 2));
+    const fade = s > 1 ? 1 - (s - 1) / (0.35 / FALL) : 1;
+    g.strokeStyle = `rgba(190,232,250,${(0.8 * fade).toFixed(3)})`;
+    g.lineCap = 'round';
+    g.lineWidth = 0.95;
+    g.beginPath();
+    for (let i = 0; i <= 8; i++) g.lineTo(...path(x, y, from + ((u - from) * i) / 8));
+    g.stroke();
+    // あごの手前で、細くなって消える
+    const size = s > 1 ? 0 : Math.min(1, (1 - u) / 0.28);
+    if (size > 0.05) drop(g, ...path(x, y, u), 0.55 + 0.45 * size);
+    g.restore();
+  }
+  sheet.map.needsUpdate = true;
+  return sheet.map;
 }
 
 const made = new Map<string, THREE.Texture>();

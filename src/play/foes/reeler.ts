@@ -21,6 +21,11 @@ export function cue(s: Scene, e: Cue) {
     sound.play('latch', { gain: 0.42, rate: 0.62, at: e.pos });
     // 胴と床の境で、板がこすれる
     for (let i = 0; i < 4; i++) fx.sparks.emit({ x: e.pos.x + rnd(3), y: 0.4, z: e.pos.z + rnd(1), vx: rnd(5), vy: 3 + Math.random() * 5, vz: rnd(5), size: 0.4, grow: 0.3, life: 0.28, color: i % 2 ? GLOW : '#fff6d8', gravity: 30 });
+  } else if (e.cue === 'haul') {
+    reel.haul(e.pos, enemy.yaw, e.size!, e.to!.z);
+    // 近づくほど、巻く音が大きく聞こえる
+    sound.play('latch', { gain: 0.34, rate: 0.5, at: e.pos });
+    for (let i = 0; i < 2; i++) fx.sparks.emit({ x: e.pos.x + rnd(3), y: 0.4, z: e.pos.z + rnd(1), vx: rnd(4), vy: 2 + Math.random() * 4, vz: rnd(4), size: 0.4, grow: 0.3, life: 0.28, color: i % 2 ? GLOW : '#fff6d8', gravity: 30 });
   } else if (e.cue === 'stop') reel.stop();
   else if (e.cue === 'snap') {
     reel.bite = 0.42;

@@ -25,6 +25,7 @@
     "build:workshop": "tsc --noEmit && PAGE=workshop vite build && node scripts/single.mjs workshop",
     "build:site": "tsc --noEmit && SITE=1 vite build",
     "build:land": "tsc --noEmit && LAND=${LAND:-still} vite build && node scripts/single.mjs land",
+    "build:tale": "tsc --noEmit && TALE=${TALE:-4} vite build && node scripts/single.mjs tale",
     "build:kanade": "tsc --noEmit && LAND=kanade vite build && node scripts/single.mjs kanade",
     "build:mikaboshi": "tsc --noEmit && LAND=mikaboshi vite build && node scripts/single.mjs mikaboshi",
     "build:sounds": "tsc --noEmit && PAGE=sounds vite build && node scripts/single.mjs sounds",

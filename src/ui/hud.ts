@@ -11,6 +11,7 @@ import { actions, droneOn, dronesLeft, type Action, type Game } from '../core/ga
 import { cargoWeight, itemDef, totalMass } from '../core/inventory';
 import { matTotal, matValue, money } from '../core/materials';
 import { storyOf, tower, type BoutId } from '../core/story';
+import { covered } from '../core/unpick';
 import { bodyOfVoice, faceOf, phrases, voiceOfBout, type VoiceId } from '../core/comms';
 import { tr } from '../i18n';
 import type { CommWindow } from './comm';
@@ -338,13 +339,14 @@ export class Hud {
 
   /** 画面中央の大きな文字 */
   /** voice は、戦いながら話す人の声。数字や枠と重ならないよう、小さく上に出す */
-  call(text: string, sub = '', voice = false) {
+  /** raw は、訳す前の台詞。窓の表情は、これで引く */
+  call(text: string, sub = '', voice = false, raw = text) {
     const c = this.el.call;
     c.classList.toggle('voice', voice);
     c.textContent = text;
     const who = voice && this.comm ? voiceOfBout(this.bout) : null;
     c.classList.toggle('with-comm', !!who);
-    if (who) this.onAir(c, text, who);
+    if (who) this.onAir(c, raw, who);
     // 名前の分からない人は、窓だけで伝える
     if (sub && !(who && sub === '？？？')) {
       const s = document.createElement('small');
@@ -354,7 +356,7 @@ export class Hud {
     c.classList.remove('show');
     void c.offsetWidth;
     c.classList.add('show');
-    this.callTimer = who ? talkTime(text) : 1.5;
+    this.callTimer = who ? talkTime(raw) : 1.5;
   }
 
   /** 話す人の機体が傷つくほど、像が乱れる。当たった時は、しばらく強く乱れる */
@@ -570,7 +572,9 @@ export class Hud {
       e.aim.style.setProperty('--s', `${Math.max(30, Math.min(220, px))}px`);
       // 札は敵の外側に出し、機体を隠さない
       const x = this.v.set(world.x, world.y, world.z).project(cam).x;
-      const mid = partPos(target, 'core');
+      // 第4話の戦いでは、組みかけの内側に居るヒナノの機体を隠さない
+      const her = g.duel?.captive && target.type === 'halfling' ? g.enemies[g.duel.captive.id] : null;
+      const mid = her ? her.pos : partPos(target, 'core');
       const outer = x < this.v.set(mid.x, mid.y, mid.z).project(cam).x - 0.01;
       // その側に枠や窓があれば、反対側へ出す。どちらもふさがっていれば外側のまま
       const y = this.v.set(world.x, world.y, world.z).project(cam).y;
@@ -579,6 +583,7 @@ export class Hud {
       const flipped = e.aim.classList.contains('left') !== outer;
       const hit = (left: boolean) => this.covers(((x + 1) / 2) * innerWidth + (left ? -size - 8 - TAG_W : size + 8), ((1 - y) / 2) * innerHeight - size, flipped ? 14 : 0);
       e.aim.classList.toggle('left', hit(outer) && !hit(!outer) ? !outer : outer);
+      e.aim.classList.toggle('covered', covered(g));
       e.aimName.textContent = partLabel(target, part);
       e.aimHp.style.scale = `${partRatio(target, part)} 1`;
     }

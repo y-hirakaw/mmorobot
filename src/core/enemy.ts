@@ -106,8 +106,8 @@ export interface Power {
   land?: string;
   /** 群れの中の階級。書かなければふつう */
   rank?: RankId;
-  /** 組みかけの作られ方。fit は初めに付いている数、undo は部品を外されていく（core/foes/halfling.ts） */
-  make?: { fit?: number; undo?: boolean };
+  /** 組みかけの作られ方。fit は初めに付いている数、undo は部品を外されていく（core/foes/halfling.ts）。post は、第4話の戦いで持ち場を離れずに働く機械。pace は、その帯の速さ。guard は、持ち場を守る楯守の、走る速さの倍率と、盾をはじかれる量、ひるむ秒数（core/foes/warden.ts） */
+  make?: { fit?: number; undo?: boolean; post?: boolean; pace?: number; guard?: { run: number; jar: number; reel: number; near: number } };
 }
 
 export interface Enemy {
@@ -124,6 +124,8 @@ export interface Enemy {
   once?: boolean;
   /** 話の相手。胴体が尽きる手前で止まり、倒れない */
   spare?: boolean;
+  /** 話の戦いで、一気にもがれないための受け止め。pool までは全部受け、超えた分は soft 倍しか減らない。pool は毎秒 rate ずつ戻る（core/unpick.ts） */
+  ward?: { pool: number; rate: number; soft: number };
   /** 話の中で一緒に戦う人。居ない物として扱い（mode は dead）、姿だけ見せる */
   aside?: boolean;
   id: number;
@@ -277,10 +279,15 @@ export function createEnemy(id: number, type: EnemyType, x: number, z: number, g
 
 export const place = (e: Enemy, a: number[]): Vec3 => {
   const { scale: k, stilts = 0, hang = 0 } = enemyDef(e);
-  return toWorld(e.pos, e.yaw, vec(a[0] * k, (a[1] - (alive(e, 'legs') ? 0 : stilts + hang)) * k, a[2] * k));
+  // low は、身をかがめて下がった高さ（core/foes/halfling.ts）
+  return toWorld(e.pos, e.yaw, vec(a[0] * k, (a[1] - (alive(e, 'legs') ? 0 : stilts + hang) - (e.mem.low ?? 0)) * k, a[2] * k));
 };
 const partDef = (e: Enemy, part: PartId): PartDef => enemyDef(e).parts[part] ?? enemyDef(e).parts.core;
-export const partPos = (e: Enemy, part: PartId): Vec3 => place(e, partDef(e, part).offset);
+/** ahead は、腕を前へ突き出して働く間、右腕の当たりを前へずらす量（core/foes/halfling.ts） */
+export const partPos = (e: Enemy, part: PartId): Vec3 => {
+  const [x, y, z] = partDef(e, part).offset;
+  return place(e, [x, y, part === 'armR' ? z + (e.mem.ahead ?? 0) : z]);
+};
 export const partRadius = (e: Enemy, part: PartId) => partDef(e, part).radius * enemyDef(e).scale;
 /** 残りの割合。もともと無い部位は 0 */
 export const partMax = (e: Enemy, part: PartId) => partDef(e, part).hp * e.power.hp;
@@ -312,6 +319,11 @@ export function damagePart(e: Enemy, part: PartId, amount: number, dir: Vec3, ev
   const max = partMax(e, part);
   const stage = (hp: number) => (hp <= max * 0.33 ? 2 : hp <= max * 0.66 ? 1 : 0);
   const before = stage(e.parts[part]);
+  if (e.ward) {
+    const full = Math.min(amount, e.ward.pool);
+    e.ward.pool -= full;
+    amount = full + (amount - full) * e.ward.soft;
+  }
   e.parts[part] = Math.max(0, e.parts[part] - amount);
   if (e.spare && part === 'core') e.parts.core = Math.max(1, e.parts.core);
   const after = stage(e.parts[part]);

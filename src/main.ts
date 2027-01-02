@@ -22,6 +22,9 @@ import { peepAt, peephole, VEILED } from './view/peephole';
 import { Menu, type Page } from './ui/menu';
 import { SupplyButtons } from './ui/supplyButtons';
 import { Hud } from './ui/hud';
+import { CaptiveDoll } from './ui/captiveDoll';
+import { captiveOf } from './play/captive';
+import { jump, trialDoor, trialInv } from './play/trial';
 import { createBook, pilotType, PILOT_TYPES } from './core/arts';
 import { freshName } from './core/names';
 import { humanOf, PRESETS, randomHuman, statureOf, type Human } from './core/human';
@@ -103,6 +106,8 @@ import { feelHeat } from './view/still';
 import heatCfg from './data/heat.json';
 
 declare const __LAND__: string;
+/** TALE=4 を付けて作ると、第4話の好きな場面から始められるページになる */
+declare const __TALE__: string;
 const app = document.getElementById('app')!;
 watchWords();
 const renderer = (() => {
@@ -123,7 +128,7 @@ document.body.classList.toggle('uses-touch', matchMedia('(pointer: coarse)').mat
 
 /** LAND=名前 を付けて作ると、その土地にすぐ立つ。景色を試すためのページ用で、ふだんの記録には触らない */
 const visit = __LAND__;
-const SAVE_KEY = visit ? `mmorobot.${visit}` : 'mmorobot.save';
+const SAVE_KEY = visit || __TALE__ ? `mmorobot.${visit || `tale${__TALE__}`}` : 'mmorobot.save';
 function load() {
   try {
     const text = localStorage.getItem(SAVE_KEY);
@@ -165,7 +170,7 @@ function visitor(map: MapId) {
   }
   return inv;
 }
-const saved = trial ? trial.inventory() : visit ? visitor(visit as MapId) : load();
+const saved = trial ? trial.inventory() : visit ? visitor(visit as MapId) : __TALE__ ? trialInv('grown') : load();
 if (saved && !trial) {
   giveTrial(saved);
   if (saved.created) trackOnce('continue');
@@ -268,6 +273,7 @@ const nums = new SumText(app, (id) => {
 });
 const spreadMark = new SpreadMark(app);
 const hud = new Hud(app);
+const captiveDoll = new CaptiveDoll(app);
 /** 出来事の演出が触る物。演出は play/ の3つに分けてある */
 const firstMech = assemble();
 const scene: Scene = {
@@ -431,11 +437,11 @@ const rateCard = new RateCard(app);
 // Xに書く文に、いまの強さと進みを入れる
 liveFeedback(() => deedsOf(game.inv));
 // 話の区切りで感想を聞く。一度答えた人には出ない
-const RATED: Partial<Record<TaleId, [string, string]>> = { valleyEnd: ['第2話', 'story2'], sameEnd: ['第3話', 'story3'] };
+const RATED: Partial<Record<TaleId, [string, string]>> = { valleyEnd: ['第2話', 'story2'], sameEnd: ['第3話', 'story3'], partEnd: ['第4話', 'story4'] };
 director.onEnd = (id, next) => {
   const r = RATED[id];
   // いまある話の最後まで来た人に、続きがまだ無いことを伝える
-  const then = id !== 'sameEnd' ? next : () => ask.open('第3話 おわり', 'ストーリーは、ここまでです。この先の話は、まだできていません。狩りとダンジョンは、このまま続けられます。', next, 'わかった', '');
+  const then = id !== 'partEnd' ? next : () => ask.open('第4話 おわり', 'ストーリーは、ここまでです。この先の話は、まだできていません。狩りとダンジョンは、このまま続けられます。', next, 'わかった', '');
   if (r) rateCard.open(...r, then);
   else then();
 };
@@ -742,6 +748,13 @@ function recruit(slot: number) {
 }
 showCarry();
 showGuide();
+if (__TALE__) {
+  const choose = trialDoor(app, scene, (on) => pause(on));
+  choose();
+  const { onEnd } = director;
+  // 話が終わるたびに、ほかの場面を選べるようにする
+  director.onEnd = (id, next) => (['partEnd', 'rest4'].includes(id) ? choose() : onEnd(id, next));
+}
 if (panel && trial) {
   document.body.classList.add('trial');
   document.body.dataset.trial = __LAND__;
@@ -1003,6 +1016,7 @@ function frame(now: number) {
   tempo?.update(game);
   supplyButtons.update(game);
 
+  captiveOf(scene)?.update(dt);
   for (const v of scene.enemies) {
     const aimed = v.enemy.id === game.lock.enemy ? game.lock.part : null;
     if (!v.update(dt, time, aimed, player.pos)) continue;
@@ -1016,6 +1030,8 @@ function frame(now: number) {
     }
   }
 
+  // 第4話の戦いでは、手前の機械がヒナノの機体を隠さないよう、高い所から見る
+  rig.lift = game.duel?.captive && game.duel.phase === 'fight' ? 4 : 0;
   rig.back = game.mikaboshi?.ring ? 7 : 0;
   rig.update(player, dt, real, time, game.lock.enemy !== null, !!foot);
   peepAt(player.pos, mech.root.visible && !foot && !attract.active, rig.camera, scene.enemies, game.lock.enemy);
@@ -1047,6 +1063,7 @@ function frame(now: number) {
   nums.update(rig.camera, dt);
   spreadMark.update(game, game.enemies.find((e) => e.id === game.lock.enemy) ?? null, rig.camera);
   hud.update(game, game.enemies.find((e) => e.id === game.lock.enemy) ?? null, rig.camera, real);
+  captiveDoll.update(game, rig.camera);
   fx.layered = painter.layered;
   painter.before = () => {
     lumps.sync([mech.root, ...scene.enemies.map((v) => v.mech.root)]);
@@ -1065,4 +1082,4 @@ renderer.setAnimationLoop(frame);
 
 // 開発中だけ、確認用にコンソールから触れるようにする
 // 確認の道具（tools/）は、先に __tool を置いてから開く
-if (import.meta.env.DEV || '__tool' in window) Object.assign(window, { __hit: handle, armsView, game, renderer, garage, painter, booth, save, frame, sound, controls, rig, hud, refit, scene, loadPlace, stage, player, fx, halves, fencer, afterimage, nums, director, ensemble, stars, panel, rateCard, walker, reflect, HumanView, attract });
+if (import.meta.env.DEV || '__tool' in window) Object.assign(window, { __hit: handle, armsView, game, renderer, garage, painter, booth, save, frame, sound, controls, rig, hud, refit, scene, loadPlace, stage, player, fx, halves, fencer, afterimage, nums, director, ensemble, stars, panel, rateCard, walker, reflect, HumanView, attract, jump: (...a: Parameters<typeof jump> extends [unknown, ...infer R] ? R : never) => jump(scene, ...a) });

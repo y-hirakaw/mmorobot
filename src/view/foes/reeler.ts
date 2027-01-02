@@ -39,6 +39,10 @@ export interface Reel {
   lay(at: { x: number; y: number; z: number }, yaw: number, len: number, way: number, time: number): void;
   /** 流れている。来なくなったら、少しして消える */
   flow(way: number, feed: boolean): void;
+  /** 第4話の戦い。at を根元に、床の帯をゆっくり巻き続ける */
+  haul(at: { x: number; y: number; z: number }, yaw: number, len: number, pace: number): void;
+  /** 帯を出したまま、流れだけを止める */
+  freeze(): void;
   stop(): void;
   /** 口を閉じる（閉じている残り秒数）、部品を放る */
   bite: number;
@@ -188,6 +192,21 @@ export function body(spec: MechSpec): Mech {
       left = 0.6;
       lit.value = w;
     },
+    haul(p, yaw, to, pace) {
+      Object.assign(at, p, { yaw });
+      len = to;
+      way = -1;
+      out = 1;
+      speed = -pace;
+      feed = false;
+      left = 0.6;
+      lit.value = -1;
+    },
+    freeze() {
+      speed = 0;
+      left = Infinity;
+      lit.value = -0.25;
+    },
     stop() { left = 0; },
   };
   let laying = 1;
@@ -227,7 +246,7 @@ export function body(spec: MechSpec): Mech {
     run.value += speed * dt;
     reel.bite = Math.max(0, reel.bite - dt);
     // 巻いている間は、巻き胴の前まで口を大きく開けて待つ
-    const open = on && way < 0 && out >= 1 ? -0.68 : 0.22;
+    const open = on && way < 0 && out >= 1 && attached(drum, mech.root) ? -0.68 : 0.22;
     jaw.rotation.x += ((reel.bite > 0 ? 0.5 : open) - jaw.rotation.x) * damp(reel.bite > 0 ? 32 : 6, dt);
     reel.toss = Math.max(0, reel.toss - dt * 3.4);
     crate.rotation.x = Math.sin(reel.toss * Math.PI) * 0.45;

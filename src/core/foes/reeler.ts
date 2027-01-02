@@ -81,8 +81,33 @@ export function handout(world: World, p: Vec3): boolean {
   return true;
 }
 
+/** 部品を放る */
+function throwPart(f: Fight, p: Params) {
+  const { e, t, d, rng } = f;
+  const m = e.mem;
+  m.toss -= f.dt;
+  if (m.toss > 0 || !alive(e, 'armL') || e.glitch.armL > 0 || !f.sees || d >= f.def.attacks.range) return;
+  const at = partPos(e, 'armL');
+  f.shoot({ kind: 'shell', pos: at, vel: velocityTo(at, leadPoint(at, f.aim, t.vel, p.speed), p.speed, f.spread, rng), life: p.life, damage: p.chunk * e.power.damage, aim: null, homing: 0, size: p.size, arm: null, blast: 0, look: 'part' });
+  f.cue('toss', at);
+  m.toss = p.every * (0.8 + rng() * 0.4);
+}
+
+/** 第4話の戦い。同じ帯を、ゆっくり巻き続ける（core/unpick.ts）。部品を放るほかは、何もしない。この帯は、自機を運ばない */
+function haul(f: Fight, p: Params) {
+  const { e } = f;
+  const m = e.mem;
+  m.toss ??= 4;
+  Object.assign(m, { brace: 1, yaw: 0 });
+  e.yaw = 0;
+  throwPart(f, p);
+  if ((m.beat = (m.beat ?? 0) - f.dt) > 0) return;
+  m.beat = 0.3;
+  f.cue('haul', vec(e.pos.x, 0, e.pos.z + p.front), vec(0, 0, e.power.make!.pace!), m.len);
+}
+
 /** 帯を出している間は止まる。ほかの間は離れて間合いを保つ */
-export const reelSteer: Steer = ({ e, def, d }) => (e.mem.phase ? { near: 0, side: 0 } : { near: clamp((d - def.move.range) / 10, -1, 1), side: e.strafe * 0.4 });
+export const reelSteer: Steer = ({ e, def, d }) => (e.mem.phase || e.power.make?.post ? { near: 0, side: 0 } : { near: clamp((d - def.move.range) / 10, -1, 1), side: e.strafe * 0.4 });
 
 /**
  * 帯繰り。巻いて持ち歩く帯を床へまっすぐ繰り出し、上の物を運ぶ。
@@ -94,6 +119,7 @@ export const reelSteer: Steer = ({ e, def, d }) => (e.mem.phase ? { near: 0, sid
 export const unreel: Special = (f, p) => {
   const { e, t, dt, d, world, rng } = f;
   const m = e.mem;
+  if (e.power.make?.post) return haul(f, p);
   const reels = (world.reels ??= []);
   if (!reels.includes(e)) reels.push(e);
   m.stock ??= p.stock;
@@ -121,13 +147,8 @@ export const unreel: Special = (f, p) => {
   const flow = () => f.cue('flow', from(p.front), vec(m.way, m.way === SEND && alive(e, 'armL') && m.stock > 0 ? 1 : 0, p.flow), m.len);
 
   // 部品を放る。帯を構える間だけは手が空かない
-  m.toss -= dt;
-  if (m.phase !== LAY && m.phase !== SNAP && m.phase !== HOLD && m.toss <= 0 && alive(e, 'armL') && e.glitch.armL <= 0 && f.sees && d < f.def.attacks.range) {
-    const at = partPos(e, 'armL');
-    f.shoot({ kind: 'shell', pos: at, vel: velocityTo(at, leadPoint(at, f.aim, t.vel, p.speed), p.speed, f.spread, rng), life: p.life, damage: p.chunk * e.power.damage, aim: null, homing: 0, size: p.size, arm: null, blast: 0, look: 'part' });
-    f.cue('toss', at);
-    m.toss = p.every * (0.8 + rng() * 0.4);
-  }
+  if (m.phase === LAY || m.phase === SNAP || m.phase === HOLD) m.toss -= dt;
+  else throwPart(f, p);
 
   switch (m.phase ?? FREE) {
     case FREE: {

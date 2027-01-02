@@ -20,7 +20,7 @@ function version() {
 }
 
 export default defineConfig({
-  define: { __LAND__: JSON.stringify(process.env.LAND ?? ''), __VERSION__: JSON.stringify(version()) },
+  define: { __LAND__: JSON.stringify(process.env.LAND ?? ''), __TALE__: JSON.stringify(process.env.TALE ?? ''), __VERSION__: JSON.stringify(version()) },
   base: './',
   // アイコンと紹介画像は、公開用のページにだけ入れる
   publicDir: site ? 'public' : false,
@@ -28,5 +28,7 @@ export default defineConfig({
     ? { chunkSizeWarningLimit: 1200, outDir: `dist-${page}`, rolldownOptions: { input: `${page}.html` } }
     : process.env.LAND
       ? { chunkSizeWarningLimit: 1200, outDir: ['kanade', 'mikaboshi'].includes(process.env.LAND) ? `dist-${process.env.LAND}` : 'dist-land' }
-      : { chunkSizeWarningLimit: 1200, outDir: site ? 'site' : 'dist' },
+      : process.env.TALE
+        ? { chunkSizeWarningLimit: 1200, outDir: 'dist-tale' }
+        : { chunkSizeWarningLimit: 1200, outDir: site ? 'site' : 'dist' },
 });

@@ -49,7 +49,7 @@
     "rival": { "make": "human", "from": ["W17", "W18"] },
     "hinano": { "make": "human", "from": ["W41", "W42"] }
   },
-  "tales": { "tower": "left", "rest1": "left", "rest2": "left", "valley": "left", "valleyEnd": "left", "rest3": "left", "same": "left", "sameMid": "left", "sameEnd": "left" },
+  "tales": { "tower": "left", "rest1": "left", "rest2": "left", "valley": "left", "valleyEnd": "left", "rest3": "left", "same": "left", "sameMid": "left", "sameEnd": "left", "rest4": "edge", "part": "edge", "partEnd": "edge" },
   "words": {
     "術甲": "マガネ",
     "魔導アーマー": "マガネ",

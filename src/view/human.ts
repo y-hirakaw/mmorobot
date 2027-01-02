@@ -4,7 +4,7 @@ import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeom
 import cfg from '../data/people.json';
 import { tintOf, type Human } from '../core/human';
 import { clamp, damp } from '../core/math';
-import { faceMap, type Mood } from './humanFace';
+import { faceMap, tearMap, TEARS, type Mood } from './humanFace';
 import { asActor } from './layers';
 import { paint, solid } from './shapes';
 
@@ -378,7 +378,7 @@ function smoothed(g: Geo) {
 
 /** 頭の大きさ。6頭身ほど。離れても顔と髪で見分けられるよう、本物よりは少し大きい */
 export const HEAD = 1.13;
-export interface Head { root: THREE.Group; blink: (shut: boolean) => void; swing: THREE.Group; /** 表情を変える */ feel: (mood: Mood) => void }
+export interface Head { root: THREE.Group; blink: (shut: boolean) => void; swing: THREE.Group; /** 表情を変える */ feel: (mood: Mood) => void; /** 涙を流している途中の顔にする。t は流れ始めてからの秒数 */ cry: (t: number) => void }
 /** 頭。あごの先を原点に、正面は +Z。顔は絵を貼り、髪は束で作る */
 export function buildHead(h: Human): Head {
   const skin = cfg.skin[h.skin].color;
@@ -440,7 +440,7 @@ export function buildHead(h: Human): Head {
   root.add(swing);
   // 男性は、横髪が無くても顔が広く見えないよう、頭ごと細くする
   if (!girl) root.scale.x = 0.95;
-  return { root, swing, blink: (s) => void (look.map = s ? shut : open), feel: (mood) => void ([open, shut] = [faceMap(h, false, mood), faceMap(h, true, mood)]) };
+  return { root, swing, blink: (s) => void (look.map = s ? shut : open), feel: (mood) => void ([open, shut] = [faceMap(h, false, mood), faceMap(h, true, mood)]), cry: (t) => void (look.map = tearMap(h, t)) };
 }
 /** 一覧に出す顔 */
 export const buildBust = (h: Human) => buildHead(h).root;
@@ -512,7 +512,8 @@ const tube = (list: Row[], c: string, n = 30, shade = 0.1, relief?: Relief) => c
 const round = (y: number, r: number, z = 0): Row => [y, r, r * 1.04, r * 1.04, z];
 
 /** 手。甲と、少し曲げた4本の指、親指。手のひらは体の側を向く */
-export function handOf(s: number, t: number, c: string): Geo[] {
+/** hook は、指の先を物の縁にかけた手。指が途中から、手のひらの側へ折れる */
+export function handOf(s: number, t: number, c: string, hook = false): Geo[] {
   const y = -FORE;
   const bone = (a: V, m: V, b: V, r: number) => {
     const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([a, m, b].map((v) => new THREE.Vector3(...v))), 5, r, 7);
@@ -522,16 +523,20 @@ export function handOf(s: number, t: number, c: string): Geo[] {
   const palm = cloth(form([[y - 0.07, 0.0115 * t, 0.033 * t, 0.029 * t, 0.003], [y - 0.045, 0.0155 * t, 0.034 * t, 0.03 * t, 0.001], [y - 0.012, 0.0155 * t, 0.022 * t, 0.021 * t], [y + 0.02, 0.017 * t, 0.022 * t, 0.022 * t]], undefined, { n: 16, step: 0.012 }), c, 0);
   const fingers = [0.0255, 0.009, -0.0075, -0.0225].flatMap((z, i) => {
     const l = [0.064, 0.072, 0.068, 0.054][i] * (0.9 + t * 0.1);
+    if (hook) return bone([0, y - 0.066, z * t], [-s * 0.005, y - 0.066 - l * 0.52, z * t * 1.06], [-s * 0.05, y - 0.066 - l * 0.66, z * t * 1.04], 0.0078 * t * (i === 3 ? 0.86 : 1));
     return bone([0, y - 0.066, z * t], [s * 0.002, y - 0.066 - l * 0.5, z * t * 1.04], [-s * 0.016, y - 0.066 - l * 0.92, z * t * 0.98], 0.0078 * t * (i === 3 ? 0.86 : 1));
   });
+  // 親指は横へ開き、物の手前の面を押さえる
+  if (hook) return [palm, ...fingers, ...bone([-s * 0.004, y - 0.02, 0.022 * t], [-s * 0.01, y - 0.052, 0.052 * t], [-s * 0.02, y - 0.084, 0.062 * t], 0.0088 * t)];
   return [palm, ...fingers, ...bone([-s * 0.004, y - 0.02, 0.022 * t], [-s * 0.012, y - 0.048, 0.042 * t], [-s * 0.02, y - 0.078, 0.046 * t], 0.0088 * t)];
 }
 
-/** 体の動かし方。sit は椅子、desk は机に両手、hang は片手で綱につかまる */
-export type HumanPose = 'stand' | 'sit' | 'desk' | 'hang';
+/** 体の動かし方。sit は椅子、desk は机に両手、hang は片手で綱につかまる、squat はしゃがむ */
+export type HumanPose = 'stand' | 'sit' | 'desk' | 'hang' | 'squat';
 /** 立ったまま見せるしぐさ。wave は大きく手を振る、shout は口に両手を添える、sorry は手を合わせて頭を下げる、fists は胸の前でこぶしを握る、
+ * hold は前の物を片手でつかむ、hark は耳に手を当てる、knock は床をこぶしでたたく、
  * easy は腕を下ろす、call は両手を大きく振る、gasp は両手を口元へ上げる、lean は身を乗り出す、think はあごに手を当てる */
-export type Gesture = 'none' | 'easy' | 'wave' | 'call' | 'shout' | 'gasp' | 'lean' | 'think' | 'sorry' | 'fists';
+export type Gesture = 'none' | 'easy' | 'wave' | 'call' | 'shout' | 'gasp' | 'lean' | 'think' | 'sorry' | 'fists' | 'hold' | 'hark' | 'knock';
 /** 両腕の [前後, 横, ひじ, 腕のひねり]。横とひねりは外へが + */
 const ACTS: Record<Gesture, { arm: number[]; off?: number[]; bow?: number }> = {
   none: { arm: [0, 0, 0, 0] },
@@ -544,8 +549,13 @@ const ACTS: Record<Gesture, { arm: number[]; off?: number[]; bow?: number }> = {
   shout: { arm: [-1.15, 0.42, -2.0, -0.72] },
   sorry: { arm: [-0.95, 0.06, -1.35, -0.52], bow: 0.5 },
   fists: { arm: [-0.5, 0.2, -2.05, -0.42] },
+  hold: { arm: [-0.1, 0.2, -0.5, -0.2], off: [-1.12, 0.06, -0.34, 0] },
+  hark: { arm: [-1.3, 0.5, -2.35, -0.1], off: [0.04, 0.13, -0.28, -0.05] },
+  knock: { arm: [-0.72, 0.05, -0.3, -0.1], off: [-0.9, 0.1, -1.1, -0.5], bow: 0.5 },
 };
-interface Limb { a: THREE.Group; b: THREE.Group; /** 足首から先 */ c?: THREE.Group }
+/** 動きを減らす設定 */
+const STILL = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+interface Limb { a: THREE.Group; b: THREE.Group; /** 足首から先。hooked の人は、手首から先も */ c?: THREE.Group }
 
 /** 乗り手1人。正面は +Z、単位はメートル。歩きは速さから足の運びを決める */
 export class HumanView {
@@ -554,6 +564,14 @@ export class HumanView {
   /** 横を向く、うなずくなど、外から足す頭の向き */
   look = { x: 0, y: 0 };
   act: Gesture = 'none';
+  /** 両手をかける所（世界の座標。右手、左手の手首）。hooked の人だけ。届かなければ、そちらへ腕を伸ばす */
+  grip: [THREE.Vector3, THREE.Vector3] | null = null;
+  /** 涙が流れ始めてからの秒数。weep の顔で 0 を入れると、1粒ずつ流れて消える */
+  tears: number | null = null;
+  /** まぶしくて、目をつぶっている */
+  dazzled = false;
+  /** knock で、右のこぶしを床からどれだけ上げるか（m）。0 で床に付く */
+  fist = 0;
   private shown: Gesture = 'none';
   /** しぐさに入りきった度合い */
   private acting = 0;
@@ -572,7 +590,8 @@ export class HumanView {
   /** 腰に手を当てる、手を前で重ねる、片手をポケットの口に掛ける、腕を下ろす */
   private readonly stance: 'hip' | 'front' | 'pocket' | 'easy';
 
-  constructor(private readonly h: Human, phones = false) {
+  /** hooked は、両手が手首で曲がり、物の縁に指をかけた形の人（grip で、かける所を渡す） */
+  constructor(private readonly h: Human, phones = false, hooked = false) {
     const { shape, wear } = h;
     const B = (this.size = sizeOf(h));
     const stretch = B.neck / BODY[shape].neck;
@@ -698,10 +717,17 @@ export class HumanView {
       const fore: Geo[] = [
         tube([round(-FORE - cuff, 0.037 * q * wrist), round(-FORE * 0.3, 0.046 * q * brawn), round(0, 0.041 * q), round(0.03, 0.02)], main, 20, 0.1, all(folds(-0.02, 0.035, loose ? 0.006 : 0.003, s + 1), folds(-FORE - cuff + 0.03, 0.035, loose ? 0.006 : 0.0015, s + 3))),
         tube([round(-FORE - cuff - 0.022, 0.037 * q * wrist), round(-FORE - cuff + 0.006, 0.041 * q * wrist)], over ? accent : trim),
-        ...handOf(s, t, glove),
+        ...(hooked ? [] : handOf(s, t, glove)),
       ];
       if (glove !== skin) fore.push(tube([round(-FORE - 0.03, 0.034 * t), round(-FORE + 0.012, 0.047 * q * wrist)], glove, 20, 0));
       return joint(this.torso, s * (B.shoulder + (over ? 0.012 : 0)), N - 0.09, B.upper, upper, fore);
+    });
+    if (hooked) this.arms.forEach((limb, i) => {
+      const c = new THREE.Group();
+      c.position.y = -FORE;
+      c.add(solid(handOf(i ? 1 : -1, t, glove === skin ? glove : '#4e587e', true).map((g) => g.translate(0, FORE, 0)), mat));
+      limb.b.add(c);
+      limb.c = c;
     });
     const k = B.leg * (loose ? 0.88 : suit ? 0.92 : 0.97);
     const big = (loose ? 1.14 : 1) * (girl ? 0.95 : 1.07);
@@ -741,6 +767,59 @@ export class HumanView {
     this.root.position.set(x, y, z);
     this.root.rotation.y = yaw;
     return this;
+  }
+
+  /** 見せる所。bust は脚を除いた上半身（狭い所から体を出す場面で使う） */
+  show(what: 'all' | 'bust') {
+    for (const o of this.hips.children) if (o !== this.torso) o.visible = what === 'all';
+    for (const l of this.legs) l.a.visible = what === 'all';
+  }
+
+  /** 右のこぶしを、足元の床へ届かせる。ひじは体の外へ逃がす */
+  private press(w: number) {
+    const { a, b } = this.arms[0];
+    this.root.updateMatrixWorld(true);
+    const k = this.root.getWorldScale(new THREE.Vector3()).x;
+    const to = this.torso.worldToLocal(this.root.localToWorld(new THREE.Vector3(-0.06, 0.055 + this.fist / k, 0.5))).sub(a.position);
+    const [u, f] = [-b.position.y, FORE + 0.055];
+    const l = clamp(to.length(), 0.08, u + f - 0.004);
+    const bend = Math.PI - Math.acos(clamp((u * u + f * f - l * l) / (2 * u * f), -1, 1));
+    const reach = new THREE.Vector3(0, -u - f * Math.cos(bend), f * Math.sin(bend)).normalize();
+    a.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(reach, to.normalize()), w);
+    b.quaternion.slerp(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -bend), w);
+  }
+
+  /** 両腕を、渡された所へ届かせ、手のひらを下に、指先を前へ向けて置く。ひじは外の下へ曲がる */
+  private hang(grip: [THREE.Vector3, THREE.Vector3]) {
+    this.root.updateMatrixWorld(true);
+    const V = () => new THREE.Vector3();
+    const turn = this.torso.getWorldQuaternion(new THREE.Quaternion());
+    const back = turn.clone().invert();
+    const face = new THREE.Quaternion().setFromUnitVectors(V().set(0, 0, 1), V().set(0, 0, 1).applyQuaternion(this.root.getWorldQuaternion(new THREE.Quaternion())));
+    this.arms.forEach(({ a, b, c }, i) => {
+      const s = i ? 1 : -1;
+      const u = -b.position.y;
+      const to = this.torso.worldToLocal(grip[i].clone()).sub(a.position);
+      const d = clamp(to.length(), 0.12, u + FORE - 0.006);
+      to.normalize();
+      const along = (u * u - FORE * FORE + d * d) / (2 * d);
+      const pole = V().set(s * 0.75, -0.8, -0.1).applyQuaternion(face).applyQuaternion(back);
+      pole.addScaledVector(to, -pole.dot(to)).normalize();
+      const elbow = to.clone().multiplyScalar(along).addScaledVector(pole, Math.sqrt(Math.max(0, u * u - along * along)));
+      const fore = to.clone().multiplyScalar(d).sub(elbow).normalize();
+      // 二の腕は -Y へ伸び、ひじは X 軸で、前（+Z）へ曲がる
+      const y = elbow.clone().normalize().negate();
+      const z = fore.clone().addScaledVector(y, -fore.dot(y)).normalize();
+      const basis = (p: THREE.Vector3, q: THREE.Vector3) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V().crossVectors(p, q), p, q));
+      a.quaternion.copy(basis(y, z));
+      b.quaternion.setFromAxisAngle(V().set(1, 0, 0), -Math.acos(clamp(-fore.dot(y), -1, 1)));
+      // 手は、手のひら（外向きの逆）を下へ。指先は正面へ、少し下がる
+      const tip = V().set(0, -0.16, 1).normalize().applyQuaternion(face);
+      const side = V().set(0, s, 0);
+      side.addScaledVector(tip, -side.dot(tip)).normalize();
+      const palm = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, tip.clone().negate(), V().crossVectors(side, tip.clone().negate())));
+      c!.quaternion.copy(turn.clone().multiply(a.quaternion).multiply(b.quaternion).invert().multiply(palm));
+    });
   }
 
   feel(mood: Mood) {
@@ -803,6 +882,12 @@ export class HumanView {
         [out, turn] = [i ? 0.04 : -0.04, 0];
         [up, side, bend, roll] = i ? [0.1, 0.34, -0.35, 0] : [-2.95, 0.02, -0.18, 0];
       }
+      if (pose === 'squat') {
+        // ひざを抱えるようにしゃがむ。かかとは少し浮く
+        still = { thigh: i ? -1.98 : -1.72, knee: i ? 2.46 : 2.62, foot: i ? -0.36 : -0.62 };
+        [out, turn] = [s * 0.2, s * 0.12];
+        [up, side, bend, roll] = [-0.95, s * 0.06, -0.9, -s * 0.4];
+      }
       if (w > 0.01) {
         const [x, z, e, r] = (i && shown.off) || shown.arm;
         const shake = this.shown === 'call' ? Math.sin(time * 9 + i * 0.5) * 0.5 : this.shown === 'wave' && !i ? Math.sin(time * 10) * 0.42 : this.shown === 'fists' ? Math.sin(time * 9) * 0.05 : 0;
@@ -819,7 +904,7 @@ export class HumanView {
       c!.rotation.x = still.foot + (move.foot - still.foot) * go;
       arms[i].a.rotation.set(up + breath * 0.012, 0, side);
       arms[i].b.rotation.set(bend, 0, roll);
-      low = Math.max(low, TH * Math.cos(still.thigh) + SH * Math.cos(still.thigh + still.knee) + SOLE);
+      low = Math.max(low, TH * Math.cos(still.thigh) + SH * Math.cos(still.thigh + still.knee) + SOLE + (pose === 'squat' ? 0.05 : 0));
     });
     const hip = low + (tall - low) * go;
     for (const l of legs) l.a.position.y = hip;
@@ -829,14 +914,21 @@ export class HumanView {
     const side = Math.sin(this.phase * Math.PI * 2);
     hips.rotation.set(0, swing * (0.09 + run * 0.05) * go, 0.035 * cock - side * (0.03 + run * 0.02) * go);
     torso.rotation.set((pose === 'desk' ? 0.1 : 0) + (0.03 + run * 0.1 + hard * 0.13) * go - rest * 0.03 + breath * 0.01, -swing * (0.17 + run * 0.13 + hard * 0.06) * go - 0.055 * rest * lead, -0.065 * cock + side * (0.03 + run * 0.02) * go);
-    torso.rotation.x += (shown.bow ?? 0) * w;
+    torso.rotation.x += (shown.bow ?? 0) * w + (pose === 'squat' ? 0.34 : 0);
     neck.rotation.set(-torso.rotation.x * (shown.bow ? 0.2 : 0.75) + breath * 0.012 + this.look.x, -(torso.rotation.y + hips.rotation.y) * 0.92 + Math.sin(time * 0.37 + this.beat) * 0.09 * (1 - go) + this.look.y, rest * lead * (girl ? 0.075 : 0.03));
+    if (this.shown === 'knock' && w > 0.01) this.press(w);
     // 長い髪とすそは、体より少し遅れて付いてくる
     this.sway += (go * 0.16 + run * 0.4 + breath * 0.015 - this.sway) * damp(6, dt);
     this.head.swing.rotation.set(this.sway + Math.sin(this.phase * Math.PI * 4 - 0.9) * (0.04 + run * 0.06) * go, 0, Math.sin(this.phase * Math.PI * 2 - 0.8) * 0.08 * go - neck.rotation.z * 0.8);
     tails.rotation.x = 0.03 + this.sway * 0.9 + Math.sin(this.phase * Math.PI * 4 - 0.6) * (0.04 + run * 0.05) * go;
-    tails.visible = pose !== 'sit' && pose !== 'desk';
-    this.head.blink((time + this.beat) % 4.1 < 0.13);
+    tails.visible = pose !== 'sit' && pose !== 'desk' && pose !== 'squat';
+    this.head.blink(this.dazzled || (time + this.beat) % 4.1 < 0.13);
+    if (this.tears !== null) {
+      this.tears += dt;
+      if (this.tears > TEARS || STILL) this.tears = null;
+      else if (this.tears > 0) this.head.cry(this.tears);
+    }
+    if (this.grip) this.hang(this.grip);
     return go > 0.4 && Math.floor(was * 2) !== Math.floor(this.phase * 2);
   }
 }

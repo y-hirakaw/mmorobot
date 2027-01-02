@@ -35,6 +35,9 @@ export class CameraRig {
   private away = 0;
   /** 0 で機体、1 で歩いている人に合わせた近さ。降りると近づき、乗ると離れる */
   afoot = 0;
+  /** 背後の視点を、どれだけ高くするか（m）。機械の向こうに居る味方を見たい戦いで上げる */
+  lift = 0;
+  private high = 0;
   /** 乗り降りで見る相手が替わったとき、前の場所から滑らかに移る */
   private readonly glide = new THREE.Vector3();
   gunR!: THREE.Object3D;
@@ -114,6 +117,7 @@ export class CameraRig {
     this.glide.multiplyScalar(1 - damp(4.2, dt));
     const near = (a: number, b: number) => a + (b - a) * this.afoot;
     const chase = this.mode === 'chase' || foot || this.afoot > 0.02;
+    this.high += ((chase ? this.lift : 0) - this.high) * damp(3, dt);
     this.away += (this.back - this.away) * damp(5, dt);
     const cosP = Math.cos(p.pitch);
     const dir = new THREE.Vector3(s * cosP, Math.sin(p.pitch), c * cosP);
@@ -125,7 +129,7 @@ export class CameraRig {
       // 速く動くほど少し遅れてついていく
       this.lag.lerp(new THREE.Vector3(p.vel.x, p.vel.y * 0.6, p.vel.z).multiplyScalar(this.calm ? 0.02 : 0.055), damp(6, dt));
       const side = near(aspect < 1 ? 2.2 : 5.4, aspect < 1 ? 0.15 : 0.8);
-      const pivot = { x: p.pos.x + this.glide.x - c * side, y: p.pos.y + this.glide.y + near(9.4 + this.away * 0.45, 1.75) + this.dip * near(1, 0.1), z: p.pos.z + this.glide.z + s * side };
+      const pivot = { x: p.pos.x + this.glide.x - c * side, y: p.pos.y + this.glide.y + near(9.4 + this.high + this.away * 0.45, 1.75) + this.dip * near(1, 0.1), z: p.pos.z + this.glide.z + s * side };
       const want = near(aspect < 1 ? 19 : 15.5, aspect < 1 ? 4.4 : 3.9) + this.away;
       // 建物にさえぎられても距離は変えない。隠す側の建物を stage がくり抜く
       cam.position.set(pivot.x - dir.x * want, pivot.y - dir.y * want, pivot.z - dir.z * want).sub(this.lag);
@@ -136,7 +140,7 @@ export class CameraRig {
     const st = this.shakeTime;
     const t2 = this.trauma ** 2 * SHAKE_GAIN;
     const n = (k: number) => Math.sin(st * 61 * k + k * 9) * Math.sin(st * 37 * k + k);
-    cam.rotation.set(p.pitch + n(1) * t2 * 0.05 + this.dip * 0.02, yaw + Math.PI + n(1.3) * t2 * 0.05, this.roll + n(1.7) * t2 * 0.06, 'YXZ');
+    cam.rotation.set(p.pitch - this.high * 0.016 + n(1) * t2 * 0.05 + this.dip * 0.02, yaw + Math.PI + n(1.3) * t2 * 0.05, this.roll + n(1.7) * t2 * 0.06, 'YXZ');
     cam.updateProjectionMatrix();
 
     this.cockpit.visible = !chase;

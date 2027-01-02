@@ -1,4 +1,6 @@
 import type { Scene } from '../scene';
+import { CAPTIVE_PARTS } from '../../core/unpick';
+import { captiveOf } from '../captive';
 import type { Cue } from './index';
 import { burn } from './rival';
 import { cue as sniper } from './sniper';
@@ -10,6 +12,13 @@ const FIRE = '#8ff5c0';
 export function cue(s: Scene, e: Cue) {
   const { sound, fx, clock } = s;
   const { mech, enemy } = s.enemies[e.enemy];
+  // 第4話の、動けない機体
+  if (e.cue === 'off') {
+    // 外された時は、通信の像も大きく乱れる
+    s.hud.comm?.jar(0.8);
+    return captiveOf(s)?.shed(CAPTIVE_PARTS[e.to!.x]);
+  }
+  if (e.cue === 'bitten') return captiveOf(s)?.bite();
   // 戦っている間は、銃を構えたまま動く
   mech.root.userData.armed = true;
   if (e.cue === 'step' && e.to) {
