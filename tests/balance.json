@@ -29,6 +29,11 @@
   "time": 3.1,
   "hurt": 0
  },
+ "reeler": {
+  "win": 1,
+  "time": 3.6,
+  "hurt": 16
+ },
  "jammer": {
   "win": 1,
   "time": 2,

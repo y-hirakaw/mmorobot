@@ -17,11 +17,11 @@
   "respawn": 28,
   "exp": 16,
   "sense": { "aggroRange": 62, "giveUpRange": 125, "leash": 120 },
-  "move": { "armed": "trudge", "unarmed": "close", "range": 24, "speed": 15, "speedNoLegs": 2, "turnRate": 3.2, "turnRateNoLegs": 1, "wander": 12 },
+  "move": { "armed": "trudge", "unarmed": "shamble", "range": 24, "speed": 15, "speedNoLegs": 2, "turnRate": 3.2, "turnRateNoLegs": 1, "wander": 12 },
   "attacks": { "range": 60, "spread": 0.015, "spreadNoHead": 0.075, "ram": { "range": 5.5, "cooldown": 1.8, "damage": 14 } },
   "special": {
     "id": "assemble", "label": "槌で打つ 34、びょうを打つ 7×4発。部品を付けて手を増やす", "arms": "armR armL",
-    "first": 3.5, "every": 6, "time": 1.5, "spare": 1, "quick": 0.75,
+    "first": 3.5, "every": 6, "time": 1.5, "spare": 1, "quick": 0.75, "rush": 0.5,
     "reach": 9.5, "tall": 8, "wind": 0.6, "hammer": 34, "swing": 1.5, "rest": 0.6,
     "aim": 0.45, "burst": 4, "gap": 0.13, "fire": 2.6, "rivet": 7, "speed": 95, "life": 0.9, "size": 1
   },

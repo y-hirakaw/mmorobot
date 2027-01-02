@@ -1,4 +1,5 @@
 import { carryAt } from './belts';
+import { reelAlong } from './foes/reeler';
 import drone from '../data/drone.json';
 import drops from '../data/drops.json';
 import playerCfg from '../data/player.json';
@@ -383,7 +384,10 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   }
   else stepPlayer(p, input, dt, g.world, events, aim);
   // 動く床は、立っている機体をそのまま運ぶ
-  if (p.grounded) p.pos.z += carryAt(g.world.belts, p.pos) * dt;
+  if (p.grounded) {
+    p.pos.z += carryAt(g.world.belts, p.pos) * dt;
+    reelAlong(g.world, p.pos, dt);
+  }
   underRoof(g);
   if (g.world.safe) keepOff(g);
   afterMove(g, dt, events);

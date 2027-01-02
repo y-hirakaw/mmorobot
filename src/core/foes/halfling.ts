@@ -3,6 +3,7 @@ import { alive, partMax, partPos, place, type Enemy, type PartId } from '../enem
 import { clamp, vec } from '../math';
 import { velocityTo } from '../shots';
 import type { Special } from './index';
+import { board, handout } from './reeler';
 
 /** 寄る、しゃがんで部品を付ける、槌を引く、止まる、びょうを続けて打つ */
 const FREE = 0;
@@ -26,19 +27,29 @@ export function begin(e: Enemy) {
   });
 }
 
-/** 槌があれば寄り、びょうだけなら少し離れる。何も無ければ体ごとぶつかりに来る。付ける間と打つ間は止まる */
-export const trudge: Steer = ({ e, def, d }: Fight) => {
+/** 槌があれば寄り、びょうだけなら少し離れる。付ける間と打つ間は止まる */
+export const trudge: Steer = (f: Fight) => {
+  const { e, def, d } = f;
   const m = e.mem;
+  const ride = board(f, ORDER.filter((k) => !alive(f.e, k)).length > 1);
   if (m.phase) return { near: 0, side: 0 };
+  if (ride) return ride;
   const want = alive(e, 'armR') ? 7.5 : def.move.range;
   return { near: clamp((d - want) / 6, -1, 1), side: e.strafe * 0.45 };
+};
+
+/** 手がまだ何も無ければ、体ごとぶつかりに来る */
+export const shamble: Steer = (f: Fight) => {
+  const ride = board(f, ORDER.filter((k) => !alive(f.e, k)).length > 1);
+  if (f.e.mem.phase) return { near: 0, side: 0 };
+  return ride ?? { near: clamp((f.d - f.def.attacks.ram.range + 2) / 12, -1, 1), side: 0 };
 };
 
 /**
  * 組みかけ。胴と脚だけで帯に載り、帯から拾って抱えた部品を、自分で付けながら戦う。
  * 付けるほど手が増えて強くなるが、もげる部位も増える。早く倒すか、付くのを待ってもぐかを選ぶ。
  * 付けられる数は stock までなので、待つほど得になり続けることは無い。
- * mem の中身：no_<部位>（まだ付けていない）、stock（残りの部品）、fit（次に付けるまで）、part（いま付けている部位の番号）
+ * mem の中身：no_<部位>（まだ付けていない）、stock（残りの部品）、gift（帯でもらった部品を付けている）、fit（次に付けるまで）、part（いま付けている部位の番号）
  */
 export const assemble: Special = (f, p) => {
   const { e, t, dt, d, rng } = f;
@@ -65,10 +76,13 @@ export const assemble: Special = (f, p) => {
       m.swing -= dt;
       m.fire -= dt;
       const next = turnOf(e).find((k) => !alive(e, k));
-      if (next && m.stock > 0 && m.fit <= 0) {
+      // 帯繰りの帯に乗っていれば、流れてくる部品を、運ばれながらすぐに付ける。自分の部品は減らない
+      m.gift = next && handout(f.world, e.pos) ? 1 : 0;
+      if (next && (m.gift || (m.stock > 0 && m.fit <= 0))) {
+        const time = p.time * (m.gift ? p.rush : 1);
         m.part = ORDER.indexOf(next);
-        go(FIT, p.time);
-        f.cue('fit', partPos(e, next), vec(m.part), p.time);
+        go(FIT, time);
+        f.cue('fit', partPos(e, next), vec(m.part), time);
         break;
       }
       if (works('armR') && m.swing <= 0 && d < p.reach * 0.9 && t.pos.y - e.pos.y < p.tall) {
@@ -86,7 +100,7 @@ export const assemble: Special = (f, p) => {
       const k = ORDER[m.part];
       e.parts[k] = partMax(e, k);
       m[`no_${k}`] = 0;
-      m.stock--;
+      if (!m.gift) m.stock--;
       m.fit = p.every;
       f.cue('fitted', partPos(e, k), undefined, m.part);
       if (ORDER.every((q) => alive(e, q))) f.cue('whole', partPos(e, 'core'));
@@ -122,4 +136,4 @@ export const assemble: Special = (f, p) => {
 };
 
 export const specials = { assemble };
-export const steers = { trudge };
+export const steers = { trudge, shamble };

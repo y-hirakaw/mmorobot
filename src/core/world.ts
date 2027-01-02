@@ -1,4 +1,4 @@
-import type { KinId } from './enemy';
+import type { Enemy, KinId } from './enemy';
 import maps from '../data/maps';
 import ruins from '../data/ruins.json';
 import shops from '../data/shops.json';
@@ -123,6 +123,8 @@ export interface World {
   ceiling?: number;
   /** 上に立つ物を運ぶ、動く床 */
   belts?: Belt[];
+  /** 床に自分の帯を敷く敵（core/foes/reeler.ts） */
+  reels?: Enemy[];
 }
 
 export function createWorld(id: MapId): World {

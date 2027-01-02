@@ -21,6 +21,8 @@ export interface Shot {
   attr?: Attr;
   /** 弾の大きさ（倍率）。当たりの広さにも効く */
   size: number;
+  /** 種類とは別の見た目。part は、街の帯を流れるのと同じ部品 */
+  look?: 'part';
 }
 
 /** 動く相手へ当てるための、着弾点の先読み */

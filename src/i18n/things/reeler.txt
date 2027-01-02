@@ -1,0 +1,18 @@
+# 帯繰り
+帯繰り = Belt-Layer
+反った胴 = Arched Body
+巻き胴 = Belt Drum
+部品の箱 = Parts Crate
+送り足 = Stepping Shoes
+帯を敷けなくなる = It can no longer lay its belt
+部品を流さず、放りもしなくなる = It stops sending and throwing parts
+ほとんど動けなくなる = It can barely move
+帯で引き寄せて挟む 34、部品を放る 16。組みかけが居れば、帯で送り出す = Drags you in on a belt and clamps for 34, throws parts 16. Sends Half-Builts at you on the belt when they are near
+切れた帯 = Torn Belt
+目のそろった帯 = Even Belt
+継ぎ目の無い帯 = Seamless Belt
+帯巻きの脚 = Belt-Drum Legs
+帯繰りの巻き胴を、足の横へ1つずつ付けた物。これを回して進むので、荷を積んでも速い = A Belt-Layer's drum mounted beside each foot. They roll you along, so you stay fast even when loaded
+部品放り = Parts Sling
+箱に詰めた重い部品を、3つまとめて放る左腕。近いほど全部当たり、部位をへこませる。重の攻撃 = A left arm that hurls three heavy parts at once from a crate. All of them land up close and dent whatever part they hit. Gravity damage
+帯繰りのチップ = Belt-Layer Chip

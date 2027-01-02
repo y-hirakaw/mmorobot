@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Attr } from '../core/damage';
 import type { ShotKind } from '../core/events';
 import type { Shot } from '../core/shots';
+import { lumpMesh } from './foes/reeler';
 import { ACTOR } from './layers';
 import type { Effects } from './effects';
 
@@ -26,7 +27,7 @@ export class ShotsView {
   private readonly live = new Map<number, THREE.Mesh>();
   private readonly fading: { m: THREE.Mesh; left: number }[] = [];
   private readonly rayMat = new THREE.MeshBasicMaterial({ color: RAY.color, fog: false });
-  private readonly pool: Record<ShotKind | 'ray', THREE.Mesh[]> = { ray: [], rifle: [], cannon: [], shell: [], missile: [], shard: [], blade: [], orb: [], water: [] };
+  private readonly pool: Record<ShotKind | 'ray' | 'part', THREE.Mesh[]> = { ray: [], part: [], rifle: [], cannon: [], shell: [], missile: [], shard: [], blade: [], orb: [], water: [] };
   private readonly geo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5);
   private readonly mats = Object.fromEntries(
     Object.entries(LOOK).map(([k, v]) => [k, new THREE.MeshBasicMaterial({ color: v.color, fog: false })]),
@@ -40,14 +41,14 @@ export class ShotsView {
       seen.add(s.id);
       let m = this.live.get(s.id);
       if (!m) {
-        const look = isRay(s) ? 'ray' : s.kind;
-        m = this.pool[look].pop() ?? new THREE.Mesh(this.geo, look === 'ray' ? this.rayMat : this.mats[s.kind]);
+        const look = isRay(s) ? 'ray' : (s.look ?? s.kind);
+        m = this.pool[look].pop() ?? (look === 'part' ? lumpMesh() : new THREE.Mesh(this.geo, look === 'ray' ? this.rayMat : this.mats[s.kind]));
         m.name = look;
         // 敵の散弾は、自分の弾と見分けられるよう赤くする
         if (look === 'rifle') m.material = s.arm ? this.mats.rifle : this.mats.shell;
         m.layers.set(ACTOR);
         const [w, l] = LOOK[s.kind].size;
-        m.scale.set(w * s.size, w * s.size, l * s.size);
+        if (look !== 'part') m.scale.set(w * s.size, w * s.size, l * s.size);
         // 自機の弾は、画面に見えている銃口から実際の弾道へ寄せていく
         const from = s.arm === 'armR' || s.arm === 'armL' ? muzzles[s.arm] : null;
         m.userData.off = from ? from.clone().sub(s.pos as THREE.Vector3) : new THREE.Vector3();
@@ -58,6 +59,13 @@ export class ShotsView {
       const k = Math.max(0, 1 - (m.userData.born - s.life) / 0.14);
       m.position.set(s.pos.x, s.pos.y, s.pos.z).addScaledVector(m.userData.off, k);
       m.lookAt(m.position.x + s.vel.x, m.position.y + s.vel.y, m.position.z + s.vel.z);
+      if (m.name === 'part') {
+        // 回りながら飛ぶ形を見せ、敵の弾の赤は、後ろに引く尾だけに付ける
+        const t = m.userData.born - s.life;
+        m.rotateX(t * 11).rotateZ(0.5 + t * 4);
+        for (const k of [0.03, 0.05]) this.fx.sparks.emit({ x: s.pos.x - s.vel.x * k, y: s.pos.y - s.vel.y * k, z: s.pos.z - s.vel.z * k, size: 1.5, grow: 0.3, life: 0.14, color: '#ff3b3b' });
+        continue;
+      }
       if (m.name === 'ray') {
         const start = (m.userData.start ??= m.position.clone()) as THREE.Vector3;
         m.position.copy(start);
@@ -87,7 +95,7 @@ export class ShotsView {
         continue;
       }
       this.scene.remove(m);
-      this.pool[m.name as ShotKind].push(m);
+      this.pool[m.name as ShotKind | 'part'].push(m);
     }
     for (const f of this.fading) {
       f.m.scale.x = f.m.scale.y *= 0.72;

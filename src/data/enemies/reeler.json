@@ -1,0 +1,38 @@
+{
+  "name": "帯繰り",
+  "weak": { "thunder": 0.35 },
+  "scale": 1,
+  "size": "medium",
+  "radius": 3,
+  "parts": {
+    "core": { "label": "反った胴", "hp": 980, "offset": [0, 4.7, -0.8], "radius": 1.8 },
+    "armR": { "label": "巻き胴", "hp": 330, "offset": [0, 2.1, 2.7], "radius": 1.9, "lost": "帯を敷けなくなる" },
+    "armL": { "label": "部品の箱", "hp": 210, "offset": [0, 7.5, -1.9], "radius": 1.6, "lost": "部品を流さず、放りもしなくなる" },
+    "legs": { "label": "送り足", "hp": 380, "offset": [0, 0.9, -1.2], "radius": 1.5, "lost": "ほとんど動けなくなる" }
+  },
+  "aimOrder": ["armR", "armL", "core"],
+  "breakCoreDamage": 0.28,
+  "repair": 0.08,
+  "respawn": 34,
+  "exp": 30,
+  "sense": { "aggroRange": 70, "giveUpRange": 130, "leash": 120 },
+  "move": { "armed": "reel", "unarmed": "close", "range": 40, "speed": 10, "speedNoLegs": 1.5, "turnRate": 2.2, "turnRateNoLegs": 0.8, "wander": 3 },
+  "attacks": { "range": 80, "spread": 0.02, "spreadNoHead": 0.02, "ram": { "range": 6, "cooldown": 2, "damage": 18 } },
+  "special": {
+    "id": "unreel", "label": "帯で引き寄せて挟む 34、部品を放る 16。組みかけが居れば、帯で送り出す", "arms": "armR armL",
+    "first": 1.6, "wait": 3.2, "lay": 0.8, "run": 4.6, "front": 3.4, "half": 4, "length": 60, "flow": 15,
+    "call": 48, "board": 18, "near": 14, "stock": 6,
+    "bite": 6.6, "snap": 0.16, "press": 34, "hold": 0.16, "spit": 1100,
+    "every": 2.8, "chunk": 16, "speed": 72, "life": 1.2, "size": 1.5
+  },
+  "material": { "names": ["切れた帯", "目のそろった帯", "継ぎ目の無い帯"], "price": 95, "count": 1 },
+  "drops": { "chips": ["reeler", "powder", "finisher"], "partRate": 0.1, "parts": { "armR": "beltBoots", "armL": "partSling" }, "rareRate": 0, "rare": [] },
+  "doll": { "core": "M20 20h20l4 20H16z", "armR": "M14 40h32v16H14z", "armL": "M18 4h24v14H18z", "legs": "M4 48h8v14H4zM48 48h8v14h-8z" },
+  "look": {
+    "shape": "reeler",
+    "same": true,
+    "colors": { "main": "#46544c", "sub": "#333f38", "frame": "#7f8f76", "dark": "#1f2a24", "glow": "#d8f06a" },
+    "legLength": 1, "legWidth": 1, "footLength": 1, "hipWidth": 1, "torso": [2, 2, 2], "shoulderWidth": 1, "shoulderSize": 1,
+    "armLength": 1, "armWidth": 1, "headSize": 0, "armR": "none", "armL": "none", "back": "none"
+  }
+}

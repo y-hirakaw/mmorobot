@@ -1,6 +1,7 @@
 /**
  * 見た目を確かめる画像を撮る。1回の撮影を1枚にまとめて shots/ に出す。
  *   npm run shot -- enemy hornet     敵を4方向から。続けて戦っている所を4枚
+ *                                    後ろに with halfling 4 を付けると、その敵も4体並べて戦わせる。続けて部位を書くと、先にもいでおく
  *                                    後ろに long を付けると、攻撃がひと回りするまで長く撮り、続けて部位を2つもいでから撮る
  *   npm run shot -- tree tuner       そのタイプのスキルツリーを、PCとスマホの大きさで
  *   npm run shot -- art bulwark      そのタイプのスキルを1つずつ使った瞬間
@@ -124,16 +125,31 @@ if (mode === 'enemy') {
     await snap(page);
   }
   await page.evaluate(() => Object.assign(foe, { stun: 0, mode: 'fight', provoked: 99 }));
+  // もぐところまでは、自分の銃で行う。断面や外れた形も一緒に見るため
+  const tear = async (list) => {
+    for (const p of list) {
+      await page.keyboard.down('j');
+      for (let i = 0; i < 40 && await page.evaluate((p) => { game.lock.enemy = foe.id; foe.parts[p] = Math.min(foe.parts[p], 1); game.lock.part = p; return foe.parts[p] > 0; }, p); i++) await page.waitForTimeout(100);
+      await page.keyboard.up('j');
+    }
+  };
+  if (size === 'with') {
+    const [mate, n, ...torn] = process.argv.slice(5);
+    await tear(torn);
+    await page.evaluate(([mate, n]) => {
+      foe.mem = {};
+      game.enemies.filter((k) => k.type === mate).slice(0, n).forEach((h, i) => {
+        Object.assign(h, { mode: 'fight', provoked: 999, respawn: 0, arrive: 0, home: { ...foe.pos } });
+        Object.assign(h.pos, { x: foe.pos.x + (i - (n - 1) / 2) * 7, y: 0, z: foe.pos.z + 4 });
+      });
+    }, [mate, Number(n)]);
+  }
   // 決まった段（core/foes の mem.phase）に入った瞬間から、短い間で撮る。後ろに部位を書くと、先にもいでおく
   //   npm run shot -- enemy cutter phase 6,7 armR
   if (size === 'phase') {
     const [want, ...torn] = process.argv.slice(5);
     await page.evaluate((list) => { player.hp = player.maxHp = 1e7; for (const p of list) foe.parts[p] = Math.min(foe.parts[p], 1); }, torn);
-    for (const p of torn) {
-      await page.keyboard.down('j');
-      for (let i = 0; i < 40 && await page.evaluate((p) => { foe.parts[p] = Math.min(foe.parts[p], 1); game.lock.part = p; return foe.parts[p] > 0; }, p); i++) await page.waitForTimeout(100);
-      await page.keyboard.up('j');
-    }
+    await tear(torn);
     for (const k of want.split(',').map(Number)) for (let n = 0; n < 2; n++) {
       await page.waitForFunction((k) => { Object.assign(foe, { provoked: 99 }); game.heat.level = 0.9; return foe.mem.phase !== k; }, k, { timeout: 60000 });
       await page.waitForFunction((k) => { Object.assign(foe, { provoked: 99 }); game.heat.level = 0.9; return foe.mem.phase === k; }, k, { timeout: 60000, polling: 16 });
@@ -141,7 +157,7 @@ if (mode === 'enemy') {
     }
   }
   const long = size === 'long';
-  for (let i = 0; i < (size === 'phase' ? 0 : long ? 30 : 4); i++) {
+  for (let i = 0; i < (size === 'phase' ? 0 : long ? 30 : size === 'with' ? 12 : 4); i++) {
     if (long && i === 12) {
       // 部位を2つ、自分の銃でもぐ
       const torn = await page.evaluate(() => Object.keys(foe.parts).filter((k) => k !== 'core' && foe.parts[k] > 0).slice(0, 2));

@@ -9,6 +9,7 @@ import { attack, steer, type Fight, type Reach, type SteerId } from './attacks';
 import { carryAt } from './belts';
 import { holdEnemy } from './cast';
 import { begin } from './foes/halfling';
+import { reelAlong } from './foes/reeler';
 import type { Attr } from './damage';
 import type { GameEvent } from './events';
 import type { ChipId, ItemId } from './inventory';
@@ -469,7 +470,8 @@ export function stepEnemy(
   e.vel.x += (vx - e.vel.x) * f;
   e.vel.z += (vz - e.vel.z) * f;
   e.pos.x += e.vel.x * dt;
-  e.pos.z += (e.vel.z + (hover ? 0 : carryAt(world.belts, e.pos))) * dt;
+  e.pos.z += (e.vel.z + (hover || e.mem.brace ? 0 : carryAt(world.belts, e.pos))) * dt;
+  if (!hover) reelAlong(world, e.pos, dt);
   if (def.size === 'large' && e.mode === 'fight') {
     const r = def.radius * def.scale + 0.6;
     for (const b of world.blocks) if (Math.hypot(Math.max(0, Math.abs(e.pos.x - b.x) - b.hx), Math.max(0, Math.abs(e.pos.z - b.z) - b.hz)) < r) hitBlock(world, b, ruins.trample * dt, vec(b.x, 3, b.z), events);
