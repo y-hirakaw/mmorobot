@@ -163,7 +163,8 @@ export function buildYard(world: World, y: Yard, cutaway: <T extends THREE.Mater
 
   const put = new THREE.Object3D();
   const many = (geos: Geo[], n: number) => {
-    const one = solid(geos, toon());
+    // 腕や吊られた体が、カメラと自機のあいだを通っても、自機を隠さない
+    const one = solid(geos, cutaway(toon()));
     const m = new THREE.InstancedMesh(one.geometry, one.material, n);
     m.castShadow = true;
     m.frustumCulled = false;

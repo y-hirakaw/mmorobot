@@ -169,7 +169,11 @@ export function cutaway<T extends THREE.Material>(m: T): T {
     sh.uniforms.cutTo = cutTo;
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vAt;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvAt = position;');
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vAt = position;
+        #ifdef USE_INSTANCING
+          vAt = (instanceMatrix * vec4(position, 1.0)).xyz;
+        #endif`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vAt; uniform vec3 cutTo;')
       .replace('#include <color_fragment>', `#include <color_fragment>
