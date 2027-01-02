@@ -52,6 +52,8 @@ export interface Mech {
   skirt?: THREE.Group;
   /** 布の揺れ。自機の装備だけが持つ */
   sway?: (dt: number, thrust: boolean) => void;
+  /** 右手の剣の残像を、鋼の色から替える */
+  trail?: 'silver';
   /** 2本脚でない体の動かし方。足が地面についた瞬間に true を返す */
   walk?: (m: Mech, s: Motion, dt: number) => boolean;
   /** 組み立てた直後に1回だけ呼ぶ。初めから付いている部位で、形が変わる体のため */

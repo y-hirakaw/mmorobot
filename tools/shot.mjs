@@ -294,15 +294,17 @@ if (mode === 'enemy') {
     await page.evaluate(() => garage.close());
   }
 } else if (mode === 'loot' && name === 'finery') {
-  const every = { longCloth: 'shoulder', streamers: 'back' };
+  const every = { longCloth: 'shoulder', streamers: 'back', kintsugi: 'chest', petalSkirt: 'waist', cordCrown: 'head', silverSaber: 'armR' };
+  /** 1つにつき8枚（格納庫の前と後ろ、外の前と後ろ、動いている時を4枚）で撮る物。布の2つは、揺れを見るために別の撮り方をする */
+  const FORMED = ['kintsugi', 'petalSkirt', 'cordCrown', 'silverSaber'];
   const want = process.argv.slice(4).filter((k) => every[k]);
   const all = want.length ? want : Object.keys(every);
-  /** 肩と背を空けてから、書いた装備だけを着る */
+  /** 飾りの場所を空けてから、書いた装備だけを着る */
   const dress = (page, items, body = {}) => page.evaluate(([items, body]) => {
     const { inv } = game;
     Object.assign(inv.body, body);
-    inv.equip.shoulder = inv.equip.back = 0;
-    for (const [item, slot] of [...items, ['sword', 'armR']]) {
+    for (const k of ['shoulder', 'back', 'chest', 'waist']) inv.equip[k] = 0;
+    for (const [item, slot] of [['head', 'head'], ['sword', 'armR'], ...items]) {
       let p = inv.parts.find((k) => k.item === item);
       if (!p) inv.parts.push((p = { uid: inv.nextUid++, item, roll: 0, level: 0, sockets: 2, chips: [] }));
       inv.equip[slot] = p.uid;
@@ -319,16 +321,18 @@ if (mode === 'enemy') {
     }
   };
   // 格納庫。付ける前、1つずつ、一緒に。続けて、ほかの素体
-  const sets = [[], ...all.map((k) => [k]), ...(all.length > 1 ? [all] : [])];
+  const draped = all.filter((k) => !FORMED.includes(k));
+  const sets = draped.length ? [[], ...draped.map((k) => [k]), ...(draped.length > 1 ? [draped] : [])] : [];
   for (const set of sets) {
     await dress(page, set);
     await bay([0.5, 1.6, 2.7, 4.3]);
   }
-  for (const body of [{ build: 'slim', legs: 'reverse', arms: 'claw', scheme: 'ink' }, { build: 'middle', legs: 'pillar', arms: 'gauntlet', scheme: 'ash' }]) {
-    await dress(page, all, body);
+  if (draped.length) for (const body of [{ build: 'slim', legs: 'reverse', arms: 'claw', scheme: 'ink' }, { build: 'middle', legs: 'pillar', arms: 'gauntlet', scheme: 'ash' }]) {
+    await dress(page, draped, body);
     await bay([0.5, 2.7]);
   }
   // 付けた時に1度開いて見せる所
+  if (draped.length) {
   await page.keyboard.press('Tab');
   await page.keyboard.press('g');
   await page.evaluate(() => { booth.angle = 2.4; booth.opened = false; garage.onLook({ body: game.inv.body, type: game.inv.type, parts: game.inv.parts, equip: game.inv.equip }); });
@@ -337,6 +341,7 @@ if (mode === 'enemy') {
     await snap(page);
   }
   await page.keyboard.press('Tab');
+  }
   // 外。機体に寄ったカメラと、ふだんの視点。look は [向き, 離れ]。null でふだんの視点
   const naked = { build: 'heavy', legs: 'human', arms: 'plain', scheme: 'bone' };
   const key = { down: (k) => page.keyboard.down(k), up: (k) => page.keyboard.up(k) };
@@ -428,6 +433,39 @@ if (mode === 'enemy') {
     await view([2.3, 13]);
     await key.up(' ');
   }
+  for (const k of all.filter((k) => FORMED.includes(k))) {
+    const body = { build: 'middle', legs: 'human', arms: 'plain', scheme: 'ink' };
+    await ahead(0);
+    await dress(page, [k], body);
+    await bay([0.45, 2.6]);
+    await back();
+    await wait(600);
+    await view([0.5, 9], [2.6, 10]);
+    if (k === 'silverSaber') {
+      await ahead(7);
+      await key.down('j');
+      for (const v of [[0.9, 12], [2.75, 13], [-0.8, 12], null]) {
+        await wait(60);
+        await view(v);
+      }
+      await key.up('j');
+      continue;
+    }
+    await key.down('w');
+    await key.down('Shift');
+    await wait(600);
+    await view([0.5, 10], [1.4, 11], [2.6, 11]);
+    await key.up('Shift');
+    await key.up('w');
+    await wait(120);
+    await view([2.2, 11]);
+  }
+  // 着た物をみな付けて、立つ
+  await ahead(0);
+  await dress(page, all, { build: 'middle', legs: 'human', arms: 'plain', scheme: 'ink' });
+  await bay([0.45, 2.6]);
+  await dress(page, all, naked);
+  await bay([0.45, 2.6]);
   // 着た物をみな付けて、噴かす。横、後ろ、正面の7mと22mに敵が居るところ
   await dress(page, all, naked);
   await back();
@@ -443,6 +481,32 @@ if (mode === 'enemy') {
   }
   await key.up('w');
   await key.up('Shift');
+  // 裳を付けて剣を振る途中を、前と後ろから。続けて、装いを6つとも付けて、立つ姿と噴かす姿
+  if (has('petalSkirt')) {
+    await ahead(0);
+    await dress(page, ['petalSkirt'], { build: 'middle', legs: 'human', arms: 'plain', scheme: 'ink' });
+    for (const v of [[1.3, 9], [2.6, 11]]) {
+      await back();
+      await wait(600);
+      await ahead(7);
+      await key.down('j');
+      await wait(230);
+      await view(v);
+      await key.up('j');
+      await wait(900);
+    }
+    await ahead(0);
+    await dress(page, Object.keys(every), { build: 'middle', legs: 'human', arms: 'plain', scheme: 'ink' });
+    await back();
+    await wait(900);
+    await view([0.5, 11]);
+    await key.down('w');
+    await key.down('Shift');
+    await wait(700);
+    await view([2.2, 13]);
+    await key.up('Shift');
+    await key.up('w');
+  }
   // 縦画面
   const p = await open(390, 844);
   await p.evaluate(() => document.body.classList.add('uses-touch'));

@@ -14,7 +14,9 @@ const HOLD = 0.1;
 const BACK = 0.34;
 /** 残像が消えるまで */
 const TRAIL = 0.2;
-const MAX = 40;
+/** 銀の筋。残る時間と、刃のいちばん太い所の幅（残像の長さに対する割合）、描くのをやめる細さ、ならす回数、刃に付く側を丸める長さ */
+const SILVER = { time: 0.26, wide: 0.34, thin: 0.1, smooth: 12, head: 9 };
+const MAX = 60;
 const DOWN = new THREE.Vector3(0, -1, 0);
 /** 大剣の炎。長さと太さ（m）、根元の濃さ */
 const FLAME = { long: 5, wide: 0.44, opacity: 0.8 };
@@ -79,7 +81,7 @@ function flame(size: typeof FLAME, clock: { value: number }, power: { value: num
   return mesh;
 }
 /** 残像の色。根元側と、刃先側 */
-const TRAIL_COLOR = { art: [[0.12, 0.4, 0.95], [0.35, 0.68, 1]], steel: [[0.62, 0.6, 0.56], [0.96, 0.93, 0.84]], burner: [[0.16, 0.42, 1], [0.78, 0.92, 1]], heavy: [[0.75, 0.26, 0.07], [1, 0.72, 0.34]], fire: [[1, 0.3, 0.05], [1, 0.8, 0.3]], ice: [[0.3, 0.72, 0.95], [0.85, 0.98, 1]] };
+const TRAIL_COLOR = { art: [[0.12, 0.4, 0.95], [0.35, 0.68, 1]], steel: [[0.62, 0.6, 0.56], [0.96, 0.93, 0.84]], silver: [[0.36, 0.46, 0.62], [0.82, 0.91, 1]], burner: [[0.16, 0.42, 1], [0.78, 0.92, 1]], heavy: [[0.75, 0.26, 0.07], [1, 0.72, 0.34]], fire: [[1, 0.3, 0.05], [1, 0.8, 0.3]], ice: [[0.3, 0.72, 0.95], [0.85, 0.98, 1]] };
 
 export interface Stroke {
   move: MoveId;
@@ -109,6 +111,9 @@ export class Fencer {
   private from: Body | null = null;
   /** 歩きや構えの姿勢に、斬る動きを混ぜる割合 */
   private weight = 0;
+  private silver = false;
+  /** 前に残像を足したときの、機体の場所と向き */
+  private was: { pos: THREE.Vector3; yaw: number } | null = null;
   private trail: { a: THREE.Vector3; b: THREE.Vector3; age: number }[] = [];
   /** 大剣の峰から噴く炎と、その強さ */
   private readonly jets = new THREE.Group();
@@ -161,6 +166,8 @@ export class Fencer {
   strike(mech: Mech, hit: boolean) {
     if (this.state !== 'ready' || !mech.arms) return;
     this.state = 'swing';
+    // 前の振りの筋とつなげない
+    if (this.isSilver(mech)) this.trail = [];
     this.grown = 1;
     this.t = 0;
     if (hit) this.advance(mech, MOVES[this.stroke.move].time * 0.5);
@@ -253,6 +260,10 @@ export class Fencer {
     return wind ? Math.min(1, Math.max(0, this.t / wind - 0.35) / 0.65) : 0.6;
   }
 
+  private isSilver(mech: Mech) {
+    return mech.trail === 'silver' && this.stroke.side === 'R' && this.stroke.color === 'steel';
+  }
+
   /** 振りを細かく進め、刃の通った跡を残す */
   private advance(mech: Mech, dt: number) {
     const n = Math.max(1, Math.ceil(dt / 0.007));
@@ -260,15 +271,29 @@ export class Fencer {
     const { time } = MOVES[this.stroke.move];
     const [near, far] = this.stroke.span;
     const arm = mech.arms![this.stroke.side];
+    // 銀の筋は長く残るので、踏み込みで進んだ分も細かく分ける。分けないと、コマの境目で段になる
+    const { position: to, rotation: face } = mech.root;
+    const goal = to.clone();
+    const yaw = face.y;
+    const slide = this.isSilver(mech) && !!this.was && this.was.pos.distanceTo(goal) < 12;
+    const spin = slide ? Math.atan2(Math.sin(yaw - this.was!.yaw), Math.cos(yaw - this.was!.yaw)) : 0;
     for (let i = 0; i < n; i++) {
+      if (slide) {
+        const k = (i + 1) / n;
+        to.lerpVectors(this.was!.pos, goal, k);
+        face.y = yaw - spin * (1 - k);
+      }
       this.t += dt / n;
-      if (this.stroke.tired || this.t > time + SETTLE * 0.4) continue;
+      if (this.stroke.tired || this.t > time + SETTLE * (this.isSilver(mech) ? 1 : 0.4)) continue;
       const p = this.shape();
       mech.upper.rotation.set(p.lean, p.chest, p.roll);
       blendArm(arm, arm.reach(p.fist, p.elbow, p.weapon), 1);
       mech.root.updateWorldMatrix(true, true);
       this.trail.unshift({ a: arm.grip.localToWorld(new THREE.Vector3(0, 0, near)), b: arm.grip.localToWorld(new THREE.Vector3(0, 0, far)), age: (dt / n) * (n - 1 - i) });
     }
+    to.copy(goal);
+    face.y = yaw;
+    this.was = { pos: goal, yaw };
     mech.upper.rotation.set(x, y, z);
   }
 
@@ -279,12 +304,15 @@ export class Fencer {
     const { time } = MOVES[this.stroke.move];
     if (this.state === 'swing') this.advance(mech, dt);
     else if (this.state === 'ready') {
+      this.was = { pos: mech.root.position.clone(), yaw: mech.root.rotation.y };
       this.t += dt;
       this.grown = Math.min(1, this.grown + dt / 0.12);
       // 知らせが来なくても、溜めたまま固まらないようにする
       if (this.stroke.wind !== undefined && this.t > this.stroke.wind + 0.1) this.strike(mech, false);
     }
-    this.trail = this.trail.filter((s) => s.age < TRAIL).slice(0, MAX);
+    // 術で刃に炎や氷をまとわせている間は、その色のまま
+    this.silver = this.isSilver(mech);
+    this.trail = this.trail.filter((s) => s.age < (this.silver ? SILVER.time : TRAIL)).slice(0, MAX);
     const rest = this.t - time - SETTLE - HOLD;
     if (this.state === 'swing' && rest > 0) {
       const k = Math.min(1, rest / BACK);
@@ -336,11 +364,18 @@ export class Fencer {
   /** 古い所ほど細くする。半透明にせず、ドットの絵柄でも形が残るようにする */
   private draw() {
     const { trail, pos, col } = this;
-    const [near, far] = TRAIL_COLOR[this.stroke.color];
+    const [near, far] = TRAIL_COLOR[this.silver ? 'silver' : this.stroke.color];
     const p = new THREE.Vector3();
-    trail.forEach((s, i) => {
-      const k = s.age / TRAIL;
-      p.lerpVectors(s.a, s.b, Math.min(0.99, 0.35 + k * 0.65)).toArray(pos, i * 6);
+    let n = trail.length;
+    // コマごとに腰の高さや傾きが変わる分の段をならし、1本のなめらかな弧にする。刃に付いた先は動かさない
+    const line = this.silver ? trail.map((s) => ({ a: s.a.clone(), b: s.b.clone(), age: s.age })) : trail;
+    if (this.silver) for (let k = 0; k < SILVER.smooth; k++) for (let i = 1; i < n - 1; i++) for (const e of ['a', 'b'] as const) line[i][e].multiplyScalar(0.5).addScaledVector(line[i - 1][e], 0.25).addScaledVector(line[i + 1][e], 0.25);
+    line.forEach((s, i) => {
+      const k = s.age / (this.silver ? SILVER.time : TRAIL);
+      // 銀は、刃から尾へ向けて必ず細くなる1本の弧にする。見えない細さになったら、そこで終える
+      const wide = this.silver ? SILVER.wide * (1 - i / (trail.length - 1)) ** 0.8 * (1 - k) ** 0.6 * (0.3 + 0.7 * Math.sin(Math.min(1, i / SILVER.head) * Math.PI * 0.5)) : Math.max(0.01, (1 - k) * 0.65);
+      if (this.silver && i > SILVER.head && wide < SILVER.thin) n = Math.min(n, i + 1);
+      p.lerpVectors(s.a, s.b, 1 - wide).toArray(pos, i * 6);
       s.b.toArray(pos, i * 6 + 3);
       // 振ったばかりの刃先は白く光る
       const w = (1 - k) ** 2;
@@ -348,7 +383,7 @@ export class Fencer {
       col.set(far.map((c) => c + (1 - c) * w), i * 6 + 3);
     });
     const g = this.sweep.geometry;
-    g.setDrawRange(0, (trail.length - 1) * 6);
+    g.setDrawRange(0, Math.max(0, n - 1) * 6);
     g.getAttribute('position').needsUpdate = g.getAttribute('color').needsUpdate = true;
   }
 }

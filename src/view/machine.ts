@@ -98,7 +98,7 @@ export function buildPlayer(body: Body, outfit: Outfit, type?: PilotType, paint?
   const ids: PartId[] = ['core', 'head', 'armR', 'armL', 'legs'];
   const leg = (q: 'L' | 'R') => ({ thigh: at[`thigh${q}`], shin: at[`shin${q}`], foot: at[`foot${q}`], toe: at[`toe${q}`] });
   return {
-    root, lower, upper,
+    root, lower, upper, trail: r.trail,
     parts: { core: at.chest, head: at.head, armR: at.shoulderR, armL: at.shoulderL, legs: at.pelvis },
     plates: Object.fromEntries(ids.map((i) => [i, []])) as unknown as Mech['plates'],
     materials: Object.fromEntries(ids.map((i) => [i, material])) as Mech['materials'],
@@ -111,7 +111,7 @@ export function buildPlayer(body: Body, outfit: Outfit, type?: PilotType, paint?
     gait: gaitOf(S, body.legs),
     skirt: at.skirt,
     // 外れて飛んだ布は、そのままの形で転がす
-    sway: (dt, thrust) => live.forEach((l) => l.mesh.parent === at.chest && l.step(dt, thrust)),
+    sway: (dt, thrust) => live.forEach((l) => (l.mesh.parent === at.chest || l.mesh.parent === at.pelvis) && l.step(dt, thrust)),
     arms, aim: 1,
     phase: 0, crouch: 0, crouchVel: 0, recoilR: 0, recoilL: 0, still: 1, breath: 0,
   };

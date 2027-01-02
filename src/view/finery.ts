@@ -1,7 +1,11 @@
 import * as THREE from 'three';
 import type { Slot } from '../core/inventory';
-import { clothMesh, clothSkin, Hang, Sheet, Stack, Streams, STRIP_KNOTS, weave, type Bone, type Strip } from './cloth';
+import { clothMesh, clothSkin, girth, Hang, Sheet, Stack, Streams, flow, weave, type Bone, type Strip } from './cloth';
 import type { Live, LiveParts, Rig, Shape } from './frame';
+import { petals } from './finery/petals';
+import { plume } from './finery/plume';
+import { saber } from './finery/saber';
+import { vessel } from './finery/vessel';
 import { cable, disc, join, loft, move, paint, pair, retint, rod, shell, slab, type V } from './sculpt';
 
 /**
@@ -50,19 +54,6 @@ const collar = (S: Shape) => (u: number, k = 0) => {
   const edge = new THREE.Vector3(mix(S.shoulder * 0.86 + 0.16 + c * 0.62 * L, 0.42 * S.W, spine * 0.9), mix(0.84, 0.72, spine), s * mix(0.62 * L, 0.66, spine));
   return neck.lerp(edge, k).add(new THREE.Vector3(0, Math.sin(Math.PI * k) * 0.3 * (1 - spine * 0.6), 0));
 };
-
-/** 腕に付いている物の太さ。軸からいちばん遠い点を、関節のすぐ下の形から測る */
-function girth(joint: THREE.Object3D, from: number, to: number): number {
-  let r = 0;
-  for (const o of joint.children) if (o instanceof THREE.Mesh) {
-    const p = o.geometry.getAttribute('position');
-    for (let i = 0; i < p.count; i++) {
-      const y = o.position.y + p.getY(i);
-      if (y < from && y > to) r = Math.max(r, Math.hypot(o.position.x + p.getX(i), o.position.z + p.getZ(i)));
-    }
-  }
-  return Math.min(1.1, r);
-}
 
 function longCloth({ at, S, material, worn, share }: LiveParts): Live {
   const L = S.limb;
@@ -183,17 +174,9 @@ function streamers({ at, S, scheme, material, share }: LiveParts): Live {
   const P = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   const q = S.W;
   const strips: Strip[] = STRIPS.map((k) => {
-    const line = [P(0, 0, 0)];
-    for (let j = 1; j < STRIP_KNOTS; j++) {
-      const d = (j - 0.5) / (STRIP_KNOTS - 1);
-      // 後ろへ行くほど真後ろへ寄り、先は下へ垂れる。正面と狙う先を隠さないため
-      const out = k.out * (1 - 0.45 * d);
-      const up = k.up - k.fall * d ** 1.3;
-      line.push(line[j - 1].clone().add(P(k.side * Math.cos(up) * Math.sin(out), Math.sin(up), -Math.cos(up) * Math.cos(out)).multiplyScalar(k.long / (STRIP_KNOTS - 1))));
-    }
     const flat = P(-1, 0, 0.25 * k.side).normalize();
     const across = P(-Math.cos(k.out) * Math.cos(k.roll), k.side * Math.sin(k.roll), -k.side * Math.sin(k.out) * Math.cos(k.roll)).normalize();
-    return { long: k.long, wide: k.wide, tip: P(0, 0, 0), line, across, flat, open: 0, back: -1.22 + k.dye * 0.09 };
+    return { long: k.long, wide: k.wide, tip: P(0, 0, 0), line: flow(k), across, flat, open: 0, back: -1.22 + k.dye * 0.09 };
   });
   const sim = new Streams(at.chest, strips, [at.shinL, at.shinR, at.footL, at.footR]);
   const sheets = strips.map(() => new Sheet(7, 18, 0.035, 1));
@@ -271,4 +254,4 @@ function stream(r: Rig, S: Shape) {
 }
 
 /** 装備の名前ごとの形。gear.ts が取り込む */
-export const FINERY: Partial<Record<Slot, Record<string, (r: Rig, S: Shape) => void>>> = { shoulder: { drape }, back: { stream } };
+export const FINERY: Partial<Record<Slot, Record<string, (r: Rig, S: Shape) => void>>> = { shoulder: { drape }, back: { stream }, chest: { vessel }, waist: { petals }, head: { plume }, armR: { saber } };

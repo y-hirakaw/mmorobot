@@ -26,7 +26,7 @@ export interface Scheme {
   glow: string;
 }
 /** 土地や階級で色の決まる装備の、外装と印の色 */
-const TINTS = { leader: ['#3a3038', '#c9352c'], salt: ['#e4ddd0', '#6fb3ac'], strong: ['#4a4f63', '#d9a63a'], water: ['#c3d0cc', '#3b9a9b'], haul: ['#5b6b5c', '#d9b33f'], indigo: ['#31478c', '#ece6d6'], lacquer: ['#47261f', '#ece6d6'] } as const;
+const TINTS = { leader: ['#3a3038', '#c9352c'], salt: ['#e4ddd0', '#6fb3ac'], strong: ['#4a4f63', '#d9a63a'], water: ['#c3d0cc', '#3b9a9b'], haul: ['#5b6b5c', '#d9b33f'], indigo: ['#31478c', '#ece6d6'], lacquer: ['#47261f', '#ece6d6'], porcelain: ['#eceeed', '#cfae5c'], silver: ['#8fa2b6', '#e6eef5'], plum: ['#4a1f3a', '#e6cdb0'], crimson: ['#6e1730', '#ecdfc6'] } as const;
 export type Tint = keyof typeof TINTS;
 /** 塗りの番号。役割の番号の続きに、塗りごとに2色ずつ置く */
 const TINT_IDS = Object.keys(TINTS) as Tint[];
@@ -58,6 +58,12 @@ function finish(pos: number[], tone: number[], shade: number[], crease: number):
   g.setAttribute('shade', new THREE.Float32BufferAttribute(shade, 1));
   g = toCreasedNormals(g, crease);
   return g;
+}
+
+/** 三角形を並べて形にする。点ごとの明るさも渡せる。断面をつなぐだけでは作れない、穴のある面や反った刃に使う */
+export function facets(tone: Tone, tris: V[][], shade: (p: V) => number = () => 1, crease = 0.62): THREE.BufferGeometry {
+  const all = tris.flat();
+  return finish(all.flat(), all.map(() => TONES.indexOf(tone)), all.map(shade), crease);
 }
 
 /** 断面を下から上へつないだ立体 */

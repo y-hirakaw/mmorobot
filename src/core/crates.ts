@@ -44,5 +44,7 @@ export function crateLoot(map: MapDef, inv: Inventory, rng: () => number): LootC
     const item = own.length && rng() >= cfg.commonShare ? pick(own) : pick(spoils.common.items as ItemId[]);
     out.push({ kind: 'part', part: rollPart(inv, item, rng, map.power.roll + cfg.roll) });
   }
+  // そのダンジョンの箱にだけ、まれに入っている物
+  for (const s of cfg.own) if (s.dungeon === map.dungeon && rng() < s.rate * lapLuck(inv)) out.push({ kind: 'part', part: rollPart(inv, pick(s.items as ItemId[]), rng, map.power.roll + cfg.roll) });
   return out;
 }

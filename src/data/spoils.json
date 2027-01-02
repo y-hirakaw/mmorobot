@@ -1,4 +1,5 @@
 {
+  "old": ["watcher", "howitzer", "crawler", "jammer", "colossus", "hornet", "hound", "mortar", "warden", "sniper", "strider", "carrier", "kiln", "graft"],
   "common": {"rate": 0.012, "items": ["pods", "harness", "lames", "skirt", "heelJets", "rack", "mantle", "tails", "jetShoulder"]},
   "strong": [
     {"from": 3, "rate": 0.03, "items": ["twinCooler"]},
@@ -7,10 +8,17 @@
   "own": [
     {"kin": "salt", "rate": 0.04, "items": ["saltShoulder", "saltTails"]},
     {"kin": "haul", "rate": 0.04, "items": ["beamShoulder", "loadSkirt"]},
-    {"land": "valley", "rank": "elite", "rate": 0.015, "items": ["longCloth"]},
-    {"land": "valley", "rank": "leader", "rate": 0.05, "items": ["longCloth"]},
-    {"kin": "salt", "rank": "elite", "rate": 0.02, "items": ["streamers"]},
-    {"kin": "salt", "rank": "leader", "rate": 0.05, "items": ["streamers"]},
+    {"make": "old", "land": "valley", "rank": "elite", "rate": 0.015, "items": ["longCloth"]},
+    {"make": "old", "land": "valley", "rank": "leader", "rate": 0.05, "items": ["longCloth"]},
+    {"make": "old", "kin": "salt", "rank": "elite", "rate": 0.02, "items": ["streamers"]},
+    {"make": "old", "kin": "salt", "rank": "leader", "rate": 0.05, "items": ["streamers"]},
+    {"make": "old", "land": "works", "rank": "elite", "rate": 0.05, "items": ["cordCrown"]},
+    {"make": "old", "land": "graveyard", "rank": "elite", "rate": 0.02, "items": ["kintsugi"]},
+    {"make": "old", "land": "graveyard", "rank": "leader", "rate": 0.05, "items": ["kintsugi"]},
+    {"make": "old", "land": "yard", "rank": "elite", "rate": 0.035, "items": ["petalSkirt"]},
+    {"make": "old", "land": "yard", "rank": "leader", "rate": 0.05, "items": ["petalSkirt"]},
+    {"make": "old", "land": "lane", "rank": "elite", "rate": 0.04, "items": ["silverSaber"]},
+    {"make": "old", "land": "weave", "rank": "elite", "rate": 0.04, "items": ["silverSaber"]},
     {"type": "hound", "rank": "leader", "rate": 0.35, "items": ["alphaClaw"]},
     {"type": "hornet", "rank": "leader", "rate": 0.35, "items": ["queenWing"]},
     {"type": "warden", "rank": "leader", "rate": 0.35, "items": ["bulwark"]},

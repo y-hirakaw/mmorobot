@@ -530,6 +530,23 @@ export interface Strip {
   open: number;
   /** 背からいちばん近づける所。枚ごとに変えて重ねる */
   back: number;
+  /** 付け根から出る向き。書くと、根元の2節だけがその向きへ張り、弧を描いてから垂れる */
+  exit?: THREE.Vector3;
+}
+
+/**
+ * 開いた布の通る線。side は 1 が左、out は真後ろから外への向き、up は出だしの上向き、fall は先までに垂れる角度。
+ * 後ろへ行くほど真後ろへ寄り、先は下へ垂れる。正面と狙う先を隠さないため
+ */
+export function flow(k: { side: number; out: number; up: number; fall: number; long: number }): THREE.Vector3[] {
+  const line = [new THREE.Vector3()];
+  for (let j = 1; j < KNOTS; j++) {
+    const d = (j - 0.5) / (KNOTS - 1);
+    const out = k.out * (1 - 0.45 * d);
+    const up = k.up - k.fall * d ** 1.3;
+    line.push(line[j - 1].clone().add(new THREE.Vector3(k.side * Math.cos(up) * Math.sin(out), Math.sin(up), -Math.cos(up) * Math.cos(out)).multiplyScalar(k.long / (KNOTS - 1))));
+  }
+  return line;
 }
 
 /** 付け根だけを留めた細長い布の揺れ。1枚につき1列の点だけを動かし、幅は向きから決める */
@@ -548,7 +565,13 @@ export class Streams extends Moving {
   protected hang(origin: THREE.Vector3) {
     const m = this.local(this.hold, origin);
     this.strips.forEach((s, i) => {
-      for (let j = 0; j < KNOTS; j++) v3.copy(s.tip).setY(s.tip.y - (j / (KNOTS - 1)) * s.long).applyMatrix4(m).toArray(this.p, (i * KNOTS + j) * 3);
+      const step = s.long / (KNOTS - 1);
+      for (let j = 0; j < KNOTS; j++) {
+        // 上へ出る帯は、初めから弧を描いて垂れた形に置く。まっすぐ垂らすと、根元に引き上げられた勢いで先が跳ね、折り返したまま残る
+        if (s.exit) v3.copy(s.tip).addScaledVector(s.exit, Math.min(j, 2) * step).setY(s.tip.y + s.exit.y * Math.min(j, 2) * step - Math.max(0, j - 2) * step);
+        else v3.copy(s.tip).setY(s.tip.y - j * step);
+        v3.applyMatrix4(m).toArray(this.p, (i * KNOTS + j) * 3);
+      }
     });
     this.v.fill(0);
     for (let k = 0; k < 50; k++) this.solve(1 / 60, origin);
@@ -586,6 +609,13 @@ export class Streams extends Moving {
         v[k] += (g * air.x - drag * v[k] + pull.x * d + (v3.x - p[k]) * hold + way.x * wave) * h;
         v[k + 1] += (g * air.y - drag * v[k + 1] + pull.y * d - GRAVITY + (v3.y - p[k + 1]) * hold + way.y * wave) * h;
         v[k + 2] += (g * air.z - drag * v[k + 2] + pull.z * d + (v3.z - p[k + 2]) * hold + way.z * wave) * h;
+        if (s.exit && j < 3) {
+          v3.copy(s.exit).multiplyScalar((j * s.long) / (KNOTS - 1)).add(s.tip).applyMatrix4(m);
+          const pull = (j === 1 ? 900 : 260) * h;
+          v[k] += (v3.x - p[k]) * pull;
+          v[k + 1] += (v3.y - p[k + 1]) * pull;
+          v[k + 2] += (v3.z - p[k + 2]) * pull;
+        }
         for (let n = 0; n < 3; n++) p[k + n] += v[k + n] * h;
       }
       for (let n = 0; n < 8; n++) {
@@ -610,8 +640,8 @@ export class Streams extends Moving {
     });
   }
 
-  /** 1枚を sheet へ書く。pleat はひだの深さ、slant は端を斜めに断つ長さ */
-  draw(i: number, sheet: Sheet, pleat: number, slant: number) {
+  /** 1枚を sheet へ書く。pleat はひだの深さ、slant は端を斜めに断つ長さ。shape は根元からの割合ごとの幅で、省くと付け根だけを寄せる */
+  draw(i: number, sheet: Sheet, pleat: number, slant: number, shape = (d: number) => 0.34 + 0.66 * Math.min(1, d * 3.2) ** 0.7) {
     const s = this.strips[i];
     const { nu, nv, at, shade } = sheet;
     const origin = this.place();
@@ -628,8 +658,7 @@ export class Streams extends Moving {
       tan.copy(pick(a + 2)).sub(pick(a)).multiplyScalar(f - a).addScaledVector(v3.copy(pick(a + 1)).sub(pick(a - 1)), 1 - f + a).normalize();
       wid.copy(aim).addScaledVector(tan, -aim.dot(tan)).normalize();
       nrm.crossVectors(wid, tan);
-      // 付け根は寄せて細く、すぐ広がる
-      const w = s.wide * (0.34 + 0.66 * Math.min(1, d * 3.2) ** 0.7);
+      const w = s.wide * shape(d);
       for (let u = 0; u < nu; u++) {
         const x = u / (nu - 1) - 0.5;
         const wave = Math.cos(x * Math.PI * 4 + i);
@@ -641,8 +670,20 @@ export class Streams extends Moving {
     }
   }
 }
-export const STRIP_KNOTS = KNOTS;
 const mid = new THREE.Vector3();
 const tan = new THREE.Vector3();
 const wid = new THREE.Vector3();
 const nrm = new THREE.Vector3();
+
+/** 腕や脚に付いている物の太さ。軸からいちばん遠い点を、関節のすぐ下の形から測る */
+export function girth(joint: THREE.Object3D, from: number, to: number): number {
+  let r = 0;
+  for (const o of joint.children) if (o instanceof THREE.Mesh) {
+    const p = o.geometry.getAttribute('position');
+    for (let i = 0; i < p.count; i++) {
+      const y = o.position.y + p.getY(i);
+      if (y < from && y > to) r = Math.max(r, Math.hypot(o.position.x + p.getX(i), o.position.z + p.getZ(i)));
+    }
+  }
+  return Math.min(1.1, r);
+}
