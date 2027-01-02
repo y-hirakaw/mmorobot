@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { alive, chargeTime, isBig, enemyDef, PART_IDS, partRatio, type Enemy, type PartId } from '../core/enemy';
+import { alive, chargeTime, isBig, enemyDef, PART_IDS, partPos, partRadius, partRatio, type Enemy, type PartId } from '../core/enemy';
 import { damp, makeRng, wrapAngle, type Vec3 } from '../core/math';
 import { dispose, type Debris } from './debris';
 import type { Effects } from './effects';
@@ -11,6 +11,7 @@ import { animateMech } from './mechMotion';
 import { Wounds, woundSize } from './wounds';
 import { box, solid, toon } from './shapes';
 import { dress } from './encrust';
+import { Pressure } from './crumple';
 
 /** 霧で見えなくなる距離。これより遠い敵は描かない */
 const FAR = 235;
@@ -30,6 +31,8 @@ const hotMat = new THREE.MeshBasicMaterial({ color: '#ff8a3a' });
 const tmp = new THREE.Vector3();
 
 /** 敵1体の見た目。傷み、脱落、断面をここで表す */
+/** 圧し縮められた物が、塊へ詰まりきるまでの秒数 */
+export const PACK = 0.36;
 /** 初めから外れている外装の割合 */
 const WORN = 0.12;
 
@@ -37,6 +40,9 @@ export class EnemyView {
   /** 当たった部位の光の強さ（0〜1）と、材質に足す手入れ。カナデの試しのページが使う */
   static glare = 1;
   static tune: ((m: THREE.Material) => void) | null = null;
+  /** ひしゃげる体にする。ミカボシの試しのページだけ。本編の敵の描き方は変えない */
+  static soft = false;
+  pressure: Pressure | null = null;
   mech!: Mech;
   private get scale() {
     return enemyDef(this.enemy).scale;
@@ -91,6 +97,7 @@ export class EnemyView {
     this.wounds = new Wounds(this.mech.root);
     this.seen = { ...this.enemy.parts };
     if (EnemyView.tune) for (const m of Object.values(this.mech.materials)) EnemyView.tune(m);
+    this.pressure = EnemyView.soft ? new Pressure(this.mech.materials, this.mech.glow, this.enemy.id, this.mech.root) : null;
     this.scene.add(asActor(this.mech.root));
   }
 
@@ -135,6 +142,11 @@ export class EnemyView {
     this.shot.clear();
   }
 
+  /** 欠片を飛ばさずに、傷だけを付ける */
+  scar(n: number) {
+    this.wounds.batter(n, 0.55 * Math.min(1.5, this.scale));
+  }
+
   /** このコマにその部位が受けた分では、傷を足さない */
   spare(part: PartId) {
     this.shot.add(part);
@@ -145,13 +157,18 @@ export class EnemyView {
     if (heavy) this.mech.crouchVel += 3;
   }
 
-  /** 傷みが進んだら外装を剥がす */
-  shed(part: PartId, stage: number, dir: Vec3) {
+  /** 傷みが進んだら外装を剥がす。into を渡すと、飛ばさずに外して、あった所を知らせる */
+  shed(part: PartId, stage: number, dir: Vec3, into?: (at: Vec3) => void) {
     const all = this.mech.plates[part];
     const n = all.length;
     for (const m of all.slice(Math.ceil((n * (stage - 1)) / 2), Math.ceil((n * stage) / 2))) {
       if (!m.parent) continue;
       m.getWorldPosition(tmp);
+      if (into) {
+        m.removeFromParent();
+        into({ x: tmp.x, y: tmp.y, z: tmp.z });
+        continue;
+      }
       this.fx.hit({ ...tmp }, dir, true);
       this.debris.throw(m, { x: dir.x * 8 + this.r(9), y: 11 + Math.random() * 9, z: dir.z * 8 + this.r(9) }, 9, 0.7, 18);
     }
@@ -263,6 +280,41 @@ export class EnemyView {
     m.root.visible = false;
   }
 
+  /** 圧し縮められて、もげた。飛ばさずに、その場で塊へ詰める。塊になる所を返す */
+  crush(part: PartId, ball: number): Vec3 {
+    const m = this.mech;
+    const [, th] = m.spec.torso;
+    const obj = part === 'legs' ? m.legL.thigh : m.parts[part];
+    obj.updateWorldMatrix(true, true);
+    const at = new THREE.Box3().setFromObject(obj).getCenter(new THREE.Vector3());
+    const side = part === 'armR' ? -1 : part === 'head' ? 0 : 1;
+    const stump = m.stumps?.[part];
+    // 脚は左右で同じ材質なので、片方だけを縮められない。すぐ外して、塊だけを見せる
+    if (part === 'legs') obj.removeFromParent();
+    else this.pressure!.pack(part, at, ball, PACK, () => obj.removeFromParent());
+    if (part === 'legs') {
+      this.stump(m.parts.legs, ...(stump ?? [m.spec.hipWidth, 0, 0] as const), 1);
+      this.sag = m.kneels ? 0 : 1;
+    } else this.stump(m.upper, ...(stump ?? (part === 'head' ? [0, th * 1.05, 0.1] as const : [side * m.spec.shoulderWidth * 0.75, th * 0.8, 0] as const)), side, m.stumpSize?.[part]);
+    this.gush = 1;
+    m.crouchVel += 9;
+    return at;
+  }
+  /** 狙った部位だけを、その場で潰す。to は潰れ具合 */
+  grip(part: PartId, to: number) {
+    this.pressure?.grip(partPos(this.enemy, part), partRadius(this.enemy, part) * 2.2, to);
+  }
+  /** 体ごと、1つの塊へ詰める */
+  collapse(ball: number): Vec3 {
+    const e = this.enemy;
+    const at = { x: e.pos.x, y: e.pos.y + 4.2 * this.scale, z: e.pos.z };
+    for (const s of this.stumps) s.obj.visible = false;
+    this.stumps = [];
+    this.mech.root.visible = true;
+    this.pressure!.pack('core', at, ball, PACK, () => { this.mech.root.visible = false; });
+    return at;
+  }
+
   private attached(o: THREE.Object3D) {
     let p: THREE.Object3D | null = o;
     while (p && p !== this.mech.root) p = p.parent;
@@ -272,7 +324,9 @@ export class EnemyView {
   update(dt: number, time: number, aimed: PartId | null, playerPos: Vec3): boolean {
     const e = this.enemy;
     const m = this.mech;
+    this.pressure?.update(dt, e.pos, enemyDef(e).radius * this.scale, 4.2 * this.scale);
     if (e.mode === 'dead' && !e.aside) {
+      if (this.pressure?.folding) return false;
       // 倒したあとに部屋へ入り直したときも、立ったままの姿を残さない
       this.going.left = Math.max(0, this.going.left - dt);
       m.root.visible = this.going.left > 0;
@@ -368,7 +422,7 @@ export class EnemyView {
       this.flash[id] *= 1 - damp(14, dt);
       const wear = enemyDef(e).parts[id] ? 1 - partRatio(e, id) : 0;
       const mat = m.materials[id];
-      mat.color.copy(this.tint).lerp(SCORCH, wear * 0.75);
+      mat.color.copy(this.tint).lerp(SCORCH, wear * (EnemyView.soft ? 0.4 : 0.75));
       // 熱い所は赤く、冷えた所は白く霜が付く
       if (e.heat[id] > 0) mat.color.lerp(HOT, 0.6);
       else if (e.chill[id] > 0) mat.color.lerp(COLD, 0.7);

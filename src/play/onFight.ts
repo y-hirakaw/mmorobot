@@ -3,6 +3,7 @@ import { NEAR } from '../view/artView';
 import { armsFire } from './arms';
 import { FOE_CUES } from './foes';
 import { gaugeCue } from './foes/gauger';
+import { pressAside, pressBreak, pressDown, pressShed } from './mikaboshi';
 import { plateCue } from './foes/layer';
 import { pilotType } from '../core/arts';
 import * as THREE from 'three';
@@ -327,10 +328,12 @@ export function onFight(s: Scene) {
       }
     },
     damage(e) {
-      nums.add(e);
+      // 圧縮で主の部位が潰れるところを、数字と放射の線で隠さない
+      nums.add(s.stars && e.attr === 'gravity' ? pressAside(s, e) : e);
       // 武器に乗せた付与や火柱の細かな分は、鳴らすとうるさい
       if (e.echo) return;
-      if (e.amount >= ART_HIT) sound.artHit(e.attr, e.amount, e.pos);
+      // ミカボシの技は、軋みや星の音を自分で鳴らす
+      if (e.amount >= ART_HIT && !(s.stars && e.attr === 'gravity')) sound.artHit(e.attr, e.amount, e.pos);
       if (e.crit) {
         // 当たった所を、細い刃の光が横切って裂ける。威力が大きいほど長い
         const big = Math.min(1, Math.log10(Math.max(1, e.amount / 40)) / 2);
@@ -338,7 +341,8 @@ export function onFight(s: Scene) {
         const [rx, rz] = [-Math.cos(player.yaw), Math.sin(player.yaw)];
         const n = 12 + Math.round(big * 16);
         // カナデは斬り跡が続くので、白い筋は足さない
-        if (!s.ensemble) for (let i = -n; i <= n; i++) {
+        // 圧し縮めた時も、潰れる体が隠れるので足さない
+        if (!s.ensemble && !(s.stars && e.attr === 'gravity')) for (let i = -n; i <= n; i++) {
           const f = i / n;
           const l = f * (2.4 + big * 6.5);
           const at = { x: e.pos.x + rx * l * Math.cos(tilt), y: e.pos.y + l * Math.sin(tilt), z: e.pos.z + rz * l * Math.cos(tilt) };
@@ -381,7 +385,8 @@ export function onFight(s: Scene) {
       rig.shake(0.3 * s.near(e.pos));
     },
     damageStage(e) {
-      if (s.severed.has(e.enemy)) return;
+      if (s.severed.has(e.enemy) || s.pressed.has(`${e.enemy}:core`)) return;
+      if (s.stars && pressShed(s, e.enemy, e.part, e.stage)) return;
       const v = s.enemies[e.enemy];
       v.shed(e.part, e.stage, e.dir);
       // 胴しか狙えない話の相手は、手足の外装も一緒に傷める
@@ -391,16 +396,25 @@ export function onFight(s: Scene) {
     partBreak(e) {
       const jammer = enemyDef(s.enemies[e.enemy].enemy).jam && e.part === 'head';
       const effect = enemyDef(s.enemies[e.enemy].enemy).parts[e.part]?.lost ?? (jammer ? 'ドローンの映像が戻った' : { armR: '砲撃が止まった', armL: 'ミサイルが止まった', head: '照準が乱れた', legs: '動きが鈍った', core: '' }[e.part]);
-      s.enemies[e.enemy].break(e.part, e.dir);
+      const packed = s.pressed.has(`${e.enemy}:${e.part}`);
+      if (packed) pressBreak(s, e.enemy, e.part);
+      else s.enemies[e.enemy].break(e.part, e.dir);
       sound.breakOff(e.pos);
       rig.shake(0.75);
       rig.punch(5);
       hud.call(`${partLabel(s.enemies[e.enemy].enemy, e.part)} 破壊`, effect);
+      // 圧縮の途中は軋みが続くので、止めると流れが切れる
+      if (packed) return clock.stop(0.04);
       clock.stop(0.09);
       clock.slow(0.42);
     },
     enemyDown(e) {
       trackOnce('first_kill');
+      if (s.pressed.has(`${e.enemy}:core`)) {
+        pressDown(s, e.enemy, e.pos);
+        if (isBig(s.enemies[e.enemy].enemy)) hud.call('撃破', spoils(s.enemies[e.enemy].enemy));
+        return;
+      }
       if (e.cut) {
         trackOnce('first_cut');
         cutDown(e.enemy, e.pos, e.cut);

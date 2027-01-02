@@ -1,5 +1,7 @@
 import { artDef } from '../core/arts';
 import { isKanade } from '../core/kanade';
+import { isStarArt } from '../core/mikaboshi';
+import { starCast, starCue } from './mikaboshi';
 import { kanadeCast, kanadeCue, kanadeSlash } from './kanade';
 import type { Stroke } from '../view/blade';
 import { hueOf } from '../view/arms/hue';
@@ -92,11 +94,12 @@ export function onMove(s: Scene) {
     },
     cast(e) {
       const { school } = artDef(e.art);
-      // カナデは残像と輪が主役なので、足元の陣は出さない
-      if (!isKanade(e.art)) artView.cast(e.art, e.pos, e.radius, player.pos);
+      // カナデとミカボシは、残像と輪、星と敵のひしゃげが主役なので、足元の陣は出さない
+      if (!isKanade(e.art) && !isStarArt(e.art)) artView.cast(e.art, e.pos, e.radius, player.pos);
       sound.art(e.art, e.pos);
       rig.shake(school === '重' ? 0.3 : 0.12);
       if (isKanade(e.art)) kanadeCast(s, e);
+      if (isStarArt(e.art)) starCast(s, e);
       if (e.art === 'rush') {
         rig.kickFov(16);
         fencer.ready(great() ? GREAT : RUSH);
@@ -116,6 +119,7 @@ export function onMove(s: Scene) {
       s.mech.crouchVel += 5;
     },
     kanade: (e) => kanadeCue(s, e),
+    mikaboshi: (e) => starCue(s, e),
     castFail() {
       sound.deny();
     },

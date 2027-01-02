@@ -6,8 +6,10 @@ import type { GameEvent } from '../../src/core/events';
 import { applyLoadout, createGame, stepGame, type Game } from '../../src/core/game';
 import { emptyInput, type Input } from '../../src/core/input';
 import { createInventory, deriveStats, dressUp, itemDef, startBody, startPicks, type ItemId, type Picks } from '../../src/core/inventory';
-import { createKanade, stepOf } from '../../src/core/kanade';
-import { kanadeInventory } from '../../src/core/kanadeTrial';
+import { stepOf } from '../../src/core/kanade';
+import { kanadeTrial } from '../../src/core/kanadeTrial';
+import { mikaboshiTrial } from '../../src/core/mikaboshiTrial';
+import type { Arms } from '../../src/core/upperTrial';
 import { matPrice, type MatId } from '../../src/core/materials';
 import { distXZ, wrapAngle } from '../../src/core/math';
 import maps from '../../src/data/maps';
@@ -17,7 +19,7 @@ import { mapDef, type MapId } from '../../src/core/world';
  * 画面なしで戦う乗り手。強さの比べっこに使う目安で、人の上手さや気持ちよさは表さない。
  * 狙った距離を保って横へ動き続け、砲撃の溜めが見えたら避け、スキルは「衝天で浮かせて重圧で落とす」か、炎と氷の使える物を順に使う。
  */
-export interface Build { name: string; picks: Partial<Picks>; type?: PilotType; set?: ArtId[]; skills?: number; /** 付けている装備の強化。2人目からの乗り手が、倉庫の装備を借りたときを見る */ forged?: number; /** 本人が実際に育てた機体（2027-01-02 の画面）に合わせる */ like?: 'owner' | 'later'; /** カナデの試しのページと同じ機体 */ kanade?: boolean }
+export interface Build { name: string; picks: Partial<Picks>; type?: PilotType; set?: ArtId[]; skills?: number; /** 付けている装備の強化。2人目からの乗り手が、倉庫の装備を借りたときを見る */ forged?: number; /** 本人が実際に育てた機体（2027-01-02 の画面）に合わせる */ like?: 'owner' | 'later' | 'star'; /** 上位タイプの試しのページと同じ機体 */ trial?: 'kanade' | 'mikaboshi' }
 export const BUILDS: Build[] = [
   { name: '初期（機関銃＋砲）', picks: {} },
   { name: '剣＋砲', picks: { armR: 'sword' } },
@@ -42,15 +44,18 @@ export const CASTERS: Build[] = [
   { name: 'コダマ・銃 Lv1', picks: {}, type: 'bulwark', set: ['brace', 'release', 'onrush', 'ward'] },
   { name: 'コダマ・盾 Lv10', picks: { armL: 'beamShield' }, type: 'bulwark', set: ['brace', 'release', 'onrush', 'fissure'], skills: 10 },
 ];
+/** 育ったシラベの見込みと同じ育ち方をしたホシヨセ。上位タイプとの比べ（upper.ts）だけに使う */
+export const STAR_GAZER: Build = { name: '育ったホシヨセの見込み（杖 Lv34）', picks: STAFF, type: 'gravity', set: ['lift', 'press', 'shards', 'drop'], skills: 34, like: 'star' };
 const DT = 1 / 30;
 /** 人が溜めに気づいて避けるまでの遅れ（秒）と、避け損ねる割合 */
 const REACT = 0.28;
 const MISS = 0.3;
 
 export function start(build: Build, seed: number): Game {
-  if (build.kanade) {
-    const g = createGame(seed, kanadeInventory(build.picks as { armR: string; armL: string }));
-    g.kanade = createKanade();
+  if (build.trial) {
+    const t = { kanade: kanadeTrial, mikaboshi: mikaboshiTrial }[build.trial];
+    const g = createGame(seed, t.inventory(build.picks as Arms, build.set));
+    t.start(g);
     return g;
   }
   const picks = { ...startPicks(), ...build.picks } as Picks;
@@ -63,7 +68,14 @@ export function start(build: Build, seed: number): Game {
   }
   dressUp(inv, startBody(), picks);
   if (build.forged) for (const p of inv.parts) if (Object.values(inv.equip).includes(p.uid)) p.level = build.forged;
-  if (build.like) {
+  if (build.like === 'star') {
+    // シラベの Lv34 の見込みと同じ育ち方を、魔導力へ振った姿。魔導力の比も、シラベとカナデの火力の比にそろえた
+    Object.assign(inv.arts, { level: 34, learned: { pull: 2, lift: 7, press: 6, shards: 5, drop: 6, crushing: 2, starcore: 9 }, abilities: { magic: 50, handling: 0, sense: 14, tough: 18 } });
+    const staff = inv.parts.find((p) => p.uid === inv.equip.armR)!;
+    const other = inv.parts.find((p) => p.uid === inv.equip.armL)!;
+    staff.level = other.level = 10;
+    for (staff.roll = 0; staff.roll < 2 && deriveStats(inv).magic < 511; staff.roll += 0.02) other.roll = staff.roll * 0.5;
+  } else if (build.like) {
     const later = build.like === 'later';
     inv.arts.learned = { rush: 4, volley: 5, scan: 2, feather: 2, strip: 1, reachOut: 10, aimed: 2 };
     // later は、同じ人がレベル34まで育ち、強化も進めた姿の見込み
@@ -144,6 +156,16 @@ export class Bot {
         : a === 'chainRush' ? d < 50 : a === 'rondo' ? d < 12 : a === 'salvo' ? d < 55 : a === 'finale' ? stepOf(g.kanade!) >= 3 && d < 60
         : a === 'volley' ? d < 60 : a === 'scan' ? e.mark <= 0 && d < 70 : a === 'strip' ? e.bare <= 0 && d < 50 : a === 'fissure' ? d < 40 : a === 'ward' ? g.shots.some((s) => !s.arm) && d < 30 : false));
       if (k >= 0) i.art = k;
+    } else if (this.arts && g.mikaboshi) {
+      // 圧縮で星を作り、溜まったら空から落とし、囲まれたら回し、残りは投げる
+      const n = g.mikaboshi.stars.length;
+      const close = g.enemies.filter((k) => k.mode === 'fight' && distXZ(k.pos, p.pos) < 12).length;
+      const k = set.findIndex((a) => a && p.energy > artDef(a).energy + 8 && !whyNot(g, a) && (
+        a === 'compress' ? d < 60 : a === 'starFall' ? n >= 4 && d < 70 : a === 'starRing' ? n >= 2 && (close > 1 || (e.once && g.shots.some((s) => !s.arm))) && !g.mikaboshi!.press
+        : a === 'starShot' ? d < 80 && !(n >= 3 && set.includes('starFall') && (g.casting.wait.starFall ?? 0) < 1.5) : a === 'drop' ? n >= 2 && d < 40 : false));
+      if (k >= 0) i.art = k;
+    } else if (this.arts && g.inv.arts.level > 30 && g.inv.type === 'gravity' && e.air <= 0 && !ready('lift') && ((a: number) => a >= 0 && (i.art = a, true))(set.findIndex((a) => (a === 'shards' || a === 'drop') && p.energy > artDef(a).energy + 12 && !whyNot(g, a) && d < (a === 'drop' ? 30 : 60)))) {
+      // 育ったホシヨセは、衝天と重圧の合間に、礫弾と落星も使う
     } else if (e.air > 3 && e.float < 0.5 && ready('press')) i.art = set.indexOf('press');
     else if (e.air <= 0 && d < 60 && ready('lift') && ready('press')) i.art = set.indexOf('lift');
     return i;

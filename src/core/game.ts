@@ -23,6 +23,7 @@ import { createHeat, feelsHeat, hush, quiet, stepHeat, type Heat } from './heat'
 import { berths, swapPilot } from './pilots';
 import { bulky, cargoCount, createInventory, deriveStats, equipped, fits, itemDef, loseCargo, totalMass, townPlace, type Inventory, type ItemId, type Slot, type Stats } from './inventory';
 import { grasp, send, stepGauge } from './gauge';
+import { clearStars, firmness, gatherStars, stepMikaboshi, type Mikaboshi } from './mikaboshi';
 import { paceUp, played, stepKanade, type Kanade } from './kanade';
 import { lapGain, mayLap, nextLap } from './streak';
 import { guideFoes, stepGuide } from './guide';
@@ -80,6 +81,8 @@ export interface Game {
   duel: Duel | null;
   /** カナデの調子と残像。カナデのほかは null */
   kanade: Kanade | null;
+  /** ミカボシの星と、途中の技。ミカボシのほかは null */
+  mikaboshi: Mikaboshi | null;
   /** 試しのページ用。場所に入ったあとの置き直しと、大破したとき街の代わりに戻る所 */
   stage: { set: (g: Game) => void; home: Inventory['place'] } | null;
   rng: () => number;
@@ -115,6 +118,7 @@ export function createGame(seed = 1, inv = createInventory()): Game {
     swing: createSwings(),
     duel: null,
     kanade: null,
+    mikaboshi: null,
     stage: null,
     rng: makeRng(seed),
   };
@@ -153,6 +157,7 @@ function enter(g: Game, place: Inventory['place']) {
   g.zones = [];
   g.swing = createSwings();
   g.casting = { ...createCasting(), wait: g.casting.wait };
+  clearStars(g);
   g.loot = [];
   g.lock = { ...createLock(g.stats.lock), enabled: g.lock.enabled };
   g.foot = null;
@@ -458,6 +463,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   stepHook(g, dt, events);
   stepChoke(g, dt);
   stepKanade(g, dt, events);
+  stepMikaboshi(g, dt, events);
 
   // 自機の射撃
   for (const arm of ['armR', 'armL'] as const) {
@@ -598,6 +604,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
     }
   }
 
+  gatherStars(g, events);
   events.push(...learnWeak(g, events));
   stepDuel(g, dt, events);
   stepGuide(g, events, (part, near) => scatter(g, near.pos, [{ kind: 'part', part }], events));
@@ -767,7 +774,8 @@ function hurt(g: Game, raw: number, dir: Vec3, events: GameEvent[], blast = fals
   const past = guard(g, raw, dir, blast, events);
   const damage = absorb(g, past, raw - past, dir, events);
   p.hp = Math.max(0, p.hp - damage);
-  push(p, dir, Math.min(damage, weightCfg.staggerMax) * weightCfg.stagger);
+  // 星を浮かべている間は、そのぶん踏ん張れる。足の速さに効く重さ（p.mass）には入れない
+  push(p, dir, (Math.min(damage, weightCfg.staggerMax) * weightCfg.stagger * p.mass) / (p.mass + firmness(g)));
   events.push({ type: 'playerHit', damage, dir });
   // 傷みが進むと、外側の装備から吹き飛ぶ。軽くはなるが、街まで戻らない
   for (const [slot, at] of Object.entries(playerCfg.shed) as [Slot, number][]) {

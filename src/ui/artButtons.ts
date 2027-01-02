@@ -51,7 +51,7 @@ export class ArtButtons {
       if (k.b.classList.contains('cool') && wait <= 0) k.b.animate([{ filter: 'brightness(3)' }, { filter: 'none' }], { duration: 420, easing: 'ease-out' });
       k.b.classList.toggle('cool', wait > 0);
       const lack = wait > 0 ? null : whyNot(g, id);
-      const why = lack === 'energy' ? 'EN不足' : lack === 'blade' ? '要 近接' : lack === 'tempo' ? '調子不足' : '';
+      const why = lack === 'energy' ? 'EN不足' : lack === 'blade' ? '要 近接' : lack === 'tempo' ? '調子不足' : lack === 'star' ? '星なし' : '';
       if (k.why.textContent !== why) k.why.textContent = why;
       // 倍返しは、溜まった力をボタンの下の帯で見せる
       if (id === 'release') k.b.style.setProperty('--store', String(Math.min(1, g.casting.store / storeMax(g))));

@@ -1,0 +1,75 @@
+/* 上位タイプの試しのページと、カナデの調子の表示。本編では tempo も trial-card も作られない */
+.trial { --t: #8fe9bb; --t-pale: #a8f2cc; --t-on: #2f6b52; --t-over: #3a8265; }
+.trial[data-trial='mikaboshi'] { --t: #c9a2f5; --t-pale: #dcc2ff; --t-on: #5b3f86; --t-over: #6f4fa2; }
+.tempo { position: absolute; left: 0; right: 0; bottom: calc(100% + 5px); display: flex; align-items: center; gap: 4px; height: 17px; padding: 0 8px; background: #0c1514d9; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); pointer-events: none; }
+.tempo small { position: static !important; display: block !important; margin-right: 3px; font-size: 11px; line-height: 17px; font-weight: 600; opacity: 1 !important; color: #e6efe9; }
+/* 待ち時間のゲージ（style.css の .art-bar .cool i）と同じ太さにする */
+.tempo i { position: relative; inset: auto; flex: 1; height: 5px; background: #ffffff33; }
+.tempo b { position: absolute; inset: 0; transform-origin: 0 50%; background: #6fb594; }
+.tempo b.on { background: #a5ffd0; }
+.tempo.falling b { opacity: 0.7; }
+.trial .art-bar button > svg { position: absolute; left: 50%; top: 9px; width: 24px; height: 24px; translate: -50% 0; fill: none; stroke: var(--c); stroke-width: 1.7; }
+.trial .art-bar button > span { position: absolute; left: 0; right: 0; bottom: 13px; font-size: 11px; line-height: 1.1; text-align: center; letter-spacing: 0; }
+.trial .art-bar .cool > svg, .trial .art-bar .dry > svg { opacity: 0.4; }
+/* 使えない理由も、赤い札で塞がず、ゲージと同じ段に小さく置く */
+.trial .art-bar .dry > span { visibility: hidden; }
+.trial .art-bar em { bottom: 12px; padding: 0; font-size: 10px; background: none; color: #ffb896; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+
+/* 敵1体に1つだけ出す数字。残像の薄緑とも、当たりの白とも違う色にする */
+.trial .call { top: 15%; font-size: clamp(22px, 3vw, 34px); }
+.trial .call small { margin-top: 4px; font-size: 13px; }
+@media (max-width: 560px) { .trial .call { top: 262px; font-size: 24px; } }
+
+.trial .help, .trial .cargo, .trial .wants { display: none !important; }
+.trial-card { position: absolute; inset: 0; display: grid; place-items: center; padding: calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left)); background: rgb(10 14 13 / 0.38); overflow: auto; touch-action: pan-y; z-index: 30; }
+.trial-card[hidden] { display: none; }
+.trial-card > div { width: min(620px, 100%); padding: 18px 22px 20px; background: #141c1af0; clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); border-top: 3px solid var(--t); }
+.trial-card h2 { display: flex; align-items: baseline; gap: 12px; margin: 0 0 8px; font-size: 22px; }
+.trial-card h2 small { font-size: 12px; opacity: 0.7; }
+.trial-card p { margin: 0; font-size: 14px; line-height: 1.55; }
+.trial-card .beat b { margin: 0 2px; color: var(--t-pale); }
+.trial-card ol { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.4; }
+.trial-card ol em { display: flex; gap: 3px; margin-bottom: 4px; }
+.trial-card ol i { width: 22px; height: 6px; background: var(--t); clip-path: polygon(3px 0, 100% 0, calc(100% - 3px) 100%, 0 100%); }
+.trial-card ul { display: grid; gap: 7px; margin: 14px 0; padding: 12px 0; list-style: none; border-block: 1px solid #ffffff1f; }
+.trial-card ul span, .trial-card ol li { text-wrap: balance; }
+.trial-card ul li { display: grid; grid-template-columns: 26px 132px 1fr; align-items: center; gap: 0 10px; font-size: 13px; line-height: 1.4; }
+.trial-card ul b { font-size: 15px; white-space: nowrap; }
+.trial-card svg { width: 26px; height: 26px; fill: none; stroke: var(--c); stroke-width: 1.6; }
+.trial-card kbd { display: inline-block; min-width: 20px; margin-right: 7px; padding: 1px 5px; background: #ffffff1c; font: inherit; font-size: 12px; text-align: center; }
+.trial-card .by-key, .trial-card .by-touch { font-size: 12px; line-height: 1.8; opacity: 0.9; }
+.trial-card .by-key b, .trial-card .by-touch b { color: var(--t-pale); }
+.trial-card .by-touch, .uses-touch .trial-card .by-key { display: none; }
+.uses-touch .trial-card .by-touch { display: block; }
+.uses-touch .trial-card kbd { display: none; }
+.trial-card .pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; font-size: 13px; }
+.trial-card .pick span { width: 34px; opacity: 0.75; }
+.trial-card button { min-height: 36px; padding: 0 12px; background: #ffffff14; cursor: pointer; touch-action: manipulation; }
+.trial-card button[aria-pressed='true'] { background: var(--t-on); }
+.trial-card button:hover { background: #ffffff2b; }
+.trial-card button[aria-pressed='true']:hover { background: var(--t-over); }
+.trial-card button:focus-visible { outline: 2px solid var(--t-pale); outline-offset: 2px; }
+.trial-card .go { display: block; width: 100%; min-height: 46px; margin-top: 16px; background: var(--t); color: #10201a; font-size: 17px; font-weight: 800; }
+.trial-card .go:hover { background: var(--t-pale); }
+@media (max-width: 560px) {
+  .trial .menu [data-a='view'] { display: none; }
+  .trial-card > div { padding: 14px 14px 16px; }
+  .trial-card ul li { grid-template-columns: 26px 1fr; }
+  .trial-card ul svg { grid-row: span 2; }
+  .trial-card ul { gap: 9px; margin: 10px 0; padding: 10px 0; }
+  .trial-card .pick button { padding: 0 9px; }
+}
+@media (max-height: 480px) {
+  .trial-card { place-items: start center; }
+  .trial-card > div { width: min(780px, 100%); padding: 10px 16px 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
+  .trial-card h2, .trial-card .go { grid-column: 1 / -1; }
+  .trial-card .beat, .trial-card .by-key, .trial-card .by-touch, .trial-card .pick { grid-column: 1; }
+  .trial-card h2 { margin-bottom: 4px; font-size: 18px; }
+  .trial-card ul { grid-area: 2 / 2 / span 4 / auto; align-content: start; margin: 0; padding: 0; gap: 9px; border: 0; }
+  .trial-card ul li { grid-template-columns: 22px 1fr; font-size: 12px; }
+  .trial-card ul svg { grid-row: span 2; width: 22px; }
+  .trial-card .beat p, .trial-card ol { font-size: 12px; }
+  .trial-card .pick { margin-top: 6px; gap: 5px; }
+  .trial-card .pick button { min-height: 32px; padding: 0 9px; font-size: 12px; }
+  .trial-card .go { min-height: 38px; margin-top: 8px; }
+}

@@ -148,6 +148,10 @@ export class Wounds {
       const mat = base.clone();
       mat.onBeforeCompile = base.userData.before;
       hurtable(mat, base.userData.kind);
+      // 手入れを足した材質（くり抜き、ひしゃげ）は、傷が付いても同じ計算を使う。名前をそろえないと、自機の材質の計算が使い回される
+      const key = base.customProgramCacheKey();
+      mat.customProgramCacheKey = () => key;
+      mat.userData.base = base;
       m.material = mat;
       e = { base, mat };
       this.own.set(m, e);

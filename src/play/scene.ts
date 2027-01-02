@@ -10,6 +10,7 @@ import type { CameraRig } from '../view/cameraRig';
 import type { Debris } from '../view/debris';
 import type { Effects } from '../view/effects';
 import type { Ensemble } from '../view/ensemble';
+import type { StarView } from '../view/stars';
 import type { EnemyView } from '../view/enemyView';
 import type { Crushed } from '../view/crushed';
 import type { Halves } from '../view/halves';
@@ -47,6 +48,10 @@ export interface Scene {
   enemies: EnemyView[];
   /** カナデの残像。試しのページだけにある */
   ensemble: Ensemble | null;
+  /** ミカボシの星。試しのページだけにある */
+  stars: StarView | null;
+  /** このコマに星になった物。「敵の番号:部位」。砕け散らさず、縮めて星にする */
+  pressed: Set<string>;
   /** このコマに斬って倒した敵。外装は剥がさず、割れた形のまま見せる */
   severed: Set<number>;
   /** 自機からの近さ。遠くの音と揺れを弱める */

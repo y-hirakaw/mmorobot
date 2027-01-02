@@ -30,6 +30,9 @@ export class CameraRig {
   private fovKick = 0;
   private roll = 0;
   private readonly lag = new THREE.Vector3();
+  /** 自機から離れる距離（m）。技の間だけ引いて、周りを広く見せる */
+  back = 0;
+  private away = 0;
   /** 0 で機体、1 で歩いている人に合わせた近さ。降りると近づき、乗ると離れる */
   afoot = 0;
   /** 乗り降りで見る相手が替わったとき、前の場所から滑らかに移る */
@@ -111,6 +114,7 @@ export class CameraRig {
     this.glide.multiplyScalar(1 - damp(4.2, dt));
     const near = (a: number, b: number) => a + (b - a) * this.afoot;
     const chase = this.mode === 'chase' || foot || this.afoot > 0.02;
+    this.away += (this.back - this.away) * damp(5, dt);
     const cosP = Math.cos(p.pitch);
     const dir = new THREE.Vector3(s * cosP, Math.sin(p.pitch), c * cosP);
     if (!chase) {
@@ -121,8 +125,8 @@ export class CameraRig {
       // 速く動くほど少し遅れてついていく
       this.lag.lerp(new THREE.Vector3(p.vel.x, p.vel.y * 0.6, p.vel.z).multiplyScalar(this.calm ? 0.02 : 0.055), damp(6, dt));
       const side = near(aspect < 1 ? 2.2 : 5.4, aspect < 1 ? 0.15 : 0.8);
-      const pivot = { x: p.pos.x + this.glide.x - c * side, y: p.pos.y + this.glide.y + near(9.4, 1.75) + this.dip * near(1, 0.1), z: p.pos.z + this.glide.z + s * side };
-      const want = near(aspect < 1 ? 19 : 15.5, aspect < 1 ? 4.4 : 3.9);
+      const pivot = { x: p.pos.x + this.glide.x - c * side, y: p.pos.y + this.glide.y + near(9.4 + this.away * 0.45, 1.75) + this.dip * near(1, 0.1), z: p.pos.z + this.glide.z + s * side };
+      const want = near(aspect < 1 ? 19 : 15.5, aspect < 1 ? 4.4 : 3.9) + this.away;
       // 建物にさえぎられても距離は変えない。隠す側の建物を stage がくり抜く
       cam.position.set(pivot.x - dir.x * want, pivot.y - dir.y * want, pivot.z - dir.z * want).sub(this.lag);
       cam.position.y = Math.max(near(0.8, 0.3), cam.position.y);

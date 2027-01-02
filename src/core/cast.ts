@@ -13,6 +13,7 @@ import { clamp, damp, dist, distXZ, vec, type Vec3 } from './math';
 import type { Input } from './input';
 import { heading, spend } from './player';
 import { isKanade, perform, played, short } from './kanade';
+import { heavier, isStarArt, starless, wield } from './mikaboshi';
 import { figures, tuneOf } from './tune';
 import { artTally, stamp, useOf } from './use';
 
@@ -143,11 +144,12 @@ export function stepBlink(g: Game, input: Input, dt: number, events: GameEvent[]
 }
 
 /** 使えない理由。使えるなら null */
-export function whyNot(g: Game, id: ArtId): 'wait' | 'energy' | 'blade' | 'tempo' | null {
+export function whyNot(g: Game, id: ArtId): 'wait' | 'energy' | 'blade' | 'tempo' | 'star' | null {
   const p = g.player;
   if (p.down > 0 || (g.casting.wait[id] ?? 0) > 0) return 'wait';
   if (needsBlade(id) && !g.stats.fire.melee) return 'blade';
   if (short(g, id)) return 'tempo';
+  if (starless(g, id)) return 'star';
   return p.overheated || p.energy < figures(g.stats, id, Math.max(1, artLevel(g.inv.arts, id))).energy * 0.5 ? 'energy' : null;
 }
 
@@ -166,7 +168,7 @@ export function cast(g: Game, id: ArtId, events: GameEvent[]): boolean {
   const use = useOf(g, artTally(id));
   const first = events.length;
   const ahead = (d: number) => vec(p.pos.x + s * d, p.pos.y, p.pos.z + z * d);
-  const own = isKanade(id) || ['storm', 'blink', 'volley', 'brace', 'release', 'onrush', 'fissure', 'dome'].includes(id) || id === 'blaze' || id === 'cross' || id === 'wall' || id === 'fireEnchant' || id === 'iceEnchant' || id === 'drop' || id === 'ward' || id === 'feather' || id === 'shards' || id === 'rush';
+  const own = isKanade(id) || isStarArt(id) || ['storm', 'blink', 'volley', 'brace', 'release', 'onrush', 'fissure', 'dome'].includes(id) || id === 'blaze' || id === 'cross' || id === 'wall' || id === 'fireEnchant' || id === 'iceEnchant' || id === 'drop' || id === 'ward' || id === 'feather' || id === 'shards' || id === 'rush';
   c.wait[id] = cooldown;
   events.push({ type: 'cast', art: id, pos: own ? { ...p.pos } : at, radius });
 
@@ -374,6 +376,7 @@ export function cast(g: Game, id: ArtId, events: GameEvent[]): boolean {
     c.feather = time(cfg.list.feather.time);
   }
   if (isKanade(id)) perform(g, id, level, target, events, use);
+  if (isStarArt(id)) wield(g, id, level, target, events, use);
   stamp(events, first, use);
   spend(p, energy, events);
   return true;
@@ -423,7 +426,7 @@ export function afterMove(g: Game, dt: number, events: GameEvent[]) {
     const { level, top } = c.drop;
     const { radius: r, hit } = figures(g.stats, 'drop', level);
     const high = clamp(0.7 + (top - p.pos.y) / a.heightBonus, 0.7, 2.2);
-    const damage = hit(a.damage) * high * (p.mass / weightCfg.usual);
+    const damage = hit(a.damage) * high * (p.mass / weightCfg.usual) * heavier(g);
     c.drop = null;
     events.push({ type: 'quake', pos: { ...p.pos }, radius: r, power: high });
     for (const e of within(g, p.pos, r)) {

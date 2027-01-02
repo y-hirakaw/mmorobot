@@ -53,19 +53,29 @@ import { DroneView } from './view/droneView';
 import { Effects } from './view/effects';
 import { EnemyView } from './view/enemyView';
 import { buildCarried } from './view/carried';
-import { asActor } from './view/layers';
+import { ACTOR, asActor } from './view/layers';
 import { Lumps } from './view/lump';
 import { LootView, setRim } from './view/lootView';
 import { blinkTo, paceOf } from './core/cast';
 import { ArtView } from './view/artView';
 import { Afterimage } from './view/afterimage';
 import { Ensemble } from './view/ensemble';
-import { kanadeInventory, keepTrial, moveTrial, startTrial, TRIAL } from './core/kanadeTrial';
+import { kanadeTrial, TRIAL } from './core/kanadeTrial';
+import { mikaboshiTrial, SKY } from './core/mikaboshiTrial';
+import type { Arms } from './core/upperTrial';
+import { StarView } from './view/stars';
+import { warm } from './view/crumple';
+import { skin } from './view/sculpt';
+import { toon } from './view/shapes';
+import { hurtable } from './view/wounds';
+import { starReset } from './play/mikaboshi';
 import { ghostsOf } from './core/kanade';
 import { kanadeReset } from './play/kanade';
-import { KanadePanel } from './ui/kanadePanel';
+import { TrialPanel } from './ui/trialPanel';
+import { KANADE_CARD } from './ui/kanadeCard';
+import { MIKABOSHI_CARD } from './ui/mikaboshiCard';
 import { addMarks, TempoMeter } from './ui/tempoMeter';
-import './kanade.css';
+import './trial.css';
 import { Fencer } from './view/blade';
 import { HumanView } from './view/human';
 import { CommWindow } from './ui/comm';
@@ -135,8 +145,9 @@ function save() {
   }
 }
 
-/** LAND=kanade を付けて作ると、シラベの上位タイプ「カナデ」の試しになる（docs/memo/kanade.md）。本編にはつながない */
-const trial = __LAND__ === 'kanade';
+/** LAND=kanade か LAND=mikaboshi を付けて作ると、上位タイプの試しになる（docs/memo/kanade.md、mikaboshi.md）。本編にはつながない */
+const TRIALS = { kanade: { ...kanadeTrial, card: KANADE_CARD, arms: TRIAL.arms as Arms[] }, mikaboshi: { ...mikaboshiTrial, card: MIKABOSHI_CARD, arms: SKY.arms as Arms[] } };
+const trial = TRIALS[__LAND__ as keyof typeof TRIALS] ?? null;
 /** 景色を見に来た人の持ち物。機体作りと案内は飛ばす */
 function visitor(map: MapId) {
   const { dungeon } = mapDef(map);
@@ -152,13 +163,13 @@ function visitor(map: MapId) {
   }
   return inv;
 }
-const saved = trial ? kanadeInventory() : visit ? visitor(visit as MapId) : load();
+const saved = trial ? trial.inventory() : visit ? visitor(visit as MapId) : load();
 if (saved && !trial) {
   giveTrial(saved);
   if (saved.created) trackOnce('continue');
 }
 const game = createGame(Date.now(), saved ?? createInventory());
-if (trial) startTrial(game);
+trial?.start(game);
 const player = game.player;
 const stage = createStage();
 const rig = new CameraRig(stage.scene);
@@ -185,10 +196,17 @@ if (trial) {
   // 当たりの閃光で敵が白く飛ばないようにする
   fx.glare = 0.12;
   EnemyView.glare = 0.5;
+  EnemyView.soft = !!game.mikaboshi;
+  if (game.mikaboshi) {
+    const skins = [hurtable(toon(), 'toon'), skin()];
+    skins.forEach(peephole);
+    warm(stage.scene, [...skins, new THREE.MeshBasicMaterial()], ACTOR);
+  }
 }
 // 試しのページは重さも見てもらうので、初めから速さの数字を出す
 if (trial) quality.show();
-const ensemble = trial ? new Ensemble(stage.scene, fx, fencer) : null;
+const ensemble = game.kanade ? new Ensemble(stage.scene, fx, fencer) : null;
+const stars = game.mikaboshi ? new StarView(stage.scene, fx) : null;
 const shotsView = new ShotsView(stage.scene, fx);
 const armsView = new ArmsView(stage.scene);
 const lootView = new LootView(stage.scene);
@@ -208,6 +226,7 @@ function loadPlace() {
   fencer.clear();
   afterimage.clear();
   kanadeReset(scene);
+  starReset(scene);
   fx.smoke.clear();
   fx.sparks.clear();
   drone.clear();
@@ -256,6 +275,8 @@ const scene: Scene = {
   wounds: new Wounds(firstMech.root),
   enemies: [],
   ensemble,
+  stars,
+  pressed: new Set(),
   severed: new Set(),
   near: (p) => Math.max(0, 1 - Math.hypot(p.x - player.pos.x, p.z - player.pos.z) / 150),
   mote, save, refit, showCarry,
@@ -317,7 +338,7 @@ if (!showy) loadPlace();
 const artButtons = new ArtButtons(app);
 artButtons.onPress = (i) => controls.pressArt(i);
 if (trial) addMarks(document.querySelector('.art-bar')!, game.inv.arts.set);
-const tempo = trial ? new TempoMeter(document.querySelector('.art-bar')!) : null;
+const tempo = game.kanade ? new TempoMeter(document.querySelector('.art-bar')!) : null;
 const supplyButtons = new SupplyButtons(app);
 supplyButtons.onPress = (i) => controls.pressSupply(i);
 controls.onView = hud.onView = () => {
@@ -463,7 +484,7 @@ function reflect(slot: number, then = () => {}) {
   });
 }
 garage.onMirror = (slot) => reflect(slot);
-const panel = trial ? new KanadePanel(app) : null;
+const panel = trial ? new TrialPanel(app, trial.card) : null;
 const free = () => !panel?.isOpen && !director.active && !ask.isOpen && !rateCard.isOpen && !settings.isOpen && !maker && !mirror && !title;
 const openMenu = (page: Page) => {
   if (panel) return panel.open();
@@ -717,8 +738,9 @@ function recruit(slot: number) {
 }
 showCarry();
 showGuide();
-if (panel) {
-  document.body.classList.add('kanade');
+if (panel && trial) {
+  document.body.classList.add('trial');
+  document.body.dataset.trial = __LAND__;
   const b = Object.assign(document.createElement('button'), { textContent: '説明' });
   b.addEventListener('click', () => { b.blur(); panel.open(); });
   document.querySelector('.hud .menu')!.append(b);
@@ -727,15 +749,25 @@ if (panel) {
     if (!open) sound.start();
   };
   panel.onFoes = (to) => {
-    moveTrial(game, to);
+    trial.move(game, to);
+    refit();
+    player.hp = player.maxHp;
+  };
+  let [arms, set] = [0, 0];
+  const change = () => {
+    const { place } = game.inv;
+    Object.assign(game.inv, trial.inventory(trial.arms[arms], trial.card.sets[set].set), { place });
+    addMarks(document.querySelector('.art-bar')!, game.inv.arts.set);
     refit();
     player.hp = player.maxHp;
   };
   panel.onArms = (i) => {
-    const { place } = game.inv;
-    Object.assign(game.inv, kanadeInventory(TRIAL.arms[i]), { place });
-    refit();
-    player.hp = player.maxHp;
+    arms = i;
+    change();
+  };
+  panel.onSet = (i) => {
+    set = i;
+    change();
   };
   panel.open();
 }
@@ -870,10 +902,11 @@ function frame(now: number) {
   controls.locked = game.lock.enemy !== null;
   const { part, enemy: foe } = game.lock;
   const input = attract.active ? attract.read(real) : controls.read(real);
-  if (trial) keepTrial(game);
+  trial?.keep(game);
   const events = settings.isOpen || ask.isOpen || rateCard.isOpen || panel?.isOpen ? [] : stepGame(game, input, dt);
   if ((part !== game.lock.part || foe !== game.lock.enemy) && (input.partX || input.partY || input.partStep || input.side || input.pick)) sound.tick();
   scene.severed = new Set(events.flatMap((e) => (e.type === 'enemyDown' && (e.cut || e.crush) ? [e.enemy] : [])));
+  scene.pressed = new Set(events.flatMap((e) => (e.type === 'mikaboshi' && e.cue === 'star' ? [`${e.enemy}:${e.part}`] : [])));
   events.forEach(handle);
   artView.aim(game.casting.blink ? blinkTo(game, input) : null, now / 1000);
   document.body.classList.toggle('hush', !!game.casting.blink);
@@ -932,6 +965,7 @@ function frame(now: number) {
   afterimage.update(dt, game, mech, events, mech.root.visible && !foot);
   ensemble?.pacer.step(real, !!game.kanade && ghostsOf(game.kanade) > 0, quality.spent);
   ensemble?.update(dt, game, mech, events, mech.root.visible);
+  stars?.update(dt, time, game, rig.camera, scene.enemies);
   if (player.down <= 0 && !foot) thrusters();
   // 雷の乗り手は、板と板の間でときどき放電する
   if (game.inv.type === 'thunder' && rig.mode === 'chase' && player.down <= 0 && Math.random() < dt * 1.6) {
@@ -978,6 +1012,7 @@ function frame(now: number) {
     }
   }
 
+  rig.back = game.mikaboshi?.ring ? 7 : 0;
   rig.update(player, dt, real, time, game.lock.enemy !== null, !!foot);
   peepAt(player.pos, mech.root.visible && !foot && !attract.active, rig.camera, scene.enemies, game.lock.enemy);
   if (attract.active) attract.film(rig.camera);
@@ -1026,4 +1061,4 @@ renderer.setAnimationLoop(frame);
 
 // 開発中だけ、確認用にコンソールから触れるようにする
 // 確認の道具（tools/）は、先に __tool を置いてから開く
-if (import.meta.env.DEV || '__tool' in window) Object.assign(window, { __hit: handle, armsView, game, renderer, garage, painter, booth, save, frame, sound, controls, rig, hud, refit, scene, loadPlace, stage, player, fx, halves, fencer, afterimage, nums, director, ensemble, panel, rateCard, walker, reflect, HumanView, attract });
+if (import.meta.env.DEV || '__tool' in window) Object.assign(window, { __hit: handle, armsView, game, renderer, garage, painter, booth, save, frame, sound, controls, rig, hud, refit, scene, loadPlace, stage, player, fx, halves, fencer, afterimage, nums, director, ensemble, stars, panel, rateCard, walker, reflect, HumanView, attract });

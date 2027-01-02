@@ -51,7 +51,7 @@ describe('ダメージの数字', () => {
       const w = itemDef(id).weapon;
       if (w) expect([id, !!w.tally]).toEqual([id, (w.pellets ?? 1) > 1]);
     }
-    expect(Object.entries(arts.list).filter(([, a]) => 'tally' in a).map(([id]) => id).sort()).toEqual(['chain', 'chainRush', 'cross', 'finale', 'pillar', 'rondo', 'salvo', 'shards', 'storm', 'surge']);
+    expect(Object.entries(arts.list).filter(([, a]) => 'tally' in a).map(([id]) => id).sort()).toEqual(['chain', 'chainRush', 'compress', 'cross', 'finale', 'pillar', 'rondo', 'salvo', 'shards', 'starFall', 'starRing', 'storm', 'surge']);
   });
   it('技の番号は、1回の間ずっと同じで、次に使うと変わる。残像の分も同じ番号になる', () => {
     for (const id of ['storm', 'shards', 'pillar', 'cross'] as const) {

@@ -26,6 +26,7 @@
     "build:site": "tsc --noEmit && SITE=1 vite build",
     "build:land": "tsc --noEmit && LAND=${LAND:-still} vite build && node scripts/single.mjs land",
     "build:kanade": "tsc --noEmit && LAND=kanade vite build && node scripts/single.mjs kanade",
+    "build:mikaboshi": "tsc --noEmit && LAND=mikaboshi vite build && node scripts/single.mjs mikaboshi",
     "build:sounds": "tsc --noEmit && PAGE=sounds vite build && node scripts/single.mjs sounds",
     "evolve": "node tools/evolve.mjs",
     "preview": "vite preview",

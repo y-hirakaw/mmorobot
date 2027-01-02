@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 const page = process.argv[2];
 const dir = page ? `dist-${page}` : 'dist';
 const read = (p) => readFileSync(new URL(`../${dir}/${p}`, import.meta.url), 'utf8');
-let html = read(page && page !== 'land' && page !== 'kanade' ? `${page}.html` : 'index.html');
+let html = read(page && !['land', 'kanade', 'mikaboshi'].includes(page) ? `${page}.html` : 'index.html');
 let js = '';
 html = html.replace(/<script type="module"[^>]*src="\.\/([^"]+)"[^>]*><\/script>/g, (_, p) => {
   js += read(p);

@@ -24,7 +24,7 @@ for (const slow of [1, 5]) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: slow });
   for (const r of await page.evaluate((slow) => {
-    document.querySelector('.kanade-card .go').click();
+    document.querySelector('.trial-card .go').click();
     renderer.setAnimationLoop(null);
     renderer.info.autoReset = false;
     const gl = renderer.getContext();

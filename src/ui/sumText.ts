@@ -38,7 +38,7 @@ export class SumText extends DamageText {
   private rects: Box[] = [];
   private measured = -1e9;
   /** 総奏。use は技の番号で、最初の1発が来るまでは -1。left は、ほかの数字を出さない残り秒数 */
-  private finale: { use: number; enemy: number; left: number } | null = null;
+  private finale: { use: number; enemy: number; left: number; alone: boolean; /** 狙った敵と、いま合計を出している敵に最後に当たってからの残り */ want: number; fresh: number } | null = null;
 
   constructor(app: HTMLElement, private readonly where: Where) {
     super(app);
@@ -56,9 +56,10 @@ export class SumText extends DamageText {
     this.finale = null;
   }
 
-  /** 総奏。このあとは、狙った敵の合計1つと、いちばん新しいクリティカル1つだけにする */
-  grand(enemy: number) {
-    this.finale = { use: -1, enemy, left: QUIET };
+  /** 総奏。このあとは、狙った敵の合計1つと、いちばん新しいクリティカル1つだけにする。alone を false にすると、その技の数字だけを絞り、間に使ったほかの攻撃の数字は残す */
+  grand(enemy: number, alone = true) {
+    this.finale = { use: -1, enemy, want: enemy, fresh: 0, left: QUIET, alone };
+    if (!alone) return;
     this.wipe();
     this.foes.clear();
     this.totals = [];
@@ -70,18 +71,25 @@ export class SumText extends DamageText {
       count(this.totals, e.use, e.enemy, e.amount);
       const f = this.finale;
       if (f?.use === -1) f.use = e.use;
-      if (f?.use === e.use) f.left = QUIET;
+      if (f?.use === e.use) {
+        f.left = QUIET;
+        // 周りを回る技は、狙った敵に届かないことがある。その間は、いま当たっている敵の合計を出す
+        if (!f.alone && (e.enemy === f.want || e.enemy === f.enemy || f.fresh <= 0)) Object.assign(f, { enemy: e.enemy, fresh: QUIET });
+      }
       // 技の残像の分は、合計にだけ足す
       if (e.echo) return;
     }
-    if (this.finale && this.finale.left > 0 && !(e.crit && e.enemy === this.finale.enemy && e.use === this.finale.use)) return;
+    if (this.finale && this.finale.left > 0 && (this.finale.alone || e.use === this.finale.use) && !(e.crit && e.enemy === this.finale.enemy && e.use === this.finale.use)) return;
     let k = this.foes.get(e.enemy);
     if (!k) this.foes.set(e.enemy, (k = { hit: new Beat(), crit: new Beat(SAME), echo: new Beat() }));
     k[e.echo ? 'echo' : e.crit ? 'crit' : 'hit'].push(e, e.amount);
   }
 
   update(cam: THREE.Camera, dt: number) {
-    if (this.finale) this.finale.left -= dt;
+    if (this.finale) {
+      this.finale.left -= dt;
+      this.finale.fresh -= dt;
+    }
     for (const t of this.totals) t.idle += dt;
     this.totals = this.totals.filter((t) => t.idle < HOLD + FADE);
     for (const [id, k] of this.foes) for (const beat of [k.crit, k.hit, k.echo]) {
@@ -108,7 +116,7 @@ export class SumText extends DamageText {
     const under = new Map<number, number>();
     const f = this.finale;
     /** 総奏に巻き込まれた敵の合計は、終わっても出さない */
-    const mute = (t: Total) => !!f && t.enemy !== f.enemy && (t.use === f.use || f.left > 0);
+    const mute = (t: Total) => !!f && t.enemy !== f.enemy && (t.use === f.use || (f.alone && f.left > 0));
     for (const [id, c] of this.crowns) if (!leading(this.totals, id)) {
       c.node.remove();
       this.crowns.delete(id);

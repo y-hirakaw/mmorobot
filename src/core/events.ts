@@ -152,6 +152,8 @@ export type GameEvent =
   | { type: 'foe'; enemy: number; cue: string; pos: Vec3; to?: Vec3; size?: number }
   /** カナデ（core/kanade.ts）。調子の段が変わった（n は段）、残像が当てた（n は何体めか）、続けて踏み込める、輪が広がる、斬りが飛ぶ、総奏で囲む、斬り込む（n は何人めか） */
   | { type: 'kanade'; cue: 'step' | 'echo' | 'again' | 'ring' | 'volley' | 'gather' | 'cut'; n: number; pos: Vec3; radius?: number; part?: PartId; enemy?: number }
+  /** ミカボシ（core/mikaboshi.ts）。圧し縮め始めた、軋んだ（n は何回めか）、詰まって止まった、星になった（part が core なら1体まるごと）、2つが合わさった（from が消えた方）、投げた、当たった、空へ上げた、落ちた、回し始めた、回る星が敵を削った、弾を受けた */
+  | { type: 'mikaboshi'; /** 倒しも剥がしもせず、装甲の欠片からできた星 */ scrap?: boolean; cue: 'press' | 'crack' | 'clench' | 'star' | 'merge' | 'throw' | 'strike' | 'rise' | 'crash' | 'spin' | 'grind' | 'block'; pos: Vec3; n?: number; star?: number; from?: number; weight?: number; radius?: number; dir?: Vec3; enemy?: number; part?: PartId }
   | { type: 'castFail' }
   | { type: 'levelUp'; level: number };
 

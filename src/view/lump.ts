@@ -92,7 +92,7 @@ const draw = (o: THREE.Mesh, on: boolean) => void ((o as { isMesh: boolean }).is
 const fits = (o: THREE.Object3D): o is THREE.Mesh<THREE.BufferGeometry, THREE.MeshToonMaterial> => {
   if (!(o instanceof THREE.Mesh) || o instanceof THREE.InstancedMesh || o.userData.loose || o.layers.mask !== 1 << ACTOR || !o.castShadow || !o.receiveShadow) return false;
   const m = o.material as THREE.MeshToonMaterial;
-  if (!(m instanceof THREE.MeshToonMaterial) || !m.userData.scars || !['toon', 'skin'].includes(m.userData.kind) || m.map || m.transparent) return false;
+  if (!(m instanceof THREE.MeshToonMaterial) || !m.userData.scars || !['toon', 'skin'].includes(m.userData.kind) || m.map || m.transparent || m.userData.solo) return false;
   const p = (o.geometry as THREE.BufferGeometry).getAttribute('position');
   return p instanceof THREE.BufferAttribute && p.usage !== THREE.DynamicDrawUsage && p.count > 0;
 };
@@ -210,7 +210,7 @@ export class Lump {
         o = o.parent;
       }
       const worn = mat !== p.base;
-      if (!o || p.o.geometry !== p.geo || p.base.transparent || (worn && mat.userData.kind !== p.base.userData.kind)) {
+      if (!o || p.o.geometry !== p.geo || p.base.transparent || p.base.userData.solo || (worn && mat.userData.kind !== p.base.userData.kind)) {
         // 外れた、形が変わった。元の部品に任せる
         p.on = false;
         draw(p.o, true);

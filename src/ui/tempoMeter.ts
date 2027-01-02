@@ -8,6 +8,7 @@ import { MARKS } from './marks';
 export function addMarks(bar: Element, set: (ArtId | null)[]) {
   [...bar.querySelectorAll('button')].forEach((b, i) => {
     const id = set[i];
+    b.querySelector('svg')?.remove();
     if (id) b.querySelector('span')!.insertAdjacentHTML('beforebegin', `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${MARKS[id]}"/></svg>`);
   });
 }

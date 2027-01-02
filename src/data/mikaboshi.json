@@ -1,0 +1,50 @@
+{
+  "name": "ミカボシ",
+  "compress": { "cracks": [[0.1, 0.7], [0.3, 0.8], [0.46, 0.9], [0.59, 1.05], [0.7, 1.2], [0.79, 1.35]], "pull": 46, "apart": 0.9, "focus": 1.33, "around": 0.72, "own": 0.7, "light": 0.8, "fixed": 2.6, "clench": { "core": 2.6, "part": 2.4 }, "after": 3, "daze": 0.6 },
+  "weight": { "pow": 1.6, "share": { "armR": 0.35, "armL": 0.32, "legs": 0.4, "head": 0.25 }, "scrap": 0.15, "lost": 0.15, "least": 0.35, "most": 10 },
+  "heft": { "base": 0.5, "per": 0.5 },
+  "tones": { "halfling": "#e08a34", "gauger": "#e08a34", "layer": "#e08a34", "reeler": "#e08a34" },
+  "stars": 6,
+  "slots": [[1.8, 14.9, 0], [-0.8, 15.3, 0], [-3.3, 14.35, 0], [-5.3, 12.55, 0], [-6.45, 10.25, 0], [-6.45, 7.8, 0]],
+  "slotsTall": [[4.5, 15.4, 0], [1.9, 15.7, 0], [-0.7, 15.1, 0], [-3.1, 14.1, 0], [-5.05, 12.4, 0], [-5.85, 9.8, 0]],
+  "slotsLow": [[1.4, 12.9, 0], [-0.95, 13.65, 0], [-3.2, 13.2, 0], [-4.75, 11.35, 0], [-5.3, 9.0, 0], [-7.7, 8.2, 0]],
+  "size": { "base": 0.62, "pow": 0.4, "add": 0.3 },
+  "shot": { "wind": 0.11, "from": 46, "accel": 330, "speed": 165, "turn": 9, "life": 2.2, "splash": 4, "wide": 1.1, "side": 0.5, "stun": 0.35, "shove": 16 },
+  "fall": { "rise": 0.95, "gap": 0.24, "height": 26, "speed": 85, "radius": 5.5, "wide": 1.4, "stun": 0.5 },
+  "ring": { "radius": 8.6, "turn": 9.4, "tick": 0.24, "thick": 2.6, "cover": 0.5, "high": 6 },
+  "firm": 5,
+  "drop": { "per": 0.11, "most": 2.4 },
+  "build": {
+    "level": 40,
+    "body": { "scheme": "night" },
+    "learned": { "compress": 7, "starShot": 5, "starFall": 3, "starRing": 3, "drop": 3, "lift": 3, "starcore": 10 },
+    "abilities": { "magic": 55, "handling": 0, "sense": 18, "tough": 22 },
+    "picks": { "armR": "wand", "armL": "conduit" },
+    "forged": 10,
+    "magic": 560
+  },
+  "trial": {
+    "map": "waste",
+    "at": [-36, 20, 0],
+    "clear": { "x": -36, "z": 90, "r": 84 },
+    "back": 6,
+    "power": { "hp": 12, "damage": 1.7, "grade": 3 },
+    "groups": [
+      { "type": "halfling", "x": -36, "z": 84, "count": 6, "make": { "fit": 3 } },
+      { "type": "howitzer", "x": -4, "z": 138, "count": 2 },
+      { "type": "graft", "x": -72, "z": 132, "count": 1 },
+      { "type": "warden", "x": -88, "z": 64, "count": 1 }
+    ],
+    "boss": { "map": "proof", "at": [0, -34, 0] },
+    "arms": [
+      { "name": "導杖と導管", "armR": "wand", "armL": "conduit" },
+      { "name": "導杖と砲", "armR": "wand", "armL": "cannon" }
+    ],
+    "sets": [
+      { "name": "星の4つ", "set": ["compress", "starShot", "starFall", "starRing"] },
+      { "name": "星環を落星に", "set": ["compress", "starShot", "starFall", "drop"] },
+      { "name": "星天降しを衝天に", "set": ["compress", "starShot", "lift", "starRing"] },
+      { "name": "落星と衝天", "set": ["compress", "starShot", "lift", "drop"] }
+    ]
+  }
+}

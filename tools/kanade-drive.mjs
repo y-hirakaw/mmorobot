@@ -1,7 +1,7 @@
 /** ふだんの進み方を止め、手で1コマずつ進める。敵は動かさない */
 export async function drive(page) {
   await page.evaluate(() => {
-    if (panel.isOpen) document.querySelector('.kanade-card .go').click();
+    if (panel.isOpen) document.querySelector('.trial-card .go').click();
     renderer.setAnimationLoop(null);
     const render = painter.render.bind(painter);
     const none = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, boost: false, dash: false, rise: false, fire: false, partX: 0, partY: 0, partStep: 0, side: 0, pick: null, lock: false, about: false, art: -1, supply: -1 };
@@ -10,7 +10,7 @@ export async function drive(page) {
       for (let i = 0; i < n; i++) {
         controls.read = () => ({ ...none, ...input, ...(i ? {} : once) });
         painter.render = i === n - 1 && !globalThis.blind ? render : (s, c) => (s.updateMatrixWorld(), c.updateMatrixWorld());
-        if (globalThis.fixed !== undefined) Object.assign(game.kanade, { tempo: globalThis.fixed, hold: 4 });
+        if (globalThis.fixed !== undefined) Object.assign(game.kanade ?? {}, { tempo: globalThis.fixed, hold: 4 });
         frame((now += 1000 / 60));
       }
     };
