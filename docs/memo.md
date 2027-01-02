@@ -7,7 +7,7 @@
 最後に直した日：2027-01-01
 
 
-物ごとのメモは `memo/` に分けてある：[裁ち手](memo/cutter.md)、[鳴り町と組みかけ](memo/yard.md)、[開発の手間を測って直した記録](memo/speed.md)、[反響が付いていなかった件](memo/reverb.md)。新しい物もそこへ足す。
+物ごとのメモは `memo/` に分けてある：[裁ち手](memo/cutter.md)、[鳴り町と組みかけ](memo/yard.md)、[開発の手間を測って直した記録](memo/speed.md)、[反響が付いていなかった件](memo/reverb.md)、[ダンジョンの形を入るたびに変える案](memo/dungeon-patterns.md)。新しい物もそこへ足す。
 
 ## どんなゲームか
 

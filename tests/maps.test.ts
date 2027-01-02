@@ -20,6 +20,24 @@ const startAt = (map: MapId, x: number, z: number) => {
   return g;
 };
 
+describe('フィールドの広さ', () => {
+  it('どのフィールドも十分に広く、端の壁より先へは進めない（本人）', () => {
+    for (const id of ids.filter((k) => !mapDef(k).safe && !mapDef(k).ceiling)) {
+      const { radius } = mapDef(id);
+      expect(radius, id).toBeGreaterThanOrEqual(240);
+      const g = startAt(id, 0, radius - 6);
+      // 東西南北のどちらへ押しても、外へ出ない
+      for (const yaw of [0, 1.57, 3.14, 4.71]) {
+        const at = vec(Math.sin(yaw) * (radius - 6), 0, Math.cos(yaw) * (radius - 6));
+        Object.assign(g.player, { yaw, vel: vec() });
+        Object.assign(g.player.pos, at);
+        run(g, 2, { moveY: 1 });
+        expect(Math.hypot(g.player.pos.x, g.player.pos.z), `${id} の向き ${yaw}`).toBeLessThanOrEqual(radius + 0.01);
+      }
+    }
+  });
+});
+
 describe('マップのつながり', () => {
   it('移動先には帰りの移動ポイントがあり、着いた場所は安全に立てる', () => {
     for (const from of ids) {
