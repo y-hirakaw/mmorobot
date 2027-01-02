@@ -41,13 +41,16 @@ function load() {
   document.head.append(s);
 }
 
+let muted = false;
+/** 最初の画面の見せ場で起きたことを、遊んだ記録に混ぜない */
+export const muteTrack = (yes: boolean) => void (muted = yes);
 /** 出来事を1つ送る */
 export function track(name: string, params: Params = {}) {
-  if (on) gtag?.('event', name, params);
+  if (on && !muted) gtag?.('event', name, params);
 }
 /** 開いている間に1度だけ送る */
 export function trackOnce(name: string, params: Params = {}) {
-  if (done.has(name)) return;
+  if (muted || done.has(name)) return;
   done.add(name);
   track(name, params);
 }

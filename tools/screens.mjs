@@ -114,7 +114,9 @@ for (const s of SIZES) {
     await page.goto(`http://localhost:4179/?lang=${say}`);
     await page.locator('.title').waitFor({ timeout: 20000 });
     await shot('1-title');
-    if (!(await drawn(await boxOf('.title .bay')))) ng('最初の画面に機体が出ない');
+    // 見せ場が流れている間は枠が無く、画面いっぱいに描いている。遅い機械では、枠の中に立つ機体へ戻る
+    const bay = await boxOf('.title .bay');
+    if (!(await drawn(bay ?? { x: 0, y: 0, width: s.width, height: s.height * 0.4 }))) ng('最初の画面に機体が出ない');
     for (const b of ['quick', 'make']) if ((await boxOf(`[data-t=${b}]`)).y + 40 > s.height) ng(`最初の画面の「${b}」が画面の外`);
 
     await press('[data-t=quick]');

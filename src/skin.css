@@ -260,3 +260,18 @@ html[lang=en] .art-bar button { font-size: 12px; }
   html[lang=en] .slots img, html[lang=en] .slots i { max-width: 30px; }
 }
 @media (max-height: 460px) { html[lang=en] .rail b { font-size: 13px; } html[lang=en] .garage nav.slots button { font-size: 9.5px; letter-spacing: -0.03em; } }
+
+/* 最初の画面の後ろで見せ場を流すとき。文の側だけを暗くして、残りはゲームをそのまま見せる */
+.title.live .bay { display: none; }
+.title.live .front { background: linear-gradient(90deg, transparent, #0d1715cc 16%, #0d1715f2 40%); }
+.title.live .front { border: 0; box-shadow: none; }
+.beats { display: flex; align-items: center; gap: 5px; margin: 0; padding: 0; list-style: none; font-size: clamp(12px, 1.35vw, 15px); font-weight: 700; white-space: nowrap; }
+.beats li { padding: 4px 8px; border: 1px solid #ffffff38; color: #ffffff8c; transition: background 0.15s, color 0.15s; }
+.beats li.on { background: var(--hot); border-color: var(--hot); color: #1c120a; }
+.title .lead { font-size: 19px; font-weight: 700; }
+@media (max-width: 760px) and (orientation: portrait) {
+  .title.live .front { background: linear-gradient(transparent, #0d1715d9 9%, #0d1715f5 26%); padding-top: 34px; }
+  .title .lead { font-size: 17px; }
+}
+/* 幅の狭いスマホの英語で、長い見出しが横へはみ出さないように */
+@media (max-width: 400px) { .menu-screen .tabs button { gap: 5px; padding-inline: 6px; font-size: 16px; min-width: 0; } .menu-screen .tabs small { font-size: 12px; } }

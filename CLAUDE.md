@@ -42,6 +42,7 @@
 - `npm run build:site` で、公開用の `site/` を作る。手元で見るためのもので、コミットしない。公開は本人が GitHub の Actions で「site を公開」を動かしたときだけ起き、テストとビルドも GitHub の上で行う
 - `npm run check` で型検査とテスト。前に通ったときから変わった物に関わるテストだけを動かす（変えた所により2〜25秒。全部は `-- --all`）。push の前に必ず通す。`npm run hooks` を1回動かすと、push のたびに自動で確かめる
 - `npm run shot -- enemy hornet` で見た目を1枚の画像にまとめて撮る（`shots/`。ほかに `tree`、`art`、`focus`、`nums`、`page`、`loot`、`town`、`dungeon`、`story`、`human`、`land`）。敵の攻撃のひと回りは、後ろに `long` を付ける。見た目を直したら、撮影の道具を自作せずにこれを使う。`shots/enemy-hornet/1.png` のように切り分けた物も一緒にできるので、見直す役にはそのフォルダを渡す。装備は `npm run shot -- loot spoils 装備の名前` で1つだけ撮れる
+- `npm run opening -- 390 844` で、最初の画面の見せ場を撮る。後ろに `movie` を付けると動画になる
 - `npm run screens -- tate`（先に build）で画面の崩れを見る。1つ45秒ほど。大きさを省くと4つ全部。手元では絞り、全部は GitHub に任せる
 - `npm run balance -- hornet` でその敵だけの強さを数秒で見る。決まったら `npm run balance` で表を作り直す。前と変わった物が関わる分だけを計算するので、敵1種類なら数秒〜1分半、全部でも2分ほど
 - `npm run times` で、確かめにかかった時間のまとめを見る。check、shot、screens、balance は、目安（`tools/limits.json`）を超えると終わりに「遅い：」と出す。「3回続けて」と出たら、本人に知らせ、`docs/next.md` に短くする作業を足す。目安を上げて済ませない

@@ -1,3 +1,4 @@
+import { Attract } from './play/attract';
 import { pickAt } from './play/pick';
 import './style.css';
 import './skin.css';
@@ -107,6 +108,7 @@ function load() {
   }
 }
 function save() {
+  if (attract.active) return;
   try {
     localStorage.setItem(SAVE_KEY, serialize(game.inv));
   } catch {
@@ -229,7 +231,23 @@ const { muzzle } = scene;
 const director: Director = new Director(scene, storyView, painter, (on) => pause(on));
 const handlers: Handlers = { ...onMove(scene), ...onFight(scene), ...onGoods(scene) };
 const handle = (e: GameEvent) => (handlers[e.type] as (e: GameEvent) => void)(e);
-loadPlace();
+/** 最初の画面の後ろで流す見せ場。動きを減らす設定の人には流さない */
+const attract = new Attract({
+  game, fx,
+  load: () => loadPlace(),
+  cast: (list) => {
+    debris.clear();
+    halves.clear();
+    crushed.clear();
+    scene.enemies.forEach((v) => v.dispose());
+    game.enemies = list;
+    scene.enemies = list.map((e) => new EnemyView(stage.scene, fx, debris, e));
+  },
+  refit: () => refit(),
+  shake: (k) => rig.shake(k),
+});
+const showy = !saved && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (!showy) loadPlace();
 const artButtons = new ArtButtons(app);
 artButtons.onPress = (i) => controls.pressArt(i);
 const supplyButtons = new SupplyButtons(app);
@@ -523,10 +541,23 @@ if (!game.inv.created) {
   document.body.classList.add('in-garage');
   if (saved) make();
   else {
-    title = new Title(app);
+    title = new Title(app, showy ? attract.lines : []);
     spin(title.window, booth);
-    dress();
+    const still = () => {
+      attract.end();
+      refit();
+      title?.still();
+      dress();
+    };
+    if (showy) {
+      attract.onSay = (n) => title?.say(n);
+      attract.onSlow = still;
+      attract.begin();
+    } else dress();
     const close = () => {
+      attract.end();
+      nums.clear();
+      rig.camera.clearViewOffset();
       title!.root.remove();
       title = null;
     };
@@ -721,7 +752,7 @@ let time = 0;
 function frame(now: number) {
   const real = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
   last = now;
-  const bay = mirror ?? title ?? maker ?? (garage.isOpen ? garage : null);
+  const bay = mirror ?? (attract.active ? null : title) ?? maker ?? (garage.isOpen ? garage : null);
   if (bay) {
     sound.music({ on: garage.isOpen, quiet: true });
     sound.hold('jet', 0);
@@ -735,12 +766,12 @@ function frame(now: number) {
     return;
   }
   const dt = settings.isOpen || rateCard.isOpen ? 0 : real * clock.scale(real) * paceOf(game);
-  if (!settings.isOpen) trackPlay(real, () => ({ map: game.map, right: equipped(game.inv, 'armR')?.item ?? '', left: equipped(game.inv, 'armL')?.item ?? '', style: painter.style }));
+  if (!settings.isOpen && !attract.active) trackPlay(real, () => ({ map: game.map, right: equipped(game.inv, 'armR')?.item ?? '', left: equipped(game.inv, 'armL')?.item ?? '', style: painter.style }));
   time += dt;
 
   controls.locked = game.lock.enemy !== null;
   const { part, enemy: foe } = game.lock;
-  const input = controls.read(real);
+  const input = attract.active ? attract.read(real) : controls.read(real);
   const events = settings.isOpen || ask.isOpen || rateCard.isOpen ? [] : stepGame(game, input, dt);
   if ((part !== game.lock.part || foe !== game.lock.enemy) && (input.partX || input.partY || input.partStep || input.side || input.pick)) sound.tick();
   scene.severed = new Set(events.flatMap((e) => (e.type === 'enemyDown' && (e.cut || e.crush) ? [e.enemy] : [])));
@@ -839,6 +870,7 @@ function frame(now: number) {
   }
 
   rig.update(player, dt, real, time, game.lock.enemy !== null, !!foot);
+  if (attract.active) attract.film(rig.camera);
   berthView.update(dt, time);
   findMuzzles();
   shieldView.update(player.pos, dt);
@@ -872,10 +904,10 @@ function frame(now: number) {
   if (level >= 1 !== jam >= 1) sound.jam(level >= 1);
   jam = level;
   hud.setDrone(game, jam);
-  if (droneOn(game)) drone.render(renderer, game, hud.droneRect, hud.droneLarge, jam, real, time);
+  if (droneOn(game) && !attract.active) drone.render(renderer, game, hud.droneRect, hud.droneLarge, jam, real, time);
 }
 renderer.setAnimationLoop(frame);
 
 // 開発中だけ、確認用にコンソールから触れるようにする
 // 確認の道具（tools/）は、先に __tool を置いてから開く
-if (import.meta.env.DEV || '__tool' in window) Object.assign(window, { __hit: handle, game, renderer, garage, painter, booth, save, frame, sound, controls, rig, hud, refit, scene, loadPlace, stage, player, fx, halves, fencer, nums, director, rateCard, walker, reflect, HumanView });
+if (import.meta.env.DEV || '__tool' in window) Object.assign(window, { __hit: handle, game, renderer, garage, painter, booth, save, frame, sound, controls, rig, hud, refit, scene, loadPlace, stage, player, fx, halves, fencer, nums, director, rateCard, walker, reflect, HumanView, attract });

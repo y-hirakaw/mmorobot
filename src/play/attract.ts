@@ -1,0 +1,304 @@
+import * as THREE from 'three';
+import { createEnemy, type Enemy, type EnemyType } from '../core/enemy';
+import { createGame, type Game } from '../core/game';
+import { DONE } from '../core/guide';
+import { emptyInput, type Input } from '../core/input';
+import { createInventory, type Inventory, type ItemId, type Part } from '../core/inventory';
+import { vec } from '../core/math';
+import type { Effects } from '../view/effects';
+import { muteTrack } from '../track';
+
+/**
+ * 最初の画面の後ろで流す見せ場。動画ではなく、ゲームをそのまま台本で動かす。
+ * 小さな敵を斬り抜ける、もぐ、持ち帰る、付け替える、鍛える、また狩る、の輪を9秒ほどでくり返す（本人の案。テンポよく）
+ */
+export interface Stagehand {
+  game: Game;
+  fx: Effects;
+  /** 場所と敵を並べ直す */
+  load(): void;
+  /** 敵だけを並べ直し、前の場面の残骸を片づける */
+  cast(list: Enemy[]): void;
+  refit(): void;
+  shake(power: number): void;
+}
+/** 1秒にこれより少ないコマしか描けない端末では、動かない絵にする */
+const SLOW = 16;
+const GUN: ItemId = 'colossusArm';
+/** 着替えの段の数 */
+const STAGES = 3;
+/** 剣を持った姿の番号 */
+const SWORD = 4;
+/** 見せ場を撮る所の z。移動ポイントの柱が入らない、開けた所 */
+const YARD = 24;
+const HOME = { map: 'waste' as const, at: [0, -2, 0] };
+/** 遠すぎて動かさない敵を置かないよう、出る敵はすべてここで作る */
+const foe = (id: number, type: EnemyType, x: number, z: number, hp = 1): Enemy =>
+  Object.assign(createEnemy(id, type, x, z, -1, { hp, damage: 0.02, grade: 0 }), { mode: 'fight' as const, provoked: 999, yaw: Math.PI });
+
+interface Cut { time: number; say: string; enter(): void; tick(t: number, input: Input): void; film(t: number, cam: THREE.PerspectiveCamera, tall: boolean): void }
+
+export class Attract {
+  active = false;
+  onSay = (_n: number) => {};
+  /** 遅い端末だと分かった。静止した絵へ戻してもらう */
+  onSlow = () => {};
+  readonly lines: string[];
+  private readonly kept: Inventory;
+  private readonly cuts: Cut[];
+  private at = -1;
+  private t = 0;
+  private pace = { from: 0, frames: 0, done: false };
+  private readonly eye = new THREE.Vector3();
+  private readonly look = new THREE.Vector3();
+
+  constructor(private readonly s: Stagehand) {
+    this.kept = s.game.inv;
+    const { game } = s;
+    const p = game.player;
+    const place = (x: number, z: number, yaw = 0) => Object.assign(p, { pos: vec(x, 0, z), vel: vec(), yaw, pitch: 0, hp: 1e6, maxHp: 1e6, energy: p.maxEnergy, overheated: false });
+    const aim = (id: number, part: Enemy extends { parts: Record<infer P, number> } ? P : never) => Object.assign(game.lock, { enabled: true, enemy: id, part });
+    const spark = (x: number, y: number, power: number) => {
+      const at = { x: p.pos.x + x, y, z: p.pos.z + 1.2 };
+      if (power > 0.2) s.fx.burst(at, { x: x * 0.2, y: 0.5, z: 0.5 }, power);
+      for (let i = 0; i < 26; i++) s.fx.sparks.emit({ x: at.x, y: at.y, z: at.z, vx: (Math.random() - 0.5) * 26, vy: Math.random() * 16, vz: (Math.random() - 0.5) * 26, size: 0.5, grow: 0.1, life: 0.35, color: i % 2 ? '#fff3c4' : '#ffb45a', gravity: 30 });
+      s.fx.light(at, 4);
+      s.shake(0.3);
+    };
+    let worn = 0;
+    this.cuts = [
+      {
+        // 小さな敵を、剣で続けざまに斬り抜ける
+        time: 1.9, say: '狩る',
+        enter: () => {
+          this.dress(SWORD);
+          place(0, YARD);
+          s.cast(Array.from({ length: 12 }, (_, i) => foe(i, i % 4 === 3 ? 'hound' : 'crawler', ((i % 3) - 1) * 6, YARD + 14 + Math.floor(i / 3) * 11, 0.03)));
+          game.lock.enemy = null;
+          game.wait = { armR: 0, armL: 9 };
+        },
+        tick: (_t, input) => {
+          p.energy = p.maxEnergy;
+          Object.assign(input, { moveY: 1, fire: true });
+        },
+        film: (t, cam, tall) => {
+          // 倒した敵に隠れないよう、少し上から
+          this.eye.set(p.pos.x + (tall ? 5 : 7), 9.5, p.pos.z - (tall ? 16 : 12) + t);
+          this.look.set(p.pos.x + (tall ? 0 : -3.5), 4, p.pos.z + 12);
+          cam.fov = tall ? 66 : 60;
+        },
+      },
+      {
+        time: 2.1, say: 'もぐ',
+        enter: () => {
+          this.dress(0);
+          place(-4, -2);
+          s.cast([foe(0, 'colossus', -2, 36)]);
+          aim(0, 'armR');
+        },
+        tick: (t, input) => {
+          const [big] = game.enemies;
+          const torn = big.parts.armR <= 0;
+          if (!torn) game.lock.part = 'armR';
+          // 何度流しても、同じころにもげるようにする
+          big.parts.armR = torn ? 0 : Math.min(big.parts.armR, t < 0.7 ? 1e4 : 1);
+          Object.assign(input, { moveX: -0.75, moveY: t < 0.7 ? 0.8 : 0.1, boost: t < 0.9, fire: !torn });
+        },
+        film: (t, cam, tall) => {
+          // 自機の後ろ低くから、大きな相手を見上げる。自機は左手前、相手は真ん中
+          const [big] = game.enemies;
+          const [dx, dz] = [big.pos.x - p.pos.x, big.pos.z - p.pos.z];
+          const far = Math.hypot(dx, dz) || 1;
+          const [nx, nz] = [dx / far, dz / far];
+          const d = tall ? 19 : 14;
+          // 縦長の画面では右手前に回し、もげる腕を自機で隠さない
+          const side = tall ? -6 : 5.4;
+          this.eye.set(p.pos.x - nx * d - nz * side, 2.2, p.pos.z - nz * d + nx * side);
+          this.look.set(big.pos.x + (tall ? 3 : 0), 11.5 - t * 0.5, big.pos.z);
+          cam.fov = tall ? 62 : 52;
+        },
+      },
+      {
+        time: 1.2, say: '持ち帰る',
+        enter: () => {
+          game.inv.cargo.hand = this.prize;
+          this.dress(0);
+          place(-10, YARD - 6, 0.25);
+          s.cast([]);
+          game.lock.enemy = null;
+        },
+        tick: (_t, input) => Object.assign(input, { moveY: 1, boost: true }),
+        film: (_t, cam, tall) => {
+          // 担いで走ってくるのを、前から並んで写す
+          const [sx, cz] = [Math.sin(p.yaw), Math.cos(p.yaw)];
+          const d = tall ? 21 : 17;
+          this.eye.set(p.pos.x + sx * d - cz * 8, 2.6, p.pos.z + cz * d + sx * 8);
+          this.look.set(p.pos.x + 0.8, 7.6, p.pos.z);
+          cam.fov = tall ? 66 : 58;
+        },
+      },
+      {
+        time: 1.45, say: '付け替える',
+        enter: () => {
+          game.inv.cargo.hand = null;
+          place(0, YARD, 0.2);
+          s.cast([]);
+          worn = 0;
+        },
+        tick: (t) => {
+          // 脚、肩と胸、砲の順に、ぱっ、ぱっ、と替わる
+          const n = Math.min(STAGES, 1 + Math.floor(t / 0.36));
+          if (n === worn) return;
+          worn = n;
+          this.dress(n);
+          spark(n === 3 ? 2.6 : n === 2 ? -1.6 : 0.8, n === 1 ? 2.2 : 6.4, n === 3 ? 0.24 : 0);
+        },
+        film: (t, cam, tall) => {
+          const a = 0.95 - t * 0.42;
+          const d = (tall ? 17 : 14) - t * 0.8;
+          this.eye.set(p.pos.x + Math.sin(a) * d, 3.4, p.pos.z + Math.cos(a) * d);
+          this.look.set(p.pos.x + 0.6, 5.6, p.pos.z);
+          cam.fov = tall ? 58 : 50;
+        },
+      },
+      {
+        time: 1.5, say: '鍛える',
+        enter: () => {
+          this.dress(STAGES);
+          place(0, YARD);
+          s.cast(herd());
+          aim(0, 'core');
+          game.casting.wait = {};
+          s.fx.ring(p.pos, 30, 18, 3);
+          for (let i = 0; i < 60; i++) {
+            const a = (i / 60) * Math.PI * 2;
+            s.fx.sparks.emit({ x: p.pos.x + Math.sin(a) * 3, y: 0.5 + (i % 5), z: p.pos.z + Math.cos(a) * 3, vx: 0, vy: 9 + (i % 7) * 2, vz: 0, size: 0.6, grow: 0.1, life: 0.9, color: i % 3 ? '#c79bff' : '#fff3c4' });
+          }
+        },
+        tick: (t, input) => {
+          p.energy = p.maxEnergy;
+          if (t > 0.3 && !game.casting.wait[game.inv.arts.set[1]!]) input.art = 1;
+        },
+        film: (t, cam, tall) => behind(t, cam, tall),
+      },
+      {
+        time: 2, say: '狩る',
+        // 浮いた群れを、そのまま砲で吹き飛ばす
+        enter: () => void (game.wait = { armR: 0.1, armL: 0.25 }),
+        tick: (t, input) => Object.assign(input, { fire: t < 1.9 }),
+        film: (t, cam, tall) => behind(t + 1.5, cam, tall),
+      },
+    ];
+    const herd = () => [foe(0, 'howitzer', 4, YARD + 42, 0.5), ...Array.from({ length: 9 }, (_, i) => foe(i + 1, 'crawler', ((i % 3) - 1) * 8 + 4 + (i > 5 ? 3 : 0), YARD + 35 + Math.floor(i / 3) * 8, 0.6))];
+    /** 付けた砲のある左側の斜め後ろから。手前に砲、奥に着弾を写す */
+    const behind = (t: number, cam: THREE.PerspectiveCamera, tall: boolean) => {
+      this.eye.set(tall ? 7 : 9, 3.2 + t * 0.2, YARD - (tall ? 19 : 14));
+      this.look.set(tall ? -2 : -4.5, 7.5, YARD + 17);
+      cam.fov = tall ? 62 : 54;
+    };
+    // 最後は初めの「狩る」へ戻る。輪になっていることを見せる
+    this.lines = [...new Set(this.cuts.map((c) => c.say))];
+  }
+  private prize: Part | null = null;
+  /** 着替えの段ごとの装備 */
+  private sets: Inventory['equip'][] = [];
+  private worn = -1;
+  private dress(n: number) {
+    const { game } = this.s;
+    const carrying = !!game.inv.cargo.hand;
+    if (this.worn !== n || carrying || n === 0) {
+      game.inv.equip = { ...this.sets[n] };
+      this.s.refit();
+    }
+    this.worn = n;
+    Object.assign(game.player, { hp: 1e6, maxHp: 1e6 });
+  }
+
+  /** 本人の持ち物には触れず、見せ場用の機体に差し替える */
+  begin() {
+    const inv = Object.assign(createInventory(), { created: true, guide: DONE, place: { ...HOME, at: [...HOME.at] } });
+    const add = (item: ItemId) => {
+      const uid = inv.nextUid++;
+      inv.parts.push({ uid, item, roll: 0, level: 0, sockets: 0, chips: [] });
+      return uid;
+    };
+    const base = { ...inv.equip };
+    const gun = add(GUN);
+    const legs = { ...base, legs: add('colossusLegs'), waist: add('tails') };
+    const heavy = { ...legs, shoulder: add('wings'), chest: add('prow'), back: add('boosters') };
+    this.sets = [base, legs, heavy, { ...heavy, armL: gun }, { ...base, armR: add('sword') }];
+    this.prize = inv.parts.find((k) => k.uid === gun)!;
+    inv.arts.level = 30;
+    this.swap(inv);
+    this.active = true;
+    muteTrack(true);
+    this.s.load();
+    this.next();
+  }
+  /** 本人の持ち物へ戻す。このあと場所を並べ直すのは、始める側 */
+  end() {
+    if (!this.active) return;
+    this.active = false;
+    muteTrack(false);
+    this.swap(this.kept);
+  }
+  /** player と game は、あちこちが握っているので、入れ物は替えずに中身だけ移す */
+  private swap(inv: Inventory) {
+    const { game } = this.s;
+    const { player } = game;
+    const made = createGame(20270102, inv);
+    Object.assign(player, made.player);
+    Object.assign(game, made, { player });
+  }
+
+  private next() {
+    this.at = (this.at + 1) % this.cuts.length;
+    this.t = 0;
+    const { game } = this.s;
+    Object.assign(game, { shots: [], zones: [], loot: [] });
+    this.cuts[this.at].enter();
+    this.onSay(this.lines.indexOf(this.cuts[this.at].say));
+  }
+
+  /** 1周の秒数 */
+  get length() {
+    return this.cuts.reduce((v, c) => v + c.time, 0);
+  }
+
+  read(dt: number): Input {
+    // 読み込みの引っかかりを除いて、1〜4秒の間の速さを見る。dt は遅い端末だと頭打ちになるので、時計で測る
+    const now = performance.now();
+    this.pace.from ||= now;
+    const gone = (now - this.pace.from) / 1000;
+    if (!this.pace.done && gone > 1) {
+      this.pace.frames++;
+      if (gone > 4) {
+        this.pace.done = true;
+        if (this.pace.frames / (gone - 1) < SLOW && !('__tool' in window)) {
+          this.onSlow();
+          return emptyInput();
+        }
+      }
+    }
+    this.t += dt;
+    if (this.t >= this.cuts[this.at].time) this.next();
+    const input = emptyInput();
+    this.cuts[this.at].tick(this.t, input);
+    return input;
+  }
+
+  /** ゲームのカメラの後で、見せ場のカメラに置き換える。文の並ぶ側を空けて、残りの真ん中に写す */
+  film(cam: THREE.PerspectiveCamera) {
+    const [w, h] = [innerWidth, innerHeight];
+    const tall = w < 760 && h > w;
+    const shake = { x: cam.rotation.x, z: cam.rotation.z };
+    this.cuts[this.at].film(this.t, cam, tall);
+    cam.position.copy(this.eye);
+    cam.lookAt(this.look);
+    cam.rotateZ(shake.z * 0.5);
+    cam.aspect = w / h;
+    if (tall) cam.setViewOffset(w, h, 0, h * 0.2, w, h);
+    else cam.setViewOffset(w, h, w * 0.17, 0, w, h);
+    cam.updateProjectionMatrix();
+  }
+}
