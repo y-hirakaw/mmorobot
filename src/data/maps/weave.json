@@ -4,7 +4,6 @@
   "music": "yard",
   "kin": "haul",
   "dungeon": "lane",
-  "trial": true,
   "ceiling": 36,
   "seed": 151,
   "radius": 178,
@@ -16,7 +15,8 @@
   "look": {"haze": "#6f7c60", "sky": "#20322f", "ground": "#59645c", "reach": [70, 340]},
   "groups": [],
   "portals": [
-    {"x": 0, "z": -140, "to": "lane", "at": [0, 118, 3.1416]}
+    {"x": 0, "z": -140, "to": "lane", "at": [0, 118, 3.1416]},
+    {"x": 0, "z": 138, "to": "proof", "at": [0, -45, 0]}
   ],
   "buildings": [
     {"kind": "gate", "x": 0, "z": 151, "hx": 14, "hz": 1, "h": 40}

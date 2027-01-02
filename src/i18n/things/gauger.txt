@@ -1,0 +1,22 @@
+# 検め手と、検め台
+通し場 = The Passing Hall
+検め台 = The Proving Floor
+検め手 = Gauger
+吊り胴 = Hanging Body
+枠の送り台 = Frame Driver
+つかむ腕 = Grasping Arm
+帯の巻き胴 = Belt Drum
+枠が来なくなった = The frames stop coming
+腕が伸びてこなくなった = The arms stop reaching out
+床の帯が止まった = The floor belt has stopped
+枠を通す 48、つかむ 52、帯で端まで運ぶ 44 = Passes a frame over you for 48, grabs for 52, hauls you to the end of the belt for 44
+欠けた測り枠 = Chipped Gauge Frame
+そろった測り枠 = Matched Gauge Frame
+狂いの無い測り枠 = True Gauge Frame
+引き寄せ腕 = Grappling Arm
+検め手の腕を縮めた左腕。狙った部位をつかみ、敵を手前へ引き寄せて止める。大きな敵は動かないので、自分が敵のそばへ飛ぶ。重の攻撃 = A left arm cut down from the Gauger's own. It grabs the part you aim at, drags the enemy to you and holds it. Large enemies won't budge, so you fly to them instead. Gravity damage
+送り帯の脚 = Tread-Sole Legs
+検め手の巻き胴を、両足に履いた。足の裏の帯で床を送るので、とても速い。そのかわり、荷はあまり積めない = The Gauger's belt drums, worn on both feet. Belts under the soles push the floor back, so they are very fast. In exchange, they can't carry much
+通し枠 = Passing Frame
+四角い枠を、床に沿って前へ送る。枠は止まらずに敵を通り抜け、当たった部位すべてにダメージを与える。壁の向こうへは届かない = Sends a square frame along the floor. It passes straight through enemies without stopping and damages every part it touches. It can't reach past walls
+検め手のチップ = Gauger Chip

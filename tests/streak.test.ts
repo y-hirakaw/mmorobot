@@ -37,6 +37,18 @@ describe('ダンジョンの連続周回', () => {
     expect(g.enemies.find((e) => e.once)!.mode).not.toBe('dead');
     expect(laps(g.inv)).toBe(1);
   });
+  it('検め台からは、鳴り町側の入口（受け口）へ戻る。形は選び直し、主と敵が戻る', () => {
+    const g = lair('proof');
+    win(g);
+    expect(actions(g).some((a) => a.do === 'again')).toBe(true);
+    lapAgain(g);
+    step(g);
+    expect([g.map, laps(g.inv), g.inv.place.felled]).toEqual(['lane', 1, undefined]);
+    expect(['a', 'b']).toContain(g.inv.place.pattern);
+    g.leaving = { map: 'proof', at: [0, -45, 0] };
+    step(g);
+    expect(g.enemies.find((e) => e.once)!.mode).not.toBe('dead');
+  });
   it('主を倒す前は、もう1周できない', () => {
     const g = lair();
     lapAgain(g);

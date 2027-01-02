@@ -34,6 +34,7 @@ const EMBLEM: Partial<Record<MapId, string>> = {
   gap: 'M3 3h18v18H3zM8 21V9h8v12M12 21v-8',
   still: 'M4 21V6M8 21V3M12 21V8M16 21V4M20 21V7M2 21h20',
   yard: 'M4 9V4h6v5M14 9V4h6v5M2 20h20M2 14h20M6 14l3 3-3 3M13 14l3 3-3 3',
+  lane: 'M3 20V4h18v16M7 20V8h10v12M10 20v-7h4v7',
   works: 'M3 20V11l5 3v-3l5 3V5h3v9h5v6zM7 17h2M12 17h2',
 };
 
@@ -44,9 +45,11 @@ function world(inv: Inventory): string {
     const types = [...new Map(a.lands.flatMap((id) => foesIn(id)).map((f) => [foeKey(f), f] as const)).values()];
     const got = types.filter((f) => isBeaten(inv, f)).length;
     const star1 = a.lands.some((id) => holders(inv, id).length > 0);
-    const body = `<i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${EMBLEM[a.id] ?? EMBLEM.waste}"/></svg>${star1 ? star : ''}</i><b>${mapDef(a.id).name}</b><small>${a === now ? '<u>いまここ</u>' : ''}${types.length ? `記録 ${got}/${types.length}` : ''}</small>`;
+    const body = `<i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${EMBLEM[a.id] ?? EMBLEM.waste}"/></svg>${star1 ? star : ''}</i><b>${mapDef(a.id).area ?? mapDef(a.id).name}</b><small>${a === now ? '<u>いまここ</u>' : ''}${types.length ? `記録 ${got}/${types.length}` : ''}</small>`;
+    // 低い画面では名前を印の右に置く。すぐ右に別の印があれば、左へ回す
+    const tight = AREAS.some((b) => b.x > a.x && b.x - a.x < 16 && Math.abs(b.y - a.y) < 7);
     const at = `left:${a.x}%;top:${a.y}%`;
-    return types.length ? `<button class="area ${a === now ? 'here' : ''} ${star1 ? 'want' : ''}" style="${at}" data-do="land" data-arg="${a.id}">${body}</button>` : `<span class="area home ${a === now ? 'here' : ''}" style="${at}">${body}</span>`;
+    return types.length ? `<button class="area ${tight ? 'tight' : ''} ${a === now ? 'here' : ''} ${star1 ? 'want' : ''}" style="${at}" data-do="land" data-arg="${a.id}">${body}</button>` : `<span class="area home ${a === now ? 'here' : ''}" style="${at}">${body}</span>`;
   }).join('');
   return `<div class="world"><div><img alt="" src="${chart(AREAS, ROADS.map(([a, b]) => [[a.x, a.y], [b.x, b.y]]))}">${marks}</div></div>
     <p class="fig">印を選ぶと、その土地の地図と、敵の落とし物が見られます。</p>`;

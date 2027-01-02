@@ -1,6 +1,7 @@
 import { isCrate } from '../core/crates';
 import { NEAR } from '../view/artView';
 import { FOE_CUES } from './foes';
+import { gaugeCue } from './foes/gauger';
 import { plateCue } from './foes/layer';
 import { pilotType } from '../core/arts';
 import * as THREE from 'three';
@@ -453,6 +454,7 @@ export function onFight(s: Scene) {
     },
     enemyRam() {},
     plate: (e) => plateCue(s, e),
+    gauge: (e) => gaugeCue(s, e),
     foe(e) {
       const { type } = s.enemies[e.enemy].enemy;
       if (FOE_CUES[type]) return FOE_CUES[type](s, e);

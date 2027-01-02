@@ -1,0 +1,30 @@
+{
+  "order": 56,
+  "name": "検め台",
+  "music": "lair",
+  "dungeon": "lane",
+  "ceiling": 36,
+  "seed": 153,
+  "radius": 178,
+  "clusters": 0,
+  "blocksPerCluster": [0, 0],
+  "blockHalfSize": [1, 1],
+  "blockHeight": [1, 1],
+  "power": {"grade": 3, "hp": 4.3, "damage": 2.6, "roll": 0.35, "exp": 2.6},
+  "look": {"haze": "#6f7c60", "sky": "#20322f", "ground": "#59645c", "reach": [70, 340]},
+  "groups": [{"type": "gauger", "x": 0, "z": 20, "count": 1, "once": true}],
+  "portals": [
+    {"x": 0, "z": -61, "to": "weave", "at": [0, 124, 3.1416]}
+  ],
+  "belts": [
+    {"x": 0, "z": 4, "hx": 7, "hz": 50, "vz": 5}
+  ],
+  "buildings": [
+    {"kind": "hull", "x": -63, "z": 0, "hx": 41, "hz": 156, "h": 40},
+    {"kind": "hull", "x": 63, "z": 0, "hx": 41, "hz": 156, "h": 40},
+    {"kind": "hull", "x": 0, "z": -114, "hx": 22, "hz": 42, "h": 40},
+    {"kind": "hull", "x": 0, "z": 110, "hx": 22, "hz": 46, "h": 40},
+    {"kind": "dock", "x": -17, "z": 59, "hx": 3, "hz": 3.5, "h": 9},
+    {"kind": "dock", "x": 17, "z": 59, "hx": 3, "hz": 3.5, "h": 9}
+  ]
+}

@@ -34,7 +34,8 @@ function edge(m: Mech, slot: 'shoulder' | 'back') {
 
 describe('見た目で選ぶ装い', () => {
   it('長布は、止まれば肩から垂れ、走れば後ろへ流れ、落ちればふくらむ', () => {
-    for (const build of ['slim', 'middle', 'heavy'] as const) for (const legs of ['human', 'reverse', 'pillar'] as const) for (const aiming of [false, true]) {
+    // 体つきと脚は別々に効くので、総当たりにせず1つずつ組む（総当たりは10秒かかった）
+    for (const [build, legs] of [['slim', 'human'], ['middle', 'reverse'], ['heavy', 'pillar']] as const) for (const aiming of [false, true]) {
       const m = buildPlayer({ ...startBody(), build, legs } as Body, { ...wear, back: undefined });
       run(m, 2, { aiming });
       const still = edge(m, 'shoulder');

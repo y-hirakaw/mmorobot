@@ -19,6 +19,7 @@
     "yard": { "stage": "edge", "from": ["W4", "W11", "W32", "W34", "W44", "W51", "W52"] },
     "lane": { "stage": "edge", "within": "yard", "from": ["W34", "W38", "W51", "W55"] },
     "weave": { "stage": "edge", "within": "yard", "from": ["W34", "W38", "W51", "W55"] },
+    "proof": { "stage": "edge", "within": "yard", "from": ["W11", "W34", "W38", "W51", "W55", "W57"] },
     "still": { "stage": "done", "from": ["W4", "W24", "W25", "W26", "W29"] }
   },
   "foes": {
@@ -38,6 +39,7 @@
     "leveler": { "make": "new", "from": ["W10", "W23", "W25", "W29", "W31", "W36", "W49"] },
     "halfling": { "make": "new", "from": ["W10", "W34", "W38", "W51", "W52"] },
     "layer": { "make": "new", "from": ["W10", "W11", "W34", "W38", "W51", "W56"] },
+    "gauger": { "make": "new", "from": ["W10", "W11", "W34", "W38", "W51", "W55", "W57"] },
     "reeler": { "make": "new", "from": ["W10", "W34", "W38", "W51", "W52", "W53"] },
     "cutter": { "make": "new", "from": ["W10", "W25", "W30", "W31", "W36", "W49", "W50"] },
     "wringer": { "make": "new", "from": ["W10", "W34", "W35", "W37"] },

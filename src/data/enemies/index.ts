@@ -24,5 +24,6 @@ import kiln from './kiln.json';
 import hinano from './hinano.json';
 import rival from './rival.json';
 import bailer from './bailer.json';
+import gauger from './gauger.json';
 
-export default { crawler, hornet, stacker, watcher, halfling, hound, reeler, jammer, sniper, mortar, howitzer, warden, layer, graft, cutter, leveler, wringer, carrier, strider, colossus, kiln, hinano, rival, bailer };
+export default { crawler, hornet, stacker, watcher, halfling, hound, reeler, jammer, sniper, mortar, howitzer, warden, layer, graft, cutter, leveler, wringer, carrier, strider, colossus, kiln, hinano, rival, bailer, gauger };

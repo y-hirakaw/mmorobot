@@ -23,5 +23,6 @@ import * as kiln from './kiln';
 import * as hinano from './hinano';
 import * as rival from './rival';
 import * as bailer from './bailer';
+import * as gauger from './gauger';
 
-export const FOE_CUES: Record<string, (s: Scene, e: Cue) => void> = { hornet: hornet.cue, stacker: stacker.cue, halfling: halfling.cue, hound: hound.cue, reeler: reeler.cue, sniper: sniper.cue, mortar: mortar.cue, warden: warden.cue, layer: layer.cue, graft: graft.cue, cutter: cutter.cue, leveler: leveler.cue, wringer: wringer.cue, carrier: carrier.cue, strider: strider.cue, kiln: kiln.cue, hinano: hinano.cue, rival: rival.cue, bailer: bailer.cue };
+export const FOE_CUES: Record<string, (s: Scene, e: Cue) => void> = { hornet: hornet.cue, stacker: stacker.cue, halfling: halfling.cue, hound: hound.cue, reeler: reeler.cue, sniper: sniper.cue, mortar: mortar.cue, warden: warden.cue, layer: layer.cue, graft: graft.cue, cutter: cutter.cue, leveler: leveler.cue, wringer: wringer.cue, carrier: carrier.cue, strider: strider.cue, kiln: kiln.cue, hinano: hinano.cue, rival: rival.cue, bailer: bailer.cue, gauger: gauger.cue };

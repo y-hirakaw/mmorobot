@@ -132,6 +132,8 @@ export type GameEvent =
   | { type: 'blockDown'; block: Block }
   /** 床の板に印が出た、起きた、撃たれた、びょうで留まった、床へ戻った、崩れた */
   | { type: 'plate'; how: 'mark' | 'rise' | 'hit' | 'pin' | 'fall' | 'break'; plate: Plate; pos?: Vec3 }
+  /** 検め手の装備（core/gauge.ts）。つかんだ、枠を送り出した */
+  | { type: 'gauge'; how: 'grasp' | 'send'; pos: Vec3; enemy?: number; part?: PartId }
   /** 敵ごとの特別な出来事。演出は play/foes に書く */
   | { type: 'foe'; enemy: number; cue: string; pos: Vec3; to?: Vec3; size?: number }
   | { type: 'castFail' }

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { belts, sheds, type Yard } from '../core/belts';
 import { makeRng } from '../core/math';
-import type { Block, World } from '../core/world';
+import { mapDef, type Block, type World } from '../core/world';
+import { mouth } from './passage';
 import { armor, box, solid, toon } from './shapes';
 import type { Still } from './still';
 
@@ -26,8 +27,10 @@ const WARM = '#f2a63c';
 const STORY = 9;
 const MOUTH = 10.5;
 
+/** 棟に掘る大きな口。x を中心に w の幅、高さ h、奥行き deep。dir は口から奥への向き（Z） */
+interface Gape { x: number; w: number; h: number; deep: number; dir: number }
 /** 棟1つ。同じ段を積み、継ぎ目だけが光る。通り側に口が並ぶ。far は遠くの物で、細部を省く */
-function shed(b: Block, far: boolean, rng: () => number): { hard: Geo[]; lit: Geo[] } {
+function shed(b: Block, far: boolean, rng: () => number, gape?: Gape): { hard: Geo[]; lit: Geo[] } {
   const hard: Geo[] = [];
   const lit: Geo[] = [];
   const skin = SKIN[Math.floor(rng() * SKIN.length)];
@@ -35,11 +38,22 @@ function shed(b: Block, far: boolean, rng: () => number): { hard: Geo[]; lit: Ge
   const s = b.h / n;
   for (let i = 0; i < n; i++) {
     const inset = i % 2 ? 0.9 : 0;
-    hard.push((far ? box : armor)(skin, (b.hx - inset) * 2, s - 0.7, (b.hz - inset) * 2, b.x, i * s + s / 2, b.z));
+    const cut = gape && i * s < gape.h ? gape : null;
+    if (!cut) hard.push((far ? box : armor)(skin, (b.hx - inset) * 2, s - 0.7, (b.hz - inset) * 2, b.x, i * s + s / 2, b.z));
+    else {
+      // 口の左右と、突き当たりの奥だけを建てる。口の中は、段の継ぎ目の隙間も埋める
+      for (const q of [-1, 1]) {
+        const [from, to] = [cut.x + (q * cut.w) / 2, b.x + q * (b.hx - inset)];
+        hard.push(armor(skin, Math.abs(to - from), s - 0.7, (b.hz - inset) * 2, (from + to) / 2, i * s + s / 2, b.z), box('#1b2520', 0.5, s, cut.deep, from + q * 0.1, i * s + s / 2, b.z - cut.dir * (b.hz - cut.deep / 2 - 1)));
+      }
+      hard.push(box(DARK, cut.w + 1, s, b.hz * 2 - cut.deep - 2, cut.x, i * s + s / 2, b.z + (cut.dir * cut.deep) / 2));
+    }
     // 継ぎ目は外まわりの細い縁だけ。中まで板にすると、カメラの前で壁が切れたときに黒い面が宙に残る
     const edge = (c: string, t: number, out: number) => [-1, 1].flatMap((q) => [
       box(c, 0.5, t, (b.hz - 2.4) * 2, b.x + q * (b.hx - 1.5 + out), (i + 1) * s - 0.35, b.z),
-      box(c, (b.hx - 2.4) * 2, t, 0.5, b.x, (i + 1) * s - 0.35, b.z + q * (b.hz - 1.5 + out)),
+      ...(cut && q === -cut.dir && (i + 1) * s < cut.h + 2
+        ? [-1, 1].map((w) => { const [from, to] = [cut.x + w * (cut.w / 2 + 1), b.x + w * (b.hx - 2.4)]; return box(c, Math.max(0.1, Math.abs(to - from)), t, 0.5, (from + to) / 2, (i + 1) * s - 0.35, b.z + q * (b.hz - 1.5 + out)); })
+        : [box(c, (b.hx - 2.4) * 2, t, 0.5, b.x, (i + 1) * s - 0.35, b.z + q * (b.hz - 1.5 + out))]),
       ...(far ? [] : [-1, 1].map((w) => box(c, 1.7, t, 0.5).rotateY(q * w * Math.PI / 4).translate(b.x + q * (b.hx - 2 + out), (i + 1) * s - 0.35, b.z + w * (b.hz - 2 + out)))),
     ]);
     hard.push(...edge(DARK, 0.8, 0));
@@ -138,7 +152,19 @@ export function buildYard(world: World, y: Yard, cutaway: <T extends THREE.Mater
   const rng = makeRng(41);
   const group = new THREE.Group();
   const near = world.blocks.filter((b) => b.kind === 'shed');
-  const all = [...near.map((b) => shed(b, false, rng)), ...sheds(y, world.radius, REACH).map((b) => shed(b, true, rng))];
+  // ダンジョンへ入る、棟に開いた大きな口。扉は無く、帯の幅に合わせた枠が奥へ続く
+  const frame: { bare: Geo[]; lit: Geo[] } = { bare: [], lit: [] };
+  const gapes = new Map<Block, Gape>();
+  for (const p of (world.portals ?? []).filter((q) => mapDef(q.to).dungeon)) {
+    const b = near.filter((k) => Math.abs(k.x - p.x) < k.hx).sort((m, n) => Math.abs(m.z - p.z) - m.hz - (Math.abs(n.z - p.z) - n.hz) || n.h - m.h)[0];
+    if (!b) continue;
+    const dir = Math.sign(b.z - p.z);
+    gapes.set(b, { x: p.x, w: 24, h: 24, deep: 26, dir });
+    mouth(frame, p.x, b.z - dir * (b.hz - 0.5), dir, 24, 24, LIT, 24);
+    frame.bare.push(box('#141c18', 24, 0.14, 15, p.x, 0.12, p.z + dir * 6), ...[-1, 1].map((q) => box(RIB, 1, 0.5, 15, p.x + q * 12.5, 0.25, p.z + dir * 6)));
+  }
+  const all = [...near.map((b) => shed(b, false, rng, gapes.get(b))), ...sheds(y, world.radius, REACH).map((b) => shed(b, true, rng))];
+  all.push({ hard: frame.bare, lit: frame.lit });
   const walls = solid(all.flatMap((k) => k.hard), cutaway(toon()));
   walls.name = 'walls';
   walls.frustumCulled = false;
@@ -153,10 +179,12 @@ export function buildYard(world: World, y: Yard, cutaway: <T extends THREE.Mater
   const rows = Math.floor(world.radius / y.pitch[1]);
   const HIGH = 27;
   const GATE = 5;
+  /** 大きな口の前には、柱を立てない */
+  const holed = (x: number, z: number) => (world.portals ?? []).some((p) => mapDef(p.to).dungeon && Math.hypot(p.x - x, p.z - z) < 20);
   for (let k = -rows; k <= rows; k++) {
     rails.push(box(DARK, world.radius * 2.6, 1.1, 1.4, 0, HIGH, k * y.pitch[1]), box(RIB, world.radius * 2.6, 0.5, 2.4, 0, HIGH - 0.8, k * y.pitch[1]));
     // 柱は、吊られた体の通り道の両脇に立てて門にする
-    for (let i = -4; i <= 4; i++) if (i) for (const q of [-1, 1]) rails.push(box(RIB, 1.3, HIGH, 1.3, (i - Math.sign(i) * 0.5) * y.pitch[0], HIGH / 2, k * y.pitch[1] + q * GATE), ...(q > 0 ? [box(DARK, 1.6, 1.2, GATE * 2, (i - Math.sign(i) * 0.5) * y.pitch[0], HIGH, k * y.pitch[1])] : []));
+    for (let i = -4; i <= 4; i++) if (i && !holed((i - Math.sign(i) * 0.5) * y.pitch[0], k * y.pitch[1])) for (const q of [-1, 1]) rails.push(box(RIB, 1.3, HIGH, 1.3, (i - Math.sign(i) * 0.5) * y.pitch[0], HIGH / 2, k * y.pitch[1] + q * GATE), ...(q > 0 ? [box(DARK, 1.6, 1.2, GATE * 2, (i - Math.sign(i) * 0.5) * y.pitch[0], HIGH, k * y.pitch[1])] : []));
   }
   const rail = solid(rails, cutaway(toon()));
   rail.frustumCulled = false;

@@ -87,6 +87,8 @@ export interface MapDef {
   groups: { type: string; x: number; z: number; count: number; leader?: boolean; elite?: number; once?: boolean; /** 熱に反応する土地（heat）で、初めから持ち場に居る。書かないと、熱に呼ばれたときだけ組み上がる */ stay?: boolean; /** 組みかけの、初めに付いている数と、部品を外されていくか（core/foes/halfling.ts） */ make?: Power['make']; brood?: { type: string; count: number } }[];
   /** 全体の地図での位置。左上からの%。ダンジョンの奥の部屋には書かず、入口の印にまとめる */
   chart?: number[];
+  /** 全体の地図に出す、ダンジョンぜんたいの名前。書かなければ入口の部屋の名前 */
+  area?: string;
   /** BGMの場面。data/music.json の scenes から選ぶ。書かなければ鳴らさない */
   music?: string;
   portals: Portal[];
@@ -204,7 +206,9 @@ export function createWorld(id: MapId, pattern?: string): World {
     blocks.push(...water, ...salts(cfg.pools, water), ...prow(cfg.pools, water));
   }
   // 移動ポイントのまわりの棟は除き、着いた所を広場にする
-  if (cfg.yard) blocks.push(...sheds(cfg.yard, 0, cfg.radius).filter((b) => cfg.portals.every((p) => Math.abs(b.x - p.x) > b.hx + 24 || Math.abs(b.z - p.z) > b.hz + 24)));
+  // 棟の中のダンジョンへ入る口は、その棟の前に開くので、棟を残す
+  const clearOf = (p: Portal) => (mapDef(p.to).dungeon ? PORTAL_RADIUS : 24);
+  if (cfg.yard) blocks.push(...sheds(cfg.yard, 0, cfg.radius).filter((b) => cfg.portals.every((p) => Math.abs(b.x - p.x) > b.hx + clearOf(p) || Math.abs(b.z - p.z) > b.hz + clearOf(p))));
   for (const id of SHOP_IDS) if (cfg.shops) blocks.push({ ...cfg.shops[id], kind: id });
   // 決まった場所の建物が、散らばった建物に埋もれないようにする
   for (const b of cfg.buildings ?? []) {

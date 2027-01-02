@@ -1,10 +1,9 @@
 {
   "order": 52,
-  "name": "受け口",
+  "name": "受け口", "area": "通し場", "chart": [53, 87],
   "music": "yard",
   "kin": "haul",
   "dungeon": "lane",
-  "trial": true,
   "ceiling": 36,
   "seed": 149,
   "radius": 178,

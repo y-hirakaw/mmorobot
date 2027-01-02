@@ -108,5 +108,10 @@
   "win": 0,
   "time": null,
   "hurt": 1431
+ },
+ "gauger": {
+  "win": 0,
+  "time": null,
+  "hurt": 1394
  }
 }

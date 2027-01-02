@@ -10,14 +10,14 @@
   "groups": [
     {"type": "halfling", "x": 0, "z": 112, "count": 5},
     {"type": "halfling", "x": -76, "z": 84, "count": 5},
-    {"type": "halfling", "x": 76, "z": 96, "count": 4},
+    {"type": "halfling", "x": 76, "z": 164, "count": 4},
     {"type": "halfling", "x": 0, "z": 44, "count": 4},
     {"type": "halfling", "x": -76, "z": -6, "count": 4},
     {"type": "halfling", "x": 76, "z": -30, "count": 4},
     {"type": "halfling", "x": -38, "z": -80, "count": 5},
     {"type": "halfling", "x": 76, "z": -120, "count": 4},
     {"type": "halfling", "x": 0, "z": -160, "count": 5},
-    {"type": "halfling", "x": 152, "z": 80, "count": 4},
+    {"type": "halfling", "x": 152, "z": 142, "count": 4},
     {"type": "halfling", "x": -152, "z": -80, "count": 5},
     {"type": "reeler", "x": 13, "z": 20, "count": 1},
     {"type": "reeler", "x": -63, "z": -34, "count": 1},
@@ -27,13 +27,13 @@
     {"type": "reeler", "x": -139, "z": -108, "count": 1},
     {"type": "graft", "x": 0, "z": -64, "count": 2, "leader": true, "elite": 1},
     {"type": "graft", "x": -152, "z": 60, "count": 1, "elite": 1},
-    {"type": "warden", "x": 76, "z": 36, "count": 2, "elite": 1},
+    {"type": "warden", "x": 84, "z": 2, "count": 2, "elite": 1},
     {"type": "howitzer", "x": -76, "z": 160, "count": 2, "elite": 1},
     {"type": "mortar", "x": 152, "z": 0, "count": 2, "leader": true},
     {"type": "colossus", "x": 0, "z": -222, "count": 1},
     {"type": "sniper", "x": 152, "z": -90, "count": 2, "elite": 1},
     {"type": "carrier", "x": -152, "z": 0, "count": 1, "brood": {"type": "crawler", "count": 3}}
   ],
-  "portals": [{ "x": 12, "z": 238, "to": "town", "at": [12, -52, 0] }],
+  "portals": [{ "x": 12, "z": 238, "to": "town", "at": [12, -52, 0] }, { "x": 114, "z": 80, "to": "lane", "at": [0, -118, 0] }],
   "site": { "x": 14, "z": 0, "cost": 3800 }
 }

@@ -17,6 +17,7 @@ import { climb, grab, FOOT_RADIUS, nearMech, stepDown, stepFoot, type Foot } fro
 import { createHeat, feelsHeat, hush, quiet, stepHeat, type Heat } from './heat';
 import { berths, swapPilot } from './pilots';
 import { bulky, cargoCount, createInventory, deriveStats, equipped, fits, itemDef, loseCargo, totalMass, townPlace, type Inventory, type ItemId, type Slot, type Stats } from './inventory';
+import { grasp, send, stepGauge } from './gauge';
 import { lapGain, mayLap, nextLap } from './streak';
 import { guideFoes, stepGuide } from './guide';
 import { crateAhead, crateAt, crateKey, crateLoot, isCrate } from './crates';
@@ -446,6 +447,11 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
       if (liftUnder(g, w.plate, w.damage, target, events)) g.wait[arm] += w.interval;
       continue;
     }
+    if (w.grasp || w.frame) {
+      if (w.frame) send(g, w.frame, w.damage, target, events);
+      if (w.frame || grasp(g, w.grasp!, w.damage, target, events)) g.wait[arm] += w.interval;
+      continue;
+    }
     g.wait[arm] += w.interval;
     const [mx, my, mz] = weapons.muzzle[arm];
     const from = toWorld(p.pos, p.yaw, vec(mx, my + Math.sin(p.pitch) * mz, mz * Math.cos(p.pitch)));
@@ -490,6 +496,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   }
 
   separate(g.enemies);
+  stepGauge(g, dt, events);
   stepPlates(g, dt, events, (damage, dir) => hurt(g, damage, dir, events), (v) => toss(p, v));
 
   g.zones = g.zones.filter((z) => {

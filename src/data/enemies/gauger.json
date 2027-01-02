@@ -1,0 +1,45 @@
+{
+  "name": "検め手",
+  "weak": { "blast": 0.35 },
+  "scale": 2,
+  "size": "large",
+  "radius": 2.4,
+  "parts": {
+    "core": { "label": "吊り胴", "hp": 7360, "offset": [0, 7.2, 0], "radius": 1.9 },
+    "armR": { "label": "枠の送り台", "hp": 2100, "offset": [-4.3, 8.3, 0], "radius": 1.5, "lost": "枠が来なくなった" },
+    "armL": { "label": "つかむ腕", "hp": 2000, "offset": [8.4, 6.2, 0], "radius": 1.6, "lost": "腕が伸びてこなくなった" },
+    "legs": { "label": "帯の巻き胴", "hp": 2000, "offset": [-8.4, 2.6, 0], "radius": 1.7, "lost": "床の帯が止まった" }
+  },
+  "aimOrder": ["armR", "armL", "legs", "core"],
+  "breakCoreDamage": 0.15,
+  "repair": 1,
+  "respawn": 99999,
+  "exp": 680,
+  "sense": { "aggroRange": 58, "giveUpRange": 200, "leash": 200 },
+  "move": { "armed": "rail", "unarmed": "rail", "range": 26, "speed": 26, "speedNoLegs": 26, "turnRate": 0.01, "turnRateNoLegs": 0.01, "wander": 0, "twoFaced": true },
+  "attacks": { "range": 130, "spread": 0.02, "spreadNoHead": 0.02, "ram": { "range": 9, "cooldown": 2.4, "damage": 40 } },
+  "special": {
+    "id": "prove", "label": "枠を通す 48、つかむ 52、帯で端まで運ぶ 44", "arms": "armR armL legs",
+    "first": 1.4, "slide": 1.5, "settle": 0.35, "gap": 27, "near": -34, "far": 44, "rest": 2.6, "dry": 4.8, "wild": 0.4, "lag": 1.15,
+    "warn": 1.25, "speed": 32, "out": 5, "size": 48, "push": 320, "low0": -70, "low1": 62,
+    "edge": 20.6, "side": 12, "open": 6.8, "head": 15.5, "sill": 7.6, "beam": 11.5, "top": 23, "slim": 0.9, "ease": 0.9, "tall": 9, "low": 0.45,
+    "follow": 0.55, "set": 0.75, "grip": 0.55, "chase": 90, "jaw": 5, "reach": 7, "high": 12, "pull": 52,
+    "stir": 0.95, "flow": 2.5, "haul": 36, "belt": 7, "away": 0.6, "stop0": -46, "stop1": 54, "wall": 4, "press": 44
+  },
+  "material": { "names": ["欠けた測り枠", "そろった測り枠", "狂いの無い測り枠"], "price": 480, "count": 6 },
+  "drops": {
+    "chips": ["gauger", "layer", "reeler"],
+    "partRate": 1,
+    "parts": { "armR": "rack", "armL": "graspArm", "legs": "haulLegs" },
+    "rareRate": 1,
+    "rare": ["passFrame", "pryBar", "greatConduit", "slabWide", "reservoir"]
+  },
+  "doll": { "core": "M5 2h50v6H5zM22 12h15v19H22z", "armR": "M40 9h10v12H40z", "armL": "M3 20h9v22H3z", "legs": "M47 42h11v17H47z" },
+  "look": {
+    "shape": "gauger",
+    "same": true,
+    "colors": { "main": "#46544c", "sub": "#333f38", "frame": "#7f8f76", "dark": "#1f2a24", "glow": "#d8f06a" },
+    "legLength": 1, "legWidth": 1, "footLength": 1, "hipWidth": 1, "torso": [2, 2, 2], "shoulderWidth": 1, "shoulderSize": 1,
+    "armLength": 1, "armWidth": 1, "headSize": 0, "armR": "none", "armL": "none", "back": "none"
+  }
+}

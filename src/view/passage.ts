@@ -103,10 +103,28 @@ function under(color: string, w: number, h: number, d: number, x: number, y: num
 }
 
 /** 床の高さに開いた、大きな口。次の部屋へ続く。奥は暗く、縁だけが光る */
-function mouth(k: Kit, x: number, z: number, dir: number, w: number, h: number, color: string) {
-  k.bare.push(box(DARK, w, h, 0.6, x, h / 2, z), ...[-1, 1].map((s) => armor(RIB, 2.6, h + 2, 3, x + s * (w / 2 + 1), (h + 2) / 2, z - dir)), armor(RIB, w + 7, 3, 3.4, x, h + 1.4, z - dir));
-  // 奥へ重なる枠。帯に載った物の、寸法だけを決める形
-  for (let i = 1; i < 4; i++) k.bare.push(...[-1, 1].map((s) => box(i % 2 ? '#3a4a40' : DARK, 0.9, h - i * 1.4, 0.5, x + s * (w / 2 - i * 1.5), (h - i * 1.4) / 2, z - dir * (0.5 - i * 0.05))));
+export function mouth(k: Pick<Kit, 'bare' | 'lit'>, x: number, z: number, dir: number, w: number, h: number, color: string, deep = 0) {
+  if (!deep) {
+    // 奥へ続く通路を、平らな面に描く。同じ形の枠が小さく、暗くなっていく
+    k.bare.push(box(DARK, w, h, 0.6, x, h / 2, z));
+    const at = (i: number) => 0.78 ** i;
+    for (let i = 1; i < 6; i++) {
+      const [u, y0] = [at(i), (1 - at(i)) * h * 0.32];
+      const d = z - dir * (0.3 + i * 0.05);
+      k.bare.push(box(['#1b2520', '#18211c', '#141c18', '#101713', '#0b100d'][i - 1], w * u, h * u, 0.06, x, y0 + (h * u) / 2, d));
+      const edge = `#${new THREE.Color(color).multiplyScalar(0.5 * 0.72 ** i).getHexString()}`;
+      k.lit.push(box(edge, w * u, 0.22 * u, 0.06, x, y0 + h * u, d - dir * 0.03), ...[-1, 1].map((q) => box(edge, 0.22 * u, h * u, 0.06, x + (q * w * u) / 2, y0 + (h * u) / 2, d - dir * 0.03)), box(edge, w * u, 0.14 * u, 0.06, x, y0, d - dir * 0.03));
+    }
+  } else {
+    // 本当に奥へ掘る。床の帯と、同じ間隔の枠が奥まで続き、突き当たりは暗い
+    k.bare.push(box('#0b100d', w, h, 0.4, x, h / 2, z + dir * deep), box('#141c18', w, 0.14, deep, x, 0.1, z + (dir * deep) / 2), box('#1b2520', w, 0.5, deep, x, h - 0.2, z + (dir * deep) / 2));
+    for (let d = 4; d < deep; d += 5) {
+      const dim = (v: number) => `#${new THREE.Color(color).multiplyScalar(v * (1 - d / (deep + 4))).getHexString()}`;
+      k.bare.push(...[-1, 1].map((q) => box(RIB, 1, h, 1.2, x + q * (w / 2 - 0.4), h / 2, z + dir * d)), box(RIB, w, 1, 1.2, x, h - 0.8, z + dir * d));
+      k.lit.push(box(dim(0.8), w - 2, 0.3, 0.3, x, h - 1.5, z + dir * (d - 0.5)), ...[-1, 1].map((q) => box(dim(0.8), 0.3, h - 2, 0.3, x + q * (w / 2 - 1.1), h / 2 - 1, z + dir * (d - 0.5))), box(dim(0.5), 4, 0.1, 0.9, x, 0.22, z + dir * d));
+    }
+  }
+  k.bare.push(...[-1, 1].map((s) => armor(RIB, 2.6, h + 2, 3, x + s * (w / 2 + 1), (h + 2) / 2, z - dir)), armor(RIB, w + 7, 3, 3.4, x, h + 1.4, z - dir));
   k.lit.push(box(color, w, 0.5, 0.6, x, h - 0.2, z - dir * 1.9), ...[-1, 1].map((s) => box(color, 0.5, h, 0.6, x + s * (w / 2 - 0.2), h / 2, z - dir * 1.9)));
 }
 
@@ -163,6 +181,27 @@ const MARKS: Record<string, (k: Kit, b: Block) => void> = {
   },
 };
 
+/** 検め台。門の走るレールと、その端の受け、体を載せる台の枠。台は帯と同じ高さで、踏んでも当たらない */
+function bench(k: Kit, docks: Block[], b: Belt) {
+  for (const d of docks) {
+    const far = b.z - b.hz - 2;
+    const [mid, len] = [(d.z + far) / 2, d.z - far];
+    // レール。2本の溝の間に歯が並ぶ
+    k.hard.push(box('#141b17', 5.4, 0.12, len, d.x, 0.06, mid), ...[-1, 1].map((q) => box(RIB, 0.7, 0.34, len, d.x + q * 2.1, 0.17, mid)));
+    for (let z = far + 1.5; z < d.z - 4; z += 3) k.hard.push(box('#3a4a40', 2.6, 0.22, 1.2, d.x, 0.11, z));
+    // 走ってきた門を受ける、ばねの入った枠
+    k.hard.push(armor(RIB, d.hx * 2, d.h, d.hz * 2, d.x, d.h / 2, d.z, 0.86), ...[2.4, 5.4].flatMap((y) => [armor(DARK, 3.4, 1.8, 2.4, d.x, y, d.z - d.hz - 0.9), box('#8f9c84', 1.2, 0.9, 3, d.x, y, d.z - d.hz - 2)]));
+    k.lit.push(box(k.seam, d.hx * 1.5, 0.3, 0.3, d.x, d.h - 1.1, d.z - d.hz - 0.05));
+  }
+  // 帯の両わきの縁と、寸法を測る刻み。縁から外は、流されない
+  for (const q of [-1, 1]) {
+    k.hard.push(box(RIB, 0.8, 0.3, b.hz * 2, b.x + q * (b.hx + 0.5), 0.15, b.z));
+    for (let i = 0, z = b.z - b.hz + 2; z < b.z + b.hz; z += 4, i++) k.lit.push(box(i % 5 ? '#5f6f34' : LIT, i % 5 ? 0.9 : 2, 0.08, 0.35, b.x + q * (b.hx + (i % 5 ? 1.5 : 2)), 0.05, z));
+  }
+  // 端の当て板が入っている溝
+  for (const q of [-1, 1]) k.hard.push(box('#0e1411', b.hx * 2 + 1, 0.1, 2.2, b.x, 0.14, b.z + q * (b.hz - 1)));
+}
+
 /** 体に付く3つの部品。組みかけ（view/foes/halfling.ts）の槌、びょう打ち、測り目を、吊られた体の大きさにそろえる */
 const PIECES: { at: [number, number, number]; geos: () => Geo[] }[] = [
   { at: [0, 4.3, 0], geos: () => [armor(PART, 3.6, 1.5, 1.8, 0, 0, 0), box(DARK, 2.8, 0.6, 0.3, 0, 0, 0.9)] },
@@ -188,12 +227,16 @@ export function buildPassage(world: World, seed: number, cutaway: <T extends THR
   for (const b of world.blocks) {
     if (b.kind === 'heap') heap(k, b);
     else if (MARKS[b.kind!]) MARKS[b.kind!](k, b);
-    // 主の部屋へ続く口。まだ閉じている
+    // 主の部屋へ続く口
     else if (b.kind === 'gate') mouth(k, b.x, b.z - b.hz - 1.8, 1, b.hx * 2 - 6, 24, k.seam);
   }
   for (const p of world.portals ?? []) {
     const dir = Math.sign(p.z);
-    mouth(k, p.x, (dir > 0 ? hi : lo) - dir * 0.8, dir, PORTAL_RADIUS * 2 + 6, 13, k.seam);
+    // 大きな口が、もう描いてある所には重ねない
+    if (world.blocks.some((b) => b.kind === 'gate' && Math.hypot(b.x - p.x, b.z - p.z) < 20)) continue;
+    const from = { x: p.x, y: 5, z: p.z };
+    const wall = wallBetween(world, from, { ...from, z: p.z + dir * 60 });
+    mouth(k, p.x, (wall ? p.z + dir * 60 * wall.t : dir > 0 ? hi : lo) - dir * 0.8, dir, PORTAL_RADIUS * 2 + 6, 13, k.seam);
   }
 
   // 壁の厚みの上の面。部屋の中からは見えず、ドローンの映像で道の形を見せる
@@ -205,6 +248,9 @@ export function buildPassage(world: World, seed: number, cutaway: <T extends THR
   const rows: Row[] = [];
   const claws: { x: number; z: number; row: Row; at: number }[] = [];
   const list = world.belts ?? [];
+  // 主の部屋では、門が天井近くまで使うので、体を吊って運ばない
+  const docks = world.blocks.filter((b) => b.kind === 'dock');
+  if (docks.length) bench(k, docks, list[0]);
   list.forEach((b, slot) => {
     // 帯の両端。板が床へもぐる口
     for (const q of [-1, 1]) {
@@ -215,7 +261,7 @@ export function buildPassage(world: World, seed: number, cutaway: <T extends THR
     const side = [-1, 1].map((q) => (wallBetween(world, { x: b.x, y: 20, z: b.z }, { x: b.x + q * 60, y: 20, z: b.z })?.t ?? 1) * 60);
     const wide = Math.min(...side) > 20 && b.vz > 0;
     const long = b.hz * 2 > LONG;
-    for (const x of wide ? [-13, 13] : [0]) {
+    for (const x of docks.length ? [] : wide ? [-13, 13] : [0]) {
       const row: Row = { b, x: b.x + x, slot, take: b.vz > 0 ? [] : long ? [0.3, 0.44, 0.58].map((f) => (f + (slot % 2) * 0.07) * b.hz * 2) : [1e9, 1e9, 1e9] };
       rows.push(row);
       const z = (d: number) => b.z + Math.sign(b.vz) * (d - b.hz);
@@ -234,6 +280,11 @@ export function buildPassage(world: World, seed: number, cutaway: <T extends THR
   const walls = solid(k.bare, cutaway(toon()));
   walls.name = 'walls';
   walls.castShadow = walls.frustumCulled = false;
+  // 壁の厚みの中。壁をくり抜いた所から部屋の外が見えないよう、内側を暗い1色でふさぐ。自機の前だけは、壁と同じに抜く
+  const ends = [-1, 1].flatMap((q) => [{ x: 0, z: q * 172, hx: 150, hz: 20 }, { x: q * 128, z: 0, hx: 25, hz: 192 }]);
+  const core = solid([...hulls, ...ends].map((b) => box('#ffffff', b.hx * 2 - 1.2, top - 2.6, b.hz * 2 - 1.2, b.x, (top - 2.2) / 2, b.z)), cutaway(new THREE.MeshBasicMaterial({ color: '#0e1411', side: THREE.BackSide, fog: false })));
+  core.castShadow = core.receiveShadow = core.frustumCulled = false;
+  group.add(core);
   const lit = solid(k.lit, cutaway(new THREE.MeshBasicMaterial({ vertexColors: true })));
   lit.castShadow = lit.receiveShadow = lit.frustumCulled = false;
   const beams = solid(k.roof, cutaway(toon()));

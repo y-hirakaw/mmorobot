@@ -17,6 +17,7 @@
  *   npm run shot -- land still       景色だけを試している土地。heat は、凪の原で熱に気づかれて戻っていくまで
  *   npm run shot -- dungeon all      屋内のダンジョンを、入口から奥まで。fight は主の攻撃を順に
  *                                    後ろに形の名前（a、b）を付けると、その形で撮る。省くと1つめの形
+ *                                    proof は、鳴り町の口から検め台まで。主の確かめを1つずつ、もいだ後、縦の画面も
  *   npm run shot -- story tower      話を1言ずつ進めて撮る（tower rest1 rest2 rest3 valley valleyEnd same sameMid sameEnd。戦いは fight spar rescue）。後ろに tate か yoko でスマホの大きさ
  *   npm run shot -- human all        乗り手のお手本を、顔と、前と後ろの全身で。hair は髪型、wear は服をひととおり、turn は顔を水平に、eyes は目と身長をひととおり
  * dev サーバーは自分で立てて、終わると止める
@@ -53,7 +54,7 @@ const loot = (id) => {
   const every = Object.assign({}, read('items.json'), ...readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => read(`loot/${f}`).items));
   return [...new Set([...own, ...strong].flatMap((k) => k.items))].map((id) => [id, every[id]]).filter(([, d]) => d.gear?.includes('@'));
 };
-const names = { enemy: Object.values(readMaps()).flatMap((m) => groupsOf(m).map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).concat('spoils', 'finery'), rank: Object.entries(readMaps()).filter(([, m]) => groupsOf(m).some((g) => g.leader || g.elite)).map(([id]) => id), land: ['still', 'brine', 'yard', 'heat'], town: ['all', 'sold', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], dungeon: ['all', 'fight', 'boss', 'gap', 'passage', 'crate', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight', 'spar', 'rescue'] }[mode];
+const names = { enemy: Object.values(readMaps()).flatMap((m) => groupsOf(m).map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).concat('spoils', 'finery'), rank: Object.entries(readMaps()).filter(([, m]) => groupsOf(m).some((g) => g.leader || g.elite)).map(([id]) => id), land: ['still', 'brine', 'yard', 'heat'], town: ['all', 'sold', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], dungeon: ['all', 'fight', 'boss', 'gap', 'passage', 'crate', 'proof', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight', 'spar', 'rescue'] }[mode];
 if (!names?.includes(name)) {
   console.error(names ? `${mode} に使える名前：${[...new Set(names)].join(' ')}` : '使い方：npm run shot -- enemy|tree|art|focus|page|town|dungeon|loot|nums 名前');
   process.exit(1);
@@ -72,7 +73,7 @@ const formWith = (map, type) => {
   const { groups, patterns = {} } = readMaps()[map];
   return groups.some((g) => g.type === type) ? undefined : Object.keys(patterns).find((k) => patterns[k].groups?.some((g) => g.type === type));
 };
-if (mode === 'dungeon' && size) {
+if (mode === 'dungeon' && size && name !== 'proof') {
   const lands = { fight: ['foundry'], boss: ['works'], gap: ['gap'], passage: ['lane'], crate: ['works'], all: Object.values(ROOMS).map(([map]) => map) }[name] ?? [ROOMS[name][0]];
   const have = [...new Set(lands.flatMap(patternsOf))];
   if (!have.includes(size)) {
@@ -794,6 +795,142 @@ if (mode === 'enemy') {
     await snap(page);
   }
   await page.close();
+} else if (mode === 'dungeon' && name === 'proof') {
+  // 検め手。段を直に始めさせ、狙った瞬間に止めて撮る
+  const ready = async (page) => {
+    await page.evaluate(() => void (game.leaving = { map: 'proof', at: [0, -45, 0], pattern: 'a' }));
+    await page.waitForFunction(() => game.map === 'proof');
+    await page.waitForTimeout(2200);
+    await page.evaluate(() => {
+      const e = (globalThis.foe = game.enemies.find((k) => k.type === 'gauger'));
+      const { special: p } = window.gaugerData;
+      const idle = { s: 0, g: 0, f: 0, run: 0, got: 0, dry: 0, a0: 0, a1: 0, a2: 0, hole: 0, last: 0, to: 0, held: 0, owns: 1 };
+      /** at に立ち、m の段から始め、when になった瞬間に止める */
+      globalThis.pose = (at, m, when, z = 0) => new Promise((ok) => {
+        Object.assign(player, { hp: 1e7, maxHp: 1e7, energy: 999, maxEnergy: 999 });
+        // 4つめを書くと、つかむ腕が止まったあとで、そこまで下がる
+        const put = () => { Object.assign(player.pos, { x: at[0], y: at[1], z: at[3] && e.mem.gt > 0.6 ? at[3] : at[2] }); Object.assign(player.vel, { x: 0, y: 0, z: 0 }); };
+        put();
+        Object.assign(e, { mode: 'fight', provoked: 99, stun: 0 });
+        const { owns } = e.mem;
+        e.mem = { ...idle, owns, phase: 1, left: 9, ...m };
+        Object.assign(e.pos, { x: 0, z });
+        game.lock.enemy = e.id;
+        if (scene.enemies[e.id]) scene.enemies[e.id].mech.root.userData.gauge.mem = e.mem;
+        Object.assign(scene.enemies[e.id].mech.root.userData.gauge, { me: player.pos, camera: rig.camera });
+        const begin = game.time;
+        const id = setInterval(() => {
+          put();
+          if (!new Function('m', 'p', `return ${when}`)(e.mem, p) && performance.now() - t0 < 15000) return;
+          clearInterval(id);
+          e.stun = 99;
+          for (let i = 1; i < 12; i++) setTimeout(put, i * 40);
+          ok(begin);
+        }, 8);
+        const t0 = performance.now();
+      });
+    });
+  };
+  const SIZES = (hole, more = {}) => ({ s: 1, st: 0.01, sd: -1, sh: 0, sz: 5, hole, ...more });
+  const PULLS = { g: 1, gt: 0.01, gz: -27, gy: 0 };
+  const FLOWS = { f: 1, ft: 0.01, fd: -1, fh: 0 };
+  const shoot = async (page, at, m, when, z) => {
+    await page.evaluate(([at, m, when, z]) => pose(at, m, when, z), [at, m, when, z]);
+    await page.waitForTimeout(260);
+    await snap(page);
+  };
+  /** 3つの確かめ。合図、動き出し、当たる直前、抜けた後 */
+  const proofs = async (page) => {
+    for (const hole of [0, 1, 2, 3]) {
+      await shoot(page, [0, 0, -27], SIZES(hole), 'm.st > 0.55');
+      await shoot(page, [[12, 0, -27], [-12, 0, -27], [0, 9, -27], [0, 0, -27]][hole], SIZES(hole), 'm.sz < -14');
+    }
+    await shoot(page, [12, 0, -27], SIZES(0), 'm.sh && m.sz < -31');
+    await shoot(page, [0, 9, -27], SIZES(2), 'm.sh && m.sz < -36');
+    await shoot(page, [4, 0, -27], PULLS, 'm.gt > 0.4');
+    await shoot(page, [4, 0, -27], PULLS, 'm.gt > 1.15');
+    await shoot(page, [4, 0, -27, -36], PULLS, 'm.gt > 1.42');
+    await shoot(page, [3, 0, -27], FLOWS, 'm.ft > 0.6');
+    await shoot(page, [3, 0, -27], FLOWS, 'm.ft > 1.6');
+    await shoot(page, [12, 0, -27], FLOWS, 'm.ft > 2');
+  };
+  const only = process.argv[4];
+  const arm = (page) => page.evaluate(async () => { window.gaugerData = (await import('/src/data/enemies/gauger.json')).default; });
+  if (!only || only === 'yard' || only === 'a') {
+    const page = await open(960, 600);
+    await page.evaluate(() => void (game.leaving = { map: 'yard', at: [76, 112, 2.3] }));
+    await page.waitForTimeout(3500);
+    for (const [x, z, yaw, pitch] of [[96, 104, 2.5, 0.1], [114, 96, 3.14, 0.12], [90, 80, 1.57, 0.06]]) {
+      await page.evaluate(([x, z, yaw, pitch]) => { for (const k of game.enemies) k.stun = 9; game.lock.enabled = false; Object.assign(player.pos, { x, z, y: 0 }); Object.assign(player, { yaw, pitch, hp: 1e7, maxHp: 1e7 }); }, [x, z, yaw, pitch]);
+      await page.waitForTimeout(700);
+      await snap(page);
+    }
+    await page.evaluate(() => void (game.leaving = { map: 'weave', at: [0, 112, 0], pattern: 'a' }));
+    await page.waitForTimeout(3000);
+    await page.evaluate(() => { for (const k of game.enemies) k.stun = 99; game.lock.enabled = false; Object.assign(player, { yaw: 0, pitch: 0.05 }); });
+    await page.waitForTimeout(500);
+    await snap(page);
+    await page.close();
+  }
+  if (!only || only === 'look' || only === 'a') {
+    const page = await open(960, 600);
+    await arm(page);
+    await ready(page);
+    // 入った瞬間
+    await page.evaluate(() => { game.lock.enabled = false; foe.stun = 99; Object.assign(player, { yaw: 0, pitch: 0.02 }); });
+    await page.waitForTimeout(700);
+    await snap(page);
+    await page.evaluate(() => { game.lock.enabled = true; });
+    // 4方向。絵のカメラだけを動かす
+    await page.evaluate(() => pose([0, 0, -27], { phase: 2, left: 9 }, 'm.left < 8.5', 0));
+    await page.evaluate(() => {
+      globalThis.eye = [0, 9, -42];
+      const draw = painter.render;
+      globalThis.undo = () => void (painter.render = draw);
+      painter.render = (sc, camera) => {
+        const c = camera.clone();
+        Object.assign(c, { fov: 50 });
+        c.position.set(...globalThis.eye);
+        c.up.set(0, 1, 0);
+        c.lookAt(0, 11, 0);
+        c.updateProjectionMatrix();
+        draw.call(painter, sc, c);
+      };
+      document.querySelectorAll('.hud, .touch, .nums, .art-bar, .supply-bar').forEach((n) => (n.style.visibility = 'hidden'));
+    });
+    for (const eye of [[0, 9, -42], [20, 9, -32], [20.5, 12, 24], [-20, 7, 32]]) {
+      await page.evaluate((e) => void (globalThis.eye = e), eye);
+      await page.waitForTimeout(300);
+      await snap(page);
+    }
+    await page.evaluate(() => { undo(); document.querySelectorAll('.hud, .touch, .nums, .art-bar, .supply-bar').forEach((n) => (n.style.visibility = '')); });
+    await proofs(page);
+    // 2つ重ねる所
+    await shoot(page, [-12, 0, -27], { ...SIZES(1), ...FLOWS }, 'm.sz < -8');
+    await shoot(page, [4, 0, -27], { ...PULLS, ...FLOWS }, 'm.gt > 1');
+    // 止まっている攻めどき
+    await shoot(page, [6, 0, -16], { phase: 2, left: 2.6 }, 'm.left < 2');
+    // 部位を1つずつ、自分の銃でもぐ
+    for (const [part, x] of [['armR', 4], ['armL', -6], ['legs', 8]]) {
+      await page.evaluate(([part, x]) => { foe.stun = 30; game.lock.part = part; game.lock.enemy = foe.id; foe.parts[part] = 1; Object.assign(player.pos, { x, y: 0, z: -24 }); }, [part, x]);
+      await page.keyboard.down('j');
+      await page.waitForFunction((p) => { game.lock.part = foe.parts[p] > 0 ? p : 'core'; return foe.parts[p] <= 0; }, part, { timeout: 15000, polling: 16 }).catch(() => console.error('もげなかった', part));
+      await page.keyboard.up('j');
+      await page.waitForTimeout(350);
+      await snap(page);
+      await page.waitForTimeout(2200);
+      await snap(page);
+    }
+    await page.close();
+  }
+  if (!only || only === 'tall' || only === 'a') {
+    const page = await open(390, 844);
+    await page.evaluate(() => document.body.classList.add('uses-touch'));
+    await arm(page);
+    await ready(page);
+    await proofs(page);
+    await page.close();
+  }
 } else if (mode === 'dungeon' && name === 'passage') {
   const page = await open(960, 600);
   const pattern = patternOf('lane');
