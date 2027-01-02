@@ -8,12 +8,26 @@ export type Limb = 'shoulder' | 'forearm' | 'hand' | 'grip' | 'thigh' | 'shin' |
 export type Joint = 'pelvis' | 'skirt' | 'chest' | 'head' | `${Limb}${Side}`;
 const LIMBS: Limb[] = ['shoulder', 'forearm', 'hand', 'grip', 'thigh', 'shin', 'foot', 'toe'];
 const JOINTS: Joint[] = ['pelvis', 'skirt', 'chest', 'head', ...LIMBS.flatMap((l): Joint[] => [`${l}L`, `${l}R`])];
+/** 布のように、組んだあとも毎コマ形の変わる装備 */
+export interface Live {
+  mesh: THREE.Mesh;
+  /** 噴かすと開く物か。格納庫で、付けた時に1度開いて見せる */
+  opens?: boolean;
+  /** 体の根元。ここの動きを風として受ける */
+  root: THREE.Object3D;
+  /** 立っているときの形に落ち着かせる */
+  settle(): void;
+  step(dt: number, thrust: boolean): void;
+}
+export interface LiveParts { at: Joints; S: Shape; scheme: Scheme; material: THREE.MeshToonMaterial; /** 一緒に付けている装備の場所 */ worn: Set<Slot>; /** 背の布があるかと、その開き具合。肩の布が避けるのに使う */ share: { back: boolean; open: number } }
 export type FrameChoice = Pick<Body, 'head' | 'build' | 'arms' | 'legs'>;
 
 /** 関節ごとに部品を集める入れ物。左右は x が正の側を作り、右へ写す */
 export class Rig {
   readonly geo = {} as Record<Joint, THREE.BufferGeometry[]>;
   readonly lights: { joint: Joint; p: V; s: V; q?: THREE.Quaternion; color?: string }[] = [];
+  /** 毎コマ形の変わる装備。関節につないでから作る */
+  readonly live: { joint: Joint; slot?: Slot; make: (p: LiveParts) => Live }[] = [];
   /** 噴射の出る所と、銃口。銃口は grip から見た位置 */
   readonly nozzles: { joint: Joint; p: V }[] = [];
   readonly hold: Record<Side, Hold> = { L: 'mount', R: 'mount' };
@@ -27,6 +41,7 @@ export class Rig {
   /** いままでに足した部品のうち、印の無い物をその装備の物とする */
   own(slot: Slot) {
     for (const j of JOINTS) for (const g of this.geo[j]) if (!g.userData.seen) g.userData.slot = slot;
+    for (const l of this.live) l.slot ??= slot;
     this.see();
   }
   see() {
@@ -264,7 +279,7 @@ export type Joints = Record<Joint, THREE.Group>;
 export const BENT = { thigh: -0.75, shin: 1.15, foot: -0.32, meta: 0.62 };
 
 /** 関節をつないで1体にする。姿勢は付けない */
-export function link(r: Rig, S: Shape, legs: FrameChoice['legs'], scheme: Scheme): { root: THREE.Group; at: Joints; material: THREE.MeshToonMaterial; gear: Partial<Record<Slot, THREE.Mesh[]>> } {
+export function link(r: Rig, S: Shape, legs: FrameChoice['legs'], scheme: Scheme): { root: THREE.Group; at: Joints; material: THREE.MeshToonMaterial; gear: Partial<Record<Slot, THREE.Mesh[]>>; live: Live[] } {
   const material = skin();
   const glow = new THREE.MeshBasicMaterial({ color: scheme.glow });
   const at = {} as Joints;
@@ -311,7 +326,23 @@ export function link(r: Rig, S: Shape, legs: FrameChoice['legs'], scheme: Scheme
     at[`foot${q}`].add(at[`toe${q}`]);
     at[`toe${q}`].position.set(0, -metaOf(S, legs), 0);
   }
-  return { root, at, material, gear };
+  const worn = new Set(JOINTS.flatMap((j) => r.geo[j].map((g) => g.userData.slot as Slot)));
+  const share = { back: r.live.some((l) => l.slot === 'back'), open: 0 };
+  const live = r.live.map(({ joint, slot, make }) => {
+    const l = make({ at, S, scheme, material, worn, share });
+    at[joint].add(l.mesh);
+    if (slot) (gear[slot] ??= []).push(l.mesh);
+    l.root = root;
+    return l;
+  });
+  settle(root, live);
+  return { root, at, material, gear, live };
+}
+/** いまの姿勢で、布を垂らし直す */
+export function settle(root: THREE.Object3D, live: Live[]) {
+  if (!live.length) return;
+  root.updateMatrixWorld(true);
+  for (const l of live) l.settle();
 }
 /** 腰から胸までの高さ */
 export const RISE = 0.86;

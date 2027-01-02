@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AREAS, areaOf, chances, dropsOf, foesIn, holders, LANDS, recordFoe, setWant, wantedPart } from '../src/core/atlas';
-import { createEnemy, enemyDef } from '../src/core/enemy';
+import { createEnemy, enemyDef, foeKey } from '../src/core/enemy';
 import { createGame, stepGame } from '../src/core/game';
 import { dropFromKill } from '../src/core/loot';
 import { makeRng } from '../src/core/math';
@@ -72,13 +72,26 @@ describe('地図の手帳', () => {
     expect(list[1].once).toBe(true);
     expect(list[0].lands.map((l) => l.id)).toEqual(['valley', 'graveyard']);
   });
+  it('手帳の星は、その土地で本当に落とす敵にだけ付く', () => {
+    const inv = createInventory();
+    for (const id of LANDS) for (const f of foesIn(id)) recordFoe(inv, f);
+    for (const item of ['longCloth', 'streamers', 'twinCooler', 'howitzerArm'] as const) {
+      inv.want = item;
+      for (const id of LANDS) {
+        const real = foesIn(id).filter((f) => dropsOf(f).some((d) => d.item === item && d.from !== 'common')).map((f) => foeKey(f));
+        expect(holders(inv, id).sort(), `${item} ${id}`).toEqual([...new Set(real)].sort());
+      }
+    }
+    inv.want = 'longCloth';
+    expect(LANDS.filter((id) => holders(inv, id).length)).toEqual(['valley']);
+  });
   it('ほしい物の印は、倒したことのある敵の、残っている部位にだけ付く', () => {
     const inv = createInventory();
     const e = createEnemy(0, 'howitzer', 0, 30);
     setWant(inv, 'howitzerArm');
     expect(wantedPart(inv, e)).toBeNull();
     recordFoe(inv, { type: 'howitzer' });
-    expect(holders(inv)).toEqual(['howitzer']);
+    expect(holders(inv, 'waste')).toEqual(['howitzer']);
     expect(wantedPart(inv, e)).toBe('armR');
     e.parts.armR = 0;
     expect(wantedPart(inv, e)).toBeNull();

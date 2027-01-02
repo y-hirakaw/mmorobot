@@ -275,3 +275,6 @@ html[lang=en] .art-bar button { font-size: 12px; }
 }
 /* 幅の狭いスマホの英語で、長い見出しが横へはみ出さないように */
 @media (max-width: 400px) { .menu-screen .tabs button { gap: 5px; padding-inline: 6px; font-size: 16px; min-width: 0; } .menu-screen .tabs small { font-size: 12px; } }
+
+/* エネルギーの棒は、上限が高いほど長い。タッチの画面では、右上のボタンの下へ伸ばさない */
+.uses-touch .status .energy { max-width: 100%; }

@@ -2,8 +2,9 @@ import { JETS, JET_ROOT } from './jets';
 import type * as THREE from 'three';
 import { cable, disc, flip, join, loft, move, nozzle, pair, retint, rod, shell, slab, along, type Tint, type V } from './sculpt';
 import type { Slot } from '../core/inventory';
+import { FINERY } from './finery';
 import { FOE_GEAR } from './foes';
-import { bit, ring, side, slabs, vane } from './organs';
+import { bit, ring, ringAt, side, slabs, vane } from './organs';
 import type { Rig, Shape } from './frame';
 import { held, stolenArm } from './held';
 
@@ -219,11 +220,12 @@ export const GEAR: Record<Slot, Record<string, (r: Rig, S: Shape) => void>> = {
     ram: (r) => slabs(r, 0.7, 0.3, 0.05, 0.35),
     heavy: (r) => {
       ring(r, 1.05, 8, 0.1, 0, 'metal');
+      const z = ringAt(r);
       // 輪から吊るした錘
       for (const a of [-2.3, -0.8, 0.8, 2.3]) {
         const x = Math.sin(a) * 1.5;
         const y = 1.35 + Math.cos(a) * 1.5;
-        r.add('chest', rod('metal', [x, y, -1.95], [x * 1.08, y - 0.5, -2.05], 0.03), move(shell('frame', [{ y: -0.32, w: 0.42, f: 0.21, e: 4 }, { y: 0.12, w: 0.34, f: 0.17, e: 4 }, { y: 0.2, w: 0.18, f: 0.09, e: 4, c: 'metal' }], 14), x * 1.08, y - 0.62, -2.05));
+        r.add('chest', rod('metal', [x, y, z - 0.1], [x * 1.08, y - 0.5, z - 0.2], 0.03), move(shell('frame', [{ y: -0.32, w: 0.42, f: 0.21, e: 4 }, { y: 0.12, w: 0.34, f: 0.17, e: 4 }, { y: 0.2, w: 0.18, f: 0.09, e: 4, c: 'metal' }], 14), x * 1.08, y - 0.62, z - 0.2));
       }
     },
     wide: (r) => ring(r, 2.15, 21, 0.07, 7, 'metal'),
@@ -446,7 +448,7 @@ const howitzer = (k: number) =>
     ...pair(move(disc('frame', 0.09, 1.5, 'y'), 0.2, 0.9, -0.36)),
   ]).rotateX(Math.PI / 2).scale(k, k, k);
 
-for (const list of FOE_GEAR) for (const [slot, shapes] of Object.entries(list) as [Slot, Record<string, (r: Rig, S: Shape) => void>][]) Object.assign(GEAR[slot], shapes);
+for (const list of [...FOE_GEAR, FINERY]) for (const [slot, shapes] of Object.entries(list) as [Slot, Record<string, (r: Rig, S: Shape) => void>][]) Object.assign(GEAR[slot], shapes);
 
 /** 装備の名前の @ より後ろは塗り。同じ形でも、どの敵から取った物かを色で見分ける */
 export const gearBase = (gear: string) => gear.split('@')[0];

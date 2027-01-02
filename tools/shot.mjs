@@ -7,6 +7,7 @@
  *   npm run shot -- art bulwark      そのタイプのスキルを1つずつ使った瞬間
  *   npm run shot -- loot kiln        その敵が落とす新しい装備を1つずつ着て、前と後ろから
  *                                    spoils は、精鋭、リーダー、土地の姿、強さで加わる装備
+ *                                    finery は、見た目で選ぶ装い。格納庫で付ける前と後、ほかの素体、立つ、歩く、斬る、噴かす、止まる、昇る、敵が正面に居る所、縦画面。後ろに装備の名前を付けると、それだけを着る
  *   npm run shot -- rank valley      その土地に居る型ごとに、リーダー、精鋭、ふつうを横に並べる
  *   npm run shot -- nums all         ダメージの数字。小さい当たりから大きなクリティカルまで
  *   npm run shot -- focus tuner      そのタイプの器官と触媒を、後ろから
@@ -52,7 +53,7 @@ const loot = (id) => {
   const every = Object.assign({}, read('items.json'), ...readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => read(`loot/${f}`).items));
   return [...new Set([...own, ...strong].flatMap((k) => k.items))].map((id) => [id, every[id]]).filter(([, d]) => d.gear?.includes('@'));
 };
-const names = { enemy: Object.values(readMaps()).flatMap((m) => groupsOf(m).map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).concat('spoils'), rank: Object.entries(readMaps()).filter(([, m]) => groupsOf(m).some((g) => g.leader || g.elite)).map(([id]) => id), land: ['still', 'brine', 'yard', 'heat'], town: ['all', 'sold', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], dungeon: ['all', 'fight', 'boss', 'gap', 'passage', 'crate', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight', 'spar', 'rescue'] }[mode];
+const names = { enemy: Object.values(readMaps()).flatMap((m) => groupsOf(m).map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).concat('spoils', 'finery'), rank: Object.entries(readMaps()).filter(([, m]) => groupsOf(m).some((g) => g.leader || g.elite)).map(([id]) => id), land: ['still', 'brine', 'yard', 'heat'], town: ['all', 'sold', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], dungeon: ['all', 'fight', 'boss', 'gap', 'passage', 'crate', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight', 'spar', 'rescue'] }[mode];
 if (!names?.includes(name)) {
   console.error(names ? `${mode} に使える名前：${[...new Set(names)].join(' ')}` : '使い方：npm run shot -- enemy|tree|art|focus|page|town|dungeon|loot|nums 名前');
   process.exit(1);
@@ -290,6 +291,169 @@ if (mode === 'enemy') {
     await snap(page, { x: 104, y: 60, width: 300, height: 420 });
     await page.evaluate(() => garage.close());
   }
+} else if (mode === 'loot' && name === 'finery') {
+  const every = { longCloth: 'shoulder', streamers: 'back' };
+  const want = process.argv.slice(4).filter((k) => every[k]);
+  const all = want.length ? want : Object.keys(every);
+  /** 肩と背を空けてから、書いた装備だけを着る */
+  const dress = (page, items, body = {}) => page.evaluate(([items, body]) => {
+    const { inv } = game;
+    Object.assign(inv.body, body);
+    inv.equip.shoulder = inv.equip.back = 0;
+    for (const [item, slot] of [...items, ['sword', 'armR']]) {
+      let p = inv.parts.find((k) => k.item === item);
+      if (!p) inv.parts.push((p = { uid: inv.nextUid++, item, roll: 0, level: 0, sockets: 2, chips: [] }));
+      inv.equip[slot] = p.uid;
+    }
+    refit();
+  }, [items.map((k) => [k, every[k]]), body]);
+  const page = await open(900, 560);
+  const bay = async (angles) => {
+    for (const angle of angles) {
+      await page.evaluate((angle) => { booth.angle = angle; garage.visit('hangar'); }, angle);
+      await page.waitForTimeout(600);
+      await snap(page, { x: 104, y: 60, width: 300, height: 420 });
+      await page.evaluate(() => garage.close());
+    }
+  };
+  // 格納庫。付ける前、1つずつ、一緒に。続けて、ほかの素体
+  const sets = [[], ...all.map((k) => [k]), ...(all.length > 1 ? [all] : [])];
+  for (const set of sets) {
+    await dress(page, set);
+    await bay([0.5, 1.6, 2.7, 4.3]);
+  }
+  for (const body of [{ build: 'slim', legs: 'reverse', arms: 'claw', scheme: 'ink' }, { build: 'middle', legs: 'pillar', arms: 'gauntlet', scheme: 'ash' }]) {
+    await dress(page, all, body);
+    await bay([0.5, 2.7]);
+  }
+  // 付けた時に1度開いて見せる所
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('g');
+  await page.evaluate(() => { booth.angle = 2.4; booth.opened = false; garage.onLook({ body: game.inv.body, type: game.inv.type, parts: game.inv.parts, equip: game.inv.equip }); });
+  for (const ms of [500, 500]) {
+    await page.waitForTimeout(ms);
+    await snap(page);
+  }
+  await page.keyboard.press('Tab');
+  // 外。機体に寄ったカメラと、ふだんの視点。look は [向き, 離れ]。null でふだんの視点
+  const naked = { build: 'heavy', legs: 'human', arms: 'plain', scheme: 'bone' };
+  const key = { down: (k) => page.keyboard.down(k), up: (k) => page.keyboard.up(k) };
+  const wait = (ms) => page.waitForTimeout(ms);
+  await stageUp(page, 'hound', 'valley', 20);
+  await page.evaluate(() => {
+    game.world.blocks = [];
+    // 倒れないよう、耐久と上限を一緒に増やす
+    foe.power = { ...foe.power, hp: foe.power.hp * 1000 };
+    for (const k in foe.parts) foe.parts[k] *= 1000;
+    globalThis.start = { ...player.pos };
+    globalThis.keepRig = rig.update.bind(rig);
+    rig.update = (...a) => {
+      keepRig(...a);
+      const v = globalThis.look;
+      if (!v) return;
+      const a2 = player.yaw + v[0];
+      const { x, y, z } = player.pos;
+      rig.camera.position.set(x + Math.sin(a2) * v[1], y + 5.5, z + Math.cos(a2) * v[1]);
+      rig.camera.lookAt(x, y + 4.4, z);
+      rig.camera.fov = 50;
+      rig.camera.updateProjectionMatrix();
+    };
+  });
+  /** 敵を、正面の gap メートルに立たせる。0 なら消す */
+  const ahead = (gap) => page.evaluate((gap) => {
+    Object.assign(foe, gap ? { mode: 'idle', respawn: 0, stun: 999 } : { mode: 'dead', respawn: 9999 });
+    if (gap) Object.assign(foe.pos, { x: player.pos.x + Math.sin(player.yaw) * gap, y: 0, z: player.pos.z + Math.cos(player.yaw) * gap });
+    Object.assign(game.lock, { enabled: !!gap, enemy: gap ? foe.id : null });
+  }, gap);
+  const back = () => page.evaluate(() => { Object.assign(player.pos, start); Object.assign(player.vel, { x: 0, y: 0, z: 0 }); player.yaw = 0; });
+  const view = async (...list) => {
+    for (const v of list) {
+      await page.evaluate((v) => { globalThis.look = v; Object.assign(player, { energy: 999, hp: 1e7 }); }, v);
+      await snap(page, { x: 90, y: 0, width: 720, height: 560 });
+    }
+  };
+  const [LEFT, FRONT, REAR] = [[1.4, 11], [0.55, 11], [2.75, 13]];
+  const AROUND = [0, 1.57, 3.14, 4.71].map((a) => [a, 13]);
+  const has = (k) => all.includes(k);
+  await ahead(0);
+  if (has('longCloth')) {
+    // 長布のそば。立ち、歩き。太い体と細い体
+    for (const body of [naked, { ...naked, build: 'slim', arms: 'gauntlet', scheme: 'ash' }]) {
+      await dress(page, ['longCloth'], body);
+      await back();
+      await wait(600);
+      await view(LEFT, FRONT, REAR);
+      await key.down('w');
+      await wait(600);
+      await view(LEFT, LEFT, FRONT);
+      await key.up('w');
+    }
+    // 斬り。3回続けて振る間を、短い間で
+    await dress(page, ['longCloth'], naked);
+    await back();
+    await wait(600);
+    await ahead(7);
+    await key.down('j');
+    for (const v of [LEFT, REAR, LEFT, REAR, LEFT, REAR]) {
+      await wait(70);
+      await view(v);
+    }
+    await key.up('j');
+    await ahead(0);
+  }
+  if (has('streamers')) {
+    await dress(page, ['streamers'], naked);
+    await back();
+    await wait(600);
+    await wait(600);
+    await view(...AROUND);
+    // 開く途中、開ききり、落ちる途中、昇る
+    await key.down('w');
+    await key.down('Shift');
+    await view(REAR, REAR);
+    await wait(600);
+    await view(...AROUND);
+    await key.up('Shift');
+    await key.up('w');
+    await view([2.3, 13]);
+    await wait(150);
+    await view([2.3, 13]);
+    await wait(300);
+    await view([2.3, 13]);
+    await wait(600);
+    await key.down(' ');
+    await wait(600);
+    await view([2.3, 13]);
+    await key.up(' ');
+  }
+  // 着た物をみな付けて、噴かす。横、後ろ、正面の7mと22mに敵が居るところ
+  await dress(page, all, naked);
+  await back();
+  await wait(600);
+  await key.down('w');
+  await key.down('Shift');
+  await wait(600);
+  await view(LEFT, REAR);
+  for (const gap of [7, 22]) {
+    // 撮るまでに進む分だけ、先に置く
+    await ahead(gap + 5);
+    await view(null);
+  }
+  await key.up('w');
+  await key.up('Shift');
+  // 縦画面
+  const p = await open(390, 844);
+  await p.evaluate(() => document.body.classList.add('uses-touch'));
+  await dress(p, all);
+  await stageUp(p, 'hound', 'valley', 22);
+  await p.evaluate(() => { Object.assign(foe, { mode: 'idle', stun: 999 }); });
+  await p.waitForTimeout(600);
+  await snap(p);
+  await p.keyboard.down('w');
+  await p.keyboard.down('Shift');
+  await p.waitForTimeout(300);
+  await p.evaluate(() => Object.assign(foe.pos, { x: player.pos.x + Math.sin(player.yaw) * 22, z: player.pos.z + Math.cos(player.yaw) * 22 }));
+  await snap(p);
 } else if (mode === 'loot') {
   const page = await open(900, 560);
   const want = process.argv.slice(4);

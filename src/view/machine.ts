@@ -4,7 +4,7 @@ import { pilotType, type PilotType } from '../core/arts';
 import { ENEMIES } from '../core/enemy';
 import pilot from '../data/pilot.json';
 import schemes from '../data/schemes.json';
-import { BENT, buildFrame, link, metaOf, Rig, RISE, shinOf, soleOf, type Shape } from './frame';
+import { BENT, buildFrame, link, metaOf, Rig, RISE, settle, shinOf, soleOf, type Shape } from './frame';
 import { wear } from './gear';
 import { ORGANS } from './organs';
 import { armOf, bothHands, poseArm } from './hold';
@@ -47,7 +47,7 @@ export function buildStatue(body: Body, outfit: Outfit, aim = false, type?: Pilo
   return stand(build(body, outfit, type), body.legs, aim);
 }
 /** 組んだ形に、立ち姿をとらせる */
-export function stand({ r, S, root, at }: Pick<ReturnType<typeof build>, 'r' | 'S' | 'root' | 'at'>, legs: Body['legs'], aim = false): THREE.Group {
+export function stand({ r, S, root, at, live }: Pick<ReturnType<typeof build>, 'r' | 'S' | 'root' | 'at' | 'live'>, legs: Body['legs'], aim = false): THREE.Group {
   const gait = gaitOf(S, legs);
   const hip = legs === 'reverse' ? HIP_AT.idle * 0.86 : aim ? HIP_AT.aim : HIP_AT.idle;
   at.pelvis.rotation.y = TORSO.hip;
@@ -66,12 +66,14 @@ export function stand({ r, S, root, at }: Pick<ReturnType<typeof build>, 'r' | '
   root.updateMatrixWorld(true);
   const low = Math.min(...(['L', 'R'] as const).map((q) => at[`toe${q}`].getWorldPosition(new THREE.Vector3()).y));
   at.pelvis.position.y = soleOf(S, legs) - low;
+  settle(root, live);
+  if (live.length) root.userData.live = live;
   return root;
 }
 
 /** ゲームで動かす自機。敵と同じ mechMotion で動く */
 export function buildPlayer(body: Body, outfit: Outfit, type?: PilotType, paint?: Partial<Scheme>): Mech {
-  const { r, S, root: figure, at, gear, material } = build(body, outfit, type, paint);
+  const { r, S, root: figure, at, gear, material, live } = build(body, outfit, type, paint);
   figure.remove(at.pelvis);
   const root = new THREE.Group();
   const lower = new THREE.Group();
@@ -86,6 +88,7 @@ export function buildPlayer(body: Body, outfit: Outfit, type?: PilotType, paint?
   const arms = { L: armOf(S, at, 'L', r.hold.L), R: armOf(S, at, 'R', r.hold.R) };
   poseArm(arms.L, 1);
   poseArm(arms.R, 1);
+  for (const l of live) l.root = root;
   const point = (o: THREE.Object3D, p: readonly number[]) => {
     const n = new THREE.Object3D();
     n.position.set(p[0], p[1], p[2]);
@@ -107,6 +110,8 @@ export function buildPlayer(body: Body, outfit: Outfit, type?: PilotType, paint?
     spec: pilot,
     gait: gaitOf(S, body.legs),
     skirt: at.skirt,
+    // 外れて飛んだ布は、そのままの形で転がす
+    sway: (dt, thrust) => live.forEach((l) => l.mesh.parent === at.chest && l.step(dt, thrust)),
     arms, aim: 1,
     phase: 0, crouch: 0, crouchVel: 0, recoilR: 0, recoilL: 0, still: 1, breath: 0,
   };

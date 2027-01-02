@@ -75,7 +75,9 @@ it('敵と落とし物の一覧が、データと合っている', async () => {
     '落とす物は、型、その敵、強さ、共通の4つに分かれる。強さは、土地の等級に、精鋭なら1、リーダーなら2、大きな敵なら1を足した段。', '',
     `- 共通（${pct(spoils.common.rate)}でどれか1つ）：${named(spoils.common.items)}`,
     ...spoils.strong.map((s) => `- 強さ${s.from}以上（${pct(s.rate)}でどれか1つ）：${named(s.items)}`),
-    ...(spoils.own as { type?: string; kin?: keyof typeof kin; rate: number; items: string[] }[]).filter((s) => !s.type && s.kin).map((s) => `- ${kin[s.kin!].name}敵（${pct(s.rate)}でどれか1つ）：${named(s.items)}`)];
+    ...(spoils.own as { type?: string; kin?: keyof typeof kin; rank?: string; rate: number; items: string[] }[]).filter((s) => !s.type && !s.rank && s.kin).map((s) => `- ${kin[s.kin!].name}敵（${pct(s.rate)}でどれか1つ）：${named(s.items)}`)];
+  const wide = (spoils.own as { type?: string; kin?: keyof typeof kin; rank?: string; land?: MapId; rate: number; items: string[] }[]).filter((s) => !s.type && s.rank);
+  for (const s of wide) out.push(`- ${s.kin ? kin[s.kin].name : `${mapDef(s.land!).name}の`}${RANK[s.rank!]}（${pct(s.rate)}）：${named(s.items)}`);
   for (const t of ENEMY_TYPES) {
     const e = ENEMIES[t];
     const { shell, missile, ram } = e.attacks;

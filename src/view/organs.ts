@@ -8,9 +8,12 @@ import { along, join, move, pair, slab, type V } from './sculpt';
  */
 /** 背中に浮かぶ輪の中心 */
 const RING = { y: 1.35, z: -1.85 };
+export const ringAt = (r: Rig, tilt = 0) => RING.z - (r.live.length ? (tilt ? 1.3 : 0.8) : 0);
 /** 切れ目のある輪。lit 個おきに灯を入れる */
 export function ring(r: Rig, R: number, n: number, wide: number, lit: number, tone: 'main' | 'sub' | 'accent' | 'metal' | 'dark', tilt = 0) {
-  const at = (x: number, h: number): [number, number, number] => [x, RING.y + h * Math.cos(tilt), RING.z + h * Math.sin(tilt)];
+  // 背や肩の布を付けている間は、布が輪を突き抜けないよう、後ろへ離す
+  const z = ringAt(r, tilt);
+  const at = (x: number, h: number): [number, number, number] => [x, RING.y + h * Math.cos(tilt), z + h * Math.sin(tilt)];
   for (let i = 0; i < n; i++) {
     const a = ((i + 0.5) / n) * Math.PI * 2;
     const p = at(Math.sin(a) * R, Math.cos(a) * R);

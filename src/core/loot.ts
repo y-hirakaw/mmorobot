@@ -31,11 +31,11 @@ export interface Spoil { from: Source; rate: number; items: ItemId[]; /** 強さ
 export function spoilsOf(e: Who): Spoil[] {
   const { rare, rareRate } = enemyDef(e).drops;
   const { kin, rank } = e.power ?? {};
-  const own = (spoils.own as { type?: string; kin?: string; rank?: string; rate: number; items: string[] }[])
-    .filter((s) => (!s.type || s.type === e.type) && (!s.kin || (s.kin === kin && !ENEMIES[e.type].look.same)) && (!s.rank || s.rank === rank));
+  const own = (spoils.own as { type?: string; kin?: string; land?: string; rank?: string; rate: number; items: string[] }[])
+    .filter((s) => (!s.type || s.type === e.type) && (!s.kin || (s.kin === kin && !ENEMIES[e.type].look.same)) && (!s.rank || s.rank === rank) && (!s.land || s.land === e.power?.land));
   return [
     ...(rare.length && rareRate > 0 ? [{ from: 'type' as const, rate: rareRate, items: rare }] : []),
-    ...own.map((s) => ({ from: 'own' as const, rate: s.rate, items: s.items as ItemId[], ...(s.type ? {} : { kin }) })).sort((a, b) => b.rate - a.rate),
+    ...own.map((s) => ({ from: 'own' as const, rate: s.rate, items: s.items as ItemId[], ...(s.type || s.rank ? {} : { kin }) })).sort((a, b) => b.rate - a.rate),
     ...spoils.strong.filter((s) => might(e) >= s.from).map((s) => ({ from: 'strong' as const, rate: s.rate, items: s.items as ItemId[], might: s.from })),
     { from: 'common' as const, rate: spoils.common.rate, items: spoils.common.items as ItemId[] },
   ];

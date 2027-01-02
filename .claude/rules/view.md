@@ -13,6 +13,7 @@ paths:
 
 - 出来事の演出は `src/play/`（`onMove`、`onFight`、`onGoods`）。`main.ts` は組み立てと毎コマの更新だけを持つ。`GameEvent` を足すと、演出を書くまで型検査に通らない。
 - 自機は素体（顔・体つき・腕・足・配色、`body.json` と `schemes.json`、形は `view/frame.ts`）に、9か所の装備（形は `view/gear.ts`）を付けて組む。素体は性能を変えない。
+- 布のように毎コマ形の変わる装備は、`view/gear.ts` の形の中で `Rig.live` に足す（`joint` と、関節がつながってから形を作る `make`）。布の計算は `view/cloth.ts`、例は `view/finery.ts`。撮るときは `npm run shot -- loot finery 装備の名前`。
 - 傷は `view/wounds.ts`。当たった点を機体の表面で探し、装甲（`plate` 属性が 1 の面）に穴を開けて中の骨組みを見せる。自機の装備が外れる残り耐久の割合は `player.json` の `shed`。
 - 倒した敵の代わりは上空から降りる（`melee.json` の `arrive`）。拾える物だけ、`view/lootView.ts` が色の縁を付ける。残骸には付けない。
 - 乗り手の見た目は `people.json`（選べる物、お手本、色の組、歩く速さ）と `core/human.ts`、形は `view/human.ts`、顔の絵は `view/humanFace.ts`、選ぶ画面は `ui/mirror.ts`。髪型や服を足したら `npm run shot -- human all`（`hair`、`wear`）で見る。人の材質は `calm`（陰が1段で、`painter.ts` が網点をかけない印が付く）を使う。街で降りている間は `Game` の `foot` があり、`player` は歩いている人を指す（停めた機体は `foot.mech`）。歩く姿と綱は `view/walker.ts`。

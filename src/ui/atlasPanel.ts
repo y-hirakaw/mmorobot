@@ -38,12 +38,12 @@ const EMBLEM: Partial<Record<MapId, string>> = {
 };
 
 /** 全体の地図。印を選ぶと、その土地の地図へ進む */
-function world(inv: Inventory, wanted: string[]): string {
+function world(inv: Inventory): string {
   const now = areaOf(inv.place.map);
   const marks = AREAS.map((a) => {
     const types = [...new Map(a.lands.flatMap((id) => foesIn(id)).map((f) => [foeKey(f), f] as const)).values()];
     const got = types.filter((f) => isBeaten(inv, f)).length;
-    const star1 = types.some((f) => wanted.includes(foeKey(f)));
+    const star1 = a.lands.some((id) => holders(inv, id).length > 0);
     const body = `<i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${EMBLEM[a.id] ?? EMBLEM.waste}"/></svg>${star1 ? star : ''}</i><b>${mapDef(a.id).name}</b><small>${a === now ? '<u>いまここ</u>' : ''}${types.length ? `記録 ${got}/${types.length}` : ''}</small>`;
     const at = `left:${a.x}%;top:${a.y}%`;
     return types.length ? `<button class="area ${a === now ? 'here' : ''} ${star1 ? 'want' : ''}" style="${at}" data-do="land" data-arg="${a.id}">${body}</button>` : `<span class="area home ${a === now ? 'here' : ''}" style="${at}">${body}</span>`;
@@ -68,9 +68,9 @@ function ground(id: MapId, pattern = ''): string {
 }
 
 export function atlasPanel(inv: Inventory, icons: Icons): string {
-  const wanted = holders(inv);
-  if (!land) return `${goal(inv, icons)}<div class="plan ${inv.want ? 'two' : ''}">${hunt(inv, icons)}<div>${world(inv, wanted)}</div></div>`;
+  if (!land) return `${goal(inv, icons)}<div class="plan ${inv.want ? 'two' : ''}">${hunt(inv, icons)}<div>${world(inv)}</div></div>`;
   const here = land;
+  const wanted = holders(inv, here);
   const def = mapDef(here);
   const foes = foesIn(here);
   // 中に居る間は、いまの形の壁と居場所だけを描く。外からは、どの形にも共通の壁と、すべての居場所
@@ -78,7 +78,7 @@ export function atlasPanel(inv: Inventory, icons: Icons): string {
   const at = (x: number, z: number) => `left:${(50 - (x / def.radius) * 50).toFixed(1)}%;top:${(50 - (z / def.radius) * 50).toFixed(1)}%`;
   // 奥の部屋があるダンジョンだけ、部屋を切り替える
   const rooms = areaOf(here)!.lands;
-  const floors = rooms.length > 1 ? `<div class="floors">${rooms.map((id) => `<button data-do="land" data-arg="${id}" aria-pressed="${id === here}">${mapDef(id).name}${foesIn(id).some((f) => wanted.includes(foeKey(f))) ? star : ''}</button>`).join('')}</div>` : `<h3>${def.name}</h3>`;
+  const floors = rooms.length > 1 ? `<div class="floors">${rooms.map((id) => `<button data-do="land" data-arg="${id}" aria-pressed="${id === here}">${mapDef(id).name}${holders(inv, id).length ? star : ''}</button>`).join('')}</div>` : `<h3>${def.name}</h3>`;
   // 群れごとに印は1つ。いちばん上の階級の絵を出し、押すたびに次の階級へ進む
   const herds = new Map<string, typeof foes>();
   for (const f of foesIn(here, pattern)) for (const s of f.spots) herds.set(`${f.type},${s.x},${s.z}`, [f, ...(herds.get(`${f.type},${s.x},${s.z}`) ?? [])]);

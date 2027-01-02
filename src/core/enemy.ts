@@ -98,6 +98,8 @@ export interface Power {
   exp?: number;
   /** その土地の姿。名前と色が変わる（data/kin.json） */
   kin?: KinId;
+  /** 居る土地。その土地だけの落とし物に使う。倒した敵の見分け（foeKey）には入れない */
+  land?: string;
   /** 群れの中の階級。書かなければふつう */
   rank?: RankId;
   /** 組みかけの作られ方。fit は初めに付いている数、undo は部品を外されていく（core/foes/halfling.ts） */

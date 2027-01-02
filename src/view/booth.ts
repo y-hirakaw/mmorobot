@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import { asActor } from './layers';
 import { dispose } from './debris';
+import type { Live } from './frame';
 import type { Painter } from './painter';
 
+/** 噴かすと開く布を、付けてから開くまでと、開いておく時間（秒） */
+const SHOW = { wait: 0.4, open: 1.5 };
 /** 機体を1体だけ立たせて眺める台。格納庫と、機体づくりのページで使う */
 export class Booth {
   /** 見る向き。0 で正面 */
@@ -11,6 +14,10 @@ export class Booth {
   private readonly camera = new THREE.PerspectiveCamera(26, 1, 1, 200);
   private readonly sun = new THREE.DirectionalLight('#ffefd2', 2.7);
   private model: THREE.Object3D | null = null;
+  /** 開いて見せる布の、残り時間。同じ物を付けたまま組み直したときは、もう開かない */
+  private opened = false;
+  private showing = 0;
+  private last = 0;
   private top = 8;
   private see = 8;
   /** 顔に寄って見せるか。人を立たせているときだけ */
@@ -60,11 +67,26 @@ export class Booth {
     }
     this.model = asActor(model);
     this.scene.add(model);
+    const opens = this.live.some((l) => l.opens);
+    if (opens && !this.opened) this.showing = SHOW.wait + SHOW.open;
+    this.opened = opens;
     this.top = Math.max(7, new THREE.Box3().setFromObject(model).max.y);
+  }
+
+  private get live(): Live[] {
+    return this.model?.userData.live ?? [];
   }
 
   /** 画面のうち rect に収まるように描く。rect は CSS の画素 */
   render(renderer: THREE.WebGLRenderer, painter: Painter, rect: { left: number; top: number; width: number; height: number }) {
+    const now = performance.now();
+    const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
+    this.last = now;
+    if (this.live.length) {
+      this.model!.updateMatrixWorld(true);
+      this.showing -= dt;
+      for (const l of this.live) l.step(dt, this.showing > 0 && this.showing < SHOW.open);
+    }
     const { camera, sun } = this;
     const { width: W, height: H } = renderer.getSize(new THREE.Vector2());
     this.see += (this.top - this.see) * 0.2;

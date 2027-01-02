@@ -70,12 +70,15 @@ function bake(o: THREE.Object3D): THREE.Group {
   const back = o.matrixWorld.clone().invert();
   const hard: THREE.BufferGeometry[] = [];
   const lit: THREE.BufferGeometry[] = [];
+  const loose: THREE.Mesh[] = [];
   let skin: THREE.Material | null = null;
   o.traverse((m) => {
     if (!(m instanceof THREE.Mesh)) return;
     const at = back.clone().multiply(m.matrixWorld);
     const g = (m.geometry as THREE.BufferGeometry).clone().applyMatrix4(at);
-    if (m.material instanceof THREE.MeshBasicMaterial) lit.push(tint(g, `#${m.material.color.getHexString()}`, 0));
+    // 模様のある布は、ほかの面と材質が違うのでまとめない
+    if ((m.material as THREE.MeshToonMaterial).map) loose.push(Object.assign(new THREE.Mesh(g, m.material), { castShadow: true, receiveShadow: true }));
+    else if (m.material instanceof THREE.MeshBasicMaterial) lit.push(tint(g, `#${m.material.color.getHexString()}`, 0));
     else {
       skin = m.material as THREE.Material;
       hard.push(g);
@@ -83,6 +86,7 @@ function bake(o: THREE.Object3D): THREE.Group {
   });
   dispose(o);
   const out = new THREE.Group();
+  for (const m of loose) out.add(m);
   if (skin) out.add(solid(hard, skin));
   if (lit.length) {
     const l = new THREE.Mesh(mergeGeometries(lit), new THREE.MeshBasicMaterial({ vertexColors: true }));

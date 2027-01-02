@@ -9,7 +9,7 @@ paths:
 # ゲームのルールと数値（src/core、src/data）
 
 - 敵は `src/data/enemies/<種類>.json` に1種類ずつ書く（強さ、見た目、動き、攻撃、落とし物、素材、経験）。足すときは `npm run foes` で登録し、`maps/<土地>.json` で置く。動き方は `core/attacks.ts` の STEERS から選び、新しい動きや攻撃はそこに部品として足す。その敵だけの物は `core/foes/`、`play/foes/`、`view/foes/` の同じ名前のファイルに書く。話に出る敵のほかは、`data/loot/<種類>.json` に自分のチップが要る。前後の無い体は `move.twoFaced`、色むらの無い機械は `look.same`、人の形でない敵の部位の図は `doll`。
-- 部品を足すには `items.json` に1件書き、`src/data/enemies/` の落とす敵の `drops.parts`（部位）か `drops.rare` につなぐ。`gear` に書いた名前の形を `view/gear.ts` の同じ場所に作る（`tests/machine.test.ts` が確かめる）。
+- 部品を足すには `items.json` に1件書き、`src/data/enemies/` の落とす敵の `drops.parts`（部位）か `drops.rare` につなぐ。`gear` に書いた名前の形を `view/gear.ts` の同じ場所に作る（`tests/machine.test.ts` が確かめる）。`sockets` を書くと、チップの差し込み口がいつもその数になる。
 - スキル（乗り手の技。コードの中では art）は `arts.json` と `core/arts.ts`（覚える、持ち込む）、`core/cast.ts`（効き目）、見た目は `view/artView.ts`。`from` と `need` で派生元とそのレベルを書くとスキルツリーになる。`passive` を書くと、持ち込まずに覚えるだけで効くスキルになる（1レベルごとの値。`core/arts.ts` の `passives` が足し合わせる）。`max: 10` を書くと10レベルまで伸びる（省くと5）。1タイプを全部取るのに75〜85点かかる量を保つ（`tests/arts.test.ts`）。装備とは独立させる。機体の総称は「マガネ」（`arts.json` の `machine` と `main.ts` の説明文）。
 - 敵へのダメージは必ず `core/damage.ts` の `deal` を通す。属性（弾・爆・重・斬・雷・炎・氷）と状態（浮遊・重圧・不具合・高温・低温・損傷）は `damage.json`、敵の弱点は敵ごとのファイルの `weak`。同じ種類の効果は足し算、状態・属性・弱点・部位は互いに掛け算。
 - チップは `chips.json` に書き、落とす敵の `drops.chips` につなぐ。説明文は書かず、`core/describe.ts` が数値から組み立てる。`trialChips` は試作の間だけ最初に渡す分。
@@ -23,7 +23,7 @@ paths:
 - 建物は `ruins.json` の耐久を持ち、撃たれたり体当たりされたりすると崩れる（`core/world.ts` の `hitBlock`、見た目は `view/stage.ts` の Ruins）。敵は `core/path.ts` の `wayTo` で建物を迂回し、隠れられると見えなくても撃ち込む。大きな敵は踏み潰して進む。一方的に攻撃できる場所を作らないためなので、敵を足すときも近づけない相手への手立てを持たせる。
 - 動く床の土地は `maps/<土地>.json` に `yard`（棟の間隔と大きさ、帯の幅と速さ）を書く。棟と帯の並びは `core/belts.ts`、見た目は `view/yard.ts`。立っている機体と敵は帯に運ばれる。
 - 部位が無い状態で生まれる敵は、`core/foes/<種類>.ts` に `begin` を書き、`mem.no_<部位>` を1にする（もいだ数に入らない）。見た目も `Mech.begin` で合わせる（例：halfling）。
-- 土地の姿は `maps/<土地>.json` の `kin` と `kin.json`（名前の頭、色、体に付いた塩 `crystal` か残骸 `scrap`。`calm` を書くと、撃たれるまで襲ってこない）。その姿だけが落とす装備を `spoils.json` の `own` に足す。書くと、どこにでも居る型もその土地の見た目と名前になる。結晶は `view/encrust.ts`。塗り替えるだけでは足りず、多数派はその土地にしか居ない敵にする（W38。`canon.test.ts`）。名前や色を画面に出すときは、`power` も付けて `enemyDef` を呼ぶ。
+- 土地の姿は `maps/<土地>.json` の `kin` と `kin.json`（名前の頭、色、体に付いた塩 `crystal` か残骸 `scrap`。`calm` を書くと、撃たれるまで襲ってこない）。その姿だけが落とす装備を `spoils.json` の `own` に足す。`own` の条件は `type`（型）、`kin`（姿）、`rank`（階級）、`land`（土地の名前）で、書いた物をすべて満たす敵だけが落とす。書くと、どこにでも居る型もその土地の見た目と名前になる。結晶は `view/encrust.ts`。塗り替えるだけでは足りず、多数派はその土地にしか居ない敵にする（W38。`canon.test.ts`）。名前や色を画面に出すときは、`power` も付けて `enemyDef` を呼ぶ。
 - 群れで動きをそろえる敵は、`Fight.mates`（同じ群れの同じ型。自分も入る）の `mem` を読み書きする。1体が決めて配る形にする（例：`foes/stacker.ts`）。
 - `enemyDef` は1フレームに何千回も呼ばれる。引く所で文字列や配列を作らない（作っていたころは、全体の4割の時間がここで消えていた）。
 - 敵の階級は `ranks.json`（大きさ、硬さ、経験、色、頭の飾り）。`maps/<土地>.json` の群れに `leader` と `elite` で数を書く。同じ敵かどうかは `foeKey`（型、土地の姿、階級）で見分け、倒した記録も落とし物もこの単位で持つ。色や名前や数値が要るときは、`power` も付けて `enemyDef` を呼ぶ。

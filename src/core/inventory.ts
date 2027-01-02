@@ -91,6 +91,8 @@ export interface ItemDef {
   sell: number;
   /** 交易所での値段。書いた物は店で買え、敵は落とさない */
   price?: number;
+  /** チップの差し込み口の数。書いた物は、いつも必ずこの数になる */
+  sockets?: number;
   weapon?: Weapon;
   legs?: { hp: number; speed: number; capacity: number; lift: number };
   /** energy はエネルギーの上限に足す量 */
@@ -241,7 +243,7 @@ export function rollPart(inv: Inventory, item: ItemId, rng: () => number, bonus 
   let r = rng();
   let sockets = 0;
   while (sockets < drops.socketRates.length - 1 && r >= drops.socketRates[sockets]) r -= drops.socketRates[sockets++];
-  return { uid: inv.nextUid++, item, roll: Math.round((bonus + rng() ** 1.6 * drops.rollMax) * 100) / 100, level: 0, sockets, chips: [] };
+  return { uid: inv.nextUid++, item, roll: Math.round((bonus + rng() ** 1.6 * drops.rollMax) * 100) / 100, level: 0, sockets: itemDef(item).sockets ?? sockets, chips: [] };
 }
 
 export const equipped = (inv: Pick<Inventory, 'parts' | 'equip'>, slot: Slot) => inv.parts.find((p) => p.uid === inv.equip[slot]);

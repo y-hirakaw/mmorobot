@@ -7,6 +7,10 @@
   "own": [
     {"kin": "salt", "rate": 0.04, "items": ["saltShoulder", "saltTails"]},
     {"kin": "haul", "rate": 0.04, "items": ["beamShoulder", "loadSkirt"]},
+    {"land": "valley", "rank": "elite", "rate": 0.015, "items": ["longCloth"]},
+    {"land": "valley", "rank": "leader", "rate": 0.05, "items": ["longCloth"]},
+    {"kin": "salt", "rank": "elite", "rate": 0.02, "items": ["streamers"]},
+    {"kin": "salt", "rank": "leader", "rate": 0.05, "items": ["streamers"]},
     {"type": "hound", "rank": "leader", "rate": 0.35, "items": ["alphaClaw"]},
     {"type": "hornet", "rank": "leader", "rate": 0.35, "items": ["queenWing"]},
     {"type": "warden", "rank": "leader", "rate": 0.35, "items": ["bulwark"]},

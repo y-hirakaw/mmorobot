@@ -329,7 +329,7 @@ function ranked(p: Power, rank?: RankId): Power {
 /** 群れは中心の周りに輪になるように並べる */
 function placeEnemies(map: MapId, pattern?: string): Enemy[] {
   const { groups, power: base, kin: of } = mapDef(map, pattern);
-  const power = of ? { ...base, kin: of } : base;
+  const power = { ...base, land: map, ...(of ? { kin: of } : {}) };
   const list: Enemy[] = [];
   groups.forEach((g, group) => {
     const ring = (type: string, count: number, near: number) => Array.from({ length: count }, (_, i) => {

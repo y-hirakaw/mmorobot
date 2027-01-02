@@ -800,6 +800,7 @@ function frame(now: number) {
     walkSpeed: playerCfg.walkSpeed * player.speed * loadEffect('speed', loadOf(player)),
     grounded: !!foot || player.grounded,
     boosting: player.boosting,
+    rising: player.rising,
     pitch: foot ? 0 : player.pitch,
     aiming: aimLeft > 0,
     // 打ち消しきれない重さがあるほど、足取りが重くなる

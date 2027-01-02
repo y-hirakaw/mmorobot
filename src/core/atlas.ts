@@ -37,7 +37,7 @@ export function foesIn(map: MapId, pattern?: string): Foe[] {
   const out = new Map<string, Foe>();
   const { kin, power: { grade }, heat } = mapDef(map);
   const at = (type: EnemyType, rank?: RankId) => {
-    const power: Power = { hp: 1, damage: 1, grade, ...(kin ? { kin } : {}), ...(rank ? { rank } : {}) };
+    const power: Power = { hp: 1, damage: 1, grade, land: map, ...(kin ? { kin } : {}), ...(rank ? { rank } : {}) };
     const key = foeKey({ type, power });
     if (!out.has(key)) out.set(key, { type, power, count: 0, spots: [], once: false });
     return out.get(key)!;
@@ -93,8 +93,8 @@ export function recordFoe(inv: Pick<Inventory, 'beaten'>, e: Who): boolean {
   return true;
 }
 
-/** ほしい物を落とすと分かっている敵の名札。どの敵も落とす物には、印を付けない */
-export const holders = (inv: Pick<Inventory, 'beaten' | 'want'>): string[] => [...new Set(chances(inv).map((c) => foeKey(c)))];
+/** その土地で、ほしい物を落とすと分かっている敵の名札。同じ名札の敵でも、落とす土地と落とさない土地がある。どの敵も落とす物には、印を付けない */
+export const holders = (inv: Pick<Inventory, 'beaten' | 'want'>, map: MapId): string[] => [...new Set(chances(inv).filter((c) => c.lands.some((l) => l.id === map)).map((c) => foeKey(c)))];
 /** ほしい物の狙い先。どの敵を、どこで倒すと、どれだけ出るか。出やすい順 */
 export interface Chance extends Drop { type: EnemyType; power: Power; lands: { id: MapId; count: number }[]; /** ダンジョンの主 */ once: boolean; /** 倒してから、代わりが来るまでの秒数 */ respawn: number }
 export function chances(inv: Pick<Inventory, 'beaten' | 'want'>): Chance[] {

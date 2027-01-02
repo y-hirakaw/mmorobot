@@ -1,0 +1,5 @@
+# 見た目で選ぶ装い
+片身の長布 = Half Cloak
+左の肩からひざまで垂れる、藍で染めた厚い布。裾は白い糸で縫ってある。大袖より守りは薄いが、足が少し速くなる。チップを必ず2つ差せる = A thick indigo cloth that hangs from the left shoulder to the knee, stitched in white along the hem. Protects less than Great Sleeves but makes you a little faster. Always has 2 chip slots
+吹き流し = Streamers
+長さの違う布を左右に4枚ずつ、漆を塗った短い骨に留めて背負う。布は生成りから墨の色。加速や上昇の間だけ骨が開き、布が後ろへ流れる。足が速くなり、エネルギーも少し増える。チップを必ず2つ差せる = Four cloths of different lengths on each side, pinned to short lacquered ribs on your back and dyed from off-white to ink. The ribs open only while you boost or rise, and the cloths stream out behind you. Makes you faster and adds a little energy. Always has 2 chip slots

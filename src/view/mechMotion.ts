@@ -11,6 +11,8 @@ export interface Motion {
   walkSpeed: number;
   grounded: boolean;
   boosting: boolean;
+  /** 噴射で昇っている */
+  rising?: boolean;
   pitch: number;
   /** 機体の正面から見た、相手のいる向き。砲塔を回すのに使う */
   bearing?: number;
@@ -27,6 +29,8 @@ export interface Motion {
 /** 歩行、滑走、空中の姿勢を速度から決める。戻り値は足が地面についた瞬間 true */
 export function animateMech(m: Mech, s: Motion, dt: number): boolean {
   if (m.walk) return m.walk(m, s, dt);
+  // 斬る動きまで済んだ、前のコマの姿勢に合わせて揺らす
+  m.sway?.(dt, s.boosting || !!s.rising);
   const speed = Math.hypot(s.right, s.forward);
   const amount = clamp(speed / s.walkSpeed, 0, 1);
   const burden = s.burden ?? 0;
