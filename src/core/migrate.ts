@@ -59,6 +59,7 @@ export function rename(inv: Raw, table: Renames = renames): Raw {
       bag.mats = out;
     }
   }
+  if (Array.isArray(inv.used)) inv.used.forEach((u: Part | null) => u && part(u));
   const place = inv.place as { map: string } | undefined;
   if (place) place.map = to(table.maps, place.map);
   if (Array.isArray(inv.sites)) inv.sites = inv.sites.map((m: string) => to(table.maps, m));

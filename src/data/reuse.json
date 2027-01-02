@@ -1,0 +1,4 @@
+{
+  "guard": ["armR", "armL", "head", "shoulder", "chest", "waist", "back", "legs"],
+  "hauler": ["armR", "armL", "shoulder", "back"]
+}

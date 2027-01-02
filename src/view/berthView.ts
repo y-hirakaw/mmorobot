@@ -8,6 +8,7 @@ import { dispose } from './debris';
 import { asActor } from './layers';
 import { buildStatue, outfitOf, SCALE } from './machine';
 import { HumanView } from './human';
+import { ReuseView } from './reuseView';
 import { box, solid, toon } from './shapes';
 
 /** 街で出番を待つ、ほかの乗り手の機体。いま出ている人の場所は、台だけが空く */
@@ -15,11 +16,14 @@ export class BerthView {
   private readonly group = new THREE.Group();
   private key = '';
   private people: HumanView[] = [];
+  private readonly reuse: ReuseView;
   constructor(scene: THREE.Scene) {
     scene.add(this.group);
+    this.reuse = new ReuseView(scene);
   }
 
   load(g: Game) {
+    this.reuse.load(g);
     const list = berths(g.inv);
     const show = g.world.safe && list.some((b) => !b.out);
     // 装備を1つ替えるたびに全員を組み直さない
@@ -63,5 +67,6 @@ export class BerthView {
 
   update(dt: number, time: number) {
     for (const p of this.people) p.update(dt, time);
+    this.reuse.update(time);
   }
 }

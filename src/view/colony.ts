@@ -377,8 +377,8 @@ export function buildColony(world: World, seed: number, cutaway: <T extends THRE
   rope(k, [roof('forge').x + 7, 13, 21], [roof('trade').x - 7, 11.5, 21], 2.6, WARM);
   rope(k, [roof('hangar').x + 9, 14, 2], [roof('forge').x + 6, 13, 20], 2, WARM);
   rope(k, [roof('depot').x - 8, 14, 2], [roof('trade').x - 6, 11, 20], 2, WARM);
-  // 通りの植え込みと灯り。機体の通る所には置かない
-  for (const s of [-1, 1]) for (const z of [12, 42, 50]) {
+  // 通りの植え込みと灯り。機体の通る所と、門番と荷運びの立つ所には置かない
+  for (const s of [-1, 1]) for (const z of [42, 50]) {
     k.hard.push(armor(WHITE, 2.6, 1, 6.4, s * 16, 0.5, z), pole(DEEP, 0.16, 6.4, s * 16, 0, z + 4.4), box(DEEP, 1.6, 0.2, 0.3, s * 15.4, 6.4, z + 4.4));
     k.lit.push(box(WARM, 0.9, 0.22, 0.6, s * 14.9, 6.2, z + 4.4));
     for (let i = 0; i < 4; i++) k.hard.push(bush(rng, 0.9 + rng() * 0.5, s * 16 + (rng() - 0.5), 1.4, z - 2.3 + i * 1.5));

@@ -454,6 +454,7 @@ garage.onForge = (how) => {
   save();
 };
 garage.onSell = () => {
+  berthView.load(game);
   sound.bank();
   save();
 };

@@ -7,7 +7,7 @@
     "heart": { "label": "炉の底", "makes": [] }
   },
   "lands": {
-    "town": { "stage": "hide", "from": ["W13"] },
+    "town": { "stage": "hide", "from": ["W13", "W54"] },
     "waste": { "stage": "left", "from": ["W11", "W14"] },
     "valley": { "stage": "left", "from": ["W11", "W14"] },
     "graveyard": { "stage": "left", "from": ["W11"] },

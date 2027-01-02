@@ -17,6 +17,7 @@ import { emptyBench, PILOT_SLOTS, type Pilot } from './pilots';
 import { addMat, isMat, matIds, matPrice, matTotal, type MatId, type Mats } from './materials';
 import { addSupply, SUPPLY_IDS, supplyWeight, type Supplies } from './supplies';
 import { rename, upgrade as migrate, VERSION } from './migrate';
+import { fixUsed, reuse, type Used } from './reuse';
 import { mapDef, type MapId } from './world';
 
 export type Slot = 'armR' | 'armL' | 'head' | 'shoulder' | 'chest' | 'waist' | 'back' | 'legs' | 'focus';
@@ -175,6 +176,8 @@ export interface Inventory {
   story?: number;
   /** 初めての案内の、いまの段。無ければ終わっている */
   guide?: number;
+  /** 売った部品のうち、街の機体が付けている物。古い順。乗り手全員で共有し、無ければまだ売っていない */
+  used?: Used[];
   /** 試作用のチップを渡した枚数。初めの版では true だけを残していた */
   trial?: number | boolean;
   /** 試作用の装備を渡した数 */
@@ -379,6 +382,7 @@ export function sell(inv: Inventory, p: Part): boolean {
   h.chips.push(...p.chips);
   if (inv.cargo.hand === p) inv.cargo.hand = null;
   else h.parts = h.parts.filter((k) => k !== p);
+  reuse(inv, p.item);
   return true;
 }
 
@@ -530,6 +534,7 @@ export function deserialize(text: string | null): Inventory | null {
     const mats = [inv, inv.cargo].flatMap((c) => Object.keys(c?.mats ?? {})).map((k) => k.split('.')[0]);
     inv.beaten = inv.beaten ? inv.beaten.filter((k) => ENEMY_TYPES.includes(k.split(':')[0] as EnemyType)) : ENEMY_TYPES.filter((t) => !!inv.known[t] || mats.includes(t));
     if (!inv.want || !(inv.want in itemData)) inv.want = null;
+    if ('used' in inv) inv.used = fixUsed(inv.used);
     if (!inv.place || !mapDef(inv.place.map) || inv.place.at?.length !== 3) inv.place = townPlace();
     if (!PILOT_TYPES.includes(inv.type)) inv.type = 'gravity';
     if (!(inv.slot >= 0 && inv.slot < PILOT_SLOTS)) inv.slot = 0;

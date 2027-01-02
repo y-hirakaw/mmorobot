@@ -44,9 +44,12 @@ const gaitOf = (S: Shape, legs: Body['legs']): Gait => ({
 
 /** 格納庫で見せる、立ち姿の1体。aim で武器を構える */
 export function buildStatue(body: Body, outfit: Outfit, aim = false, type?: PilotType): THREE.Group {
-  const { r, S, root, at } = build(body, outfit, type);
-  const gait = gaitOf(S, body.legs);
-  const hip = body.legs === 'reverse' ? HIP_AT.idle * 0.86 : aim ? HIP_AT.aim : HIP_AT.idle;
+  return stand(build(body, outfit, type), body.legs, aim);
+}
+/** 組んだ形に、立ち姿をとらせる */
+export function stand({ r, S, root, at }: Pick<ReturnType<typeof build>, 'r' | 'S' | 'root' | 'at'>, legs: Body['legs'], aim = false): THREE.Group {
+  const gait = gaitOf(S, legs);
+  const hip = legs === 'reverse' ? HIP_AT.idle * 0.86 : aim ? HIP_AT.aim : HIP_AT.idle;
   at.pelvis.rotation.y = TORSO.hip;
   at.chest.rotation.set(TORSO.lean, TORSO.twist, 0);
   at.head.rotation.set(-TORSO.lean * 0.6, TORSO.head + 0.12, 0);
@@ -62,7 +65,7 @@ export function buildStatue(body: Body, outfit: Outfit, aim = false, type?: Pilo
   if (arms.R.hold === 'great') bothHands(arms);
   root.updateMatrixWorld(true);
   const low = Math.min(...(['L', 'R'] as const).map((q) => at[`toe${q}`].getWorldPosition(new THREE.Vector3()).y));
-  at.pelvis.position.y = soleOf(S, body.legs) - low;
+  at.pelvis.position.y = soleOf(S, legs) - low;
   return root;
 }
 

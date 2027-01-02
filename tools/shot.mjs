@@ -11,7 +11,7 @@
  *   npm run shot -- focus tuner      そのタイプの器官と触媒を、後ろから
  *   npm run shot -- crush all        百槌と盾で敵を潰した瞬間から、残骸まで。near は敵の横に寄って写す
  *   npm run shot -- page gear        メニューの画面（bag gear arts）と、街の施設の中（forge trade depot hangar）
- *   npm run shot -- town all         コロニーを、門、通り、施設の前などから
+ *   npm run shot -- town all         コロニーを、門、通り、施設の前などから。sold は、売った部品を付けた門番と荷運びを、売る前、少し売ったあと、たくさん売ったあとで
  *   npm run shot -- land still       景色だけを試している土地。heat は、凪の原で熱に気づかれて戻っていくまで
  *   npm run shot -- dungeon all      屋内のダンジョンを、入口から奥まで。fight は主の攻撃を順に
  *   npm run shot -- story tower      話を1言ずつ進めて撮る（tower rest1 rest2 rest3 valley valleyEnd same sameMid sameEnd。戦いは fight spar rescue）。後ろに tate か yoko でスマホの大きさ
@@ -43,7 +43,7 @@ const loot = (id) => {
   const every = Object.assign({}, read('items.json'), ...readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => read(`loot/${f}`).items));
   return [...new Set([...own, ...strong].flatMap((k) => k.items))].map((id) => [id, every[id]]).filter(([, d]) => d.gear?.includes('@'));
 };
-const names = { enemy: Object.values(readMaps()).flatMap((m) => m.groups.map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).concat('spoils'), rank: Object.entries(readMaps()).filter(([, m]) => m.groups.some((g) => g.leader || g.elite)).map(([id]) => id), land: ['still', 'brine', 'yard', 'heat'], town: ['all', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], dungeon: ['all', 'fight', 'boss', 'gap', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight', 'spar', 'rescue'] }[mode];
+const names = { enemy: Object.values(readMaps()).flatMap((m) => m.groups.map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).concat('spoils'), rank: Object.entries(readMaps()).filter(([, m]) => m.groups.some((g) => g.leader || g.elite)).map(([id]) => id), land: ['still', 'brine', 'yard', 'heat'], town: ['all', 'sold', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], dungeon: ['all', 'fight', 'boss', 'gap', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight', 'spar', 'rescue'] }[mode];
 if (!names?.includes(name)) {
   console.error(names ? `${mode} に使える名前：${[...new Set(names)].join(' ')}` : '使い方：npm run shot -- enemy|tree|art|focus|page|town|dungeon|loot|nums 名前');
   process.exit(1);
@@ -420,6 +420,61 @@ if (mode === 'enemy') {
   }
   await page.waitForTimeout(1500);
   await snap(page);
+} else if (mode === 'town' && name === 'sold') {
+  const page = await open(960, 600);
+  // 着いた所と広場の口。あとの2つは自機のカメラのまま撮る
+  const far = [[0, 40, 3.14, 0.08], [0, 31, 3.14, 0.1]];
+  // 寄り。自機を離し、カメラだけを [見る所から左右、高さ、前後] へ置く。turn は荷運びの上半身の向き
+  const near = (who, from, turn = 0) => ({ who, from, turn });
+  await page.evaluate(() => {
+    const render = painter.render;
+    painter.render = (scene, camera, ...rest) => {
+      const v = window.__near;
+      const top = scene.getObjectByName('hauler');
+      if (v && top) {
+        const host = scene.getObjectByName(`host${v.who}`);
+        top.rotation.y = v.turn;
+        scene.updateMatrixWorld();
+        camera.position.copy(host.localToWorld(host.position.clone().set(...v.from)));
+        camera.lookAt(host.position.x, 3.2, host.position.z);
+        camera.updateMatrixWorld();
+      }
+      return render.call(painter, scene, camera, ...rest);
+    };
+  });
+  const sell = (items) => page.evaluate(async (items) => {
+    const { sell } = await import('/src/core/inventory.ts');
+    for (const [item, scheme, type] of items) {
+      Object.assign(game.inv.body, { scheme });
+      Object.assign(game.inv, { type });
+      const part = { uid: game.inv.nextUid++, item, roll: 0, level: 0, sockets: 0, chips: [] };
+      game.inv.parts.push(part);
+      sell(game.inv, part);
+    }
+    game.leaving = { map: 'town', at: [0, 40, Math.PI] };
+  }, items);
+  const look = async (list) => {
+    await page.waitForTimeout(1500);
+    for (const v of list) {
+      await page.evaluate((v) => {
+        const [x, z, yaw, pitch] = Array.isArray(v) ? v : [0, -24, 0, 0];
+        window.__near = Array.isArray(v) ? null : v;
+        Object.assign(player.pos, { x, z, y: 0 });
+        Object.assign(player, { yaw, pitch });
+      }, v);
+      await page.waitForTimeout(900);
+      await snap(page);
+    }
+  };
+  // 売る前、2つ売ったあと、たくさん売ったあと。正面、横、荷を向いたところ
+  const cart = near(2, [3, 4, 11]);
+  await look([far[0], cart]);
+  await sell([['howitzerArm', 'bone', 'gravity'], ['lames', 'bone', 'gravity']]);
+  await look([far[0], near(0, [2, 3.5, 10])]);
+  await sell([['houndClaw', 'bone', 'gravity'], ['helm', 'bone', 'gravity'], ['prow', 'bone', 'gravity'], ['skirt', 'bone', 'gravity'], ['boosters', 'bone', 'gravity'], ['heavyLegs', 'bone', 'gravity'],
+    ['nodachi', 'wine', 'thermal'], ['towerShield', 'wine', 'thermal'], ['cowl', 'wine', 'thermal'], ['jetShoulder', 'wine', 'thermal'], ['harness', 'wine', 'thermal'], ['tails', 'wine', 'thermal'], ['hornetWing', 'wine', 'thermal'], ['houndGreave', 'wine', 'thermal'],
+    ['longRifle', 'ink', 'bulwark'], ['mortarArm', 'ink', 'bulwark'], ['wardPlate', 'ink', 'bulwark'], ['cooler', 'ink', 'bulwark']]);
+  await look([...far, cart, near(2, [-9, 4, -5], 1.4), near(2, [-9, 4, -5], 2.75), near(0, [2, 3.5, 10]), near(0, [9, 3, 2]), near(0, [-9, 3, 2]), near(1, [2, 3.5, 10])]);
 } else if (mode === 'town') {
   const page = await open(960, 600);
   for (const [x, z, yaw, pitch, y] of name === 'all' ? Object.values(SPOTS) : [SPOTS[name]]) {

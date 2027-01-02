@@ -48,6 +48,9 @@ export interface Cut {
 /** 役割を番号で頂点に持たせ、配色を後から塗れるようにする */
 const TONES: Tone[] = ['main', 'sub', 'accent', 'frame', 'metal', 'dark', 'loot', 'lootMark'];
 
+/** この番号から後ろは、配色を変えても変わらない色（元の持ち主の色と、塗り） */
+export const FOREIGN = TONES.indexOf('loot');
+
 function finish(pos: number[], tone: number[], shade: number[], crease: number): THREE.BufferGeometry {
   let g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
