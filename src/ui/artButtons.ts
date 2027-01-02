@@ -5,7 +5,7 @@ import type { Game } from '../core/game';
 import { edged } from './skin';
 import { SCHOOL } from '../view/artView';
 
-/** スキルのボタン。待ち時間は、下の細いゲージと隅の小さい秒で見せる */
+/** スキルのボタン。待ち時間は、下の細いゲージと、その右横の小さい秒で見せる */
 export class ArtButtons {
   onPress = (_i: number) => {};
   private readonly root = document.createElement('div');

@@ -474,14 +474,15 @@ body.in-garage .hud, body.in-garage .touch { visibility: hidden; }
 .art-bar button { position: relative; overflow: hidden; width: 58px; height: 58px; padding: 0; border-radius: 6px; background: rgb(29 34 31 / 0.82); border: 2px solid var(--c, #8a948c); font-size: 15px; font-weight: 700; }
 .art-bar button[hidden] { display: none; }
 .art-bar i { position: absolute; inset: 0; }
-/* 使えない間の見せ方は2つ。待っている：名前を沈め、下の細いゲージが左から満ちる。残りの秒は隅に小さく。足りない：理由の札を下に付ける */
+/* 使えない間の見せ方は2つ。待っている：名前を沈め、下の細いゲージが左から満ちる。残りの秒はその右横に小さく（左上はキーの番号なので、上には置かない）。足りない：理由の札を下に付ける */
 .art-bar .cool i { background: rgb(6 10 10 / 0.5); clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px)); }
-.art-bar .cool i::after, .supply-bar .dry i { content: ''; position: absolute; left: 6px; right: 6px; bottom: 5px; height: 4px; background: linear-gradient(90deg, var(--c, #7ff2d8) calc(var(--p, 0) * 100%), #ffffff26 0); }
-.art-bar button.cool[data-art='release'] i::after { bottom: 11px; height: 3px; }
-.art-bar u, .supply-bar u { position: absolute; right: 6px; top: 3px; text-decoration: none; font-size: 12px; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; color: #e6efe9; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
-.supply-bar u { top: auto; bottom: 11px; }
+.art-bar .cool i::after, .supply-bar .dry i { content: ''; position: absolute; left: 6px; right: 23px; bottom: 6px; height: 4px; background: linear-gradient(90deg, var(--c, #7ff2d8) calc(var(--p, 0) * 100%), #ffffff26 0); }
+.art-bar button.cool[data-art='release'] i::after { bottom: 12px; height: 3px; }
+.art-bar button[data-art='release'] u { bottom: 10px; }
+.art-bar u, .supply-bar u { position: absolute; right: 3px; bottom: 4px; width: 18px; text-align: center; text-decoration: none; font-size: 11px; line-height: 12px; font-weight: 600; font-variant-numeric: tabular-nums; color: #e6efe9; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
 .uses-touch .supply-bar .dry i { left: 11px; bottom: 2px; height: 3px; }
-.uses-touch .supply-bar u { right: 5px; bottom: 6px; font-size: 11px; }
+.supply-bar u { bottom: 2px; }
+.uses-touch .supply-bar u { right: 3px; bottom: -2px; font-size: 10px; }
 .art-bar .cool span, .supply-bar .dry span, .supply-bar .dry b { opacity: 0.45; }
 .art-bar em { position: absolute; left: 0; right: 0; bottom: 0; padding: 1px 0 2px; font-style: normal; font-size: 11px; line-height: 1.2; text-align: center; background: #a13f22; color: #fff; text-shadow: none; }
 .art-bar em:empty { display: none; }
