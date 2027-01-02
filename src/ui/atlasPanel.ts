@@ -139,7 +139,7 @@ function hunt(inv: Inventory, icons: Icons): string {
   const rows = list.map((c) => {
     const d = enemyDef(c);
     const how = c.part ? `${d.parts[c.part]!.label}をもぐ` : '倒したとき';
-    const back = c.once ? '主。ダンジョンに入り直すと戻る' : `約${Math.round(c.respawn)}秒で復活`;
+    const back = c.once ? 'ボス。ダンジョンに入り直すと戻る' : `約${Math.round(c.respawn)}秒で復活`;
     return `<li><img alt="" src="${icons.foe(c)}"><div><b>${d.name}</b><small>${how}・${back}</small></div>
       <em>${rateText(c.rate)}${c.top > c.rate + 0.0005 ? `<small>全部もぐと <i>${rateText(c.top)}</i></small>` : ''}</em>
       <p>${c.lands.map((l) => `<button data-do="jump" data-arg="${l.id}|${foeKey(c)}">${mapDef(l.id).name}${c.once ? '' : l.count ? `<small>${l.count}体</small>` : ''}</button>`).join('')}</p></li>`;
@@ -160,7 +160,7 @@ function page(inv: Inventory, icons: Icons, key: string, map: MapId): string {
   if (!f) return '';
   const d = enemyDef(f);
   const known = isBeaten(inv, f);
-  const count = f.once ? 'この場所の主' : f.count ? `この土地に ${f.count}体` : '母工廠などが送り出す';
+  const count = f.once ? 'この場所のボス' : f.count ? `この土地に ${f.count}体` : '母工廠などが送り出す';
   const head = `<div class="what ${known ? '' : 'dark'}"><img alt="" src="${icons.foe(f)}"><h3>${d.name}<small>${count}・強さ ${might(f)}</small></h3></div>`;
   if (!known) return `<aside class="foe-page">${head}<p>まだ倒していません。1回倒すと、落とす物がここに載ります。</p></aside>`;
   const own = (item: ItemId) => allParts(inv).filter((k) => k.part.item === item).map((k) => k.part);

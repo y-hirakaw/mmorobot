@@ -17,7 +17,7 @@ describe('Xに書く文', () => {
     inv.beaten.push(`${LORDS[0]}:x`);
     const t = draft(deedsOf(inv), true);
     expect(t).toMatch(/Lv26　火力\d+/);
-    expect(t).toContain('ストーリー第3話まで、主1体撃破（');
+    expect(t).toContain('ストーリー第3話まで、ボス1体撃破（');
     expect(t).toContain('#ロボ狩り試作');
   });
   it('主を全部倒していても、感想を書き足す余りが残る', () => {

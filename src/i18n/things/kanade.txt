@@ -15,7 +15,7 @@
 調子 {}段 = Rhythm step {}
 調子不足 = No rhythm
 群れと中くらいの敵 = A pack and mid-size enemies
-強い主（1回） = A strong boss (once)
+強いボス（1回） = A strong boss (once)
 シラベの上位タイプの試し = Trial: the type Shirabe grows into
 攻撃を当て続けると = Keep landing attacks and your
 が上がります。違う攻撃へつなぐと早く上がり、しばらく当てないと下がります。 = rises. Switching attacks raises it faster. It falls if you stop hitting for a while.

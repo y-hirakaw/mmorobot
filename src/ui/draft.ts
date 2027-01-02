@@ -9,7 +9,7 @@ export function draft(d: Deeds | null, ja: boolean, say: (s: string) => string =
   const plus = d.plus ? `+${d.plus}` : '';
   const fire = d.fire.toLocaleString('ja-JP');
   if (ja) {
-    const far = [d.story ? `ストーリー第${d.story}話まで` : '', d.lords.length ? `主${d.lords.length}体撃破（${d.lords.join('、')}）` : ''].filter(Boolean).join('、');
+    const far = [d.story ? `ストーリー第${d.story}話まで` : '', d.lords.length ? `ボス${d.lords.length}体撃破（${d.lords.join('、')}）` : ''].filter(Boolean).join('、');
     return `ロボ狩り（試作）\n${d.type} Lv${d.level}　火力${fire}　${d.arm}${plus}\n${far ? `${far}\n` : ''}\n#ロボ狩り試作`;
   }
   const far = [d.story ? `Story: episode ${d.story}` : '', d.lords.length ? `Bosses down: ${d.lords.map(say).join(', ')}` : ''].filter(Boolean).join(' / ');

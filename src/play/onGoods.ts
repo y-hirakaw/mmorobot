@@ -60,7 +60,7 @@ export function onGoods(s: Scene) {
           s.save();
         });
       }
-      clock.after(2.4, () => hud.call(`${mapDef(e.map).name} 制圧`, mayLap(game.inv) ? '帰るか、もう1周するかを選べます' : 'ダンジョンを出るまで、主は戻らない'));
+      clock.after(2.4, () => hud.call(`${mapDef(e.map).name} 制圧`, mayLap(game.inv) ? '帰るか、もう1周するかを選べます' : 'ダンジョンを出るまで、ボスは戻らない'));
       s.save();
     },
     enterShop(e) {

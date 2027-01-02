@@ -16,7 +16,7 @@ export interface TrialCard {
   sets: { name: string; set: string[] }[];
   arms: { name: string }[];
 }
-const FOES: [Foes, string][] = [['field', '群れと中くらいの敵'], ['boss', '強い主（1回）']];
+const FOES: [Foes, string][] = [['field', '群れと中くらいの敵'], ['boss', '強いボス（1回）']];
 
 /** 説明。初めに1回出し、あとは右上のボタンか Tab で開く。相手、武器、持ち込みもここで替える */
 export class TrialPanel {
