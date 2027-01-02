@@ -1,3 +1,4 @@
+import type { Wish } from '../view/quality';
 import { lang, setLang, type Lang } from '../i18n';
 import { setVolume, volumeOf, type Part } from '../sound/volume';
 import { STYLE_IDS, STYLE_INFO, type StyleId } from '../view/painter';
@@ -12,6 +13,8 @@ declare const __VERSION__: string;
 export interface Choices {
   style: StyleId;
   view: ViewMode;
+  wish: Wish;
+  meter: boolean;
 }
 
 /** 絵柄、音の大きさ、視点をまとめて変える画面。開いている間はゲームを止める */
@@ -42,6 +45,8 @@ export class Settings {
       if (k === 'rate') rate(v!, 'settings');
       if (k === 'track') setTracking(v === 'on');
       if (k === 'lang') return setLang(v as Lang);
+      if (k === 'wish') this.onChange({ wish: v as Wish });
+      if (k === 'meter') this.onChange({ meter: v === 'on' });
       if (k === 'view') this.onChange({ view: v as ViewMode });
       this.draw();
     });
@@ -84,6 +89,9 @@ export class Settings {
       <header><h2>設定</h2><button data-k="close">閉じる</button></header>
       <h3>絵柄</h3>
       <div class="opts">${STYLE_IDS.map((id) => row('style', id, id === c.style, STYLE_INFO[id].label, STYLE_INFO[id].note)).join('')}</div>
+      <h3>画面の細かさ</h3>
+      <div class="opts three">${row('wish', 'auto', c.wish === 'auto', '自動', '遅いときだけ下げる')}${row('wish', 'fine', c.wish === 'fine', '細かい')}${row('wish', 'light', c.wish === 'light', '軽い')}</div>
+      <div class="opts">${row('meter', c.meter ? 'off' : 'on', c.meter, '1秒のコマ数を表示')}</div>
       <h3>言葉</h3>
       <div class="opts" translate="no">${row('lang', 'ja', lang === 'ja', '日本語')}${row('lang', 'en', lang === 'en', 'English')}</div>
       <h3>視点</h3>

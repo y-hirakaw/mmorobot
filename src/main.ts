@@ -72,6 +72,7 @@ import { ArmsView } from './view/arms';
 import { onArms } from './play/arms';
 import { SpreadMark } from './ui/spreadMark';
 import { ShotsView } from './view/shotsView';
+import { Quality } from './view/quality';
 import { Painter, STYLE_IDS, STYLE_INFO, type StyleId } from './view/painter';
 import { createStage } from './view/stage';
 import { feelHeat } from './view/still';
@@ -82,7 +83,8 @@ const app = document.getElementById('app')!;
 watchWords();
 const renderer = (() => {
   try {
-    return new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    // 絵はいったん別の画面に描いてから写すので、スマホでは画面そのものの縁取りを省く
+    return new THREE.WebGLRenderer({ antialias: !matchMedia('(pointer: coarse)').matches, powerPreference: 'high-performance' });
   } catch (e) {
     // 3Dを描けない環境で、真っさらな画面のままにしない
     track('no_webgl');
@@ -152,6 +154,7 @@ const clock = new Clock();
 clock.busy = () => player.hp > 0 && game.enemies.some((e) => e.mode === 'fight' && Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) < 120);
 const sound = new Sound();
 const painter = new Painter(renderer);
+const quality = new Quality(renderer, painter, app, matchMedia('(pointer: coarse)').matches, '__tool' in window);
 const drone = new DroneView(stage.scene);
 let jam = 0;
 const artView = new ArtView(stage.scene, fx);
@@ -367,7 +370,7 @@ director.onEnd = (id, next) => {
   if (r) rateCard.open(...r, then);
   else then();
 };
-const settings = new Settings(app, () => ({ style: painter.style, view: rig.mode }));
+const settings = new Settings(app, () => ({ style: painter.style, view: rig.mode, wish: quality.wish, meter: quality.meter }));
 let mirror: Mirror | null = null;
 /** 乗り手を作る画面。name を渡すと、名前も決めてもらう。back を渡すと、機体作りへ戻れる */
 function portray(opt: MirrorOptions, human: Human, done: (h: Human, name: string) => void, back?: (h: Human) => void) {
@@ -460,6 +463,8 @@ garage.onToggle = (open) => {
   else tint();
 };
 settings.onChange = (c) => {
+  if (c.wish) quality.set({ wish: c.wish });
+  if (c.meter !== undefined) quality.set({ meter: c.meter });
   if (c.style) {
     painter.style = c.style;
     rememberStyle();
@@ -670,8 +675,7 @@ controls.onFirstInput = () => sound.start();
 controls.onHelp = () => hud.toggleHelp();
 
 function resize() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.setSize(innerWidth, innerHeight);
+  quality.fit();
 }
 addEventListener('resize', resize);
 resize();
@@ -774,6 +778,7 @@ let last = performance.now();
 let time = 0;
 function frame(now: number) {
   const real = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
+  quality.tick((now - last) / 1000);
   last = now;
   const bay = mirror ?? (attract.active ? null : title) ?? maker ?? (garage.isOpen ? garage : null);
   if (bay) {

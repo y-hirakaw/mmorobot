@@ -35,6 +35,9 @@ export class Painter {
   /** 地形の奥行きだけを書く材質 */
   private readonly hollow = cutaway(new THREE.MeshBasicMaterial({ colorWrite: false }));
   private shadowMask: number | null = null;
+  /** 影を何コマに1回描き直すか（view/quality.ts） */
+  shadowEvery = 1;
+  private turn = 0;
   private readonly screen = new THREE.Scene();
   private readonly flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly mat: THREE.ShaderMaterial;
@@ -173,6 +176,13 @@ export class Painter {
     this.screen.add(quad);
   }
 
+  /** 背景の縁をなめらかにする回数を変える */
+  smoothness(samples: number) {
+    if (this.smooth.samples === samples) return;
+    this.smooth.samples = samples;
+    this.smooth.dispose();
+  }
+
   next() {
     this.style = STYLE_IDS[(STYLE_IDS.indexOf(this.style) + 1) % STYLE_IDS.length];
   }
@@ -274,6 +284,7 @@ export class Painter {
     // 背景。影だけは動く物からも落とす
     this.shadowMask = mask;
     camera.layers.mask = maskOf(0, GLOW);
+    renderer.shadowMap.autoUpdate = this.turn++ % this.shadowEvery === 0;
     renderer.setRenderTarget(this.smooth);
     renderer.render(scene, camera);
     this.shadowMask = null;
