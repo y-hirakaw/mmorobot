@@ -22,7 +22,7 @@ export function turnToward(from: number, to: number, maxStep: number): number {
   return wrapAngle(from + clamp(wrapAngle(to - from), -maxStep, maxStep));
 }
 
-export const distXZ = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.z - b.z);
+export const distXZ = (a: Pick<Vec3, 'x' | 'z'>, b: Pick<Vec3, 'x' | 'z'>) => Math.hypot(a.x - b.x, a.z - b.z);
 export const dist = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 /** ヨー角ぶん回したローカル座標を、origin を基準にワールド座標へ直す */

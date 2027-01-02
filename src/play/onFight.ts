@@ -1,3 +1,4 @@
+import { isCrate } from '../core/crates';
 import { NEAR } from '../view/artView';
 import { FOE_CUES } from './foes';
 import { pilotType } from '../core/arts';
@@ -190,6 +191,12 @@ export function onFight(s: Scene) {
     },
     blockHit(e) {
       const { block: b } = e;
+      if (isCrate(b)) {
+        s.stage.knock(b);
+        debris.chips(e.pos, { x: 0, y: 0.4, z: 0 }, '#8d9a86', 1, 0.5);
+        sound.crateHit(e.pos);
+        return;
+      }
       const most = b.most ??= b.hp! + e.amount;
       if (!b.scarred && b.hp! < most / 2) {
         b.scarred = true;
@@ -203,6 +210,18 @@ export function onFight(s: Scene) {
     blockDown({ block: b }) {
       s.stage.fall(b);
       const at = { x: b.x, y: 0, z: b.z };
+      if (isCrate(b)) {
+        // 桟が四方へはじけ、詰まっていた部品がこぼれる
+        const mid = { ...at, y: b.h * 0.6 };
+        debris.chips(mid, { x: 0, y: 0, z: 0 }, '#8d9a86', 7, 0.9);
+        debris.chips(mid, { x: 0, y: 0, z: 0 }, '#39453d', 4, 1.2);
+        debris.chips(mid, { x: 0, y: 0, z: 0 }, '#e08a34', 5, 0.8);
+        fx.ring(at, 14, 8, 2.4, '#ffc978');
+        fx.puffs(mid, 5, 4, 1.8, '#948b74', 0.8);
+        sound.crateBreak(mid);
+        rig.shake(0.18 * s.near(at));
+        return;
+      }
       const near = s.near(at);
       sound.collapse({ ...at, y: 4 }, Math.min(1, b.h / 22));
       rig.shake((0.35 + 0.5 * Math.min(1, b.h / 22)) * near);

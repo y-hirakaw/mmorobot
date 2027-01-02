@@ -8,7 +8,8 @@ import { allParts } from '../core/storage';
 import drops from '../data/drops.json';
 import kins from '../data/kin.json';
 import spoils from '../data/spoils.json';
-import { createWorld, mapDef, type MapId } from '../core/world';
+import { crateKey, isCrate } from '../core/crates';
+import { createWorld, mapDef, type MapId, sameDungeon } from '../core/world';
 import { chart } from '../view/chart';
 import { focusText, plain, sheet, SLOT_NAME } from './itemSheet';
 import type { Icons } from '../view/icons';
@@ -60,7 +61,7 @@ function ground(id: MapId, pattern = ''): string {
   const key = `${id}|${pattern}`;
   if (!drawn.has(key)) {
     const { radius } = mapDef(id);
-    const blocks = createWorld(id, pattern).blocks.map((b) => `M${(-b.x - b.hx).toFixed(1)} ${(-b.z - b.hz).toFixed(1)}h${(b.hx * 2).toFixed(1)}v${(b.hz * 2).toFixed(1)}h${(-b.hx * 2).toFixed(1)}z`).join('');
+    const blocks = createWorld(id, pattern).blocks.filter((b) => !isCrate(b)).map((b) => `M${(-b.x - b.hx).toFixed(1)} ${(-b.z - b.hz).toFixed(1)}h${(b.hx * 2).toFixed(1)}v${(b.hz * 2).toFixed(1)}h${(-b.hx * 2).toFixed(1)}z`).join('');
     drawn.set(key, `<svg viewBox="${-radius} ${-radius} ${radius * 2} ${radius * 2}" aria-hidden="true"><circle r="${radius}"/><path d="${blocks}"/></svg>`);
   }
   return drawn.get(key)!;
@@ -99,11 +100,13 @@ export function atlasPanel(inv: Inventory, icons: Icons): string {
   }).join('');
   // 出入り口の名前は、外へはみ出さないよう中央へ寄せる
   const gates = def.portals.map((p) => `<button data-do="land" data-arg="${LANDS.includes(p.to) ? p.to : ''}" class="exit ${p.x < -def.radius * 0.5 ? 'end' : p.x > def.radius * 0.5 ? 'start' : ''}" style="${at(p.x, p.z)}"><i></i>${mapDef(p.to).name}</button>`).join('');
+  // 中に居る間だけ、まだ壊していない箱を出す
+  const crates = sameDungeon(here, inv.place.map) ? createWorld(here, pattern).blocks.filter((b) => isCrate(b) && !inv.place.opened?.includes(crateKey(here, b))).map((b) => `<i class="crate" style="${at(b.x, b.z)}"></i>`).join('') : '';
   const list = foes.map((f) => `<button class="cell ${isBeaten(inv, f) ? '' : 'dark'}" data-do="foe" data-arg="${foeKey(f)}" aria-pressed="${foeKey(f) === foe}"><img alt="" src="${icons.foe(f)}">${wanted.includes(foeKey(f)) ? star : ''}<span>${enemyDef(f).name.replace(' ', '<br>')}</span></button>`).join('');
   return `${goal(inv, icons)}
     <div class="where"><button data-do="land" data-arg="">‹ 全体の地図</button>${floors}</div>
     <div class="atlas">
-      <div class="land">${ground(here, pattern)}${gates}${pins}${inv.place.map === here ? '<em>いまここ</em>' : ''}</div>
+      <div class="land">${ground(here, pattern)}${crates}${gates}${pins}${inv.place.map === here ? '<em>いまここ</em>' : ''}</div>
       <div class="foes"><p class="fig">影の敵は、まだ倒していません。1回倒すと、落とす物が載ります。</p><div class="grid">${list}</div></div>
       ${foe ? page(inv, icons, foe, here) : '<aside class="foe-page none">敵を選ぶと、落とす物が出ます。</aside>'}
     </div>`;

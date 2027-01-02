@@ -1,0 +1,9 @@
+{
+  "hp": 110,
+  "aim": { "range": 46, "cone": 42 },
+  "mats": [3, 6],
+  "supplyRate": 0.7,
+  "partRate": 0.38,
+  "commonShare": 0.3,
+  "roll": 0.05
+}

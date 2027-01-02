@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { isCrate } from '../core/crates';
+import { CrateView } from './crateView';
 import { makeRng } from '../core/math';
 import { mapDef, type Block, type MapId, type World } from '../core/world';
 import { buildColony, type Colony } from './colony';
@@ -35,6 +37,7 @@ function buildPlace(world: World, seed: number, ruins: Map<number, Range>): THRE
   let count = 0;
   const lit: THREE.BufferGeometry[] = [];
   for (const b of world.blocks) {
+    if (isCrate(b)) continue;
     if (b.kind) {
       const h = b.kind === 'wreck' ? { hard: wreck(b), lit: [] } : hatch(b);
       lit.push(...h.lit);
@@ -222,6 +225,8 @@ export interface Stage {
   /** 建物が半分まで削れた、崩れた */
   scar(b: Block): void;
   fall(b: Block): void;
+  /** 壊れる箱に当たった */
+  knock(b: Block): void;
   /** height は3Dを描く縦の画素数 */
   update(focus: THREE.Vector3, time: number, height: number, player: { x: number; y: number; z: number }): void;
 }
@@ -356,6 +361,8 @@ export function createStage(): Stage {
   let place: THREE.Group | null = null;
   let colony: Colony | Factory | Still | null = null;
   const ruins = new Ruins();
+  const crates = new CrateView();
+  scene.add(crates.group);
   const edge = new Edge();
   scene.add(edge.mesh);
   let last = 0;
@@ -376,6 +383,7 @@ export function createStage(): Stage {
       ruins.pos = geometry.getAttribute('position') as THREE.BufferAttribute;
       ruins.color = geometry.getAttribute('color') as THREE.BufferAttribute;
       scene.add(place);
+      crates.load(world);
       edge.load(world.radius, !world.safe && !world.ceiling);
       (scene.background as THREE.Color).set(look.haze);
       const fog = scene.fog as THREE.Fog;
@@ -395,9 +403,12 @@ export function createStage(): Stage {
       ambient.intensity = l.fill;
     },
     scar: (b) => ruins.scar(b),
-    fall: (b) => ruins.fall(b),
+    fall: (b) => (isCrate(b) ? crates.fall(b) : ruins.fall(b)),
+    knock: (b) => crates.hit(b),
     update(focus, time, height, player) {
-      ruins.update(Math.max(0, Math.min(0.05, time - last)));
+      const dt = Math.max(0, Math.min(0.05, time - last));
+      ruins.update(dt);
+      crates.update(dt);
       last = time;
       colony?.update(time, player);
       edge.update(player, time);

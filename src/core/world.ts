@@ -1,5 +1,6 @@
 import type { Enemy, KinId } from './enemy';
 import maps from '../data/maps';
+import crate from '../data/crate.json';
 import ruins from '../data/ruins.json';
 import shops from '../data/shops.json';
 import type { GameEvent } from './events';
@@ -206,7 +207,7 @@ export function createWorld(id: MapId, pattern?: string): World {
     blocks.push({ ...b });
   }
   // 街の建物は壊れない
-  blocks.forEach((b, id) => Object.assign(b, { id }, cfg.safe || b.kind ? {} : { hp: ruins.hp.base + ruins.hp.perSize * Math.sqrt(4 * b.hx * b.hz * b.h) }));
+  blocks.forEach((b, id) => Object.assign(b, { id }, b.kind === 'crate' ? { hp: crate.hp } : cfg.safe || b.kind ? {} : { hp: ruins.hp.base + ruins.hp.perSize * Math.sqrt(4 * b.hx * b.hz * b.h) }));
   const moving = [...(cfg.yard ? belts(cfg.yard, cfg.radius) : []), ...(cfg.belts ?? [])];
   return { radius: cfg.radius, blocks, safe: cfg.safe, portals: cfg.portals, site: cfg.site, ceiling: cfg.ceiling, ...(cfg.yard || moving.length ? { belts: moving } : {}) };
 }

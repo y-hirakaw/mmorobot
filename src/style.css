@@ -1151,6 +1151,7 @@ html[lang=en] .on-foot .boost::after { content: 'Run'; }
 .garage .land .pin.want { background: #ffd34d66; box-shadow: 0 0 0 2px #ffd34d; }
 .dark img { filter: brightness(0); opacity: 0.62; }
 .exit { position: absolute; translate: -50% -50%; display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; white-space: nowrap; color: #ffe49a; text-shadow: 0 1px 3px #000, 0 0 5px #000; }
+.land .crate { position: absolute; width: 9px; height: 9px; margin: -5px; border: 2px solid #1d2621; background: #f0a24a; pointer-events: none; }
 .exit i { width: 10px; height: 10px; flex: none; border: 3px solid #ffd34d; border-radius: 50%; }
 .exit.start { translate: -8px -50%; }
 .exit.end { translate: calc(8px - 100%) -50%; flex-direction: row-reverse; }

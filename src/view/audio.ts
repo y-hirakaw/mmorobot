@@ -453,6 +453,9 @@ export class Sound {
   }
   bank() { this.play('latch', { gain: 0.6 }); }
   /** 建物が崩れる。大きいほど低く長い */
+  /** 箱に当たった、箱が壊れた */
+  crateHit(at: Vec3) { this.play('crushHit', { gain: 0.35, rate: 1.7, at }); }
+  crateBreak(at: Vec3) { this.play('shatter', { gain: 0.7, rate: 0.7, at }); this.play('collapse', { gain: 0.35, rate: 1.8, at }); }
   collapse(at: Vec3, size: number) { this.play('collapse', { gain: 0.8 + 0.4 * size, rate: 1.2 - 0.3 * size, at, late: true }); }
   blast(at: Vec3) { this.play('blast', { gain: 1, at, late: true }); }
   jam(on: boolean) { this.hiss(0.3, 0.5, on ? 6000 : 900, on ? 700 : 5000, 'bandpass', 2); }

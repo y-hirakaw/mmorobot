@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cratesOf } from '../core/crates';
 import cfg from '../data/drone.json';
 import { enemyDef } from '../core/enemy';
 import { outdone } from '../core/storage';
@@ -185,6 +186,7 @@ export class DroneView {
     this.dotCount = 0;
     for (const p of g.world.portals ?? []) this.edgeDot(p, unit * 1.7, isLair(p.to) && !g.inv.place.felled ? PLACE_COLOR.lair : '#ffe600');
     if (g.world.site) this.edgeDot(g.world.site, unit * 1.7, g.inv.sites.includes(g.map) ? '#28e0b0' : '#1c8f74');
+    for (const b of cratesOf(g)) this.dot(b.x, b.z, unit * 1.1, '#f4efe0');
     for (const l of g.loot) if (l.kind !== 'mat') this.dot(l.pos.x, l.pos.z, unit * 1.5, l.kind !== 'part' ? '#20c8ff' : l.part.item === g.inv.want ? '#ffd34d' : outdone(g.inv, l.part) ? '#3dff84' : '#ff4fe0');
     this.self.visible = p.down <= 0;
     this.self.position.set(p.pos.x, 16, p.pos.z);

@@ -7,7 +7,9 @@ import type { GameEvent } from './events';
 import type { Game } from './game';
 import type { Blow } from './inventory';
 import { spend } from './player';
+import { cratesOf } from './crates';
 import { clamp, damp, distXZ, vec, wrapAngle, type Vec3 } from './math';
+import { hitBlock, type Block } from './world';
 
 /** 振っている途中の近接武器。left は刃が届くまで、step は連続で振った番号、rest は連続が切れるまでの残り、recover は振ったあとの隙、finish は剣の続きの斧か、leap は浮いた敵へ跳び上がる切り上げか */
 export interface Swing { left: number; step: number; rest: number; recover: number; finish: boolean; leap: boolean; /** 加速器が使えず、大剣の重さに負けた振りか */ tired: boolean }
@@ -35,6 +37,8 @@ export function mayUse(g: Game, arm: 'armR' | 'armL'): boolean {
   return due === (arm === 'armL');
 }
 
+/** 箱の面までの距離 */
+const boxGap = (p: Vec3, b: Block) => Math.hypot(Math.max(0, Math.abs(p.x - b.x) - b.hx), Math.max(0, Math.abs(p.z - b.z) - b.hz));
 const size = (e: Enemy) => enemyDef(e).radius * enemyDef(e).scale;
 
 /** 当たり判定の上下の端。もいだ部位は数えない */
@@ -110,7 +114,7 @@ export function startSwing(g: Game, arm: 'armR' | 'armL', target: Enemy | null, 
     }
   }
   // 狙う敵がいない間は、近くに敵がいるか、両手とも近接武器のときだけ振る
-  if (!target && !(g.stats.armR.melee && g.stats.armL.melee) && !g.enemies.some((e) => e.mode !== 'dead' && e.arrive <= 0 && distXZ(e.pos, p.pos) - size(e) < m.reach)) return false;
+  if (!target && !(g.stats.armR.melee && g.stats.armL.melee) && !cratesOf(g).some((b) => boxGap(p.pos, b) < m.reach) && !g.enemies.some((e) => e.mode !== 'dead' && e.arrive <= 0 && distXZ(e.pos, p.pos) - size(e) < m.reach)) return false;
   s.step = s.rest > 0 ? (s.step + 1) % combo.length : 0;
   s.left = time;
   s.leap = leap;
@@ -174,6 +178,11 @@ export function stepSwings(g: Game, target: Enemy | null, dt: number, events: Ga
       // 狙った敵には全部、巻き込んだ敵には一部が入る
       slash(g, e, part, g.stats[arm].damage * rate * (main || !target ? 1 : cfg.sweep), dir, arm === 'armL' ? -tilt : tilt, events, m.blunt ? 'gravity' : 'slash', m.blunt ? { flat: blow.move !== 'bash' } : null);
       enchantHit(g, e, part, arm, rate * (main || !target ? 1 : cfg.sweep), events);
+    }
+    // 前にある箱も、まとめて壊す
+    for (const b of cratesOf(g)) {
+      if (boxGap(p.pos, b) > m.reach || p.pos.y > b.h + cfg.low || Math.abs(wrapAngle(Math.atan2(b.x - p.pos.x, b.z - p.pos.z) - p.yaw)) > (arc * Math.PI) / 360) continue;
+      hitBlock(g.world, b, g.stats[arm].damage * rate, vec(b.x, b.h * 0.6, b.z), events);
     }
     // 切り上げたあとは、続けて斬れるようしばらく宙にとどまる
     if (hits.some((e) => e.air > 0.5)) p.vel.y = Math.max(p.vel.y, cfg.leap.hang);

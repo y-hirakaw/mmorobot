@@ -18,6 +18,7 @@ import { createHeat, feelsHeat, hush, quiet, stepHeat, type Heat } from './heat'
 import { berths, swapPilot } from './pilots';
 import { bulky, cargoCount, createInventory, deriveStats, equipped, fits, itemDef, loseCargo, totalMass, townPlace, type Inventory, type ItemId, type Slot, type Stats } from './inventory';
 import { guideFoes, stepGuide } from './guide';
+import { crateAhead, crateAt, crateKey, crateLoot, isCrate } from './crates';
 import { createSwings, mayUse, startSwing, stepSwings, type Swing } from './melee';
 import { emptyInput, type Input } from './input';
 import { dropFromKill, dropFromPart, stepLoot, type Loot, type LootContent } from './loot';
@@ -115,11 +116,13 @@ function enter(g: Game, place: Inventory['place']) {
   // 主を倒したことは、同じダンジョンの中を行き来する間だけ覚えておく
   const stay = sameDungeon(place.map, g.map);
   const felled = place.felled ?? (stay && !!g.inv.place.felled);
-  const { pattern: asked, ...spot } = place;
+  const { pattern: asked, opened: broken, ...spot } = place;
+  const opened = broken ?? (stay ? g.inv.place.opened : undefined);
   const pattern = pickPattern(g, place.map, asked ?? (stay ? g.inv.place.pattern : undefined));
-  g.inv.place = { ...spot, ...(felled ? { felled } : {}), ...(pattern ? { pattern } : {}) };
+  g.inv.place = { ...spot, ...(felled ? { felled } : {}), ...(pattern ? { pattern } : {}), ...(opened?.length ? { opened } : {}) };
   g.map = place.map;
   g.world = createWorld(place.map, pattern);
+  if (opened) g.world.blocks = g.world.blocks.filter((b) => !isCrate(b) || !opened.includes(crateKey(place.map, b)));
   g.enemies = guideFoes(g.inv, place.map, placeEnemies(place.map, pattern));
   if (felled) for (const e of g.enemies) if (e.once || g.enemies.some((k) => k.once && k.id === e.nest)) Object.assign(e, { mode: 'dead', respawn: Infinity });
   g.heat = createHeat();
@@ -371,9 +374,11 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
     }
   }
   let aim = null;
-  if (target) {
+  // 狙う敵が居ないか、壁の向こうなら、撃つと前にある箱へ向く
+  const box = input.fire && !g.foot && (!target || blocked(g.world, eye(p), partPos(target, 'core'))) ? crateAhead(g) : null;
+  if (target || box) {
     const from = eye(p);
-    const to = partPos(target, g.lock.part);
+    const to = box ? crateAt(box) : partPos(target!, g.lock.part);
     aim = { yaw: Math.atan2(to.x - from.x, to.z - from.z), pitch: Math.atan2(to.y - from.y, Math.hypot(to.x - from.x, to.z - from.z)) };
   }
 
@@ -430,20 +435,22 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
     if (!input.fire || g.wait[arm] > 0 || (arm === 'armL' && g.inv.cargo.hand) || !mayUse(g, arm)) continue;
     if (w.melee) {
       // 間合いの外では振らない。もう片方の腕はそのまま撃てる
-      if (startSwing(g, arm, target, input.moveY, events)) g.wait[arm] += w.interval + (g.swing[arm].tired ? w.melee.great!.slow : 0);
+      if (startSwing(g, arm, box ? null : target, input.moveY, events)) g.wait[arm] += w.interval + (g.swing[arm].tired ? w.melee.great!.slow : 0);
       continue;
     }
     g.wait[arm] += w.interval;
     const [mx, my, mz] = weapons.muzzle[arm];
     const from = toWorld(p.pos, p.yaw, vec(mx, my + Math.sin(p.pitch) * mz, mz * Math.cos(p.pitch)));
-    const to = target
+    const to = box
+      ? crateAt(box)
+      : target
       ? leadPoint(from, partPos(target, g.lock.part), target.vel, w.speed)
       : toWorld(eye(p), p.yaw, vec(0, Math.sin(p.pitch) * 150, Math.cos(p.pitch) * 150));
     const { pellets = 1 } = w;
     for (let i = 0; i < pellets; i++) g.shots.push({
       id: g.nextShot++, kind: w.kind, arm, blast: w.blast, pos: from, vel: velocityTo(from, to, w.speed, w.spread, g.rng),
       life: w.life, damage: w.damage, homing: w.homing, size: w.size, attr: w.attr,
-      aim: target ? { enemy: target.id, part: g.lock.part } : null,
+      aim: target && !box ? { enemy: target.id, part: g.lock.part } : null,
     });
     // 重い一発ほど反動で押し戻され、軽い機体ほど大きく下がる
     if (arm === 'armL') push(p, vec(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)), weightCfg.recoil * Math.sqrt((w.damage * pellets) / weapons.heavyDamage));
@@ -503,6 +510,10 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
       // 屋根に載っていた物も一緒に落ちる
       const { block: b } = e;
       for (const l of g.loot) if (Math.abs(l.pos.x - b.x) < b.hx && Math.abs(l.pos.z - b.z) < b.hz) l.pos.y = 0;
+      if (isCrate(b)) {
+        g.inv.place.opened = [...(g.inv.place.opened ?? []), crateKey(g.map, b)];
+        scatter(g, vec(b.x, 0, b.z), crateLoot(mapDef(g.map, g.inv.place.pattern), g.inv, g.rng), events);
+      }
     } else if (e.type === 'enemyLand') {
       landed(g, e, events);
     } else if (e.type === 'partBreak') {

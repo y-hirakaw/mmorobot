@@ -135,6 +135,7 @@ export function buildFactory(world: World, seed: number, cutaway: <T extends THR
   const round = world.blocks.some((b) => b.kind === 'pillar');
   const rams: number[][] = [];
   for (const b of world.blocks) {
+    if (b.kind === 'crate') continue;
     if (b.kind === 'wall') wall(k, b, top, rng);
     else if (b.kind === 'tank') tank(k, b, top);
     else if (b.kind === 'rack') rack(k, b, rng);

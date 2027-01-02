@@ -45,7 +45,7 @@ const loot = (id) => {
   const every = Object.assign({}, read('items.json'), ...readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => read(`loot/${f}`).items));
   return [...new Set([...own, ...strong].flatMap((k) => k.items))].map((id) => [id, every[id]]).filter(([, d]) => d.gear?.includes('@'));
 };
-const names = { enemy: Object.values(readMaps()).flatMap((m) => groupsOf(m).map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).concat('spoils'), rank: Object.entries(readMaps()).filter(([, m]) => groupsOf(m).some((g) => g.leader || g.elite)).map(([id]) => id), land: ['still', 'brine', 'yard', 'heat'], town: ['all', 'sold', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], dungeon: ['all', 'fight', 'boss', 'gap', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight', 'spar', 'rescue'] }[mode];
+const names = { enemy: Object.values(readMaps()).flatMap((m) => groupsOf(m).map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).concat('spoils'), rank: Object.entries(readMaps()).filter(([, m]) => groupsOf(m).some((g) => g.leader || g.elite)).map(([id]) => id), land: ['still', 'brine', 'yard', 'heat'], town: ['all', 'sold', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], dungeon: ['all', 'fight', 'boss', 'gap', 'crate', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight', 'spar', 'rescue'] }[mode];
 if (!names?.includes(name)) {
   console.error(names ? `${mode} に使える名前：${[...new Set(names)].join(' ')}` : '使い方：npm run shot -- enemy|tree|art|focus|page|town|dungeon|loot|nums 名前');
   process.exit(1);
@@ -65,7 +65,7 @@ const formWith = (map, type) => {
   return groups.some((g) => g.type === type) ? undefined : Object.keys(patterns).find((k) => patterns[k].groups?.some((g) => g.type === type));
 };
 if (mode === 'dungeon' && size) {
-  const lands = { fight: ['foundry'], boss: ['works'], gap: ['gap'], all: Object.values(ROOMS).map(([map]) => map) }[name] ?? [ROOMS[name][0]];
+  const lands = { fight: ['foundry'], boss: ['works'], gap: ['gap'], crate: ['works'], all: Object.values(ROOMS).map(([map]) => map) }[name] ?? [ROOMS[name][0]];
   const have = [...new Set(lands.flatMap(patternsOf))];
   if (!have.includes(size)) {
     console.error(have.length ? `${name} に使える形：${have.join(' ')}` : `${name} の土地は、形を持っていません`);
@@ -586,6 +586,26 @@ if (mode === 'enemy') {
     await snap(page);
     await page.close();
   }
+} else if (mode === 'dungeon' && name === 'crate') {
+  // 部品の箱。近くで見た所、上空からの映像に載った所、壊れる途中、こぼれた中身
+  const page = await open(960, 600);
+  await page.evaluate(async () => {
+    const maps = (await import('/src/data/maps/index.ts')).default;
+    maps.works.buildings.push(...[[-4, -36], [10, -33], [-9, -33.5]].map(([x, z]) => ({ kind: 'crate', x, z, hx: 1.8, hz: 1.8, h: 3.2 })));
+    game.leaving = { map: 'works', at: [2, -47, -0.15] };
+  });
+  await page.waitForTimeout(2500);
+  await page.evaluate(() => { for (const e of game.enemies) Object.assign(e, { mode: 'dead', respawn: 9999 }); });
+  await page.waitForTimeout(700);
+  await snap(page);
+  await page.keyboard.down('KeyJ');
+  await page.waitForFunction(() => game.world.blocks.filter((b) => b.kind === 'crate').length < 3, null, { timeout: 20000, polling: 16 });
+  await page.waitForTimeout(120);
+  await snap(page);
+  await page.keyboard.up('KeyJ');
+  await page.waitForTimeout(900);
+  await snap(page);
+  await page.close();
 } else if (mode === 'dungeon' && name === 'gap') {
   // 積み残しの入口、部屋、主の間。主は昇る水と、床を払う輪まで
   const page = await open(960, 600);
