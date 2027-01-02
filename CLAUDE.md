@@ -45,6 +45,7 @@
 - `npm run opening -- 390 844` で、最初の画面の見せ場を撮る。後ろに `movie` を付けると動画になる
 - `npm run screens -- tate`（先に build）で画面の崩れを見る。1つ45秒ほど。大きさを省くと4つ全部。手元では絞り、全部は GitHub に任せる
 - `npm run balance -- hornet` でその敵だけの強さを数秒で見る。決まったら `npm run balance` で表を作り直す。前と変わった物が関わる分だけを計算するので、敵1種類なら数秒〜1分半、全部でも2分ほど
+- 本人の Mac mini が起きているときは、push 済みの版の全テストと強さの表をそちらで動かす（`tools/far.sh`。全テスト18秒、強さの表33秒）。画面の撮影は Mac では動かないので、こちらで行う
 - `npm run times` で、確かめにかかった時間のまとめを見る。check、shot、screens、balance は、目安（`tools/limits.json`）を超えると終わりに「遅い：」と出す。「3回続けて」と出たら、本人に知らせ、`docs/next.md` に短くする作業を足す。目安を上げて済ませない
 - `npm run tree -- 名前` で並べて作るための作業場所（`../trees/名前`）、`npm run join -- 名前` で合わせる
 - `npm run foes` で敵と土地の登録（各 `index.ts`）、`npm run docs` で登録と敵の一覧を作り直す。生成した docs と `tests/balance.json` もコミットする
