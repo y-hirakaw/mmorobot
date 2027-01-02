@@ -47,7 +47,7 @@ function world(inv: Inventory): string {
     const star1 = a.lands.some((id) => holders(inv, id).length > 0);
     const body = `<i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${EMBLEM[a.id] ?? EMBLEM.waste}"/></svg>${star1 ? star : ''}</i><b>${mapDef(a.id).area ?? mapDef(a.id).name}</b><small>${a === now ? '<u>いまここ</u>' : ''}${types.length ? `記録 ${got}/${types.length}` : ''}</small>`;
     // 低い画面では名前を印の右に置く。すぐ右に別の印があれば、左へ回す
-    const tight = AREAS.some((b) => b.x > a.x && b.x - a.x < 16 && Math.abs(b.y - a.y) < 7);
+    const tight = AREAS.some((b) => b.x > a.x && b.x - a.x < 21 && Math.abs(b.y - a.y) < 7);
     const at = `left:${a.x}%;top:${a.y}%`;
     return types.length ? `<button class="area ${tight ? 'tight' : ''} ${a === now ? 'here' : ''} ${star1 ? 'want' : ''}" style="${at}" data-do="land" data-arg="${a.id}">${body}</button>` : `<span class="area home ${a === now ? 'here' : ''}" style="${at}">${body}</span>`;
   }).join('');

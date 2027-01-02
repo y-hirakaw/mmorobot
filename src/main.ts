@@ -25,7 +25,7 @@ import { createBook, pilotType, PILOT_TYPES } from './core/arts';
 import { freshName } from './core/names';
 import { humanOf, PRESETS, randomHuman, statureOf, type Human } from './core/human';
 import { addPilot, namesOf, pilotAt, PILOT_SLOTS, setHuman } from './core/pilots';
-import { DONE, guidePlace, stepOf, STEPS } from './core/guide';
+import { DONE, drillOf, guidePlace, stepOf, STEPS } from './core/guide';
 import { GuideView } from './ui/guideView';
 import { Title } from './ui/title';
 import { Mirror, type MirrorOptions } from './ui/mirror';
@@ -515,7 +515,7 @@ settings.onReset = () => {
 let maker: Outfitter | null = null;
 let title: Title | null = null;
 const guide = new GuideView(app);
-const showGuide = () => guide.show(stepOf(game.inv), game.inv.guide ?? 0, STEPS.length);
+const showGuide = () => guide.show(stepOf(game.inv), game.inv.guide ?? 0, STEPS.length, drillOf(game.inv, stepOf(game.inv)));
 guide.onSkip = () => {
   track('guide_skip', { step: stepOf(game.inv) ?? 'end' });
   game.inv.guide = DONE;

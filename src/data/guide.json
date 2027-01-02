@@ -2,5 +2,12 @@
   "place": { "map": "waste", "at": [0, 4, 0] },
   "foe": { "type": "howitzer", "x": 14, "z": 62, "hp": 0.8, "damage": 0.25, "respawn": 2.5 },
   "clear": 130,
-  "walk": 12
+  "walk": 12,
+  "drill": {
+    "gravity": [{ "art": "lift", "head": "敵を浮かせる", "lead": "コロニーの外で、敵に近づき" }, { "art": "press", "head": "撃ち込んで、叩き落とす", "lead": "浮いた敵を撃ち、落ちる前に" }],
+    "thunder": [{ "art": "bolt", "head": "狙った部位を狂わせる", "lead": "コロニーの外で、敵を狙い" }, { "art": "surge", "head": "狂った部位に、大電流を流す", "lead": "火花が散っているうちに" }],
+    "thermal": [{ "art": "flare", "head": "敵を熱する", "lead": "コロニーの外で、敵を狙い" }, { "art": "freeze", "head": "熱した敵を冷やし、装甲を割る", "lead": "赤いうちに近づき" }],
+    "bulwark": [{ "art": "brace", "head": "攻撃を受け止めて、力を溜める", "lead": "コロニーの外で、敵が撃つときに" }, { "art": "release", "head": "溜めた力を返す", "lead": "敵に近づき" }],
+    "tuner": [{ "art": "strip", "head": "敵の装甲を柔らかくする", "lead": "コロニーの外で、敵を狙い" }, { "art": "volley", "head": "柔らかいうちに、畳みかける", "lead": "攻撃しながら" }]
+  }
 }

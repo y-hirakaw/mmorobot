@@ -1,15 +1,18 @@
 import cfg from '../data/guide.json';
+import type { ArtId } from './arts';
 import { createEnemy, ENEMIES, type Enemy, type EnemyType } from './enemy';
 import type { GameEvent } from './events';
 import type { Game } from './game';
 import { rollPart, type Inventory } from './inventory';
 
 /** 初めての人への案内。1つできたら次へ進む。もいだ腕を自分に付ける所までが先で、スキルの練習はその後（本人、2027-01-02） */
-export const STEPS = ['move', 'tear', 'pick', 'home', 'equip', 'lift', 'slam'] as const;
+export const STEPS = ['move', 'tear', 'pick', 'home', 'equip', 'drill1', 'drill2'] as const;
 export type Step = (typeof STEPS)[number];
 /** 終わった、または見ないと決めた */
 export const DONE = STEPS.length;
 export const stepOf = (inv: Inventory): Step | null => STEPS[inv.guide ?? DONE] ?? null;
+/** スキルの練習。タイプごとに2つ続けて使うと効く組を選ぶ */
+export const drillOf = (inv: Inventory, step: Step | null) => (step === 'drill1' || step === 'drill2' ? { ...cfg.drill[inv.type][step === 'drill1' ? 0 : 1], at: inv.arts.set.indexOf(cfg.drill[inv.type][step === 'drill1' ? 0 : 1].art as ArtId) } : null);
 export const guidePlace = () => structuredClone(cfg.place) as Inventory['place'];
 export const guideItem = ENEMIES[cfg.foe.type as EnemyType].drops.parts.armR!;
 const have = (inv: Inventory) => [...inv.parts, ...inv.cargo.parts, ...(inv.cargo.hand ? [inv.cargo.hand] : [])].some((p) => p.item === guideItem);
@@ -41,7 +44,7 @@ export function stepGuide(g: Game, events: GameEvent[], give: (part: ReturnType<
   const next = () => {
     inv.guide = inv.guide! + 1;
     // 持ち込んでいない術の段は飛ばす
-    while ((stepOf(inv) === 'lift' && !inv.arts.set.includes('lift')) || (stepOf(inv) === 'slam' && !(inv.arts.set.includes('press') && inv.arts.set.includes('lift')))) inv.guide++;
+    while (drillOf(inv, stepOf(inv))?.at === -1) inv.guide++;
     events.push({ type: 'guide', step: stepOf(inv) });
   };
   if (step === 'move') {
@@ -57,13 +60,19 @@ export function stepGuide(g: Game, events: GameEvent[], give: (part: ReturnType<
     }
   } else if (step === 'pick') {
     if (have(inv)) next();
-  } else if (step === 'lift') {
-    if (g.enemies.some((e) => e.mode !== 'dead' && e.air > 0.5)) next();
-  } else if (step === 'slam') {
-    if (events.some((e) => (e.type === 'enemyLand' && e.hard) || e.type === 'burst')) next();
   } else if (step === 'home') {
     if (g.world.safe) next();
-  } else if (inv.parts.some((p) => p.item === guideItem && inv.equip.armL === p.uid)) {
-    next();
+  } else if (step === 'equip') {
+    if (inv.parts.some((p) => p.item === guideItem && inv.equip.armL === p.uid)) next();
+  } else {
+    // 持ち込みから外したら、そこで止まらず次へ進む
+    const { art, at } = drillOf(inv, step)!;
+    const cast = events.some((e) => e.type === 'cast' && e.art === art);
+    const done = at < 0
+      || (art === 'lift' ? g.enemies.some((e) => e.mode !== 'dead' && e.air > 0.5)
+        : art === 'press' ? events.some((e) => (e.type === 'enemyLand' && e.hard) || e.type === 'burst')
+        : art === 'brace' ? g.casting.store > 0
+        : cast);
+    if (done) next();
   }
 }

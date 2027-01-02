@@ -568,7 +568,7 @@ body.in-garage .art-bar { visibility: hidden; }
 .uses-touch .guide > div { top: calc(274px + env(safe-area-inset-top)); }
 .uses-touch:not([data-guide='']) .help { display: none; }
 @media (max-width: 900px) and (min-height: 461px) { body:not([data-guide='']) .help dl { display: none; } }
-body[data-guide='tear'] .fire, body[data-guide='lift'] .art-bar [data-art='lift'], body[data-guide='slam'] .art-bar [data-art='press'], body[data-guide='equip'] .cargo { animation: call-out 0.9s infinite; }
+body[data-guide='tear'] .fire, .art-bar button.try, body[data-guide='equip'] .cargo { animation: call-out 0.9s infinite; }
 @keyframes call-out { 50% { box-shadow: 0 0 0 5px #fff; } }
 @media (orientation: portrait) {
   .title .bay { width: 100%; bottom: 50%; }
