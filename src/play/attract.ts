@@ -6,7 +6,9 @@ import { emptyInput, type Input } from '../core/input';
 import { ABILITY_IDS, noAbilities } from '../core/abilities';
 import { branchesOf, createBook, learn, rootOf, type ArtBook, type ArtId } from '../core/arts';
 import { createInventory, itemDef, type Inventory, type ItemId, type Part, type Slot } from '../core/inventory';
-import { vec } from '../core/math';
+import { toWorld, vec } from '../core/math';
+import weapons from '../data/weapons.json';
+import { createSwings } from '../core/melee';
 import type { Effects } from '../view/effects';
 import { muteTrack } from '../track';
 import type { Reel } from '../ui/reel';
@@ -78,6 +80,7 @@ export class Attract {
     let worn = 0;
     /** 突っ込む秒 */
     const RUSH = 0.62;
+    let drawn = 0;
     let trail = 0;
     let seen = 0;
     let book: ArtBook;
@@ -120,20 +123,36 @@ export class Attract {
         },
       },
       {
-        time: 2.1, say: 'もぐ',
+        time: 2.4, say: 'もぐ',
         enter: () => {
           this.dress(0);
-          place(-4, -2);
-          s.cast([foe(0, 'colossus', -2, 36)]);
+          place(-4, YARD - 2);
+          s.cast([foe(0, 'colossus', -2, YARD + 36)]);
           aim(0, 'armR');
+          drawn = 0;
+          // 右手の機関銃だけで撃ち続ける。砲は撃たない
+          game.wait = { armR: 0, armL: 9 };
         },
         tick: (t, input) => {
           const [big] = game.enemies;
           const torn = big.parts.armR <= 0;
           if (!torn) game.lock.part = 'armR';
           // 何度流しても、同じころにもげるようにする
-          big.parts.armR = torn ? 0 : Math.min(big.parts.armR, t < 0.7 ? 1e4 : 1);
-          Object.assign(input, { moveX: -0.75, moveY: t < 0.7 ? 0.8 : 0.1, boost: t < 0.9, fire: !torn });
+          big.parts.armR = torn ? 0 : Math.min(big.parts.armR, t < 1 ? 1e4 : 1);
+          Object.assign(input, { moveX: -0.75, moveY: t < 1 ? 0.55 : 0.1, boost: t < 0.35, fire: !torn });
+          // 弾の筋と当たる火花を太くして、機関銃を撃ち込んでいると縮めた画面でも分かるようにする
+          for (const k of game.shots) {
+            if (k.arm !== 'armR' || k.id <= drawn) continue;
+            drawn = k.id;
+            const v = 1 / Math.hypot(k.vel.x, k.vel.y, k.vel.z);
+            for (let i = 0; i < 8; i++) {
+              const back = i * 1.1 * v;
+              s.fx.sparks.emit({ x: k.pos.x - k.vel.x * back, y: k.pos.y - k.vel.y * back, z: k.pos.z - k.vel.z * back, vx: k.vel.x * 0.55, vy: k.vel.y * 0.55, vz: k.vel.z * 0.55, size: 1, grow: 0, life: 0.22, color: i ? '#ffb54a' : '#fff6d8' });
+            }
+            const [mx, my, mz] = weapons.muzzle.armR;
+            const m = toWorld(p.pos, p.yaw, vec(mx, my, mz));
+            for (let i = 0; i < 2; i++) s.fx.sparks.emit({ ...m, vx: p.vel.x, vy: p.vel.y, vz: p.vel.z, size: i ? 3.4 : 2, grow: 0.5, life: 0.1, color: i ? '#ffb54a' : '#fff0c2' });
+          }
         },
         film: (t, cam, tall) => {
           // 自機の後ろ低くから、大きな相手を見上げる。自機は左手前、相手は真ん中
@@ -346,7 +365,8 @@ export class Attract {
     this.at = (this.at + 1) % this.cuts.length;
     this.t = 0;
     const { game } = this.s;
-    Object.assign(game, { shots: [], zones: [], loot: [] });
+    // 前の場面で振りかけた剣や、撃つまでの待ちを持ち越さない
+    Object.assign(game, { shots: [], zones: [], loot: [], swing: createSwings(), wait: { armR: 0, armL: 0 } });
     this.s.reel.hide();
     this.s.rush(false);
     this.aside = 0;

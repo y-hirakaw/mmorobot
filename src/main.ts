@@ -241,6 +241,9 @@ const attract = new Attract({
   reel: new Reel(app, icons),
   load: () => loadPlace(),
   cast: (list) => {
+    fencer.clear();
+    clock.clear();
+    fx.clear();
     debris.clear();
     halves.clear();
     crushed.clear();

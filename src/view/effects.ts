@@ -20,6 +20,12 @@ export class Effects {
     this.smoke.layered = this.sparks.layered = on;
   }
 
+  /** 前の場面の煙と火花を消す */
+  clear() {
+    this.smoke.clear();
+    this.sparks.clear();
+  }
+
   update(dt: number, height: number) {
     this.smoke.update(dt, height);
     this.sparks.update(dt, height);
