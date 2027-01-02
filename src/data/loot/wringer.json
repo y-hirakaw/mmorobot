@@ -2,7 +2,7 @@
   "items": {
     "waterCutter": {
       "name": "水刃銃",
-      "slot": "armR",
+      "slot": "armR", "arm": "rapid",
       "weight": 5.5,
       "desc": "圧し縮めた水を、糸の細さで噴き続ける銃。弾ではなく斬るので、剣のチップが効く。同じ部位に当て続けるほど深く切れる。50mほどで霧に戻る",
       "sell": 1300,

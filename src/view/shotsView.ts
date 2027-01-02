@@ -16,6 +16,9 @@ const LOOK: Record<ShotKind, { size: [number, number]; color: string }> = {
   blade: { size: [0, 0], color: '#ffffff' }, shard: { size: [1.1, 1.3], color: '#7d6f5a' },
 };
 
+/** 束ね筒の小さい弾の、太さと長さ */
+const CHICK = [0.26, 1.1];
+
 /** 速すぎて弾に見えない物は、銃口から伸びる光の筋として描く。from はその速さ（m/秒）、linger は当たったあと細りながら残るコマ数、over は当たった所の奥まで伸ばす長さ（m） */
 const RAY = { from: 500, width: 0.6, color: '#ffb27a', linger: 5, over: 9 };
 const isRay = (s: Shot) => s.kind === 'cannon' && Math.hypot(s.vel.x, s.vel.y, s.vel.z) > RAY.from;
@@ -27,7 +30,7 @@ export class ShotsView {
   private readonly live = new Map<number, THREE.Mesh>();
   private readonly fading: { m: THREE.Mesh; left: number }[] = [];
   private readonly rayMat = new THREE.MeshBasicMaterial({ color: RAY.color, fog: false });
-  private readonly pool: Record<ShotKind | 'ray' | 'part', THREE.Mesh[]> = { ray: [], part: [], rifle: [], cannon: [], shell: [], missile: [], shard: [], blade: [], orb: [], water: [] };
+  private readonly pool: Record<ShotKind | 'ray' | 'part' | 'chick', THREE.Mesh[]> = { ray: [], part: [], chick: [], rifle: [], cannon: [], shell: [], missile: [], shard: [], blade: [], orb: [], water: [] };
   private readonly geo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5);
   private readonly mats = Object.fromEntries(
     Object.entries(LOOK).map(([k, v]) => [k, new THREE.MeshBasicMaterial({ color: v.color, fog: false })]),
@@ -48,7 +51,8 @@ export class ShotsView {
         if (look === 'rifle') m.material = s.arm ? this.mats.rifle : this.mats.shell;
         m.layers.set(ACTOR);
         const [w, l] = LOOK[s.kind].size;
-        if (look !== 'part') m.scale.set(w * s.size, w * s.size, l * s.size);
+        if (look === 'chick') m.scale.set(CHICK[0], CHICK[0], CHICK[1]);
+        else if (look !== 'part') m.scale.set(w * s.size, w * s.size, l * s.size);
         // 自機の弾は、画面に見えている銃口から実際の弾道へ寄せていく
         const from = s.arm === 'armR' || s.arm === 'armL' ? muzzles[s.arm] : null;
         m.userData.off = from ? from.clone().sub(s.pos as THREE.Vector3) : new THREE.Vector3();
@@ -78,7 +82,10 @@ export class ShotsView {
         const c = ORB[s.attr ?? 'gravity'] ?? '#ffffff';
         for (let i = 0; i < 2; i++) this.fx.sparks.emit({ x: s.pos.x + (Math.random() - 0.5) * 0.5, y: s.pos.y + (Math.random() - 0.5) * 0.5, z: s.pos.z + (Math.random() - 0.5) * 0.5, size: 1.5 * s.size, grow: 0.2, life: 0.16, color: c });
       }
-      if (s.kind === 'missile') {
+      if (m.name === 'chick') {
+        // 小さい弾は煙を出さず、短い火の尾だけにする。20発出ても、敵と狙いが隠れない
+        this.fx.sparks.emit({ x: m.position.x, y: m.position.y, z: m.position.z, size: 0.55, grow: 0.2, life: 0.14, color: s.id % 2 ? '#ffb060' : '#ffe0a8' });
+      } else if (s.kind === 'missile') {
         this.fx.smoke.emit({ ...s.pos, size: 0.7, grow: 2.2, life: 0.7, color: '#cfc3a5', alpha: 0.6 });
         this.fx.sparks.emit({ ...s.pos, size: 1.2, grow: 0.3, life: 0.07, color: '#ffb060' });
       } else if (s.kind === 'shell') {
@@ -95,7 +102,7 @@ export class ShotsView {
         continue;
       }
       this.scene.remove(m);
-      this.pool[m.name as ShotKind | 'part'].push(m);
+      this.pool[m.name as ShotKind | 'part' | 'chick'].push(m);
     }
     for (const f of this.fading) {
       f.m.scale.x = f.m.scale.y *= 0.72;

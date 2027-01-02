@@ -1,0 +1,21 @@
+# 使い方の違う武器4つと、武器の種類
+引き爪 = Haul Claw
+離れた敵に爪を飛ばして刺し、自分が敵の所まで引き寄せられて裂く。宙の敵にも届く。近い敵は続けて裂く。引かれている間にダッシュすると外れる = Sinks its claw into a distant enemy, hauls you there and rips. Reaches airborne enemies too. Up close it slashes in a chain. Dash while being hauled to let go
+すぼめ散弾 = Narrowing Scattergun
+動いている間は広く散る。止まると銃口が1秒ですぼまり、10発すべてが1点に集まって遠くまで届く。動くとすぐ開く = Scatters wide while you move. Stand still and the muzzle narrows in 1 second, putting all 10 pellets on one point and carrying them farther. It opens again the moment you move
+束ね筒 = Bundled Tubes
+小さい弾を20発、ばらけて放つ。弾は見えている敵へ分かれて飛び、敵が1体なら部位へ分かれる。1発の威力は低い = Releases 20 small missiles in a loose burst. They split up among the enemies in view, or among the parts of a lone enemy. Each one deals low damage
+繋ぎ糸 = Tether Spool
+弾の当たった敵と近くの1体を、6秒の間、光の糸で結ぶ。片方が受けたダメージの25%が、もう片方の同じ部位にも伝わる。敵が1体なら、部位と胴を結ぶ = Ties the enemy hit to one nearby with a thread of light for 6 seconds. 25% of the damage either takes also passes to the same part of the other. A lone enemy is tied from the part hit to its torso
+剣 = Sword
+重い武器 = Heavy weapon
+爪 = Claw
+連射銃 = Rapid-fire gun
+散弾 = Scattergun
+砲 = Cannon
+ミサイル = Missiles
+導具 = Arcane tool
+盾 = Shield
+飛びつき = Haul
+すぼまる = Time to narrow
+伝わる量 = Passed on

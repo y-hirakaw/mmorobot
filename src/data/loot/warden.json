@@ -2,7 +2,7 @@
   "items": {
     "scatterArm": {
       "name": "散弾砲",
-      "slot": "armR",
+      "slot": "armR", "arm": "scatter",
       "weight": 4,
       "desc": "一度に8発を散らす。近くで撃つほど重く、離れると当たらない",
       "sell": 480,

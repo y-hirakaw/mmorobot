@@ -17,6 +17,8 @@ const TRAIL = 0.2;
 /** 銀の筋。残る時間と、刃のいちばん太い所の幅（残像の長さに対する割合）、描くのをやめる細さ、ならす回数、刃に付く側を丸める長さ */
 const SILVER = { time: 0.26, wide: 0.34, thin: 0.1, smooth: 12, head: 9 };
 const MAX = 60;
+/** 爪の筋。残像の長さの中での、3本の根元と先 */
+const NAILS = [[0.0, 0.2], [0.46, 0.68], [0.92, 1.16]];
 const DOWN = new THREE.Vector3(0, -1, 0);
 /** 大剣の炎。長さと太さ（m）、根元の濃さ */
 const FLAME = { long: 5, wide: 0.44, opacity: 0.8 };
@@ -121,8 +123,8 @@ export class Fencer {
   private readonly heat = { value: 0 };
   power = 0;
   private readonly sweep: THREE.Mesh;
-  private readonly pos = new Float32Array(MAX * 6);
-  private readonly col = new Float32Array(MAX * 6);
+  private readonly pos = new Float32Array(MAX * 6 * NAILS.length);
+  private readonly col = new Float32Array(MAX * 6 * NAILS.length);
 
   constructor(scene: THREE.Scene) {
     // 薄いひし形の刃。芯を白く、外を青くする
@@ -146,7 +148,7 @@ export class Fencer {
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
     g.setAttribute('color', new THREE.BufferAttribute(this.col, 3));
     const index: number[] = [];
-    for (let i = 0; i < MAX - 1; i++) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    for (let j = 0; j < NAILS.length; j++) for (let i = j * MAX; i < (j + 1) * MAX - 1; i++) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
     g.setIndex(index);
     this.sweep = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false }));
     this.sweep.frustumCulled = false;
@@ -312,6 +314,7 @@ export class Fencer {
     }
     // 術で刃に炎や氷をまとわせている間は、その色のまま
     this.silver = this.isSilver(mech);
+    this.clawed = mech.trail === 'claw' && this.stroke.side === 'R';
     this.trail = this.trail.filter((s) => s.age < (this.silver ? SILVER.time : TRAIL)).slice(0, MAX);
     const rest = this.t - time - SETTLE - HOLD;
     if (this.state === 'swing' && rest > 0) {
@@ -361,6 +364,29 @@ export class Fencer {
     for (const f of this.jets.children) f.scale.set(0.7 + this.power * 0.4, this.power * (0.7 + Math.random() * 0.5), 0.7 + this.power * 0.4);
   }
 
+  private clawed = false;
+  /** 3本の筋を、残像と同じ入れ物に並べて書く。使わない所は最後の点に畳む。描く点の数を返す */
+  private nails(near: number[], far: number[]): number {
+    const { trail, pos, col } = this;
+    const p = new THREE.Vector3();
+    NAILS.forEach(([from, to], j) => {
+      for (let i = 0; i < MAX; i++) {
+        const s = trail[Math.min(i, trail.length - 1)];
+        const k = Math.min(1, s.age / TRAIL);
+        // 真ん中は保ち、古い所ほど両側から細くする
+        const mid = (from + to) / 2;
+        const half = ((to - from) / 2) * (1 - k) ** 0.7 * (i < 2 ? 0.6 : 1);
+        const at = (j * MAX + i) * 6;
+        p.lerpVectors(s.a, s.b, mid - half).toArray(pos, at);
+        p.lerpVectors(s.a, s.b, mid + half).toArray(pos, at + 3);
+        const w = (1 - k) ** 2;
+        col.set(near, at);
+        col.set(far.map((c) => c + (1 - c) * w), at + 3);
+      }
+    });
+    return NAILS.length * MAX;
+  }
+
   /** 古い所ほど細くする。半透明にせず、ドットの絵柄でも形が残るようにする */
   private draw() {
     const { trail, pos, col } = this;
@@ -382,6 +408,7 @@ export class Fencer {
       col.set(near, i * 6);
       col.set(far.map((c) => c + (1 - c) * w), i * 6 + 3);
     });
+    if (this.clawed) n = this.nails(near, far);
     const g = this.sweep.geometry;
     g.setDrawRange(0, Math.max(0, n - 1) * 6);
     g.getAttribute('position').needsUpdate = g.getAttribute('color').needsUpdate = true;

@@ -512,6 +512,13 @@ body.in-garage .art-bar { visibility: hidden; }
 }
 
 /* 縁は黒でなく、荒野の影に近い焦げ茶を透かす。細くした分は、ぼかした影で読みやすさを補う */
+/* すぼめ散弾の散り。4つの弧が、弾の散る広さに開く */
+.spread { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; --r: 20px; }
+.spread i { position: absolute; left: calc(var(--r) * -1); top: calc(var(--r) * -1); width: calc(var(--r) * 2); height: calc(var(--r) * 2); box-sizing: border-box; border: 3px solid #fffbe8; border-radius: 50%; clip-path: polygon(50% 50%, 26% 0, 74% 0); filter: drop-shadow(0 0 1px #2e2418) drop-shadow(0 0 1px #2e2418); opacity: 0.85; }
+.spread i:nth-child(2) { rotate: 90deg; }
+.spread i:nth-child(3) { rotate: 180deg; }
+.spread i:nth-child(4) { rotate: 270deg; }
+.spread.tight i { border-color: #ffb640; border-width: 4px; opacity: 1; }
 .nums { --rim: #2e2418b8; text-shadow: 0 0 3px #2e241899; z-index: 1; overflow: hidden; }
 .nums > div { position: absolute; left: 0; top: 0; width: 0; display: grid; justify-items: center; line-height: 1; white-space: nowrap; }
 .nums b { font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; -webkit-text-stroke: 0.12em var(--rim); paint-order: stroke fill; }
@@ -1048,7 +1055,7 @@ body.in-garage .supply-bar { visibility: hidden; }
 .cell u { position: absolute; right: 4px; top: 2px; font-size: 12px; font-weight: 700; text-decoration: none; -webkit-text-stroke: 3px #1c201b; paint-order: stroke fill; }
 /* 左上の「装備中」と重ならないよう、1段下げる */
 .cell.worn u { top: 18px; }
-.garage .fit article { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; position: sticky; bottom: 78px; z-index: 1; padding: 10px 14px 12px; box-shadow: 0 -8px 18px #0008; }
+.garage .fit article { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; position: sticky; bottom: var(--foot, 78px); z-index: 3; padding: 10px 14px 12px; box-shadow: 0 -8px 18px #0008; }
 .fit article > img { display: none; }
 .fit article h3, .fit article dl { margin-block: 0 6px; }
 /* ボタンは性能の右に置き、低く収める。工房の強化の欄だけは横いっぱいに使う */
@@ -1065,7 +1072,6 @@ body.in-garage .supply-bar { visibility: hidden; }
 @media (max-width: 760px) and (orientation: portrait) {
   .garage nav.slots { gap: 3px; margin-top: 0; }
   .garage nav.slots button { font-size: 12px; padding: 2px 0 5px; }
-  .garage .fit article { bottom: 88px; }
   .cell b { font-size: 13px; right: 2px; }
   .menu-screen:not(.wide) footer { gap: 4px 9px; font-size: 12px; }
   .menu-screen:not(.wide) footer b { font-size: 14px; }
@@ -1080,6 +1086,17 @@ body.in-garage .supply-bar { visibility: hidden; }
   .garage .fit article { position: static; box-shadow: none; }
   .menu-screen:not(.wide) footer { position: static; }
   .fit .grid { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+}
+/* 背の低いPCの画面では、字と間を詰めて、持ち物の列を隠さない */
+@media (min-width: 761px) and (min-height: 461px) and (max-height: 680px) {
+  .garage .fit article { padding: 6px 12px 8px; }
+  .garage .fit .sheet-of { gap: 1px 13px; }
+  .garage .fit .sheet-of dd { font-size: 16px; line-height: 1.25; }
+  .garage .fit .sheet-of dt { font-size: 11px; }
+  .fit article h3, .fit article dl { margin-bottom: 3px; }
+  .fit .say p { font-size: 12px; line-height: 1.45; }
+  .garage .fit .sockets { margin-top: 5px; }
+  .garage .fit .socket { min-height: 32px; padding: 3px 10px; }
 }
 /* チップの種類が多いときは、欄の中で送る */
 .fit article > .pick { max-height: 26vh; overflow: auto; overscroll-behavior: contain; }
@@ -1307,6 +1324,7 @@ html[lang=en] .on-foot .boost::after { content: 'Run'; }
 }
 
 /* 装備の性能。どの画面でも同じ並べ方にする */
+.arm-kind, .garage h3 .arm-kind { display: inline; margin: 0 0 0 10px; font-size: 12px; font-weight: 600; opacity: 0.8; }
 .sheet-of i, .grown i { font-style: normal; font-weight: 800; color: #ffcf9f; }
 .sheet-of dd i { margin-left: 5px; font-size: 0.72em; }
 .garage .grown { margin: 0 0 8px; font-size: 13px; opacity: 0.95; }

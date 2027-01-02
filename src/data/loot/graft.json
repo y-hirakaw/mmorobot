@@ -2,7 +2,7 @@
   "items": {
     "graftBlade": {
       "name": "継ぎ太刀",
-      "slot": "armR",
+      "slot": "armR", "arm": "sword",
       "weight": 4.5,
       "desc": "折れた刀を何枚も継いだ、幅の広い太刀。長剣より遠くから飛び込め、最後の一振りが重い。振り終わりの隙が大きい",
       "sell": 980,
@@ -61,7 +61,7 @@
     },
     "kickCannon": {
       "name": "蹴り砲",
-      "slot": "armL",
+      "slot": "armL", "arm": "cannon",
       "weight": 4,
       "desc": "反動が強く、撃った機体ごと跳ね飛びそうになる砲。標準キャノンより重い弾を、近い間合いへ叩き込む。遠くへは届かない",
       "sell": 920,
@@ -80,7 +80,7 @@
     },
     "greatGraft": {
       "name": "継ぎ大太刀",
-      "slot": "armR",
+      "slot": "armR", "arm": "sword",
       "weight": 8,
       "desc": "折れた刀をさらに重ねた、身の厚い太刀。継ぎ太刀より一振りが重く、広く巻き込むが、振り終わりも長い",
       "sell": 3400,

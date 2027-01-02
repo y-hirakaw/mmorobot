@@ -2,6 +2,7 @@ import { JETS, JET_ROOT } from './jets';
 import type * as THREE from 'three';
 import { cable, disc, flip, join, loft, move, nozzle, pair, retint, rod, shell, slab, along, type Tint, type V } from './sculpt';
 import type { Slot } from '../core/inventory';
+import { ARMS } from './arms/shapes';
 import { FINERY } from './finery';
 import { FOE_GEAR } from './foes';
 import { bit, ring, ringAt, side, slabs, vane } from './organs';
@@ -448,7 +449,7 @@ const howitzer = (k: number) =>
     ...pair(move(disc('frame', 0.09, 1.5, 'y'), 0.2, 0.9, -0.36)),
   ]).rotateX(Math.PI / 2).scale(k, k, k);
 
-for (const list of [...FOE_GEAR, FINERY]) for (const [slot, shapes] of Object.entries(list) as [Slot, Record<string, (r: Rig, S: Shape) => void>][]) Object.assign(GEAR[slot], shapes);
+for (const list of [...FOE_GEAR, FINERY, ARMS]) for (const [slot, shapes] of Object.entries(list) as [Slot, Record<string, (r: Rig, S: Shape) => void>][]) Object.assign(GEAR[slot], shapes);
 
 /** 装備の名前の @ より後ろは塗り。同じ形でも、どの敵から取った物かを色で見分ける */
 export const gearBase = (gear: string) => gear.split('@')[0];

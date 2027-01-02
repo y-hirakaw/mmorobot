@@ -8,6 +8,7 @@
  *   npm run shot -- loot kiln        その敵が落とす新しい装備を1つずつ着て、前と後ろから
  *                                    spoils は、精鋭、リーダー、土地の姿、強さで加わる装備
  *                                    finery は、見た目で選ぶ装い。格納庫で付ける前と後、ほかの素体、立つ、歩く、斬る、噴かす、止まる、昇る、敵が正面に居る所、縦画面。後ろに装備の名前を付けると、それだけを着る
+ *                                    arms は、使い方の違う武器4つ。格納庫、構え、使っている途中、縦画面。後ろに装備の名前を付けると、それだけを撮る
  *   npm run shot -- rank valley      その土地に居る型ごとに、リーダー、精鋭、ふつうを横に並べる
  *   npm run shot -- nums all         ダメージの数字。小さい当たりから大きなクリティカルまで
  *   npm run shot -- focus tuner      そのタイプの器官と触媒を、後ろから
@@ -28,6 +29,7 @@ import { PNG } from 'pngjs';
 import { createServer } from 'vite';
 import { lens, openBrowser } from './browser.mjs';
 import { groupsOf, readMaps } from './maps.mjs';
+import { shootArms } from './shot-arms.mjs';
 import { clock } from './clock.mjs';
 import { turn } from './turn.mjs';
 
@@ -55,7 +57,7 @@ const loot = (id) => {
   const every = Object.assign({}, read('items.json'), ...readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => read(`loot/${f}`).items));
   return [...new Set([...own, ...strong].flatMap((k) => k.items))].map((id) => [id, every[id]]).filter(([, d]) => d.gear?.includes('@'));
 };
-const names = { enemy: Object.values(readMaps()).flatMap((m) => groupsOf(m).map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).concat('spoils', 'finery'), rank: Object.entries(readMaps()).filter(([, m]) => groupsOf(m).some((g) => g.leader || g.elite)).map(([id]) => id), land: ['still', 'brine', 'yard', 'heat'], town: ['all', 'sold', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], move: ['ram', 'trail'], dungeon: ['all', 'fight', 'boss', 'gap', 'passage', 'crate', 'proof', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight', 'spar', 'rescue'] }[mode];
+const names = { enemy: Object.values(readMaps()).flatMap((m) => groupsOf(m).map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).concat('spoils', 'finery', 'arms'), rank: Object.entries(readMaps()).filter(([, m]) => groupsOf(m).some((g) => g.leader || g.elite)).map(([id]) => id), land: ['still', 'brine', 'yard', 'heat'], town: ['all', 'sold', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], move: ['ram', 'trail'], dungeon: ['all', 'fight', 'boss', 'gap', 'passage', 'crate', 'proof', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight', 'spar', 'rescue'] }[mode];
 if (!names?.includes(name)) {
   console.error(names ? `${mode} に使える名前：${[...new Set(names)].join(' ')}` : '使い方：npm run shot -- enemy|tree|art|focus|page|town|dungeon|loot|nums 名前');
   process.exit(1);
@@ -94,7 +96,7 @@ const shots = [];
  * 物が動かない画面だけを撮る種類。撮る瞬間だけ3Dを描くので速い。
  * 動きの途中を狙う種類（戦い、スキル、話）は、いままで通り描き続ける。描かないと、時間の進みが変わって撮れる所がずれる
  */
-const CALM = ['tree', 'focus', 'page', 'loot', 'town', 'land', 'human', 'rank'].includes(mode) && name !== 'heat';
+const CALM = ['tree', 'focus', 'page', 'loot', 'town', 'land', 'human', 'rank'].includes(mode) && name !== 'heat' && name !== 'arms';
 const takes = new Map();
 async function open(width, height) {
   const page = await browser.newPage({ viewport: { width, height }, locale: process.env.SAY ?? 'ja' });
@@ -293,6 +295,8 @@ if (mode === 'enemy') {
     await snap(page, { x: 104, y: 60, width: 300, height: 420 });
     await page.evaluate(() => garage.close());
   }
+} else if (mode === 'loot' && name === 'arms') {
+  await shootArms({ open, snap, stageUp, want: process.argv.slice(4) });
 } else if (mode === 'loot' && name === 'finery') {
   const every = { longCloth: 'shoulder', streamers: 'back', kintsugi: 'chest', petalSkirt: 'waist', cordCrown: 'head', silverSaber: 'armR' };
   /** 1つにつき8枚（格納庫の前と後ろ、外の前と後ろ、動いている時を4枚）で撮る物。布の3つは、揺れを見るために別の撮り方をする */

@@ -2,7 +2,7 @@
   "items": {
     "hornetGun": {
       "name": "羽音の針銃",
-      "slot": "armR",
+      "slot": "armR", "arm": "rapid",
       "weight": 0.6,
       "desc": "羽音の機関砲。とても軽く、細い針を途切れず撃つ。針はすぐ失速し、遠くには届かない",
       "sell": 160,

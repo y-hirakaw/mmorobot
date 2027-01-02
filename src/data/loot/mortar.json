@@ -2,7 +2,7 @@
   "items": {
     "mortarArm": {
       "name": "三連臼砲",
-      "slot": "armL",
+      "slot": "armL", "arm": "cannon",
       "weight": 6.5,
       "desc": "3発の榴弾をまとめて放り込む。広い範囲を何度も巻き込むが、弾が遅く、動く敵には外れやすい",
       "sell": 520,
@@ -36,7 +36,7 @@
     },
     "fiveMortar": {
       "name": "五連臼砲",
-      "slot": "armL",
+      "slot": "armL", "arm": "cannon",
       "weight": 10,
       "desc": "5発をまとめて放り込む。1発は三連臼砲と変わらないが、もっと広く散る",
       "sell": 2600,

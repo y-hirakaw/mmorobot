@@ -7,7 +7,7 @@
       "gear": "beltBoots"
     },
     "partSling": {
-      "name": "部品放り", "slot": "armL", "weight": 5.5, "sell": 2200,
+      "name": "部品放り", "slot": "armL", "arm": "scatter", "weight": 5.5, "sell": 2200,
       "desc": "箱に詰めた重い部品を、3つまとめて放る左腕。近いほど全部当たり、部位をへこませる。重の攻撃",
       "weapon": { "kind": "cannon", "damage": 74, "interval": 1.25, "speed": 135, "spread": 0.05, "life": 0.55, "homing": 0, "blast": 0, "size": 1.3, "pellets": 3, "attr": "gravity" },
       "gear": "partSling"

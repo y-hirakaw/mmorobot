@@ -19,7 +19,7 @@ import type { Icons } from '../view/icons';
 import { attrIcon } from './attrIcons';
 import { loadMeter } from './loadMeter';
 import { artsAct, artsPanel, pickArt } from './artsPanel';
-import { ability, focusText, plain, roomText, sheet, SLOT_NAME, title } from './itemSheet';
+import { ability, focusText, kindTag, plain, roomText, sheet, SLOT_NAME, title } from './itemSheet';
 import { icon, wearSkin } from './skin';
 import { tr } from '../i18n';
 import { humanOf } from '../core/human';
@@ -410,7 +410,7 @@ export class Menu {
       ? kinds.map((c) => `<button data-do="chip" data-uid="${p.uid}" data-arg="${c}" ${lock}>${chipDef(c).name}を差す<small>${chipLines(c).join('、')}</small></button>`).join('')
       : '';
     return `<article class="${on ? 'on' : ''}">
-      <img alt="" src="${this.icons.item(p.item)}"><h3>${title(p)}${on ? '<b>装備中</b>' : `<b class="at">${PLACE_NAME[where.get(p)!]}</b>`}</h3>
+      <img alt="" src="${this.icons.item(p.item)}"><h3>${title(p)}${kindTag(p.item)}${on ? '<b>装備中</b>' : `<b class="at">${PLACE_NAME[where.get(p)!]}</b>`}</h3>
       ${sheet(inv, p)}
       <div class="say"><p>${d.desc}</p>${focusText(p)}</div>
       ${sockets && !forge ? `<div class="sockets">${sockets}</div>` : ''}
@@ -466,6 +466,7 @@ export class Menu {
     const { inv, page } = this;
     const { room } = this;
     wearSkin(inv.type, pilotType(inv.type).color, room ? shopDef(room).color : '');
+    this.icons.glow = pilotType(inv.type).glow;
     const pages = room ? ROOMS[room] : PAGES;
     this.root.dataset.page = page;
     this.root.dataset.room = room ?? '';
@@ -488,6 +489,8 @@ export class Menu {
       ${room ? `<p class="lead">${shopDef(room).lead}</p>` : ''}
       ${page === 'bag' || page === 'trade' || page === 'depot' ? this.bag() : page === 'gear' || page === 'forge' ? this.gear() : page === 'pilots' ? this.pilots() : page === 'arts' ? this.growth(s, lock) : page === 'atlas' ? atlasPanel(inv, this.icons) : `<p>素体は見た目だけを決めます。性能は変わりません。</p>${bodyPicker(inv.body, lock)}<h3 class="sub">乗る人</h3><div class="acts"><button data-do="mirror" data-arg="${inv.slot}" ${lock}>乗り手の見た目を変える</button></div>`}
       ${this.showsMech ? `<footer>${loadMeter(s.mass, s.lift)}<span>火力 <b>${Math.round(s.fire.any)}</b></span><span>魔導力 <b>${s.magic}</b></span><span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * loadEffect('speed', s.mass / s.lift) * 100)}%</b></span><span>積載 部品 <b>${roomText(s.capacity)}</b></span></footer>` : ''}`;
+    // 説明の札は、下の帯の上に置く。帯は折り返しで高さが変わる
+    this.panel.style.setProperty('--foot', `${Math.max(0, (this.panel.querySelector('footer')?.offsetHeight ?? 24) - 14)}px`);
     const [id, fit] = atlasFit();
     this.map.attach(id, page === 'atlas' ? this.panel.querySelector('.map-frame') : null, fit);
     if (top) this.panel.scrollTop = 0;
@@ -531,7 +534,7 @@ export class Menu {
       const price = d.price!;
       const n = allParts(inv).filter((k) => k.part.item === id).length;
       const short = price - inv.money;
-      return `<article><img alt="" src="${this.icons.item(id)}"><h3>${d.name}</h3><p>${d.desc}</p>
+      return `<article><img alt="" src="${this.icons.item(id)}"><h3>${d.name}${kindTag(id)}</h3><p>${d.desc}</p>
         ${sheet(inv, plain(id))}${focusText(plain(id))}
         <p class="fig">${SLOT_NAME[d.slot]}（いま ${worn(d.slot)}）・チップの枠 1${n ? `・${n}個持っている` : ''}</p>
         ${short > 0 ? `<div class="saving" aria-hidden="true"><i style="scale:${Math.max(0, inv.money / price).toFixed(3)} 1"></i></div>` : ''}
@@ -612,7 +615,7 @@ export class Menu {
       acts = move + (!trade ? '' : c.kind === 'mat' ? `<button class="go" data-do="sellCell">売る +${(c.n * matPrice(c.id)).toLocaleString('ja-JP')}</button>` : c.kind === 'supply' ? `<button data-do="sellCell">1つ売る +${supplyDef(c.id).sell}</button>` : '');
     }
     return `<aside class="detail"><button class="shut" data-do="cell" data-body="${at}" data-arg="${c.key}" aria-label="説明を閉じる">×</button>
-      <div class="what"><img alt="" src="${this.icons.of(c)}"><h3>${c.kind === 'part' ? title(c.part) : this.nameOf(c)}<small>${PLACE_NAME[at]}${c.kind === 'part' ? '' : `に ${c.n.toLocaleString('ja-JP')}`}</small></h3></div>
+      <div class="what"><img alt="" src="${this.icons.of(c)}"><h3>${c.kind === 'part' ? title(c.part) + kindTag(c.part.item) : this.nameOf(c)}<small>${PLACE_NAME[at]}${c.kind === 'part' ? '' : `に ${c.n.toLocaleString('ja-JP')}`}</small></h3></div>
       ${body}${inTown ? `<div class="acts">${acts}</div>` : ''}</aside>`;
   }
 

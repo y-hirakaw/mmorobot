@@ -1,5 +1,6 @@
 import { isCrate } from '../core/crates';
 import { NEAR } from '../view/artView';
+import { armsFire } from './arms';
 import { FOE_CUES } from './foes';
 import { gaugeCue } from './foes/gauger';
 import { plateCue } from './foes/layer';
@@ -284,6 +285,7 @@ export function onFight(s: Scene) {
       sound.burst(e.pos, k);
     },
     fire(e) {
+      if (armsFire(s, e)) return;
       const heavy = e.arm === 'armL';
       const v = muzzle[e.arm];
       if (e.kind === 'water') fx.splash(v, 1, 3);

@@ -10,7 +10,12 @@ import starterData from '../data/starter.json';
 import type { Attr, Bonus, BonusKey } from './damage';
 import { ENEMY_TYPES, weakOf, type EnemyType } from './enemy';
 import type { ShotKind } from './events';
+import type { Choke } from './arms/choke';
+import type { Hook } from './arms/hook';
+import type { Swarm } from './arms/swarm';
+import type { Thread } from './arms/thread';
 import type { Grasp, Pass } from './gauge';
+import armClasses from '../data/armClasses.json';
 import type { Lifter } from './plates';
 import { addTo, passives, createBook, fixBook, PILOT_TYPES, pilotType, type ArtBook, type ArtId, type PilotType } from './arts';
 import { abilityEffects } from './abilities';
@@ -78,6 +83,11 @@ export interface Weapon {
   frame?: Pass;
   /** 同じ部位に当て続けると深く切れる。time 秒で、ダメージが max だけ増える */
   bore?: { time: number; max: number };
+  /** 使い方の違う武器（core/arms/）。爪を飛ばして自分が飛びつく、止まると散りが絞れる、小さい弾を分ける、当てた敵を糸で結ぶ */
+  hook?: Hook;
+  choke?: Choke;
+  swarm?: Swarm;
+  thread?: Thread;
   /** 近接武器。reach は刃の届く距離、lunge は踏み込める距離、arc は巻き込む角度（度）、windup は振り始めから届くまで、recover は振ったあとにもう片方の腕を使えるまで（秒）。pair は、両手とも近接武器のときの振り方 */
   melee?: { /** 刃がなく、叩いて潰す武器。属性は斬ではなく重になる */ blunt?: boolean; reach: number; lunge: number; arc: number; windup: number; recover: number; combo: Blow[]; pair?: Blow[]; /** 残像を引く、刃の根元と先。省くと腕ごとの標準（右は剣、左は斧） */ span?: [number, number]; /** 両手で振る、加速器付きの大剣。左腕は使えない。energy は1振りで使うエネルギー。切れると tired の振りになり、wind（溜め）、slow（次までの間に足す秒数）、recover が延びて、self（最大耐久に対する割合）だけ自分の腕が傷む */ great?: { energy: number; tired: Blow; wind: number; slow: number; recover: number; self: number } };
 }
@@ -86,10 +96,16 @@ export interface Weapon {
 export type Tune = Partial<Record<'damage' | 'time' | 'radius' | 'cooldown' | 'count' | 'blast', number>>;
 export type Tunes = Partial<Record<ArtId | 'all' | 'shock', Tune>>;
 
+/** 武器の種類。名前は data/armClasses.json */
+export type ArmClass = keyof typeof armClasses;
+export const armClassName = (d: Pick<ItemDef, 'arm'>) => (d.arm ? armClasses[d.arm] : '');
+
 export interface ItemDef {
   name: string;
   slot: Slot;
   desc: string;
+  /** 武器の種類。説明の画面に名前を出すだけで、効果は持たない */
+  arm?: ArmClass;
   /** 重さ（トン） */
   weight: number;
   sell: number;

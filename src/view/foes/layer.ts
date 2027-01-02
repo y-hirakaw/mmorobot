@@ -414,9 +414,39 @@ export class PlateView extends THREE.Group {
     Object.assign(e.arrow.material as THREE.MeshBasicMaterial, { opacity: lit ? 0.55 + 0.4 * k : 0.3 });
   }
 
+  /** 留める前の板どうしを結んでおく、細い光の糸（W62）。すべて留まると消える */
+  private readonly threads: THREE.Mesh[] = [];
+  private tieUp(list: Plate[]) {
+    const open = list.filter((p) => p.by >= 0 && p.role === 'wall' && p.up && !p.down);
+    let n = 0;
+    for (let i = 1; i < open.length; i++) {
+      const [a, b] = [open[i - 1], open[i]];
+      if (a.by !== b.by || (a.pinned && b.pinned)) continue;
+      // となり合う板の、いちばん近い上の角どうし
+      const ends = [-1, 1].flatMap((q) => [-1, 1].map((k) => [[a.x + a.uz * a.half * q, a.h * 0.86, a.z - a.ux * a.half * q], [b.x + b.uz * b.half * k, b.h * 0.86, b.z - b.ux * b.half * k]]));
+      const [from, to] = ends.sort((u, v) => Math.hypot(u[0][0] - u[1][0], u[0][2] - u[1][2]) - Math.hypot(v[0][0] - v[1][0], v[0][2] - v[1][2]))[0];
+      const m = (this.threads[n] ??= this.thread());
+      n++;
+      m.visible = true;
+      m.position.set(from[0], from[1], from[2]);
+      m.scale.z = Math.max(0.3, Math.hypot(to[0] - from[0], to[2] - from[2]));
+      m.rotation.y = Math.atan2(to[0] - from[0], to[2] - from[2]);
+    }
+    for (const m of this.threads.slice(n)) m.visible = false;
+  }
+  private thread() {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 1).translate(0, 0, 0.5), new THREE.MeshBasicMaterial({ color: '#d8f06a', fog: false }));
+    m.layers.set(MAIN_ONLY);
+    Object.assign(m.material, { depthWrite: false });
+    overlay(m.material);
+    this.add(m);
+    return m;
+  }
+
   override updateMatrixWorld(force?: boolean) {
     const list = this.world().plates ?? [];
     list.forEach((p, i) => this.show(this.entry(i), p));
+    this.tieUp(list);
     for (const e of this.pool.slice(list.length)) e.root.visible = e.seam.visible = e.arrow.visible = false;
     super.updateMatrixWorld(force);
   }

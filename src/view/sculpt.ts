@@ -26,7 +26,7 @@ export interface Scheme {
   glow: string;
 }
 /** 土地や階級で色の決まる装備の、外装と印の色 */
-const TINTS = { leader: ['#3a3038', '#c9352c'], salt: ['#e4ddd0', '#6fb3ac'], strong: ['#4a4f63', '#d9a63a'], water: ['#c3d0cc', '#3b9a9b'], haul: ['#5b6b5c', '#d9b33f'], indigo: ['#31478c', '#ece6d6'], lacquer: ['#47261f', '#ece6d6'], porcelain: ['#eceeed', '#cfae5c'], silver: ['#8fa2b6', '#e6eef5'], crimson: ['#6e1730', '#ecdfc6'], sumi: ['#2c2e38', '#ab8538'] } as const;
+const TINTS = { leader: ['#3a3038', '#c9352c'], salt: ['#e4ddd0', '#6fb3ac'], strong: ['#4a4f63', '#d9a63a'], water: ['#c3d0cc', '#3b9a9b'], haul: ['#5b6b5c', '#d9b33f'], indigo: ['#31478c', '#ece6d6'], lacquer: ['#47261f', '#ece6d6'], porcelain: ['#eceeed', '#cfae5c'], silver: ['#8fa2b6', '#e6eef5'], crimson: ['#6e1730', '#ecdfc6'], sumi: ['#2c2e38', '#ab8538'], iron: ['#57504a', '#d2692c'], brass: ['#514d47', '#c9964a'], hull: ['#3f474c', '#cfd3cc'], jig: ['#55645a', '#d9b33f'] } as const;
 export type Tint = keyof typeof TINTS;
 /** 塗りの番号。役割の番号の続きに、塗りごとに2色ずつ置く */
 const TINT_IDS = Object.keys(TINTS) as Tint[];

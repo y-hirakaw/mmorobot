@@ -68,6 +68,9 @@ import { Booth, spin } from './view/booth';
 import { buildPlayer, buildStatue, outfitOf, outfitOfPicks } from './view/machine';
 import { animateMech } from './view/mechMotion';
 import { poseArm } from './view/hold';
+import { ArmsView } from './view/arms';
+import { onArms } from './play/arms';
+import { SpreadMark } from './ui/spreadMark';
 import { ShotsView } from './view/shotsView';
 import { Painter, STYLE_IDS, STYLE_INFO, type StyleId } from './view/painter';
 import { createStage } from './view/stage';
@@ -154,6 +157,7 @@ const crushed = new Crushed(stage.scene, fx);
 const fencer = new Fencer(stage.scene);
 const afterimage = new Afterimage(stage.scene);
 const shotsView = new ShotsView(stage.scene, fx);
+const armsView = new ArmsView(stage.scene);
 const lootView = new LootView(stage.scene);
 const shieldView = new ShieldView(stage.scene);
 const zoneView = new ZoneView(stage.scene);
@@ -200,6 +204,7 @@ halves.onThud = debris.onThud = (p, heavy) => {
 
 const controls = new Controls(app);
 const nums = new DamageText(app);
+const spreadMark = new SpreadMark(app);
 const hud = new Hud(app);
 /** 出来事の演出が触る物。演出は play/ の3つに分けてある */
 const firstMech = assemble();
@@ -235,7 +240,7 @@ const scene: Scene = {
 let wasYaw = 0;
 const { muzzle } = scene;
 const director: Director = new Director(scene, storyView, painter, (on) => pause(on));
-const handlers: Handlers = { ...onMove(scene), ...onFight(scene), ...onGoods(scene) };
+const handlers: Handlers = { ...onMove(scene), ...onFight(scene), ...onGoods(scene), ...onArms(scene, armsView) };
 const handle = (e: GameEvent) => (handlers[e.type] as (e: GameEvent) => void)(e);
 /** 最初の画面の後ろで流す見せ場。動きを減らす設定の人には流さない */
 const icons = new Icons(renderer);
@@ -758,6 +763,8 @@ let burden = 0;
 let stopped = false;
 /** 前のコマの噴射の強さ。点いた瞬間を見つけるため */
 let thrustWas = 0;
+/** 前のコマの、すぼめ散弾の閉じ具合。閉じきった瞬間に知らせるため */
+let tightWas = 0;
 let last = performance.now();
 let time = 0;
 function frame(now: number) {
@@ -838,6 +845,9 @@ function frame(now: number) {
     fx.ring(player.pos, 2, 3, 1.4);
   }
   mech.root.updateWorldMatrix(true, true);
+  armsView.update(dt, game, mech, rig.camera);
+  if (game.tight >= 1 && tightWas < 1 && !settings.isOpen) sound.play('chokeLock', { gain: 0.5 });
+  tightWas = game.tight;
   afterimage.update(dt, game, mech, events, mech.root.visible && !foot);
   if (player.down <= 0 && !foot) thrusters();
   // 雷の乗り手は、板と板の間でときどき放電する
@@ -911,6 +921,7 @@ function frame(now: number) {
   if (rest < 0.5 && !stopped && !game.world.safe && !game.world.ceiling) hud.note('ここから先へは進めない', 'warn');
   stopped = rest < 0.5 || (stopped && rest < 12);
   nums.update(rig.camera, dt);
+  spreadMark.update(game, game.enemies.find((e) => e.id === game.lock.enemy) ?? null, rig.camera);
   hud.update(game, game.enemies.find((e) => e.id === game.lock.enemy) ?? null, rig.camera, real);
   fx.layered = painter.layered;
   painter.render(stage.scene, rig.camera, foot ? 1.5 : 1);
@@ -925,4 +936,4 @@ renderer.setAnimationLoop(frame);
 
 // 開発中だけ、確認用にコンソールから触れるようにする
 // 確認の道具（tools/）は、先に __tool を置いてから開く
-if (import.meta.env.DEV || '__tool' in window) Object.assign(window, { __hit: handle, game, renderer, garage, painter, booth, save, frame, sound, controls, rig, hud, refit, scene, loadPlace, stage, player, fx, halves, fencer, afterimage, nums, director, rateCard, walker, reflect, HumanView, attract });
+if (import.meta.env.DEV || '__tool' in window) Object.assign(window, { __hit: handle, armsView, game, renderer, garage, painter, booth, save, frame, sound, controls, rig, hud, refit, scene, loadPlace, stage, player, fx, halves, fencer, afterimage, nums, director, rateCard, walker, reflect, HumanView, attract });

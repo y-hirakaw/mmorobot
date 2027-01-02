@@ -32,7 +32,7 @@ export class Rig {
   readonly nozzles: { joint: Joint; p: V }[] = [];
   readonly hold: Record<Side, Hold> = { L: 'mount', R: 'mount' };
   /** 剣を振ったあとに残る筋。省くと鋼の色 */
-  trail?: 'silver';
+  trail?: 'silver' | 'claw';
   readonly muzzles: Record<Side, V> = { L: [0, 0, 1], R: [0, 0, 1] };
   /** 装備が素体の部品を置き換えるとき、元の部品を外すための名札 */
   readonly named = new Map<string, { joint: Joint; list: THREE.BufferGeometry[] }>();

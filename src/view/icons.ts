@@ -22,7 +22,7 @@ const SIZE = 144;
 const FLESH = { head: 'visor', build: 'middle', arms: 'plain', legs: 'reverse' } as const;
 
 /** 装備だけを、体に付いているときの形のまま取り出す */
-function gearModel(id: ItemId): THREE.Object3D {
+function gearModel(id: ItemId, glow: string): THREE.Object3D {
   const d = itemDef(id);
   const r = new Rig();
   const S = buildFrame(r, { ...FLESH });
@@ -36,7 +36,7 @@ function gearModel(id: ItemId): THREE.Object3D {
   if (d.gear) wear(r, S, d.slot, d.gear);
   // すねの装備は左右で同じなので、片方を大きく見せる
   if (d.slot === 'legs') for (const [j, list] of Object.entries(r.geo)) if (j.endsWith('R')) list.length = 0;
-  return link(r, S, 'reverse', { ...schemes.bone, ...LOOT }).root;
+  return link(r, S, 'reverse', { ...schemes.bone, ...LOOT, glow }).root;
 }
 
 /** 縦に立てた筒。tube は前後に寝ているので、起こして使う */
@@ -91,11 +91,13 @@ export class Icons {
   of(c: Cell): string {
     return c.kind === 'part' ? this.item(c.part.item) : this.get(`${c.kind}:${c.id}`, () => (c.kind === 'mat' ? matModel(c.id) : c.kind === 'chip' ? chipModel(c.id) : solid(SUPPLY[c.id](), toon())), c.kind === 'chip' ? 0.95 : 0.5);
   }
+  /** 乗り手の光の色。杖のように光る装備の絵を、付けたときと同じ色にする */
+  glow: string = schemes.bone.glow;
   item(id: ItemId): string {
-    const { slot } = itemDef(id);
+    const { slot, staff } = itemDef(id);
     // 長い武器は斜めに、背中の物は裏から見せる
     const arm = slot === 'armR' || slot === 'armL';
-    return this.get(`item:${id}`, () => gearModel(id), 0.32, arm ? 1.05 : slot === 'back' || slot === 'focus' ? 2.6 : 0.6, arm);
+    return this.get(`item:${id}${staff ? this.glow : ''}`, () => gearModel(id, this.glow), 0.32, arm ? 1.05 : slot === 'back' || slot === 'focus' ? 2.6 : 0.6, arm);
   }
 
   /** 敵の姿。地図の手帳で使う */

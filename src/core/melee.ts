@@ -13,7 +13,7 @@ import { clamp, damp, distXZ, vec, wrapAngle, type Vec3 } from './math';
 import { hitBlock, type Block } from './world';
 
 /** 振っている途中の近接武器。left は刃が届くまで、step は連続で振った番号、rest は連続が切れるまでの残り、recover は振ったあとの隙、finish は剣の続きの斧か、leap は浮いた敵へ跳び上がる切り上げか */
-export interface Swing { left: number; step: number; rest: number; recover: number; finish: boolean; leap: boolean; /** 加速器が使えず、大剣の重さに負けた振りか */ tired: boolean }
+export interface Swing { left: number; step: number; rest: number; recover: number; finish: boolean; leap: boolean; /** 加速器が使えず、大剣の重さに負けた振りか */ tired: boolean; /** 引き爪で着いた所の裂きか（core/arms/hook.ts） */ rip?: boolean }
 const still = (): Swing => ({ left: 0, step: 0, rest: 0, recover: 0, finish: false, leap: false, tired: false });
 export const createSwings = (): Record<'armR' | 'armL', Swing> => ({ armR: still(), armL: still() });
 
@@ -122,6 +122,7 @@ export function startSwing(g: Game, arm: 'armR' | 'armL', target: Enemy | null, 
   s.left = time;
   s.leap = leap;
   s.tired = tired;
+  s.rip = false;
   s.finish = arm === 'armL' && !!g.stats.armR.melee && g.swing.armR.rest > 0;
   if (s.finish) g.swing.armR.rest = 0;
   s.rest = time + g.stats[arm].interval + cfg.chainWait;
@@ -151,13 +152,13 @@ export function stepSwings(g: Game, target: Enemy | null, dt: number, events: Ga
       p.vel.z *= f;
     }
     const m = g.stats[arm].melee;
-    if (p.down > 0 || !m) s.left = 0;
+    if (p.down > 0 || !m || (s.rip && !g.stats[arm].hook)) s.left = 0;
     if (s.left > 0 || p.down > 0 || !m) continue;
     const { tired } = s;
     s.recover = tired ? m.great!.recover : m.recover;
     const combo = comboOf(g, arm);
     s.step %= combo.length;
-    const blow: Blow = s.leap ? cfg.leap.blow : tired ? m.great!.tired : combo[s.step];
+    const blow: Blow = s.rip ? g.stats[arm].hook!.rip : s.leap ? cfg.leap.blow : tired ? m.great!.tired : combo[s.step];
     const { tilt, arc = m.arc } = blow;
     const rate = blow.rate * (s.finish ? cfg.finish : 1);
     const dir = vec(Math.sin(p.yaw), 0, Math.cos(p.yaw));

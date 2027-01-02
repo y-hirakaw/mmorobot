@@ -27,6 +27,12 @@ export type GameEvent =
   /** 浮揚が戻った */
   | { type: 'liftBack' }
   | { type: 'fire'; arm: 'armR' | 'armL'; kind: ShotKind }
+  /** 引き爪（core/arms/hook.ts）。飛ばした、刺さった、壁に当たった、届かなかった、巻き戻り始めた、手に戻った */
+  | { type: 'hook'; how: 'throw' | 'bite' | 'clang' | 'short' | 'back' | 'home'; pos: Vec3; enemy?: number; part?: PartId }
+  /** 束ね筒から小さい弾が1発出た。n は何発めか（0から） */
+  | { type: 'hatch'; pos: Vec3; n: number }
+  /** 繋ぎ糸（core/arms/thread.ts）。結んだ、時間を戻した、ダメージが伝わった、切れた */
+  | { type: 'thread'; how: 'tie' | 'again' | 'pass' | 'cut'; from: Vec3; to: Vec3; amount?: number }
   | { type: 'hit'; enemy: number; part: PartId; heavy: boolean; damage: number; pos: Vec3; dir: Vec3 }
   /** 敵に与えたダメージ。rate は掛かった倍率、why はその理由 */
   | { type: 'damage'; enemy: number; part: PartId; amount: number; attr: Attr; rate: number; why: string[]; crit: boolean; pos: Vec3 }

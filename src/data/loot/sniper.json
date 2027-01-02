@@ -2,7 +2,7 @@
   "items": {
     "longRifle": {
       "name": "長銃",
-      "slot": "armR",
+      "slot": "armR", "arm": "long",
       "weight": 5,
       "desc": "遠くの部位を1発ずつ撃ち抜く。弾が速く、まず外れない。間が空くので、群れには向かない",
       "sell": 560,
@@ -35,7 +35,7 @@
     },
     "deepRifle": {
       "name": "長距離徹甲銃",
-      "slot": "armR",
+      "slot": "armR", "arm": "long",
       "weight": 8.5,
       "desc": "長銃の銃身をさらに伸ばした物。1発が倍ほど重く、もっと遠くまで届くが、次の弾までが長い",
       "sell": 2700,

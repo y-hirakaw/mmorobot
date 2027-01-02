@@ -1,7 +1,7 @@
 import { pilotType } from '../core/arts';
 import { attrName, shotAttr } from '../core/damage';
 import { focusLines } from '../core/describe';
-import { equipped, isEquipped, itemDef, power, type Inventory, type ItemId, type Part, type Slot } from '../core/inventory';
+import { armClassName, equipped, isEquipped, itemDef, power, type Inventory, type ItemId, type Part, type Slot } from '../core/inventory';
 import drops from '../data/drops.json';
 
 /** 装備の性能の見せ方。所持品、装備、工房、交易所、地図のどこでも同じ物を使う */
@@ -34,11 +34,15 @@ export function ability(p: Part): [string, string][] {
     }
     if (w.blast) list.push(['爆発', `${w.blast} m`]);
     if (w.bore) list.push(['当て続け', `${w.bore.time}秒で +${Math.round(w.bore.max * 100)}%`]);
+    // 爪を飛ばす武器は、踏み込みの代わりに爪の届く距離を見せる
+    if (w.hook) list.splice(3, 2, ['間合い', `${w.melee!.reach}〜${w.hook.range} m`], ['飛びつき', String(Math.round(w.damage * k * w.hook.rip.rate))]);
+    if (w.choke) list.push(['すぼまる', `${w.choke.time}秒`]);
     if (w.magic) {
       list[0][1] = '乗り手しだい';
       list[1][1] = `${Math.round(w.damage * k)}＋魔導力の${Math.round(w.magic * 100)}%`;
       list.splice(2, 1);
     }
+    if (w.thread) list.push(['伝わる量', `${Math.round(w.thread.share * 100)}%`]);
     if (d.staff) list.push(['魔導力', `+${Math.round(d.staff.magic * k)}`], ['スキルの待ち', `${Math.round((d.staff.haste - 1) * 100)}%`]);
     return list;
   }
@@ -64,6 +68,8 @@ export const focusText = (p: Part) => {
   const f = itemDef(p.item).focus;
   return f ? `<p class="only" style="--c:${pilotType(f.pilot).color}">${pilotType(f.pilot).name}専用</p><ul class="lines">${focusLines(p.item).map((t) => `<li>${t}</li>`).join('')}</ul>` : '';
 };
+/** 武器の種類の名前。装備の名前の横に小さく添える。武器でなければ空 */
+export const kindTag = (item: ItemId) => (armClassName(itemDef(item)) ? `<small class="arm-kind">${armClassName(itemDef(item))}</small>` : '');
 export const title = (p: Part) =>
   `${itemDef(p.item).name}${p.roll > 0 ? ` <em>+${Math.round(p.roll * 100)}%</em>` : ''}${p.level > 0 ? ` <em>強化${p.level}</em>` : ''}`;
 

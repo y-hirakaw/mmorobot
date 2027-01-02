@@ -6,5 +6,5 @@
   "partRate": 0.38,
   "commonShare": 0.3,
   "roll": 0.05,
-  "own": [{ "dungeon": "lane", "rate": 0.02, "items": ["silverSaber"] }]
+  "own": [{ "dungeon": "lane", "rate": 0.02, "items": ["silverSaber"] }, { "dungeon": "lane", "rate": 0.01, "items": ["tieThread"] }]
 }

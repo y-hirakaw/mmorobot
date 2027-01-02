@@ -12,7 +12,7 @@ import spoils from '../data/spoils.json';
 import { crateKey, isCrate } from '../core/crates';
 import { createWorld, mapDef, type MapId, sameDungeon } from '../core/world';
 import { chart } from '../view/chart';
-import { focusText, plain, sheet, SLOT_NAME } from './itemSheet';
+import { focusText, kindTag, plain, sheet, SLOT_NAME } from './itemSheet';
 import type { Icons } from '../view/icons';
 
 /** 見ている土地（null なら全体の地図）、敵、説明を開いている装備 */
@@ -172,7 +172,7 @@ function page(inv: Inventory, icons: Icons, key: string, map: MapId): string {
     // もいだ部位の部品は、等級の高い土地ほど個体差が底上げされる
     const best = drops.rollMax + (k.part ? mapDef(map).power.roll : 0) + (rankOf(f)?.roll ?? 0);
     return `<li class="${on ? 'on' : ''}"><button data-do="drop" data-arg="${k.item}" aria-expanded="${on}"><img alt="" src="${icons.item(k.item)}"><span><b>${inv.want === k.item ? star : ''}${i.name}</b><small>${k.part ? `${d.parts[k.part]!.label}をもぐ` : '倒したとき'}${have.length ? `・持っている${roll ? `（最高 +${Math.round(roll * 100)}%）` : ''}` : ''}</small></span><em>${rateText(k.rate)}${k.top > k.rate + 0.0005 ? `<small>〜${rateText(k.top)}</small>` : ''}</em></button>
-      ${on ? `<div><p>${SLOT_NAME[i.slot]}に付ける。${i.desc}</p>${sheet(inv, plain(k.item), best)}${focusText(plain(k.item))}<div class="acts"><button class="${inv.want === k.item ? '' : 'go'}" data-do="want" data-arg="${k.item}">${inv.want === k.item ? '印を外す' : 'ほしい物にする'}</button></div></div>` : ''}</li>`;
+      ${on ? `<div><p>${SLOT_NAME[i.slot]}に付ける。${kindTag(k.item)}</p><p>${i.desc}</p>${sheet(inv, plain(k.item), best)}${focusText(plain(k.item))}<div class="acts"><button class="${inv.want === k.item ? '' : 'go'}" data-do="want" data-arg="${k.item}">${inv.want === k.item ? '印を外す' : 'ほしい物にする'}</button></div></div>` : ''}</li>`;
   };
   const list = dropsOf(f);
   const torn = list.filter((k) => k.part);

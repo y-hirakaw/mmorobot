@@ -1,3 +1,7 @@
+import { choked, stepChoke } from './arms/choke';
+import { stepHook, strikeOrThrow } from './arms/hook';
+import { openNest, stepSwarm } from './arms/swarm';
+import { stepThread, tie } from './arms/thread';
 import { carryAt } from './belts';
 import { createRide, stepRide, unseen, type Ride } from './ride';
 import { reelAlong } from './foes/reeler';
@@ -47,6 +51,8 @@ export interface Game {
   ride: Ride;
   /** 水刃銃が当て続けている部位と、切り込みの深さ（0〜1）、途切れてからの秒数 */
   bore: { enemy: number; part: PartId; deep: number; idle: number } | null;
+  /** すぼめ散弾の、銃口の閉じ具合（0〜1） */
+  tight: number;
   shots: Shot[];
   lock: Lock;
   wait: { armR: number; armL: number };
@@ -93,6 +99,7 @@ export function createGame(seed = 1, inv = createInventory()): Game {
     heat: createHeat(),
     ride: createRide(),
     bore: null,
+    tight: 0,
     shots: [],
     zones: [],
     lock: createLock(stats.lock),
@@ -435,6 +442,8 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   g.drone.left = Math.max(0, g.drone.left - dt);
 
   stepSwings(g, target, dt, events);
+  stepHook(g, dt, events);
+  stepChoke(g, dt);
 
   // 自機の射撃
   for (const arm of ['armR', 'armL'] as const) {
@@ -442,6 +451,10 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
     g.wait[arm] = Math.max(input.fire ? -dt : 0, g.wait[arm] - dt * (g.casting.volley?.rate ?? 1));
     // 左手がふさがっていると、左腕の武器は撃てない
     if (!input.fire || g.wait[arm] > 0 || (arm === 'armL' && g.inv.cargo.hand) || !mayUse(g, arm)) continue;
+    if (w.hook) {
+      if (strikeOrThrow(g, w, target, box, input.moveY, events)) g.wait[arm] += w.interval;
+      continue;
+    }
     if (w.melee) {
       // 間合いの外では振らない。もう片方の腕はそのまま撃てる
       if (startSwing(g, arm, box ? null : target, input.moveY, events)) g.wait[arm] += w.interval + (g.swing[arm].tired ? w.melee.great!.slow : 0);
@@ -457,6 +470,11 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
       continue;
     }
     g.wait[arm] += w.interval;
+    if (w.swarm) {
+      openNest(g, w, box ? null : target, box ? crateAt(box) : null);
+      events.push({ type: 'fire', arm, kind: w.kind });
+      continue;
+    }
     const [mx, my, mz] = weapons.muzzle[arm];
     const from = toWorld(p.pos, p.yaw, vec(mx, my + Math.sin(p.pitch) * mz, mz * Math.cos(p.pitch)));
     const to = box
@@ -465,15 +483,18 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
       ? leadPoint(from, partPos(target, g.lock.part), target.vel, w.speed)
       : toWorld(eye(p), p.yaw, vec(0, Math.sin(p.pitch) * 150, Math.cos(p.pitch) * 150));
     const { pellets = 1 } = w;
+    const { spread, life } = choked(w, g.tight);
     for (let i = 0; i < pellets; i++) g.shots.push({
-      id: g.nextShot++, kind: w.kind, arm, blast: w.blast, pos: from, vel: velocityTo(from, to, w.speed, w.spread, g.rng),
-      life: w.life, damage: w.damage, homing: w.homing, size: w.size, attr: w.attr,
+      id: g.nextShot++, kind: w.kind, arm, blast: w.blast, pos: from, vel: velocityTo(from, to, w.speed, spread, g.rng),
+      life, damage: w.damage, homing: w.homing, size: w.size, attr: w.attr,
       aim: target && !box ? { enemy: target.id, part: g.lock.part } : null,
     });
     // 重い一発ほど反動で押し戻され、軽い機体ほど大きく下がる
     if (arm === 'armL') push(p, vec(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)), weightCfg.recoil * Math.sqrt((w.damage * pellets) / weapons.heavyDamage));
     events.push({ type: 'fire', arm, kind: w.kind });
   }
+
+  stepSwarm(g, dt, events);
 
   // 敵
   const seen = { pos: p.pos, vel: p.vel, height: playerCfg.bodyHeight, active: p.down <= 0, quiet: unseen(g) ? 0 : quiet(g) };
@@ -518,6 +539,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
 
   if (g.bore && (g.bore.idle += dt) > 0.6) g.bore = null;
   stepHeat(g, dt, events);
+  stepThread(g, dt, events);
   // events は途中で増えるので、数を先に決めずに回す
   for (const e of events) {
     if (e.type === 'enemyAlert') {
@@ -608,7 +630,8 @@ function stepShot(g: Game, s: Shot, dt: number, events: GameEvent[]): boolean {
   s.life -= dt;
   if (s.homing > 0 && s.arm) {
     const e = g.enemies.find((k) => k.id === s.aim?.enemy);
-    if (s.aim && e && e.mode !== 'dead') steer(s, partPos(e, alive(e, s.aim.part) ? s.aim.part : 'core'), dt);
+    if (s.spot) steer(s, s.spot, dt);
+    else if (s.aim && e && e.mode !== 'dead') steer(s, partPos(e, alive(e, s.aim.part) ? s.aim.part : 'core'), dt);
   } else if (s.homing > 0 && p.down <= 0) {
     steer(s, body, dt);
   }
@@ -636,6 +659,8 @@ function stepShot(g: Game, s: Shot, dt: number, events: GameEvent[]): boolean {
       alert(hit.e, events);
       deal(g, hit.e, hit.part, s.damage * (s.arm === 'art' ? 1 : bore(g, s.arm, hit.e.id, hit.part)), shotAttr(s), dir, events, at(hit.t));
       if (s.arm !== 'art') enchantHit(g, hit.e, hit.part, s.arm, 1 / (g.stats[s.arm].pellets ?? 1), events);
+      const { thread } = s.arm === 'art' ? { thread: undefined } : g.stats[s.arm];
+      if (thread) tie(g, hit.e, hit.part, thread, events);
       if (s.blast > 0) explode(g, at(hit.t), s.blast, s.damage * weapons.blastRate, hit.e.id, events);
       return false;
     }

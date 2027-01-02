@@ -2,7 +2,7 @@
   "items": {
     "cubeHurler": {
       "name": "角水投げ",
-      "slot": "armL",
+      "slot": "armL", "arm": "cannon",
       "weight": 8,
       "desc": "四角い水を、角の金具でつまんで放り投げる腕。遅いが、水の重さがそのまま当たり、まわりごと押しつぶす",
       "sell": 1200,
