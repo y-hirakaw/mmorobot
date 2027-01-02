@@ -215,7 +215,7 @@ export const ANVIL = 988;
  * 強化で打つ。鋼の短い響き「カン」に、剣で斬り当てた音（clash）の、食い込む「ガッ」を混ぜる。blade はその量。
  * 剣の音は打つたびに響きが変わり、続けて鳴らすと濁るので、いつも同じ1本を使う。響きの高さもどの打ちも同じにし、強さだけを変える
  */
-export const strike = (r: Rng, blade = 1, hz = ANVIL): Wave => {
+export const strike = (r: Rng, blade = 2, hz = ANVIL): Wave => {
   const w = wave(0.6);
   add(w, boom(170, 90, 0.018), 0, 0.32);
   add(w, anvil(r, hz, 0.1, 0.85 + r() * 0.3), 0, 1);
