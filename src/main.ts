@@ -421,7 +421,8 @@ const openMenu = (page: Page) => {
   if (!free()) return;
   // 案内で腕を付ける段では、迷わないよう左腕の装備を開く
   if (stepOf(game.inv) === 'equip') garage.open('gear', true, 'armL');
-  else garage.open(page, !!game.world.safe);
+  // 試しのページでは、コロニーへ帰らなくても付け替えられる
+  else garage.open(page, !!visit || !!game.world.safe);
 };
 hud.onMenu = () => openMenu('bag');
 controls.onTab = () => {
