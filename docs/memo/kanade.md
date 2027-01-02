@@ -37,7 +37,7 @@
 
 `npm run build:kanade` で `dist-kanade/single.html` を作る。開くとすぐカナデの機体（レベル40）で立ち、右上の「説明」か Tab で、武器4組と相手2つを替えられる。保存の名前は `mmorobot.kanade` で、本編の保存は読まない、書かない。
 
-- 本編にはつながない。スキル4つは `arts.json` に `type: "kanade"` で書いたが、そのタイプは `types` に無いので、選ぶ画面、ツリー、保存の読み込みのどこにも出ない。調子は `Game.kanade` が持ち、試しのページのほかはいつも null
+- 本編には、上位タイプになる所と一緒に入れた（2027-01-02、memo/ascend.md）。スキル4つは `arts.json` に `type: "kanade"` で書き、カナデになった乗り手のツリーだけに出る。調子は `Game.kanade` が持ち、ほかの人が乗っている間は null
 - 相手：組みかけ6体（部位が全部そろった物）、砲腕の無人機2体、継ぎ武者、楯守。硬さ12倍、攻撃1.7倍。群れは、全員倒れてから6秒で戻る。強い主は検め手（検め台の本来の強さ）
 - ルールは `core/kanade.ts`、数値は `data/kanade.json`、見た目は `view/ensemble.ts`、演出は `play/kanade.ts`、音は `sound/kanade.ts`
 - 強さは `node tools/balance/upper.mjs`、絵は `node tools/kanade-shot.mjs`

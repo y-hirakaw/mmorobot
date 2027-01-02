@@ -1,4 +1,4 @@
-import type { PilotType } from '../core/arts';
+import type { PilotType, UpperId } from '../core/arts';
 import type { Rig, Shape } from './frame';
 import { along, join, move, pair, slab, type V } from './sculpt';
 
@@ -25,6 +25,17 @@ export function ring(r: Rig, R: number, n: number, wide: number, lit: number, to
     }
     const w = ((Math.PI * 2 * R) / n) * 0.4;
     r.add('chest', slab(tone, [[-w, wide], [w, wide], [w * 0.82, -wide], [-w * 0.82, -wide]], 0.14).rotateZ(-a).rotateX(tilt).translate(...p));
+  }
+}
+
+/** 途中までの輪を、光の節だけで描く。a0 から a1 まで（度。0 が真上、機体の左が正） */
+function arc(r: Rig, R: number, n: number, a0: number, a1: number, wide: number) {
+  const z = ringAt(r) - 0.12;
+  for (let i = 0; i < n; i++) {
+    const a = ((a0 + ((a1 - a0) * (i + 0.5)) / n) * Math.PI) / 180;
+    const w = ((((a1 - a0) * Math.PI) / 180) * R * 0.34) / n;
+    const [x, y] = [Math.sin(a) * R, RING.y + Math.cos(a) * R];
+    r.streak('chest', [x - Math.cos(a) * w, y + Math.sin(a) * w, z], [x + Math.cos(a) * w, y - Math.sin(a) * w, z], wide);
   }
 }
 
@@ -98,5 +109,14 @@ export const ORGANS: Record<PilotType, (r: Rig, S: Shape) => void> = {
     bit(r, [0.95, 2.05, -1.5], 0.26, 0.3);
     bit(r, [-1.15, 1.75, -1.6], 0.22, -0.5);
     bit(r, [-0.35, 2.55, -1.75], 0.18, 0.1);
+  },
+};
+/** 上位タイプになると、元の器官の外側に光が足される。狩り場で後ろから見ても、なる前と見分けが付く */
+export const UPPER_ORGANS: Record<UpperId, (r: Rig, S: Shape) => void> = {
+  // 黒い輪の外に、もう1本、光だけの輪
+  mikaboshi: (r) => arc(r, 1.95, 16, 0, 360, 0.11),
+  // 左右へ2重に広がる、音の波のような弧
+  kanade: (r) => {
+    for (const s of [1, -1]) for (const [R, n, w] of [[1.75, 5, 0.17], [2.25, 6, 0.14]] as const) arc(r, R, n, s * 26, s * 104, w);
   },
 };

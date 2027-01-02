@@ -46,9 +46,9 @@ export interface Scene {
   mech: ReturnType<typeof buildPlayer>;
   wounds: Wounds;
   enemies: EnemyView[];
-  /** カナデの残像。試しのページだけにある */
+  /** カナデの残像。カナデが乗っている間だけある */
   ensemble: Ensemble | null;
-  /** ミカボシの星。試しのページだけにある */
+  /** ミカボシの星。ミカボシが乗っている間だけある */
   stars: StarView | null;
   /** このコマに星になった物。「敵の番号:部位」。砕け散らさず、縮めて星にする */
   pressed: Set<string>;

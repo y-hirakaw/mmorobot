@@ -5,7 +5,7 @@ import {
 import { currency, matName, matPrice, matValue, money } from '../core/materials';
 import { armsOf, pilotAt, PILOT_SLOTS, removePilot, renamePilot, swapPilot, type Pilot } from '../core/pilots';
 import { abilityLeft } from '../core/abilities';
-import { freePoints, pilotType } from '../core/arts';
+import { callOf, freePoints, pilotType, upperDef } from '../core/arts';
 import { abilityAct, abilityPanel } from './abilityPanel';
 import { allParts, buySupply, cells, countOf, discard, holder, leftoverPrice, leftovers, other, sellLeftovers, tidy, sellSupply, transfer, transferAll, wear, weightOf, type Cell, type Kind, type Place } from '../core/storage';
 import { SUPPLY_IDS, SUPPLY_MOST, supplyDef, supplyLine, type SupplyId } from '../core/supplies';
@@ -18,7 +18,7 @@ import { shopDef, type ShopId } from '../core/world';
 import type { Icons } from '../view/icons';
 import { attrIcon } from './attrIcons';
 import { loadMeter } from './loadMeter';
-import { artsAct, artsPanel, pickArt } from './artsPanel';
+import { artsAct, artsPanel, pickArt, revealUpper } from './artsPanel';
 import { ability, focusText, kindTag, plain, roomText, sheet, SLOT_NAME, title } from './itemSheet';
 import { icon, wearSkin } from './skin';
 import { tr } from '../i18n';
@@ -167,6 +167,16 @@ export class Menu {
     return ['gear', 'forge', 'body', 'pilots'].includes(this.page);
   }
 
+  /** 上位タイプになったあと。育成を開き、現れた技を見える所まで送る */
+  showArt(id: string) {
+    pickArt(id);
+    revealUpper();
+    this.grow = 'skill';
+    if (!this.isOpen || this.page !== 'arts') this.open('arts', true);
+    // 縦の画面では、新しい基板をいちばん上に置く。途中で止めると、右上の「閉じる」が持ち込みの札に重なる
+    const deck = this.panel.querySelector('.upper');
+    if (innerWidth <= 760 && deck) this.panel.scrollTop += deck.getBoundingClientRect().top - this.panel.getBoundingClientRect().top - 8;
+  }
   /** 街の施設に入る */
   visit(room: ShopId) {
     this.close();
@@ -513,7 +523,7 @@ export class Menu {
     this.root.style.setProperty('--room', room ? shopDef(room).color : '');
     this.root.querySelector('.close')!.textContent = room ? '外へ出る' : '閉じる';
     this.root.classList.toggle('wide', !this.showsMech);
-    this.rail.innerHTML = `<div class="soul"><i></i><b>Lv ${inv.arts.level}</b><small>${pilotType(inv.type).name}</small></div>` + pages.map((k) => `<button data-do="page" data-arg="${k.id}" aria-pressed="${k.id === page}">${icon(k.id)}<b>${k.name}</b>${k.key ? `<kbd>${k.key}</kbd>` : ''}</button>`).join('') + `<button data-do="settings">${icon('settings')}<b>設定</b><kbd>O</kbd></button>`;
+    this.rail.innerHTML = `<div class="soul"><i></i><b>Lv ${inv.arts.level}</b><small>${callOf(inv)}</small></div>` + pages.map((k) => `<button data-do="page" data-arg="${k.id}" aria-pressed="${k.id === page}">${icon(k.id)}<b>${k.name}</b>${k.key ? `<kbd>${k.key}</kbd>` : ''}</button>`).join('') + `<button data-do="settings">${icon('settings')}<b>設定</b><kbd>O</kbd></button>`;
     const s = deriveStats(inv);
     const lock = this.inTown ? '' : 'disabled';
     // キーボードで続けて押せるよう、描き直しても同じボタンに戻す
@@ -683,8 +693,8 @@ export class Menu {
       const t = pilotType(p.type);
       const on = i === inv.slot;
       return `<article class="pilot ${i === this.seat ? 'on' : ''}" style="--c:${t.color}">
-        <button class="who" data-do="seat" data-arg="${i}"><i><img src="${this.icons.face(humanOf(p, i))}" alt=""></i><span><b>${esc(p.name)}</b><em>${t.name} Lv ${p.arts.level}</em>${on ? `<u>搭乗中</u>` : ''}<small>${armsOf(p).join('・')}</small></span></button>
-        ${i === this.seat ? `<p>${t.desc}</p><div class="naming"><input name="pilot" type="text" value="${esc(tr(p.name))}" maxlength="${NAME_MAX}" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="乗り手の名前"><button data-do="rename" data-arg="${i}">名前を変える</button></div><div class="acts"><button data-do="mirror" data-arg="${i}" ${lock}>見た目を変える</button></div>${on ? '' : `<div class="acts"><button class="go" data-do="swap" data-arg="${i}" ${lock}>この人に替える</button><button data-do="retire" data-arg="${i}" ${lock}>${this.sure === i ? 'もう一度押すと消えます' : '引退させる'}</button></div>`}` : ''}
+        <button class="who" data-do="seat" data-arg="${i}"><i><img src="${this.icons.face(humanOf(p, i))}" alt=""></i><span><b>${esc(p.name)}</b><em>${callOf(p)} Lv ${p.arts.level}</em>${on ? `<u>搭乗中</u>` : ''}<small>${armsOf(p).join('・')}</small></span></button>
+        ${i === this.seat ? `<p>${p.arts.upper ? upperDef(p.arts.upper).desc : t.desc}</p><div class="naming"><input name="pilot" type="text" value="${esc(tr(p.name))}" maxlength="${NAME_MAX}" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-label="乗り手の名前"><button data-do="rename" data-arg="${i}">名前を変える</button></div><div class="acts"><button data-do="mirror" data-arg="${i}" ${lock}>見た目を変える</button></div>${on ? '' : `<div class="acts"><button class="go" data-do="swap" data-arg="${i}" ${lock}>この人に替える</button><button data-do="retire" data-arg="${i}" ${lock}>${this.sure === i ? 'もう一度押すと消えます' : '引退させる'}</button></div>`}` : ''}
       </article>`;
     }).join('');
     return `<p>倉庫、お金、帰還ポイントは全員で共有します。レベル、スキル、付けている装備、所持品は1人ずつ持ちます。引退した人の装備と所持品は倉庫に戻ります。</p><div class="pilots">${cards}</div>`;

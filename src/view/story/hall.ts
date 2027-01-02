@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { pilotType } from '../../core/arts';
+import { kindOf, pilotType } from '../../core/arts';
 import type { Inventory } from '../../core/inventory';
 import { damp, makeRng } from '../../core/math';
 import { dispose } from '../debris';
@@ -94,7 +94,7 @@ export function buildHall(inv: Inventory): StorySet {
   world.scale.setScalar(0.001);
   asActor(world);
 
-  const mech = asActor(buildStatue(inv.body, outfitOf(inv), false, inv.type));
+  const mech = asActor(buildStatue(inv.body, outfitOf(inv), false, kindOf(inv)));
   mech.position.set(0, 0.25, -9);
 
   const hero = new HumanView(humanOf(inv, inv.slot), true).at(0, 0.45, Math.PI, -0.14);

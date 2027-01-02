@@ -61,8 +61,8 @@ function stubs(s: Spot, n: number, thin: number): string {
   return `<path d="${d}"/>${via}`;
 }
 
-/** act は、いまポイントを振れるか（街の外では振れない） */
-export function board(b: ArtBook, mine: ArtId[], picked: ArtId, free: number, spark: ArtId | null, act: boolean): string {
+/** act は、いまポイントを振れるか（街の外では振れない）。name を渡すと、真ん中の石にレベルの代わりに出す */
+export function board(b: ArtBook, mine: ArtId[], picked: ArtId, free: number, spark: ArtId | null, act: boolean, name = ''): string {
   const roots = mine.filter((id) => !rootOf(id));
   // 狭い画面では詰めて、横に送らずに見えるようにする。広い画面では余白を使って広げる
   const leaves = mine.filter((id) => !branchesOf(id).length).length;
@@ -132,7 +132,7 @@ export function board(b: ArtBook, mine: ArtId[], picked: ArtId, free: number, sp
     </button>`;
   }).join('');
 
-  return `<div class="pcb"><span class="print" aria-hidden="true">MAIN BOARD REV.02</span><div class="sheet" style="width:${w}px;height:${h}px">
+  return `<div class="pcb${name ? ' high' : ''}"><span class="print" aria-hidden="true">MAIN BOARD REV.02</span><div class="sheet" style="width:${w}px;height:${h}px">
     <svg width="${w}" height="${h}" aria-hidden="true">
       <g class="zones">${zones.filter((z) => z.road).map((z) => {
     const [l, r, t] = [pad + z.from * COL + 5, pad + z.to * COL - 5, TOP - 66];
@@ -143,7 +143,7 @@ export function board(b: ArtBook, mine: ArtId[], picked: ArtId, free: number, sp
       ${live.join('')}
     </svg>
     ${zones.filter((z) => z.road).map((z) => `<span class="zone" style="left:${pad + z.from * COL + 10}px;top:${TOP - 63}px">${z.road}</span>`).join('')}
-    <div class="core" style="left:${mid}px;top:${CORE.y}px;width:${CORE.w}px;height:${CORE.h}px"><b>Lv ${b.level}</b><em class="${free ? 'some' : ''}">残り <b>${free}</b> 点</em></div>
+    <div class="core" style="left:${mid}px;top:${CORE.y}px;width:${CORE.w}px;height:${CORE.h}px"><b>${name || `Lv ${b.level}`}</b><em class="${free ? 'some' : ''}">残り <b>${free}</b> 点</em></div>
     ${gates.join('')}${chips}
   </div></div>`;
 }

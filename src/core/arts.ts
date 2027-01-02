@@ -1,4 +1,5 @@
 import cfg from '../data/arts.json';
+import up from '../data/uppers.json';
 import type { Bonus } from './damage';
 import type { Tunes } from './inventory';
 import { fixAbilities, noAbilities, type Abilities } from './abilities';
@@ -23,8 +24,23 @@ export const unlocked = (b: ArtBook, id: ArtId) => {
 export type PilotType = keyof typeof cfg.types;
 export const PILOT_TYPES = Object.keys(cfg.types) as PilotType[];
 export const pilotType = (t: PilotType) => cfg.types[t];
-/** そのタイプが覚えられるスキル。any はどのタイプでも使える */
-export const artsOf = (t: PilotType) => [t, 'any'].flatMap((k) => ART_IDS.filter((id) => artDef(id).type === k));
+/**
+ * 上位タイプ。元のタイプの先にあり、レベル、能力値、覚えたスキルを持ったまま、技が4つ増える（なる条件は core/ascend.ts）。
+ * 機体の器官、画面の色、付けられる触媒は、元のタイプのまま
+ */
+export type UpperId = keyof typeof up.list;
+export const UPPER_IDS = Object.keys(up.list) as UpperId[];
+export const upperDef = (id: UpperId) => up.list[id];
+/** そのタイプの先にある上位タイプ。まだ無ければ null */
+export const upperFor = (t: PilotType): UpperId | null => UPPER_IDS.find((id) => up.list[id].of === t) ?? null;
+/** 機体の見た目を決める物。上位タイプになっていれば、そちら */
+export type Kind = PilotType | UpperId;
+export const kindOf = (p: { type: PilotType; arts: Pick<ArtBook, 'upper'> }): Kind => p.arts.upper ?? p.type;
+export const baseOf = (k: Kind): PilotType => (k in up.list ? (up.list[k as UpperId].of as PilotType) : (k as PilotType));
+/** 画面に出すタイプの名前 */
+export const callOf = (p: { type: PilotType; arts: Pick<ArtBook, 'upper'> }) => (p.arts.upper ? upperDef(p.arts.upper) : pilotType(p.type)).name;
+/** そのタイプが覚えられるスキル。any はどのタイプでも使える。upper を渡すと、上位タイプの技も入る */
+export const artsOf = (t: PilotType, upper?: UpperId) => [t, ...(upper ? [upper] : []), 'any'].flatMap((k) => ART_IDS.filter((id) => artDef(id).type === k));
 
 /** 剣か斧がないと使えないスキル */
 export const needsBlade = (id: ArtId) => (cfg.list[id] as { needs?: string }).needs === 'melee';
@@ -45,6 +61,8 @@ export interface ArtBook {
   set: (ArtId | null)[];
   /** 能力値に振った点 */
   abilities: Abilities;
+  /** なった上位タイプ。なっていなければ無い */
+  upper?: UpperId;
 }
 
 export function createBook(type: PilotType = 'gravity'): ArtBook {
@@ -53,26 +71,34 @@ export function createBook(type: PilotType = 'gravity'): ArtBook {
   return { level: 1, exp: 0, learned: { ...start }, set: Array.from({ length: cfg.slots }, (_, i) => ids[i] ?? null), abilities: noAbilities() };
 }
 export const artLevel = (b: ArtBook, id: ArtId) => b.learned[id] ?? 0;
-/** まだ振っていない点 */
-export const freePoints = (b: ArtBook) => cfg.startPoints + b.level - 1 - ART_IDS.reduce((n, a) => n + artLevel(b, a), 0);
+/** まだ振っていない点。上位タイプになると、新しい技を1つずつ覚えられる分だけ多くもらえる */
+export const freePoints = (b: ArtBook) => cfg.startPoints + b.level - 1 + (b.upper ? up.gift : 0) - ART_IDS.reduce((n, a) => n + artLevel(b, a), 0);
 /** そのスキルの最大レベル。書いていなければ5 */
 export const maxOf = (id: ArtId) => (cfg.list[id] as { max?: number }).max ?? cfg.maxLevel;
 /** 効き目を数えるときのレベル。5を過ぎると、1段の伸びがゆるくなる（10で8段分） */
 export const worth = (level: number) => Math.min(level, cfg.easeAt) + Math.max(0, level - cfg.easeAt) * cfg.easeRate;
 export const artPower = (level: number) => 1 + cfg.perLevel * (worth(level) - 1);
 export const artRadius = (id: ArtId, level: number) => artDef(id).radius * (1 + cfg.radiusPerLevel * (worth(level) - 1));
-export const nextExp = (level: number) => Math.round(cfg.exp.first * cfg.exp.growth ** (level - 1));
+/** 次のレベルまでに要る経験。元のタイプの上限から先は、同じ所から続けて、ゆるく増える */
+export const nextExp = (level: number) => Math.round(cfg.exp.first * cfg.exp.growth ** (Math.min(level, cfg.levelCap) - 1) * up.growth ** Math.max(0, level - cfg.levelCap));
 
-/** 乗り手のレベルの上限 */
+/** 元のタイプのままの、レベルの上限 */
 export const LEVEL_CAP = cfg.levelCap;
+/** その乗り手のレベルの上限 */
+export const capOf = (b: Pick<ArtBook, 'upper'>) => (b.upper ? up.cap : LEVEL_CAP);
+/** 元のタイプの上限で止まっている間に、貯めておける経験。上位タイプになると、まとめて入る */
+export const STOCK = Array.from({ length: up.stock }, (_, i) => nextExp(LEVEL_CAP + i)).reduce((a, n) => a + n, 0);
 /** 次のレベルまでの進み（0〜1）。1になると1つ上がる。上限では 1 */
-export const expRatio = (b: ArtBook) => (b.level >= LEVEL_CAP ? 1 : Math.min(1, b.exp / nextExp(b.level)));
-/** 経験を足す。上がった段階の数を返す。上限に着いたら、それ以上は貯めない */
+export const expRatio = (b: ArtBook) => (b.level >= capOf(b) ? 1 : Math.min(1, b.exp / nextExp(b.level)));
+/** 上限で残しておく経験 */
+const kept = (b: ArtBook) => (b.upper ? 0 : Math.max(0, Math.min(STOCK, b.exp)));
+/** 経験を足す。上がった段階の数を返す。元のタイプの上限では STOCK まで貯め、上位タイプの上限では貯めない */
 export function gainExp(b: ArtBook, amount: number): number {
   const before = b.level;
+  const cap = capOf(b);
   b.exp += amount;
-  while (b.level < LEVEL_CAP && b.exp >= nextExp(b.level)) b.exp -= nextExp(b.level++);
-  if (b.level >= LEVEL_CAP) b.exp = 0;
+  while (b.level < cap && b.exp >= nextExp(b.level)) b.exp -= nextExp(b.level++);
+  if (b.level >= cap) b.exp = kept(b);
   return b.level - before;
 }
 
@@ -97,6 +123,13 @@ export function toggleArt(b: ArtBook, id: ArtId): boolean {
   return true;
 }
 
+/** 覚えたスキルを、持ち込みの slot 番目と入れ替える */
+export function swapArt(b: ArtBook, id: ArtId, slot: number): boolean {
+  if (!(slot in b.set) || b.set.includes(id) || !artLevel(b, id) || passiveOf(id)) return false;
+  b.set[slot] = id;
+  return true;
+}
+
 /** 点をすべて戻す */
 export function resetArts(b: ArtBook) {
   b.learned = {};
@@ -106,10 +139,13 @@ export function resetArts(b: ArtBook) {
 /** 保存から読んだ内容を整える。無くなった術や、振りすぎた点は取り除く */
 export function fixBook(b: ArtBook | undefined, type: PilotType = 'gravity'): ArtBook {
   if (!b || !Number.isFinite(b.level) || !Number.isFinite(b.exp) || !b.learned || !Array.isArray(b.set)) return createBook(type);
-  const level = Math.max(1, Math.min(LEVEL_CAP, Math.floor(b.level)));
-  const out: ArtBook = { level, exp: b.exp, learned: {}, set: [], abilities: fixAbilities(b.abilities, level) };
-  for (const a of artsOf(type)) if (artLevel(b, a) > 0) out.learned[a] = Math.min(maxOf(a), artLevel(b, a));
-  if (freePoints(out) < 0) return { ...createBook(type), level, exp: b.exp, abilities: out.abilities };
+  // 元のタイプが違うか、もう無い上位タイプは外す
+  const upper = b.upper && upperFor(type) === b.upper ? b.upper : undefined;
+  const level = Math.max(1, Math.min(capOf({ upper }), Math.floor(b.level)));
+  const out: ArtBook = { level, exp: b.exp, learned: {}, set: [], abilities: fixAbilities(b.abilities, level), ...(upper ? { upper } : {}) };
+  if (level >= capOf(out)) out.exp = kept(out);
+  for (const a of artsOf(type, upper)) if (artLevel(b, a) > 0) out.learned[a] = Math.min(maxOf(a), artLevel(b, a));
+  if (freePoints(out) < 0) return { ...createBook(type), level, exp: out.exp, abilities: out.abilities, ...(upper ? { upper } : {}) };
   out.set = Array.from({ length: cfg.slots }, (_, i) => (b.set[i] && artLevel(out, b.set[i]) > 0 && !passiveOf(b.set[i]) && b.set.indexOf(b.set[i]) === i ? b.set[i] : null));
   return out;
 }

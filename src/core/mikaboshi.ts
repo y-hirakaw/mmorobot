@@ -14,7 +14,7 @@ import { blocked, collide, floorAt, hitBlock, wallBetween } from './world';
 
 /**
  * ミカボシ（ホシヨセの上位タイプ）。敵を圧し縮めて砕き、砕いた物を星にして飛ばす（docs/memo/mikaboshi.md）。
- * いまは試しのページだけで使い、本編では g.mikaboshi がいつも null なので、ここの物は何も起きない。
+ * ミカボシになった乗り手が乗っている間だけ g.mikaboshi があり、ほかの人では null なので何も起きない（core/ascend.ts の attune）。
  * 星の重さは元の大きさだけ、威力は自分の魔導力と重さだけで決まる。敵の耐久や土地の強さは、どちらにも使わない
  */
 export type StarArt = 'compress' | 'starShot' | 'starFall' | 'starRing';

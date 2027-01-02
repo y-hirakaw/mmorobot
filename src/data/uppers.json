@@ -1,0 +1,12 @@
+{
+  "level": 35,
+  "cap": 70,
+  "gift": 4,
+  "stock": 5,
+  "growth": 1.009,
+  "lords": ["kiln", "bailer", "gauger"],
+  "list": {
+    "kanade": { "name": "カナデ", "of": "tuner", "desc": "攻撃を当て続けると調子が上がり、自分の残像が一緒に攻撃する" },
+    "mikaboshi": { "name": "ミカボシ", "of": "gravity", "desc": "敵を圧し縮めて砕き、砕いた物を星にして飛ばす" }
+  }
+}

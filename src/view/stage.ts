@@ -183,6 +183,8 @@ export interface Stage {
   fall(b: Block, blow?: Blow): void;
   /** 壊れる箱に当たった */
   knock(b: Block): void;
+  /** 街を歩いている人を写すか。機体を大きく写す間だけ消す */
+  crowd(on: boolean): void;
   /** 描く直前に、見える物だけを選ぶ */
   sift(camera: THREE.PerspectiveCamera): void;
   /** height は3Dを描く縦の画素数 */
@@ -369,6 +371,7 @@ export function createStage(): Stage {
       lots?.spread(b);
       ruins.fall(b, blow);
     },
+    crowd: (on) => { if (colony && 'crowd' in colony) colony.crowd?.(on); },
     sift: (camera) => lots?.update(camera),
     knock: (b) => crates.hit(b),
     update(focus, time, height, player, afoot = 0) {

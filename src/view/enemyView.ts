@@ -37,10 +37,10 @@ export const PACK = 0.36;
 const WORN = 0.12;
 
 export class EnemyView {
-  /** 当たった部位の光の強さ（0〜1）と、材質に足す手入れ。カナデの試しのページが使う */
+  /** 当たった部位の光の強さ（0〜1）と、材質に足す手入れ。上位タイプが乗っている間は光を弱める */
   static glare = 1;
   static tune: ((m: THREE.Material) => void) | null = null;
-  /** ひしゃげる体にする。ミカボシの試しのページだけ。本編の敵の描き方は変えない */
+  /** ひしゃげる体にする。ミカボシが乗っている間だけ。ほかの人の敵の描き方は変えない */
   static soft = false;
   pressure: Pressure | null = null;
   mech!: Mech;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mayAscend } from '../core/ascend';
 import { chipLines } from '../core/describe';
 import { STEPS } from '../core/guide';
 import { chipDef, itemDef, type Cargo } from '../core/inventory';
@@ -20,6 +21,8 @@ export function onGoods(s: Scene) {
   const { game, player, fx, sound, hud, nums, lootView, clock } = s;
   /** 周の数を最後に見せた時の数。開き直した時に、また見せない */
   let lapShown = laps(game.inv);
+  /** 上位タイプになる条件がそろったことを、落とし物の知らせが済んだころに出す */
+  const tellPath = () => clock.after(3, () => hud.note('中央の塔で、上位タイプになれる', 'part'));
   return {
     story(e) {
       s.tell(e.id);
@@ -54,6 +57,7 @@ export function onGoods(s: Scene) {
     },
     cleared(e) {
       track('dungeon_clear', { map: e.map });
+      if (mayAscend(game.inv)) tellPath();
       if (mayLap(game.inv) && !game.inv.lapTold) {
         // 落ちた物を見てから読めるよう、少し待つ。その前に部屋を出たら、次に倒した時に出す
         clock.after(5, () => {
@@ -89,6 +93,7 @@ export function onGoods(s: Scene) {
     levelUp(e) {
       sound.levelUp();
       hud.call(`${game.inv.name} Lv ${e.level}`, '能力値に3点振れる。スキルの1点は街で');
+      if (mayAscend(game.inv)) tellPath();
       s.save();
     },
     guide(e) {

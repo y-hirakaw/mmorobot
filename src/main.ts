@@ -15,7 +15,8 @@ import { createInventory, deserialize, dressUp, equipped, giveTrial, picksOf, se
 import { loadOf } from './core/player';
 import { loadEffect } from './core/weight';
 import { surfaceAt, waterNear } from './core/terrace';
-import { floorAt, mapDef, type MapId } from './core/world';
+import { floorAt, mapDef, towerDoor, type MapId } from './core/world';
+import { emptyInput } from './core/input';
 import { Controls } from './input/controls';
 import { ArtButtons } from './ui/artButtons';
 import { SumText } from './ui/sumText';
@@ -23,12 +24,13 @@ import { peepAt, peephole, VEILED } from './view/peephole';
 import { Menu, type Page } from './ui/menu';
 import { SupplyButtons } from './ui/supplyButtons';
 import { Hud } from './ui/hud';
+import { artDef, artsOf, callOf, createBook, kindOf, pilotType, PILOT_TYPES, upperDef, upperFor } from './core/arts';
+import { ascend } from './core/ascend';
 import { CaptiveDoll } from './ui/captiveDoll';
 import { captiveOf } from './play/captive';
 import { jump, trialDoor, trialInv } from './play/trial';
-import { createBook, pilotType, PILOT_TYPES } from './core/arts';
 import { freshName } from './core/names';
-import { humanOf, PRESETS, randomHuman, statureOf, type Human } from './core/human';
+import { climb, humanOf, PRESETS, randomHuman, statureOf, type Human } from './core/human';
 import { addPilot, namesOf, pilotAt, PILOT_SLOTS, setHuman } from './core/pilots';
 import { DONE, drillOf, guidePlace, stepOf, STEPS } from './core/guide';
 import { GuideView } from './ui/guideView';
@@ -37,7 +39,12 @@ import { Mirror, type MirrorOptions } from './ui/mirror';
 import { Outfitter } from './ui/outfitter';
 import { Ask } from './ui/ask';
 import { StoryView } from './ui/storyView';
-import type { TaleId } from './core/story';
+import { storyOf, taleAt, type TaleId } from './core/story';
+import { Tower } from './ui/tower';
+import { Samples } from './ui/samples';
+import { SAMPLES } from './core/ascendTrial';
+import { Rite } from './play/ascend';
+import './tower.css';
 import { RateCard } from './ui/rate';
 import { Director } from './play/director';
 import { deedsOf } from './core/deeds';
@@ -129,6 +136,8 @@ document.body.classList.toggle('uses-touch', matchMedia('(pointer: coarse)').mat
 
 /** LAND=名前 を付けて作ると、その土地にすぐ立つ。景色を試すためのページ用で、ふだんの記録には触らない */
 const visit = __LAND__;
+/** LAND=ascend を付けて作ると、上位タイプになる所の試しになる。本編と同じ街と道筋で、保存だけを分ける */
+const rehearsal = __LAND__ === 'ascend';
 const SAVE_KEY = visit || __TALE__ ? `mmorobot.${visit || `tale${__TALE__}`}` : 'mmorobot.save';
 function load() {
   try {
@@ -153,7 +162,7 @@ function save() {
   }
 }
 
-/** LAND=kanade か LAND=mikaboshi を付けて作ると、上位タイプの試しになる（docs/memo/kanade.md、mikaboshi.md）。本編にはつながない */
+/** LAND=kanade か LAND=mikaboshi を付けて作ると、上位タイプの技だけを試すページになる（docs/memo/kanade.md、mikaboshi.md）。本編の保存には触らない */
 const TRIALS = { kanade: { ...kanadeTrial, card: KANADE_CARD, arms: TRIAL.arms as Arms[] }, mikaboshi: { ...mikaboshiTrial, card: MIKABOSHI_CARD, arms: SKY.arms as Arms[] } };
 const trial = TRIALS[__LAND__ as keyof typeof TRIALS] ?? null;
 /** 景色を見に来た人の持ち物。機体作りと案内は飛ばす */
@@ -171,7 +180,7 @@ function visitor(map: MapId) {
   }
   return inv;
 }
-const saved = trial ? trial.inventory() : visit ? visitor(visit as MapId) : __TALE__ ? trialInv('grown') : load();
+const saved = trial ? trial.inventory() : rehearsal ? load() ?? SAMPLES[0].make() : visit ? visitor(visit as MapId) : __TALE__ ? trialInv('grown') : load();
 if (saved && !trial) {
   giveTrial(saved);
   if (saved.created) trackOnce('continue');
@@ -200,21 +209,29 @@ const afterimage = new Afterimage(stage.scene);
 // 自機に重なる敵はくり抜く。砲口だけが自機の腰に貼り付いて見えるのを防ぐ
 EnemyView.tune = peephole;
 rig.camera.layers.enable(VEILED);
-if (trial) {
-  // 当たりの閃光で敵が白く飛ばないようにする
-  fx.glare = 0.12;
-  EnemyView.glare = 0.5;
-  EnemyView.soft = !!game.mikaboshi;
-  if (game.mikaboshi) {
+let ensemble: Ensemble | null = null;
+let stars: StarView | null = null;
+/** 上位タイプの残像と星。初めて要る時に1回だけ作り、ほかの人に替わったら使わない */
+const upperKit: { ensemble?: Ensemble; stars?: StarView } = {};
+function kitFor() {
+  const { kanade, mikaboshi } = game;
+  // 続けて当たるので、当たりの閃光で敵が白く飛ばないようにする
+  fx.glare = kanade || mikaboshi ? 0.12 : 1;
+  EnemyView.glare = kanade || mikaboshi ? 0.5 : 1;
+  EnemyView.soft = !!mikaboshi;
+  if (mikaboshi && !upperKit.stars) {
     const skins = [hurtable(toon(), 'toon'), skin()];
     skins.forEach(peephole);
     warm(stage.scene, [...skins, new THREE.MeshBasicMaterial()], ACTOR);
   }
+  if (!kanade) ensemble?.clear();
+  if (!mikaboshi) stars?.clear();
+  ensemble = kanade ? (upperKit.ensemble ??= new Ensemble(stage.scene, fx, fencer)) : null;
+  stars = mikaboshi ? (upperKit.stars ??= new StarView(stage.scene, fx)) : null;
 }
+kitFor();
 // 試しのページは重さも見てもらうので、初めから速さの数字を出す
 if (trial) quality.show();
-const ensemble = game.kanade ? new Ensemble(stage.scene, fx, fencer) : null;
-const stars = game.mikaboshi ? new StarView(stage.scene, fx) : null;
 const shotsView = new ShotsView(stage.scene, fx);
 const armsView = new ArmsView(stage.scene);
 const lootView = new LootView(stage.scene);
@@ -227,6 +244,8 @@ const lumps = new Lumps(stage.scene);
 
 /** いまいる場所の地形、敵、目印を並べる */
 function loadPlace() {
+  kitFor();
+  Object.assign(scene, { ensemble, stars });
   scene.enemies.forEach((v) => v.dispose());
   debris.clear();
   halves.clear();
@@ -250,7 +269,7 @@ function loadPlace() {
 
 /** 装備に合わせて自機を組む */
 function assemble() {
-  const m = buildPlayer(game.inv.body, outfitOf(game.inv), game.inv.type);
+  const m = buildPlayer(game.inv.body, outfitOf(game.inv), kindOf(game.inv));
   stage.scene.add(asActor(m.root));
   return m;
 }
@@ -284,15 +303,19 @@ const scene: Scene = {
   mech: firstMech,
   wounds: new Wounds(firstMech.root),
   enemies: [],
-  ensemble,
-  stars,
+  ensemble: null,
+  stars: null,
   pressed: new Set(),
   severed: new Set(),
   near: (p) => Math.max(0, 1 - Math.hypot(p.x - player.pos.x, p.z - player.pos.z) / 150),
   mote, save, refit, showCarry,
   board: () => relieve(),
   // 見た目を選べなかったころの保存では、主人公が映る第1話の前に決めてもらう
-  tell: (id, tags) => (id === 'tower' && !game.inv.human ? reflect(game.inv.slot, () => director.start(id, tags)) : director.start(id, tags)),
+  tell: (id, tags) => {
+    // 話を1つでも見た人には、塔の画面を先に出す。塔守と話すか、上位タイプの道を見るかを、自分で選ぶ
+    if (!tags && game.world.safe && storyOf(game.inv) && id === taleAt(game.inv) && !inTower) return tower.open();
+    return (id === 'tower' && !game.inv.human ? reflect(game.inv.slot, () => director.start(id, tags)) : director.start(id, tags));
+  },
   meetSelf: () => void (game.inv.human ? undefined : reflect(game.inv.slot)),
   walker,
   facing: () => wasYaw,
@@ -345,10 +368,11 @@ const attract = new Attract({
 });
 const showy = !saved && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 if (!showy) loadPlace();
+const rite = new Rite(app, scene);
 const artButtons = new ArtButtons(app);
 artButtons.onPress = (i) => controls.pressArt(i);
 if (trial) addMarks(document.querySelector('.art-bar')!, game.inv.arts.set);
-const tempo = game.kanade ? new TempoMeter(document.querySelector('.art-bar')!) : null;
+const tempo = new TempoMeter(document.querySelector('.art-bar')!);
 const supplyButtons = new SupplyButtons(app);
 supplyButtons.onPress = (i) => controls.pressSupply(i);
 controls.onView = hud.onView = () => {
@@ -408,8 +432,8 @@ tint();
 const garage = new Menu(app, game.inv, icons);
 const booth = new Booth();
 spin(garage.window, booth);
-const dress = () => booth.show(buildStatue(game.inv.body, outfitOf(game.inv), false, game.inv.type));
-garage.onLook = (p) => booth.show(buildStatue(p.body, outfitOf(p), false, p.type));
+const dress = () => booth.show(buildStatue(game.inv.body, outfitOf(game.inv), false, kindOf(game.inv)));
+garage.onLook = (p) => booth.show(buildStatue(p.body, outfitOf(p), false, kindOf(p)));
 /** 乗り手が替わったので、街に立たせ直す */
 function board() {
   startAt(game, game.inv.place);
@@ -418,7 +442,7 @@ function board() {
   player.hp = player.maxHp;
   dress();
   sound.bank();
-  hud.call(game.inv.name, `${pilotType(game.inv.type).name} Lv ${game.inv.arts.level}`);
+  hud.call(game.inv.name, `${callOf(game.inv)} Lv ${game.inv.arts.level}`);
   save();
 }
 /** 交代。街で話しかけても、メニューから選んでも同じ */
@@ -435,6 +459,36 @@ garage.onCreate = (slot) => {
   recruit(slot);
 };
 const ask = new Ask(app);
+const tower = new Tower(app, game.inv, icons);
+/** 塔の画面から、塔守の話へ進む途中 */
+let inTower = false;
+tower.onTalk = () => {
+  inTower = true;
+  scene.tell(taleAt(game.inv));
+  inTower = false;
+};
+tower.onRise = () => ask.open(`${pilotType(game.inv.type).name}から ${upperDef(upperFor(game.inv.type)!).name}へ`, '本当になるんだな？', () => {
+  const id = ascend(game.inv);
+  if (!id) return;
+  track('ascend', { type: id });
+  // 降りていたら乗り直し、塔を背にして立つ
+  if (game.foot) climb(player, game.foot);
+  const door = towerDoor();
+  startAt(game, { map: 'town', at: [door.x, door.z + 5, 0] });
+  scene.enter();
+  refit();
+  player.hp = player.maxHp;
+  save();
+  sound.start();
+  pause(true);
+  rite.start(id);
+}, 'はい', 'まだいい');
+// 終わったら、現れた技をそのまま見られるよう、育成を開く
+rite.onEnd = () => {
+  pause(false);
+  const { arts } = game.inv;
+  garage.showArt(artsOf(game.inv.type, arts.upper).find((a) => artDef(a).type === arts.upper)!);
+};
 const rateCard = new RateCard(app);
 // Xに書く文に、いまの強さと進みを入れる
 liveFeedback(() => deedsOf(game.inv));
@@ -497,14 +551,15 @@ function reflect(slot: number, then = () => {}) {
 }
 garage.onMirror = (slot) => reflect(slot);
 const panel = trial ? new TrialPanel(app, trial.card) : null;
-const free = () => !panel?.isOpen && !director.active && !ask.isOpen && !rateCard.isOpen && !settings.isOpen && !maker && !mirror && !title;
+const samples = rehearsal ? new Samples(app, SAMPLES) : null;
+const free = () => !panel?.isOpen && !samples?.isOpen && !tower.isOpen && !rite.active && !director.active && !ask.isOpen && !rateCard.isOpen && !settings.isOpen && !maker && !mirror && !title;
 const openMenu = (page: Page) => {
   if (panel) return panel.open();
   if (!free()) return;
   // 案内で腕を付ける段では、迷わないよう左腕の装備を開く
   if (stepOf(game.inv) === 'equip') garage.open('gear', true, 'armL');
   // 試しのページでは、コロニーへ帰らなくても付け替えられる
-  else garage.open(page, !!visit || !!game.world.safe);
+  else garage.open(page, (!!visit && !rehearsal) || !!game.world.safe);
 };
 hud.onMenu = () => openMenu('bag');
 controls.onTab = () => {
@@ -523,7 +578,7 @@ controls.onMenu = (page: Page) => {
 };
 garage.onSettings = () => settings.toggle();
 controls.onSettings = hud.onSettings = () => {
-  if (!director.active && !ask.isOpen && !rateCard.isOpen && !garage.isOpen && !maker && !mirror && !title) settings.toggle();
+  if (!director.active && !tower.isOpen && !rite.active && !ask.isOpen && !rateCard.isOpen && !garage.isOpen && !maker && !mirror && !title) settings.toggle();
 };
 controls.onEscape = () => {
   if (garage.isOpen) garage.close();
@@ -534,7 +589,7 @@ const pause = (open: boolean) => {
   controls.paused = open;
 };
 settings.onToggle = pause;
-ask.onToggle = rateCard.onToggle = pause;
+ask.onToggle = rateCard.onToggle = tower.onToggle = pause;
 garage.onToggle = (open) => {
   pause(open);
   document.body.classList.toggle('in-garage', open);
@@ -790,6 +845,18 @@ if (panel && trial) {
   };
   panel.open();
 }
+if (rehearsal) {
+  const b = Object.assign(document.createElement('button'), { textContent: '試し' });
+  b.addEventListener('click', () => { b.blur(); if (free()) samples!.show(true); });
+  document.querySelector('.hud .menu')!.append(b);
+  samples!.onToggle = pause;
+  samples!.onPick = (s) => {
+    Object.assign(game.inv, s.make());
+    board();
+    sound.start();
+  };
+  samples!.show(true);
+}
 controls.onFirstInput = () => sound.start();
 controls.onHelp = () => hud.toggleHelp();
 
@@ -919,9 +986,9 @@ function frame(now: number) {
 
   controls.locked = game.lock.enemy !== null;
   const { part, enemy: foe } = game.lock;
-  const input = attract.active ? attract.read(real) : controls.read(real);
+  const input = attract.active ? attract.read(real) : rite.active ? emptyInput() : controls.read(real);
   trial?.keep(game);
-  const events = settings.isOpen || ask.isOpen || rateCard.isOpen || panel?.isOpen ? [] : stepGame(game, input, dt);
+  const events = settings.isOpen || ask.isOpen || tower.isOpen || rateCard.isOpen || panel?.isOpen ? [] : stepGame(game, input, dt);
   if ((part !== game.lock.part || foe !== game.lock.enemy) && (input.partX || input.partY || input.partStep || input.side || input.pick)) sound.tick();
   scene.severed = new Set(events.flatMap((e) => (e.type === 'enemyDown' && (e.cut || e.crush) ? [e.enemy] : [])));
   scene.pressed = new Set(events.flatMap((e) => (e.type === 'mikaboshi' && e.cue === 'star' ? [`${e.enemy}:${e.part}`] : [])));
@@ -967,6 +1034,7 @@ function frame(now: number) {
   if (fencer.waiting && !game.casting.rush) fencer.strike(mech, false);
   fencer.oneHand = !!carried;
   fencer.update(mech, dt, player.grounded);
+  rite.pose(mech);
   if (stepped && burden > 0.4) {
     rig.punch(3 + burden * 5);
     rig.shake(0.12 + burden * 0.22);
@@ -1017,7 +1085,7 @@ function frame(now: number) {
   clock.run(dt);
   artView.update(dt, game.casting, player.pos, time);
   artButtons.update(game);
-  tempo?.update(game);
+  tempo.update(game);
   supplyButtons.update(game);
 
   captiveOf(scene)?.update(dt);
@@ -1040,6 +1108,7 @@ function frame(now: number) {
   rig.update(player, dt, real, time, game.lock.enemy !== null, !!foot);
   peepAt(player.pos, mech.root.visible && !foot && !attract.active, rig.camera, scene.enemies, game.lock.enemy);
   if (attract.active) attract.film(rig.camera);
+  rite.frame(dt, rig.camera);
   berthView.update(dt, time);
   findMuzzles();
   shieldView.update(player.pos, dt);
@@ -1086,4 +1155,4 @@ renderer.setAnimationLoop(frame);
 
 // 開発中だけ、確認用にコンソールから触れるようにする
 // 確認の道具（tools/）は、先に __tool を置いてから開く
-if (import.meta.env.DEV || '__tool' in window) Object.assign(window, { __hit: handle, armsView, game, renderer, garage, painter, booth, save, frame, sound, controls, rig, hud, refit, scene, loadPlace, stage, player, fx, halves, fencer, afterimage, nums, director, ensemble, stars, panel, rateCard, walker, reflect, HumanView, attract, jump: (...a: Parameters<typeof jump> extends [unknown, ...infer R] ? R : never) => jump(scene, ...a) });
+if (import.meta.env.DEV || '__tool' in window) Object.assign(window, { __hit: handle, armsView, game, renderer, garage, painter, booth, save, frame, sound, controls, rig, hud, refit, scene, loadPlace, stage, player, fx, halves, fencer, afterimage, nums, director, ensemble, stars, panel, rateCard, walker, reflect, HumanView, attract, rite, tower, samples, jump: (...a: Parameters<typeof jump> extends [unknown, ...infer R] ? R : never) => jump(scene, ...a) });

@@ -276,6 +276,12 @@ export class StarView {
     }
   }
 
+  /** 決まった並びで光の玉として見せる。上位タイプになった瞬間だけ使う。null で戻す */
+  present(slots: number[][] | null) {
+    this.show = slots;
+    this.shell.visible = !slots;
+  }
+  private show: number[][] | null = null;
   clear() {
     this.bodies.clear();
     this.chips = [];
@@ -367,7 +373,7 @@ export class StarView {
     this.me.set(p.x, p.y, p.z);
     for (const b of this.bodies.values()) b.seen = false;
     const look = innerWidth < innerHeight ? 'tall' : innerHeight < 480 ? 'low' : 'wide';
-    const slots = { wide: cfg.slots, tall: cfg.slotsTall, low: cfg.slotsLow }[look];
+    const slots = this.show ?? { wide: cfg.slots, tall: cfg.slotsTall, low: cfg.slotsLow }[look];
     const show = SHOW[look];
     m.stars.forEach((s, i) => {
       let b = this.bodies.get(s.id);
@@ -518,7 +524,7 @@ export class StarView {
     }
     for (const k of [this.shell, this.core, this.halo]) k.count = n;
     this.shell.instanceMatrix.needsUpdate = this.shell.instanceColor!.needsUpdate = n > 0;
-    (this.core.material as THREE.MeshBasicMaterial).color.set(GRAVITY.core).multiplyScalar(0.92 + 0.14 * Math.sin(time * 2.2));
+    (this.core.material as THREE.MeshBasicMaterial).color.set(this.show ? '#f6eeff' : GRAVITY.core).multiplyScalar(0.92 + 0.14 * Math.sin(time * 2.2));
     this.tail.visible = t > 0;
     this.tail.geometry.setDrawRange(0, t * (NODES - 1) * 6);
     if (t) for (const k of ['position', 'color']) this.tail.geometry.getAttribute(k).needsUpdate = true;

@@ -1,6 +1,6 @@
 import { abilityLeft, fixAbilities, noAbilities, raiseAbility } from '../src/core/abilities';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ART_IDS, artsOf, PILOT_TYPES, createBook, fixBook, freePoints, gainExp, learn, maxOf, passiveOf, worth, LEVEL_CAP, nextExp, resetArts, rootOf, toggleArt, unlocked } from '../src/core/arts';
+import { ART_IDS, artsOf, PILOT_TYPES, createBook, fixBook, freePoints, gainExp, learn, maxOf, passiveOf, worth, LEVEL_CAP, STOCK, nextExp, resetArts, rootOf, toggleArt, unlocked } from '../src/core/arts';
 import { createEnemy, type Enemy, type EnemyType } from '../src/core/enemy';
 import type { GameEvent } from '../src/core/events';
 import { applyLoadout, createGame, stepGame, type Game } from '../src/core/game';
@@ -44,10 +44,10 @@ describe('術を覚える', () => {
     expect(gainExp(b, nextExp(1) + nextExp(2))).toBe(2);
     expect(learn(b, 'lift')).toBe(true);
   });
-  it('レベルには上限があり、着いたら経験を貯めない', () => {
+  it('レベルには上限があり、着いたら決まった量だけ経験を貯める', () => {
     const b = createBook();
     gainExp(b, 1e9);
-    expect([b.level, b.exp]).toEqual([LEVEL_CAP, 0]);
+    expect([b.level, b.exp]).toEqual([LEVEL_CAP, STOCK]);
     expect(gainExp(b, 1e6)).toBe(0);
     expect(fixBook({ ...b, level: 99 }).level).toBe(LEVEL_CAP);
   });

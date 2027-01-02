@@ -19,7 +19,7 @@ export function jump(s: Scene, to: Spot, how: keyof typeof LEFT = 'kept') {
     startAt(game, { map: 'town', at: [0, -30, Math.PI] });
     s.enter();
     s.refit();
-    return s.tell('rest4');
+    return s.tell('rest4', []);
   }
   startAt(game, { map: 'yard', at: [12, 214, Math.PI] });
   s.enter();

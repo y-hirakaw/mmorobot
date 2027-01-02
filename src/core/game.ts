@@ -11,6 +11,7 @@ import weightCfg from '../data/weight.json';
 import weapons from '../data/weapons.json';
 import { alert, alive, createEnemy, damagePart, enemyDef, PART_IDS, partPos, partRadius, rankOf, separate, stepEnemy, weakOf, type Enemy, type EnemyType, type PartId, type Power, type RankId } from './enemy';
 import { gainExp } from './arts';
+import { attune } from './ascend';
 import ranks from '../data/ranks.json';
 import { rankAt, recordFoe } from './atlas';
 import { stamp, useOf } from './use';
@@ -157,6 +158,7 @@ function enter(g: Game, place: Inventory['place']) {
   g.zones = [];
   g.swing = createSwings();
   g.casting = { ...createCasting(), wait: g.casting.wait };
+  attune(g);
   clearStars(g);
   g.loot = [];
   g.lock = { ...createLock(g.stats.lock), enabled: g.lock.enabled };

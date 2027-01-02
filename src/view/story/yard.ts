@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { kindOf } from '../../core/arts';
 import type { Inventory } from '../../core/inventory';
 import { damp, turnToward } from '../../core/math';
 import { dispose } from '../debris';
@@ -40,7 +41,7 @@ export function buildYard(inv: Inventory, onStep: () => void): StorySet {
   // 見ている台
   g.push(armor('#d8d6c6', 9, 0.5, 4.2, 0, DECK - 0.25, 23.6), box('#5d6d6b', 9, 0.07, 0.07, 0, DECK + 1.05, 21.7), box('#5d6d6b', 9, 0.05, 0.05, 0, DECK + 0.6, 21.7), ...[-4.4, -2.2, 0, 2.2, 4.4].map((x) => box('#5d6d6b', 0.07, 1.1, 0.07, x, DECK + 0.5, 21.7)), ...[-3.6, 3.6].map((x) => box('#5d6d6b', 0.6, DECK, 0.6, x, DECK / 2, 24)));
 
-  const mech = buildPlayer(inv.body, outfitOf(inv), inv.type);
+  const mech = buildPlayer(inv.body, outfitOf(inv), kindOf(inv));
   asActor(mech.root);
   const keeper = new Person(KEEPER, 'stand', 'front').at(0.78, 22.7, Math.PI, DECK);
   const tester = new Person(TESTER, 'stand', 'front').at(-0.38, 22.5, Math.PI - 0.1, DECK);

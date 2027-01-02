@@ -3,7 +3,7 @@ import type { Game } from '../core/game';
 import { humanOf } from '../core/human';
 import { berths } from '../core/pilots';
 import { mapDef } from '../core/world';
-import { pilotType } from '../core/arts';
+import { kindOf, pilotType } from '../core/arts';
 import { dispose } from './debris';
 import { asActor } from './layers';
 import { buildStatue, outfitOf, SCALE } from './machine';
@@ -27,7 +27,7 @@ export class BerthView {
     const list = berths(g.inv);
     const show = g.world.safe && list.some((b) => !b.out);
     // 装備を1つ替えるたびに全員を組み直さない
-    const key = show ? list.map((b) => `${b.slot}${b.out ? '-' : b.pilot.name + b.pilot.type + JSON.stringify([b.pilot.equip, b.pilot.human])}`).join() : '';
+    const key = show ? list.map((b) => `${b.slot}${b.out ? '-' : b.pilot.name + kindOf(b.pilot) + JSON.stringify([b.pilot.equip, b.pilot.human])}`).join() : '';
     if (key === this.key) return;
     this.key = key;
     this.people = [];
@@ -50,7 +50,7 @@ export class BerthView {
       lamps.castShadow = false;
       stand.add(lamps);
       if (!b.out) {
-        const m = buildStatue(b.pilot.body, outfitOf(b.pilot), false, b.pilot.type);
+        const m = buildStatue(b.pilot.body, outfitOf(b.pilot), false, kindOf(b.pilot));
         m.scale.setScalar(SCALE);
         m.position.y = 0.3;
         stand.add(asActor(m));

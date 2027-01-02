@@ -66,7 +66,7 @@
 
 ## 試しのページ（2027-01-02）
 
-`npm run build:mikaboshi` で `dist-mikaboshi/single.html` を作る。機体はレベル40。本編の保存は読まず、タイプの選択、ツリー、保存には出ない（`arts.json` の `type: "mikaboshi"` は `types` に無い）。本編では `Game.mikaboshi` がいつも null。
+`npm run build:mikaboshi` で `dist-mikaboshi/single.html` を作る。機体はレベル40。本編の保存は読まない。本編には、上位タイプになる所と一緒に入れた（2027-01-02、memo/ascend.md）。`Game.mikaboshi` は、ミカボシが乗っている間だけある。
 
 - 場所、相手、武器の替え方、説明の画面は、カナデと同じ仕組みを使う（`core/upperTrial.ts`、`ui/trialPanel.ts`、`trial.css`、撮影は `tools/trial-page.mjs`）。上位タイプを足す時は、数値の JSON と説明のカードを1つずつ書く
 - 持ち込みは、始めが圧縮、星弾、星天降し、星環。説明の画面で、落星や衝天と入れ替えた3組を選べる

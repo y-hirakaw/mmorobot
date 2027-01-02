@@ -1,4 +1,4 @@
-/* 上位タイプの試しのページと、カナデの調子の表示。本編では tempo も trial-card も作られない */
+/* 上位タイプの試しのページと、カナデの調子の表示。trial-card は試しのページだけ、tempo は本編のカナデにも出る */
 .trial { --t: #8fe9bb; --t-pale: #a8f2cc; --t-on: #2f6b52; --t-over: #3a8265; }
 .trial[data-trial='mikaboshi'] { --t: #c9a2f5; --t-pale: #dcc2ff; --t-on: #5b3f86; --t-over: #6f4fa2; }
 .tempo { position: absolute; left: 0; right: 0; bottom: calc(100% + 5px); display: flex; align-items: center; gap: 4px; height: 17px; padding: 0 8px; background: #0c1514d9; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); pointer-events: none; }

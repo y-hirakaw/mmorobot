@@ -1,4 +1,5 @@
-import type { PilotType } from './arts';
+import type { PilotType, UpperId } from './arts';
+import { attune } from './ascend';
 import { createEnemy, type EnemyType } from './enemy';
 import type { Game } from './game';
 import { DONE } from './guide';
@@ -6,7 +7,7 @@ import { createInventory, deriveStats, dressUp, startBody, startPicks, type Inve
 
 /**
  * 上位タイプの試しのページの、機体と場所。カナデとミカボシが使い、数値はそれぞれの data/*.json の build と trial に書く。
- * 本編からは呼ばない
+ * 本編からは呼ばない。レベルも持ち物も、ここで決めた物だけを使う
  */
 export type Foes = 'field' | 'boss';
 export interface Arms { armR: string; armL: string }
@@ -35,7 +36,7 @@ export interface UpperTrial {
  * base は、いまの5つのうち元になるタイプ。grown は、強化を進めて届かせる強さに着いたか。
  * 武器の当たり値は本来の幅を超えて上げることがある。武器が違っても、同じ育ち方の強さにそろえるため
  */
-export function upperTrial(cfg: TrialCfg, base: PilotType, grown: (inv: Inventory) => boolean, begin: (g: Game) => void): UpperTrial {
+export function upperTrial(cfg: TrialCfg, base: PilotType, grown: (inv: Inventory) => boolean, upper: UpperId): UpperTrial {
   const { build, trial } = cfg;
   const placeOf = (foes: Foes) => (foes === 'boss' ? trial.boss : { map: trial.map, at: trial.at }) as Inventory['place'];
   /** 試しの相手を並べる。土地の敵と出口は取り除く */
@@ -60,7 +61,7 @@ export function upperTrial(cfg: TrialCfg, base: PilotType, grown: (inv: Inventor
       const inv = createInventory({ ...startBody(), ...build.body } as Inventory['body'], picks, base);
       dressUp(inv, inv.body, picks);
       Object.assign(inv, { created: true, guide: DONE, lapTold: true, name: cfg.name, place: { ...placeOf('field') } });
-      Object.assign(inv.arts, { level: build.level, learned: { ...build.learned }, set: [...set], abilities: { ...build.abilities } });
+      Object.assign(inv.arts, { level: build.level, learned: { ...build.learned }, set: [...set], abilities: { ...build.abilities }, upper });
       const main = inv.parts.find((p) => p.uid === inv.equip.armR)!;
       const other = inv.parts.find((p) => p.uid === inv.equip.armL)!;
       main.level = other.level = build.forged;
@@ -68,7 +69,7 @@ export function upperTrial(cfg: TrialCfg, base: PilotType, grown: (inv: Inventor
       return inv;
     },
     start(g) {
-      begin(g);
+      attune(g);
       g.stage = { set: stage, home: placeOf('field') };
       stage(g);
     },

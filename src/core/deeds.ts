@@ -1,4 +1,4 @@
-import { pilotType } from './arts';
+import { callOf } from './arts';
 import { LANDS } from './atlas';
 import { enemyDef, type EnemyType } from './enemy';
 import { deriveStats, equipped, itemDef, type Inventory } from './inventory';
@@ -12,7 +12,7 @@ export const LORDS: EnemyType[] = [...new Set(LANDS.filter(isLair).flatMap((id) 
 export function deedsOf(inv: Inventory) {
   const arm = equipped(inv, 'armR')!;
   return {
-    type: pilotType(inv.type).name,
+    type: callOf(inv),
     level: inv.arts.level,
     fire: Math.round(deriveStats(inv).fire.any),
     arm: itemDef(arm.item).name,

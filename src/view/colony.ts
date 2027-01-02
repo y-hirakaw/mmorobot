@@ -331,6 +331,8 @@ interface Walker { y?: number; /** 立ち話をしている人の向き */ face?
 export interface Colony {
   group: THREE.Group;
   update(time: number): void;
+  /** 歩いている人を写すか */
+  crowd?(on: boolean): void;
 }
 
 /** 町を1つ組む。walls は、カメラの手前をくり抜くための材質 */
@@ -480,6 +482,7 @@ export function buildColony(world: World, seed: number, cutaway: <T extends THRE
 
   return {
     group,
+    crowd: (on) => crowds.forEach((m) => { m.visible = on; }),
     update(time) {
       halos.forEach((h) => (h.rotation.y = time * h.userData.spin));
       signs.forEach((s, i) => {

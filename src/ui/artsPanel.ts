@@ -1,4 +1,4 @@
-import { maxOf, passiveOf, ART_IDS, LEVEL_CAP, needsBlade, artDef, artShort, artsOf, type PilotType, artLevel, branchesOf, freePoints, learn, expRatio, resetArts, rootOf, toggleArt, unlocked, type ArtBook, type ArtId } from '../core/arts';
+import { maxOf, passiveOf, ART_IDS, capOf, needsBlade, upperDef, artDef, artShort, artsOf, type PilotType, artLevel, branchesOf, freePoints, learn, expRatio, resetArts, rootOf, swapArt, toggleArt, unlocked, type ArtBook, type ArtId } from '../core/arts';
 import { artFacts } from '../core/describe';
 import { figures, PLAIN, type Skilled } from '../core/tune';
 import { MARKS } from './marks';
@@ -12,6 +12,9 @@ let picked: ArtId = 'pull';
 let fresh: ArtId | null = null;
 /** 狭い画面で、表より下の説明も開いているか。別のスキルを選んでも変えない */
 let more = false;
+/** 上位タイプになったばかり。次に描くとき、新しい基板の配線を1回だけ光らせる */
+let risen = false;
+export const revealUpper = () => { risen = true; };
 /** 振り直しを1回押した。もう1回で実行する */
 let sure = false;
 const colorOf = (id: ArtId) => `--c:${SCHOOL[artDef(id).school][0]};`;
@@ -19,19 +22,23 @@ const frameOf = (id: ArtId) => `--fc:${live(SCHOOL[artDef(id).school][0]).replac
 
 /** スキルツリーと、持ち込む4つを選ぶ欄。メニューと、機体を作る画面で使う */
 export function artsPanel(b: ArtBook, type: PilotType, lock = '', s: Skilled = PLAIN): string {
-  const mine = artsOf(type);
+  const mine = artsOf(type, b.upper);
+  // 上位タイプの技は、元のタイプのツリーの上に、別の基板として置く
+  const high = b.upper ? mine.filter((id) => artDef(id).type === b.upper) : [];
   if (!mine.includes(picked)) picked = mine[0];
   const free = freePoints(b);
   const spark = fresh;
   fresh = null;
+  const flash = risen;
+  risen = false;
   const slots = b.set.map((a, i) => `<button data-do="artPick" data-arg="${a ?? ''}" class="${a ? '' : 'empty'}" ${a ? `style="${colorOf(a)}${frameOf(a)}"` : 'disabled'}><small>${i + 1}</small>${a ? artShort(a) : '空き'}</button>`).join('');
   return `
     <p class="how">元のスキルのレベルを上げると、配線がつながった先のスキルを覚えられます。</p>
     <ul class="kinds"><li><i></i>使うスキル<small>4つまで持ち込む</small></li><li><i class="round"></i>常時のスキル<small>覚えるだけで効く</small></li></ul>
     <div class="art-slots" aria-label="持ち込むスキル">${slots}</div>
-    <p class="art-pts"><span>Lv <b>${b.level}</b>　${b.level < LEVEL_CAP ? `<u class="exp"><i style="scale:${expRatio(b)} 1"></i></u><b>${Math.floor(expRatio(b) * 100)}%</b>` : 'レベルは上限です'}</span><span>魔導力 <b>${s.magic}</b></span></p>
+    <p class="art-pts"><span>Lv <b>${b.level}</b>　${b.level < capOf(b) ? `<u class="exp"><i style="scale:${expRatio(b)} 1"></i></u><b>${Math.floor(expRatio(b) * 100)}%</b>` : 'レベルは上限です'}</span><span>魔導力 <b>${s.magic}</b></span></p>
     <div class="skills">
-      ${board(b, mine, picked, free, spark, !lock)}
+      ${high.length ? `<div class="decks"><section class="upper ${flash ? 'flash' : ''}"><h3>上位タイプのスキル</h3>${board(b, high, picked, free, spark, !lock, upperDef(b.upper!).name)}</section>${board(b, mine.filter((id) => !high.includes(id)), picked, free, spark, !lock)}</div>` : board(b, mine, picked, free, spark, !lock)}
       ${detail(b, picked, free, lock, s)}
     </div>
     <button data-do="artReset" ${lock}>${sure ? 'もう一度押すと、覚えたスキルがすべて消えて点に戻ります' : 'ポイントを振り直す'}</button>`;
@@ -77,8 +84,9 @@ function detail(b: ArtBook, id: ArtId, free: number, lock: string, s: Skilled): 
     <div class="acts">
       ${below.trim() ? `<button class="fold" data-do="artMore" aria-expanded="${more}">${more ? 'たたむ' : '詳細'}</button>` : ''}
       ${lv < max ? `<button class="${able ? 'go' : ''}" data-do="artLearn" data-arg="${id}" ${lock || (able ? '' : 'disabled')}>${lv ? `レベル${lv + 1}にする` : '覚える'}<small>1点</small></button>` : ''}
-      ${lv && !passive ? `<button class="${on || full ? '' : 'go'}" data-do="artSet" data-arg="${id}" ${lock || (full ? 'disabled' : '')}>${on ? '持ち込みから外す' : full ? '枠がいっぱい' : '持ち込む'}</button>` : ''}
+      ${lv && !passive && !(full && !lock) ? `<button class="${on || full ? '' : 'go'}" data-do="artSet" data-arg="${id}" ${lock || (full ? 'disabled' : '')}>${on ? '持ち込みから外す' : full ? '枠がいっぱい' : '持ち込む'}</button>` : ''}
     </div>
+    ${lv && !passive && full && !lock ? `<div class="swap"><p>持ち込みは4つまで。どれと入れ替えますか？</p>${b.set.map((a, i) => `<button data-do="artSwap" data-arg="${id}:${i}">${artShort(a!)}</button>`).join('')}</div>` : ''}
   </article>`;
 }
 
@@ -102,6 +110,10 @@ export function artsAct(b: ArtBook, what: string, arg: string): boolean {
     return true;
   }
   if (what === 'artSet') return toggleArt(b, arg as ArtId);
+  if (what === 'artSwap') {
+    const [id, i] = arg.split(':');
+    return swapArt(b, id as ArtId, Number(i));
+  }
   if (what !== 'artReset') return false;
   if (!again) {
     sure = true;

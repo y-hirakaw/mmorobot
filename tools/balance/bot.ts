@@ -1,11 +1,11 @@
 import { alive, chargeTime, createEnemy, enemyDef, isDeadly, type Enemy, type EnemyType, type PartId, type Power } from '../../src/core/enemy';
-import { abilityTotal } from '../../src/core/abilities';
-import { artDef, type ArtId, type PilotType } from '../../src/core/arts';
+import { abilityLeft, abilityTotal, raiseAbility } from '../../src/core/abilities';
+import { artDef, artsOf, freePoints, learn, type ArtId, type PilotType } from '../../src/core/arts';
 import { storeMax, whyNot } from '../../src/core/cast';
 import type { GameEvent } from '../../src/core/events';
 import { applyLoadout, createGame, stepGame, type Game } from '../../src/core/game';
 import { emptyInput, type Input } from '../../src/core/input';
-import { createInventory, deriveStats, dressUp, itemDef, startBody, startPicks, type ItemId, type Picks } from '../../src/core/inventory';
+import { createInventory, deriveStats, dressUp, itemDef, startBody, startPicks, type Inventory, type ItemId, type Picks } from '../../src/core/inventory';
 import { stepOf } from '../../src/core/kanade';
 import { kanadeTrial } from '../../src/core/kanadeTrial';
 import { mikaboshiTrial } from '../../src/core/mikaboshiTrial';
@@ -19,7 +19,7 @@ import { mapDef, type MapId } from '../../src/core/world';
  * 画面なしで戦う乗り手。強さの比べっこに使う目安で、人の上手さや気持ちよさは表さない。
  * 狙った距離を保って横へ動き続け、砲撃の溜めが見えたら避け、スキルは「衝天で浮かせて重圧で落とす」か、炎と氷の使える物を順に使う。
  */
-export interface Build { name: string; picks: Partial<Picks>; type?: PilotType; set?: ArtId[]; skills?: number; /** 付けている装備の強化。2人目からの乗り手が、倉庫の装備を借りたときを見る */ forged?: number; /** 本人が実際に育てた機体（2027-01-02 の画面）に合わせる */ like?: 'owner' | 'later' | 'star'; /** 上位タイプの試しのページと同じ機体 */ trial?: 'kanade' | 'mikaboshi' }
+export interface Build { name: string; picks: Partial<Picks>; type?: PilotType; set?: ArtId[]; skills?: number; /** 付けている装備の強化。2人目からの乗り手が、倉庫の装備を借りたときを見る */ forged?: number; /** 本人が実際に育てた機体（2027-01-02 の画面）に合わせる */ like?: 'owner' | 'later' | 'star'; /** 上位タイプの試しのページと同じ機体 */ trial?: 'kanade' | 'mikaboshi'; /** 試しの機体を、このレベルまで育てて本編の土地に立たせる */ level?: number }
 export const BUILDS: Build[] = [
   { name: '初期（機関銃＋砲）', picks: {} },
   { name: '剣＋砲', picks: { armR: 'sword' } },
@@ -51,11 +51,28 @@ const DT = 1 / 30;
 const REACT = 0.28;
 const MISS = 0.3;
 
+/** 試しの機体（レベル40）の点を、別のレベルの分へ増減する。装備は変えない */
+export function grow(inv: Inventory, level: number) {
+  const { abilities, learned } = inv.arts;
+  inv.arts.level = level;
+  const main = inv.type === 'gravity' ? 'magic' as const : 'handling' as const;
+  const order = [main, 'sense', 'tough', main === 'magic' ? 'handling' : 'magic'] as const;
+  while (abilityLeft(abilities, level) > 0 && order.some((k) => raiseAbility(abilities, level, k)));
+  while (abilityLeft(abilities, level) < 0) abilities[[...order].reverse().find((k) => abilities[k] > 0)!]--;
+  const mine = artsOf(inv.type, inv.arts.upper).filter((a) => artDef(a).type === inv.arts.upper);
+  while (freePoints(inv.arts) > 0 && mine.some((a) => learn(inv.arts, a)));
+  while (freePoints(inv.arts) < 0) learned[mine.reduce((a, b) => (learned[b]! > learned[a]! ? b : a))]!--;
+}
+
 export function start(build: Build, seed: number): Game {
   if (build.trial) {
     const t = { kanade: kanadeTrial, mikaboshi: mikaboshiTrial }[build.trial];
-    const g = createGame(seed, t.inventory(build.picks as Arms, build.set));
-    t.start(g);
+    const inv = t.inventory(build.picks as Arms, build.set);
+    if (build.level) grow(inv, build.level);
+    // 試しの機体の当たり値は本来の幅より高い。ふつうに拾える装備で見るときは、ここで戻す
+    if (build.forged) for (const p of inv.parts) if (Object.values(inv.equip).includes(p.uid)) Object.assign(p, { level: build.forged, roll: 0.15 });
+    const g = createGame(seed, inv);
+    if (!build.level) t.start(g);
     return g;
   }
   const picks = { ...startPicks(), ...build.picks } as Picks;
@@ -235,7 +252,8 @@ export function duel(build: Build, type: EnemyType, map: MapId, n: number, seed:
 
 export interface Hunt { kills: Record<string, number>; /** 稼いだ経験 */ exp: number; downs: number; mats: number; parts: Record<string, number>; chips: number; sell: number }
 /** 実際の場所で、一撃でやられる相手を避けながら狩り続ける */
-export function hunt(build: Build, map: MapId, minutes: number, seed: number, arts = true): Hunt {
+/** keep を渡すと、積荷を捨てずに狩り続け、毎コマ呼ぶ。街へ帰った分の秒数を返してもらう */
+export function hunt(build: Build, map: MapId, minutes: number, seed: number, arts = true, keep?: (g: Game, t: number) => number): Hunt {
   const g = start(build, seed);
   const from = mapDef('town').portals.find((p) => p.to === map)?.at ?? mapDef('waste').portals.find((p) => p.to === map)?.at ?? mapDef('valley').portals.find((p) => p.to === map)?.at ?? [0, 0, 0];
   const enter = () => {
@@ -276,7 +294,8 @@ export function hunt(build: Build, map: MapId, minutes: number, seed: number, ar
       target = null;
     }
     // 積荷は数えたら空にする。持ち帰る往復は含めない
-    g.inv.cargo = { mats: {}, parts: [], chips: [], supplies: {}, hand: null };
+    if (keep) t += keep(g, t);
+    else g.inv.cargo = { mats: {}, parts: [], chips: [], supplies: {}, hand: null };
     const p = g.player;
     const ok = (e: Enemy) => e.mode !== 'dead' && e.arrive <= 0 && !isDeadly(e, p.maxHp);
     chase += DT;

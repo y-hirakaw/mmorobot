@@ -1,5 +1,6 @@
 import { unseen } from '../core/ride';
-import { pilotType, expRatio, LEVEL_CAP } from '../core/arts';
+import { callOf, capOf, expRatio } from '../core/arts';
+import { mayAscend } from '../core/ascend';
 import { berths } from '../core/pilots';
 import { giveWay, textWidth, type Tag } from './giveWay';
 import * as THREE from 'three';
@@ -202,7 +203,7 @@ export class Hud {
     const key = `${g.inv.arts.level} ${Math.round(ratio * 1000)}`;
     if (key === this.expKey) return;
     this.expKey = key;
-    const top = g.inv.arts.level >= LEVEL_CAP;
+    const top = g.inv.arts.level >= capOf(g.inv.arts);
     this.el.lv.textContent = `Lv ${g.inv.arts.level}`;
     // 切り上げると、上がる前に100%と出てしまう
     this.el.expText.textContent = top ? 'MAX' : `${Math.floor(ratio * 100)}%`;
@@ -237,7 +238,7 @@ export class Hud {
     this.root.querySelector<HTMLElement>('[data-a=lock]')!.hidden = !!g.world.safe;
     const list = all.filter((a): a is Exclude<Action, { do: 'getOff' }> => a.do !== 'getOff');
     const label = (a: (typeof list)[number]) =>
-      a.do === 'carry' ? `${itemDef(a.item).name}を手で持つ${a.big ? '' : '（収納がいっぱい）'}` : a.do === 'putDown' ? `${itemDef(a.item).name}を下ろす` : a.do === 'home' ? 'コロニーへ帰る' : a.do === 'again' ? 'もう1周する' : a.do === 'enter' ? `${shopDef(a.shop).name}に入る` : a.do === 'story' ? (a.id === 'tower' ? 'ストーリーを始める' : '塔守と話す') : a.do === 'getOn' ? 'マガネに乗る' : a.do === 'swap' ? `${a.name}と交代する` : a.do === 'warp' ? `${mapDef(a.map).name}${list.length > 2 ? 'へ' : 'へ飛ぶ'}` : `帰還ポイントを建てる　${money(a.cost)}${a.ok ? '' : '（不足）'}`;
+      a.do === 'carry' ? `${itemDef(a.item).name}を手で持つ${a.big ? '' : '（収納がいっぱい）'}` : a.do === 'putDown' ? `${itemDef(a.item).name}を下ろす` : a.do === 'home' ? 'コロニーへ帰る' : a.do === 'again' ? 'もう1周する' : a.do === 'enter' ? `${shopDef(a.shop).name}に入る` : a.do === 'story' ? (a.id === 'tower' ? 'ストーリーを始める' : `${tower.name}に入る`) : a.do === 'getOn' ? 'マガネに乗る' : a.do === 'swap' ? `${a.name}と交代する` : a.do === 'warp' ? `${mapDef(a.map).name}${list.length > 2 ? 'へ' : 'へ飛ぶ'}` : `帰還ポイントを建てる　${money(a.cost)}${a.ok ? '' : '（不足）'}`;
     const key = list.map(label).join('|');
     if (key === this.actsKey) return;
     this.actsKey = key;
@@ -311,9 +312,9 @@ export class Hud {
       list.push({ ...doorOf(id), y: h + (id === 'depot' ? 13.6 : 7.8), text: shopDef(id).name, more: `　${shopDef(id).desc}`, color: shopDef(id).color });
     }
     // 話の始まる塔
-    if (g.world.safe) list.push({ ...towerDoor(), y: 15, text: tower.name, more: storyOf(g.inv) ? '　塔守と話す' : '　ストーリーが始まる', color: tower.color });
+    if (g.world.safe) list.push({ ...towerDoor(), y: 15, text: tower.name, more: storyOf(g.inv) ? (mayAscend(g.inv) ? '　上位タイプになれる' : '　塔守と話す') : '　ストーリーが始まる', color: tower.color });
     // 街で待っている乗り手は、機体の上に名前を出す
-    if (g.world.safe) for (const b of berths(g.inv)) if (!b.out) list.push({ x: b.x, z: b.z, y: b.y + 9.6, text: b.pilot.name, more: `　${pilotType(b.pilot.type).name} Lv ${b.pilot.arts.level}` });
+    if (g.world.safe) for (const b of berths(g.inv)) if (!b.out) list.push({ x: b.x, z: b.z, y: b.y + 9.6, text: b.pilot.name, more: `　${callOf(b.pilot)} Lv ${b.pilot.arts.level}` });
     const hub = mapDef('town').hub!;
     if (g.world.safe && g.inv.sites.length && Math.hypot(hub.x - g.player.pos.x, hub.z - g.player.pos.z) > SITE_RADIUS) list.push({ ...hub, y: 8, text: '帰還ポイント', more: '　建てた土地へ飛ぶ', color: '#8ff5d8', plate: true });
     const { site } = g.world;

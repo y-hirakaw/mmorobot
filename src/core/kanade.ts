@@ -15,7 +15,7 @@ import { figures } from './tune';
 
 /**
  * カナデ（シラベの上位タイプ）。攻撃を続けると調子が上がり、上がるほど自分の残像が一緒に攻撃する（docs/memo/kanade.md）。
- * いまは試しのページだけで使い、本編では g.kanade がいつも null なので、ここの物は何も起きない。
+ * カナデになった乗り手が乗っている間だけ g.kanade があり、ほかの人では null なので何も起きない（core/ascend.ts の attune）。
  */
 export type KanadeArt = 'chainRush' | 'rondo' | 'salvo' | 'finale';
 type Source = 'armR' | 'armL' | KanadeArt;

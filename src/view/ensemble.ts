@@ -161,6 +161,16 @@ export class Ensemble {
     this.finale = null;
     this.busy = this.spin = 0;
   }
+  /** 攻撃していなくても、左右に並んだ姿を見せる（秒）。カナデになった瞬間だけ使う */
+  present(seconds: number) {
+    this.busy = seconds;
+    // 明るい街でも体の色が残るよう、後ろを覆う重ね方にする
+    this.solid(seconds > 0);
+  }
+  private solid(on: boolean) {
+    this.bodyMat.blendEquation = on ? THREE.AddEquation : THREE.MaxEquation;
+    this.bodyMat.blendDst = on ? THREE.OneMinusSrcAlphaFactor : THREE.OneFactor;
+  }
   /** いま見えている体の数 */
   get count() {
     return this.figures.filter((f) => f.mesh.visible).length;

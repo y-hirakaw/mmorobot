@@ -29,6 +29,7 @@ export class TempoMeter {
 
   update(g: Game) {
     const k = g.kanade;
+    this.root.style.display = k ? '' : 'none';
     if (!k) return;
     const n = stepOf(k);
     const [a, b, c] = cfg.tempo.steps;

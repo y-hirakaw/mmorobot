@@ -20,6 +20,14 @@ describe('Xに書く文', () => {
     expect(t).toContain('ストーリー第3話まで、ボス1体撃破（');
     expect(t).toContain('#ロボ狩り試作');
   });
+  it('上位タイプになった人は、上位タイプの名前で出る', () => {
+    for (const [type, upper, name, en] of [['tuner', 'kanade', 'カナデ', 'Kanade'], ['gravity', 'mikaboshi', 'ミカボシ', 'Mikaboshi']] as const) {
+      const inv = createInventory(undefined, undefined, type);
+      Object.assign(inv.arts, { level: 40, upper });
+      expect(draft(deedsOf(inv), true)).toContain(`${name} Lv40`);
+      expect(draft(deedsOf(inv), false, (s) => (s === name ? en : s))).toContain(`${en} Lv40`);
+    }
+  });
   it('主を全部倒していても、感想を書き足す余りが残る', () => {
     const inv = createInventory();
     Object.assign(inv, { story: 5, beaten: LORDS.map((t) => `${t}:x`) });

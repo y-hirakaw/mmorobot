@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { isGreat, isOptional, itemDef, picksOf, SLOTS, type Body, type Inventory, type Picks, type Slot } from '../core/inventory';
-import { pilotType, type PilotType } from '../core/arts';
+import { baseOf, pilotType, type Kind, type UpperId } from '../core/arts';
 import { ENEMIES } from '../core/enemy';
 import pilot from '../data/pilot.json';
 import schemes from '../data/schemes.json';
 import { BENT, buildFrame, link, metaOf, Rig, RISE, settle, shinOf, soleOf, type Shape } from './frame';
 import { wear } from './gear';
-import { ORGANS } from './organs';
+import { ORGANS, UPPER_ORGANS } from './organs';
 import { armOf, bothHands, poseArm } from './hold';
 import type { Gait, Mech, PartId } from './mechModel';
 import type { MechSpec } from '../core/look';
@@ -23,7 +23,7 @@ export const outfitOfPicks = (picks: Picks): Outfit =>
   Object.fromEntries(SLOTS.map((s) => [s, picks[s] ? itemDef(picks[s]).gear : undefined]));
 export const outfitOf = (inv: Pick<Inventory, 'parts' | 'equip'>): Outfit => ({ ...outfitOfPicks(picksOf(inv)), ...(isGreat(inv) ? { armL: undefined } : {}) });
 
-function build(body: Body, outfit: Outfit, type?: PilotType, paint: Partial<Scheme> = {}) {
+function build(body: Body, outfit: Outfit, type?: Kind, paint: Partial<Scheme> = {}) {
   const r = new Rig();
   const S = buildFrame(r, body);
   r.see();
@@ -33,8 +33,10 @@ function build(body: Body, outfit: Outfit, type?: PilotType, paint: Partial<Sche
     if (isOptional(s)) r.own(s);
     else r.see();
   }
-  if (type) ORGANS[type](r, S);
-  return { r, S, ...link(r, S, body.legs, { ...schemes[body.scheme], ...LOOT, ...(type ? { glow: pilotType(type).glow } : {}), ...paint }) };
+  const base = type && baseOf(type);
+  if (base) ORGANS[base](r, S);
+  if (type && type !== base) UPPER_ORGANS[type as UpperId](r, S);
+  return { r, S, ...link(r, S, body.legs, { ...schemes[body.scheme], ...LOOT, ...(base ? { glow: pilotType(base).glow } : {}), ...paint }) };
 }
 
 const gaitOf = (S: Shape, legs: Body['legs']): Gait => ({
@@ -43,7 +45,7 @@ const gaitOf = (S: Shape, legs: Body['legs']): Gait => ({
 });
 
 /** 格納庫で見せる、立ち姿の1体。aim で武器を構える */
-export function buildStatue(body: Body, outfit: Outfit, aim = false, type?: PilotType): THREE.Group {
+export function buildStatue(body: Body, outfit: Outfit, aim = false, type?: Kind): THREE.Group {
   return stand(build(body, outfit, type), body.legs, aim);
 }
 /** 組んだ形に、立ち姿をとらせる */
@@ -72,7 +74,7 @@ export function stand({ r, S, root, at, live }: Pick<ReturnType<typeof build>, '
 }
 
 /** ゲームで動かす自機。敵と同じ mechMotion で動く */
-export function buildPlayer(body: Body, outfit: Outfit, type?: PilotType, paint?: Partial<Scheme>): Mech {
+export function buildPlayer(body: Body, outfit: Outfit, type?: Kind, paint?: Partial<Scheme>): Mech {
   const { r, S, root: figure, at, gear, material, live } = build(body, outfit, type, paint);
   figure.remove(at.pelvis);
   const root = new THREE.Group();
