@@ -1,4 +1,4 @@
-import { AREAS, areaOf, chances, chipsOf, dropsOf, foesIn, holders, isBeaten, LANDS, ROADS, setWant, type Drop } from '../core/atlas';
+import { AREAS, areaOf, chances, chipsOf, dropsOf, foesIn, holders, isBeaten, LANDS, patternAt, ROADS, setWant, type Drop } from '../core/atlas';
 import { chipLines } from '../core/describe';
 import { enemyDef, foeKey, rankOf } from '../core/enemy';
 import { might, type Source } from '../core/loot';
@@ -55,14 +55,15 @@ const rateText = (r: number) => (r >= 0.995 ? '必ず' : r >= 0.095 ? `${Math.ro
 const star = '<svg class="star" viewBox="0 0 24 24" aria-label="ほしい物"><path d="M12 2l9 10-9 10-9-10z"/></svg>';
 
 /** 土地の形。北（+Z）を上にする。世界では右手側が -X なので、左右を返す */
-const drawn = new Map<MapId, string>();
-function ground(id: MapId): string {
-  if (!drawn.has(id)) {
+const drawn = new Map<string, string>();
+function ground(id: MapId, pattern = ''): string {
+  const key = `${id}|${pattern}`;
+  if (!drawn.has(key)) {
     const { radius } = mapDef(id);
-    const blocks = createWorld(id).blocks.map((b) => `M${(-b.x - b.hx).toFixed(1)} ${(-b.z - b.hz).toFixed(1)}h${(b.hx * 2).toFixed(1)}v${(b.hz * 2).toFixed(1)}h${(-b.hx * 2).toFixed(1)}z`).join('');
-    drawn.set(id, `<svg viewBox="${-radius} ${-radius} ${radius * 2} ${radius * 2}" aria-hidden="true"><circle r="${radius}"/><path d="${blocks}"/></svg>`);
+    const blocks = createWorld(id, pattern).blocks.map((b) => `M${(-b.x - b.hx).toFixed(1)} ${(-b.z - b.hz).toFixed(1)}h${(b.hx * 2).toFixed(1)}v${(b.hz * 2).toFixed(1)}h${(-b.hx * 2).toFixed(1)}z`).join('');
+    drawn.set(key, `<svg viewBox="${-radius} ${-radius} ${radius * 2} ${radius * 2}" aria-hidden="true"><circle r="${radius}"/><path d="${blocks}"/></svg>`);
   }
-  return drawn.get(id)!;
+  return drawn.get(key)!;
 }
 
 export function atlasPanel(inv: Inventory, icons: Icons): string {
@@ -71,13 +72,15 @@ export function atlasPanel(inv: Inventory, icons: Icons): string {
   const here = land;
   const def = mapDef(here);
   const foes = foesIn(here);
+  // 中に居る間は、いまの形の壁と居場所だけを描く。外からは、どの形にも共通の壁と、すべての居場所
+  const pattern = patternAt(inv, here);
   const at = (x: number, z: number) => `left:${(50 - (x / def.radius) * 50).toFixed(1)}%;top:${(50 - (z / def.radius) * 50).toFixed(1)}%`;
   // 奥の部屋があるダンジョンだけ、部屋を切り替える
   const rooms = areaOf(here)!.lands;
   const floors = rooms.length > 1 ? `<div class="floors">${rooms.map((id) => `<button data-do="land" data-arg="${id}" aria-pressed="${id === here}">${mapDef(id).name}${foesIn(id).some((f) => wanted.includes(foeKey(f))) ? star : ''}</button>`).join('')}</div>` : `<h3>${def.name}</h3>`;
   // 群れごとに印は1つ。いちばん上の階級の絵を出し、押すたびに次の階級へ進む
   const herds = new Map<string, typeof foes>();
-  for (const f of foes) for (const s of f.spots) herds.set(`${f.type},${s.x},${s.z}`, [f, ...(herds.get(`${f.type},${s.x},${s.z}`) ?? [])]);
+  for (const f of foesIn(here, pattern)) for (const s of f.spots) herds.set(`${f.type},${s.x},${s.z}`, [f, ...(herds.get(`${f.type},${s.x},${s.z}`) ?? [])]);
   // 近い印どうしは、押し分けられるよう、少しずつ離す
   const gap = def.radius * 0.27;
   const pinned = [...herds].map(([id, list]) => ({ list, x: Number(id.split(',')[1]), z: Number(id.split(',')[2]) }));
@@ -100,7 +103,7 @@ export function atlasPanel(inv: Inventory, icons: Icons): string {
   return `${goal(inv, icons)}
     <div class="where"><button data-do="land" data-arg="">‹ 全体の地図</button>${floors}</div>
     <div class="atlas">
-      <div class="land">${ground(here)}${gates}${pins}${inv.place.map === here ? '<em>いまここ</em>' : ''}</div>
+      <div class="land">${ground(here, pattern)}${gates}${pins}${inv.place.map === here ? '<em>いまここ</em>' : ''}</div>
       <div class="foes"><p class="fig">影の敵は、まだ倒していません。1回倒すと、落とす物が載ります。</p><div class="grid">${list}</div></div>
       ${foe ? page(inv, icons, foe, here) : '<aside class="foe-page none">敵を選ぶと、落とす物が出ます。</aside>'}
     </div>`;
@@ -137,7 +140,7 @@ const FROM: Record<Source, (k?: Drop) => string> = {
 };
 
 function page(inv: Inventory, icons: Icons, key: string, map: MapId): string {
-  const f = foesIn(map).find((k) => foeKey(k) === key);
+  const f = [...foesIn(map, patternAt(inv, map)), ...foesIn(map)].find((k) => foeKey(k) === key);
   if (!f) return '';
   const d = enemyDef(f);
   const known = isBeaten(inv, f);

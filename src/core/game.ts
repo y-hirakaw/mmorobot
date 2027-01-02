@@ -27,7 +27,7 @@ import { leadPoint, sweepSphere, velocityTo, type Shot } from './shots';
 import { createLock, defaultPart, enemyInDirection, partInDirection, turnAbout, updateLock, type Lock } from './targeting';
 import { SUPPLY_IDS, useSupply, type SupplyId } from './supplies';
 import { BOUTS, setDuel, stepDuel, taleAt, tower, type Duel, type TaleId } from './story';
-import { blocked, createWorld, isLair, doorOf, towerDoor, roofAt, SHOP_IDS, type ShopId, floorAt, mapDef, PORTAL_HOLD, PORTAL_RADIUS, SITE_RADIUS, type MapId, type World, hitBlock, wallBetween } from './world';
+import { blocked, createWorld, isLair, doorOf, towerDoor, roofAt, SHOP_IDS, type ShopId, floorAt, mapDef, patternsOf, sameDungeon, PORTAL_HOLD, PORTAL_RADIUS, SITE_RADIUS, type MapId, type World, hitBlock, wallBetween } from './world';
 
 /** 少しあとに爆発する場所 */
 export interface Zone { id: number; pos: Vec3; radius: number; left: number; time: number; damage: number }
@@ -101,16 +101,26 @@ export function createGame(seed = 1, inv = createInventory()): Game {
   return g;
 }
 
+/** ダンジョンの形。now がそのダンジョンの形ならそのまま、違えば（外から来た、もう無い形の保存）選び直す */
+function pickPattern(g: Game, map: MapId, now?: string): string | undefined {
+  const names = patternsOf(map);
+  // 形の無い土地では乱数を引かない。引くと、その先の抽選がすべてずれる
+  if (!names.length) return undefined;
+  return now && names.includes(now) ? now : names[Math.floor(g.rng() * names.length)];
+}
+
 /** 場所を切り替える。敵と落ちている物はその場所のものに入れ替わる */
 function enter(g: Game, place: Inventory['place']) {
   const [x, z, yaw] = place.at;
   // 主を倒したことは、同じダンジョンの中を行き来する間だけ覚えておく
-  const { dungeon } = mapDef(place.map);
-  const felled = place.felled ?? (!!dungeon && dungeon === mapDef(g.map).dungeon && !!g.inv.place.felled);
-  g.inv.place = felled ? { ...place, felled } : place;
+  const stay = sameDungeon(place.map, g.map);
+  const felled = place.felled ?? (stay && !!g.inv.place.felled);
+  const { pattern: asked, ...spot } = place;
+  const pattern = pickPattern(g, place.map, asked ?? (stay ? g.inv.place.pattern : undefined));
+  g.inv.place = { ...spot, ...(felled ? { felled } : {}), ...(pattern ? { pattern } : {}) };
   g.map = place.map;
-  g.world = createWorld(place.map);
-  g.enemies = guideFoes(g.inv, place.map, placeEnemies(place.map));
+  g.world = createWorld(place.map, pattern);
+  g.enemies = guideFoes(g.inv, place.map, placeEnemies(place.map, pattern));
   if (felled) for (const e of g.enemies) if (e.once || g.enemies.some((k) => k.once && k.id === e.nest)) Object.assign(e, { mode: 'dead', respawn: Infinity });
   g.heat = createHeat();
   if (feelsHeat(g)) hush(g);
@@ -303,8 +313,8 @@ function ranked(p: Power, rank?: RankId): Power {
   return { ...p, rank, hp: p.hp * r.hp, damage: p.damage * r.damage, exp: (p.exp ?? p.hp) * r.exp };
 }
 /** 群れは中心の周りに輪になるように並べる */
-function placeEnemies(map: MapId): Enemy[] {
-  const { groups, power: base, kin: of } = mapDef(map);
+function placeEnemies(map: MapId, pattern?: string): Enemy[] {
+  const { groups, power: base, kin: of } = mapDef(map, pattern);
   const power = of ? { ...base, kin: of } : base;
   const list: Enemy[] = [];
   groups.forEach((g, group) => {

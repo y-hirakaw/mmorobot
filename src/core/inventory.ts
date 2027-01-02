@@ -159,7 +159,7 @@ export interface Inventory {
   /** 帰還ポイントを建てた場所 */
   sites: MapId[];
   /** いまいる場所と、そこへ入ったときの立ち位置 [x, z, 向き] */
-  place: { map: MapId; at: number[]; /** いまいるダンジョンの主を倒した */ felled?: boolean };
+  place: { map: MapId; at: number[]; /** いまいるダンジョンの主を倒した */ felled?: boolean; /** いまいるダンジョンの形。外から入るたびに選び直す */ pattern?: string };
   nextUid: number;
   /** 機体を作る画面を済ませたか */
   created: boolean;

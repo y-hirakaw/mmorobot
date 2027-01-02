@@ -14,7 +14,7 @@ import { FOE_BODIES } from '../src/view/foes';
 import { ENEMIES, ENEMY_TYPES } from '../src/core/enemy';
 import { chipDef, itemDef, type ItemId } from '../src/core/inventory';
 import { ATTRS, attrName } from '../src/core/damage';
-import { mapDef, type MapId } from '../src/core/world';
+import { formsOf, mapDef, type MapId } from '../src/core/world';
 
 it('敵の登録が、いまあるファイルと揃っている', () => {
   expect(foes(), 'npm run foes を動かしてください').toEqual([]);
@@ -23,7 +23,7 @@ it('敵の登録が、いまあるファイルと揃っている', () => {
 const mapIds = Object.keys(maps) as MapId[];
 /** 話の中だけに出る敵の土地 */
 const scene = (t: string) => Object.values(story.bouts).find((b) => b.foe === t)!.map as MapId;
-const placed = (t: string) => ENEMIES[t as (typeof ENEMY_TYPES)[number]].story ? [scene(t)] : mapIds.filter((m) => mapDef(m).groups.some((g) => g.type === t));
+const placed = (t: string) => ENEMIES[t as (typeof ENEMY_TYPES)[number]].story ? [scene(t)] : mapIds.filter((m) => formsOf(m).some((d) => d.groups.some((g) => g.type === t)));
 
 it('data/enemies にあるファイルは、すべて一覧に載っている', () => {
   const files = Object.keys(import.meta.glob('../src/data/enemies/*.json')).map((f) => f.replace(/.*\/|\.json/g, ''));
@@ -61,7 +61,13 @@ describe.each(ENEMY_TYPES)('%s のデータ', (t) => {
 it('敵と落とし物の一覧が、データと合っている', async () => {
   const pct = (v: number) => `${Math.round(v * 1000) / 10}%`;
   const parts = (t: (typeof ENEMY_TYPES)[number]) => Object.entries(ENEMIES[t].drops.parts).map(([p, i]) => `${itemDef(i).name}（${ENEMIES[t].parts[p as 'core']!.label}）`).join('、');
-  const broods = (m: MapId, t: string) => mapDef(m).groups.reduce((n, g) => n + (g.brood?.type === t ? g.brood.count * g.count : 0), 0);
+  /** 形のあるダンジョンでは、いちばん少ない形から多い形まで */
+  const range = (m: MapId, of: (g: ReturnType<typeof mapDef>['groups'][number]) => number) => {
+    const all = formsOf(m).map((d) => d.groups.reduce((n, g) => n + of(g), 0));
+    const [low, high] = [Math.min(...all), Math.max(...all)];
+    return high && (low === high ? `${high}` : `${low}〜${high}`);
+  };
+  const broods = (m: MapId, t: string) => range(m, (g) => (g.brood?.type === t ? g.brood.count * g.count : 0));
   const named = (ids: string[]) => ids.map((i) => itemDef(i as ItemId).name).join('、');
   const RANK: Record<string, string> = { elite: ranks.elite.name, leader: ranks.leader.name };
   const own = (t: string) => (spoils.own as { type?: string; rank?: string; rate: number; items: string[] }[]).filter((s) => s.type === t).map((s) => `${RANK[s.rank ?? ''] ?? ''} ${named(s.items)}（${pct(s.rate)}）`).join('、');
@@ -74,7 +80,7 @@ it('敵と落とし物の一覧が、データと合っている', async () => {
     const e = ENEMIES[t];
     const { shell, missile, ram } = e.attacks;
     out.push('', `## ${e.name}（\`${t}\`）`, '',
-      `- 出る土地：${e.story ? `${mapDef(scene(t)).name}（話の中で1回だけ）` : placed(t).map((m) => `${mapDef(m).name}（${mapDef(m).groups.filter((g) => g.type === t).reduce((n, g) => n + g.count, 0)}体${broods(m, t) ? `、母機の連れ ${broods(m, t)}体` : ''}）`).join('、')}`,
+      `- 出る土地：${e.story ? `${mapDef(scene(t)).name}（話の中で1回だけ）` : placed(t).map((m) => `${mapDef(m).name}（${range(m, (g) => (g.type === t ? g.count : 0))}体${broods(m, t) ? `、母機の連れ ${broods(m, t)}体` : ''}）`).join('、')}`,
       `- 部位の耐久：${Object.values(e.parts).map((p) => `${p.label} ${p.hp}`).join('、')}`,
       `- 弱点：${Object.entries(e.weak ?? {}).map(([a, v]) => `${attrName(a as (typeof ATTRS)[number])} +${pct(v)}`).join('、') || 'なし'}`,
       `- 攻撃：${[shell && `砲 ${shell.damage}`, missile && `ミサイル ${missile.damage}×${missile.count}`, e.special && String(e.special.label ?? '特別な攻撃'), `体当たり ${ram.damage}`].filter(Boolean).join('、')}`,

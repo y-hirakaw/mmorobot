@@ -3,10 +3,10 @@ import type { ChipId, Inventory, ItemId } from './inventory';
 import maps from '../data/maps';
 import drops from '../data/drops.json';
 import { spoilsOf, tornBonus, type Source, type Spoil } from './loot';
-import { mapDef, type MapId } from './world';
+import { formsOf, mapDef, sameDungeon, type MapId } from './world';
 
 /** 地図の手帳。試しの土地は載せない。どの土地に何がいて、何を落とすか。落とす物は、その敵を1回倒すと分かる */
-export const LANDS = (Object.keys(maps) as MapId[]).filter((id) => mapDef(id).groups.length > 0 && !mapDef(id).trial);
+export const LANDS = (Object.keys(maps) as MapId[]).filter((id) => formsOf(id).some((d) => d.groups.length > 0) && !mapDef(id).trial);
 
 /** 全体の地図の印。ダンジョンは、つながった部屋を1つの印にまとめる */
 export const AREAS = (Object.keys(maps) as MapId[]).flatMap((id) => {
@@ -27,26 +27,35 @@ export const rankAt = (g: Pick<Group, 'leader' | 'elite'>, i: number): RankId | 
   const lead = g.leader ? 1 : 0;
   return i < lead ? 'leader' : i < lead + (g.elite ?? 0) ? 'elite' : undefined;
 };
-/** その土地にいる敵。弱い順にまとめる。階級ごとに分ける。母工廠などが送り出す仲間は、数に入れず種類だけ載せる */
-export function foesIn(map: MapId): Foe[] {
+/** いま居るダンジョンの土地なら、その形。外から見ている間は、次にどの形になるか分からないので無い */
+export const patternAt = (inv: Pick<Inventory, 'place'>, map: MapId) => (sameDungeon(map, inv.place.map) ? inv.place.pattern : undefined);
+/**
+ * その土地にいる敵。弱い順にまとめる。階級ごとに分ける。母工廠などが送り出す仲間は、数に入れず種類だけ載せる。
+ * pattern を渡さなければ、すべての形を合わせる。同時には出ないので、数は足さず、いちばん多い形の数にする
+ */
+export function foesIn(map: MapId, pattern?: string): Foe[] {
   const out = new Map<string, Foe>();
-  const { kin, power: { grade }, groups, heat } = mapDef(map);
+  const { kin, power: { grade }, heat } = mapDef(map);
   const at = (type: EnemyType, rank?: RankId) => {
     const power: Power = { hp: 1, damage: 1, grade, ...(kin ? { kin } : {}), ...(rank ? { rank } : {}) };
     const key = foeKey({ type, power });
     if (!out.has(key)) out.set(key, { type, power, count: 0, spots: [], once: false });
     return out.get(key)!;
   };
-  for (const g of groups) {
-    // 熱に呼ばれて組み上がる敵は、決まった場所も数も無い（W49）
-    if (heat && !g.stay && groups.some((k) => k.stay)) continue;
-    for (let i = 0; i < g.count; i++) {
-      const f = at(g.type as EnemyType, rankAt(g, i));
-      f.count++;
-      if (!f.spots.some((s) => s.x === g.x && s.z === g.z)) f.spots.push({ x: g.x, z: g.z });
-      f.once ||= !!g.once;
+  for (const { groups } of pattern ? [mapDef(map, pattern)] : formsOf(map)) {
+    const here = new Map<Foe, number>();
+    for (const g of groups) {
+      // 熱に呼ばれて組み上がる敵は、決まった場所も数も無い（W49）
+      if (heat && !g.stay && groups.some((k) => k.stay)) continue;
+      for (let i = 0; i < g.count; i++) {
+        const f = at(g.type as EnemyType, rankAt(g, i));
+        here.set(f, (here.get(f) ?? 0) + 1);
+        if (!f.spots.some((s) => s.x === g.x && s.z === g.z)) f.spots.push({ x: g.x, z: g.z });
+        f.once ||= !!g.once;
+      }
+      if (g.brood) at(g.brood.type as EnemyType);
     }
-    if (g.brood) at(g.brood.type as EnemyType);
+    for (const [f, n] of here) f.count = Math.max(f.count, n);
   }
   // 型の弱い順。同じ型は、ふつう、精鋭、リーダーと続ける
   return [...out.values()].sort((a, b) => enemyDef(a).exp - enemyDef(b).exp || (a.type < b.type ? -1 : a.type > b.type ? 1 : 0) || (rankOf(a)?.might ?? 0) - (rankOf(b)?.might ?? 0));

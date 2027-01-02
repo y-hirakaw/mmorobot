@@ -6,7 +6,7 @@ import { act, actions, applyLoadout, createGame, droneOn, launchDrone, stepGame,
 import { emptyInput, type Input } from '../src/core/input';
 import { createInventory, equip } from '../src/core/inventory';
 import { vec } from '../src/core/math';
-import { createWorld, doorOf, floorAt, mapDef, PORTAL_RADIUS, roofAt, SHOP_IDS, type MapId } from '../src/core/world';
+import { createWorld, doorOf, floorAt, formsOf, mapDef, PORTAL_RADIUS, roofAt, SHOP_IDS, type MapId } from '../src/core/world';
 
 const ids = (Object.keys(maps) as MapId[]).filter((id) => !mapDef(id).trial);
 function run(g: Game, seconds: number, input: Partial<Input> = {}) {
@@ -51,7 +51,7 @@ describe('マップのつながり', () => {
         expect(floorAt(createWorld(p.to), vec(x, 50, z))).toBe(0);
         // 着いた直後に襲われない。狭い屋内では、構える間だけ取る
         const far = mapDef(p.to).ceiling ? 22 : 70;
-        for (const e of mapDef(p.to).groups) expect(Math.hypot(e.x - x, e.z - z), `${p.to} ${e.type}`).toBeGreaterThan(far);
+        for (const e of formsOf(p.to).flatMap((d) => d.groups)) expect(Math.hypot(e.x - x, e.z - z), `${p.to} ${e.type}`).toBeGreaterThan(far);
       }
     }
   });

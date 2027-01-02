@@ -8,7 +8,7 @@ import { createGame } from '../src/core/game';
 import { createInventory, deserialize, serialize, type ItemId } from '../src/core/inventory';
 import { dropFromKill, might, spoilsOf } from '../src/core/loot';
 import { makeRng } from '../src/core/math';
-import { mapDef } from '../src/core/world';
+import { formsOf, mapDef } from '../src/core/world';
 
 const at = (rank?: Power['rank'], more: Partial<Power> = {}): Power => ({ hp: 1, damage: 1, ...(rank ? { rank } : {}), ...more });
 
@@ -33,7 +33,7 @@ describe('敵の階級', () => {
     expect(createEnemy(0, lead.type, 0, 0, 0, lead.power).power.rank).toBe('leader');
   });
   it('精鋭とリーダーは、群れの数に収まり、その土地にしか居ない機械には付けない', () => {
-    for (const m of LANDS) for (const k of mapDef(m).groups) {
+    for (const m of LANDS) for (const k of formsOf(m).flatMap((d) => d.groups)) {
       expect((k.leader ? 1 : 0) + (k.elite ?? 0), `${m} ${k.type}`).toBeLessThanOrEqual(k.count);
       if (k.leader || k.elite) expect(ENEMIES[k.type as 'hound'].look.same, k.type).toBeFalsy();
     }

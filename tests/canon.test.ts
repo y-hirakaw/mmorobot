@@ -3,7 +3,7 @@ import canon from '../src/data/canon.json';
 import { ENEMY_TYPES } from '../src/core/enemy';
 import maps from '../src/data/maps';
 import story from '../src/data/story.json';
-import { mapDef, type MapId } from '../src/core/world';
+import { formsOf, mapDef, type MapId } from '../src/core/world';
 import world from '../docs/world.md?raw';
 
 /**
@@ -65,7 +65,7 @@ describe('設定とのずれ', () => {
     for (const [id, d] of Object.entries(lands)) expect(STAGES, id).toContain(d.stage);
   });
   it('土地の段に合う型の敵だけがいる', () => {
-    for (const id of mapIds) for (const g of mapDef(id).groups) for (const t of [g.type, ...(g.brood ? [g.brood.type] : [])]) {
+    for (const id of mapIds) for (const g of formsOf(id).flatMap((d) => d.groups)) for (const t of [g.type, ...(g.brood ? [g.brood.type] : [])]) {
       expect(stages[lands[id].stage].makes, `${id}（${stages[lands[id].stage].label}）に ${t}`).toContain(foes[t].make);
     }
   });
@@ -73,9 +73,8 @@ describe('設定とのずれ', () => {
   const SHORT: Record<string, string> = {};
   it('古い土地を出たら、共通の敵はその土地の姿になり、その土地だけの敵が多数派になる（W38）', () => {
     // 積み残しは積み潮の中にある。within の土地は、外側の土地と1つに数える（W38）
-    const homes = (type: string) => [...new Set(mapIds.filter((id) => mapDef(id).groups.some((g) => g.type === type)).map((id) => lands[id].within ?? id))];
-    for (const id of mapIds) {
-      const { groups, kin } = mapDef(id);
+    const homes = (type: string) => [...new Set(mapIds.filter((id) => formsOf(id).some((d) => d.groups.some((g) => g.type === type))).map((id) => lands[id].within ?? id))];
+    for (const id of mapIds) for (const { groups, kin } of formsOf(id)) {
       if (!groups.length || STAGES.indexOf(lands[id].stage) < STAGES.indexOf('edge')) continue;
       const own = groups.filter((g) => homes(g.type).length === 1).reduce((n, g) => n + g.count, 0);
       const all = groups.reduce((n, g) => n + g.count, 0);

@@ -15,6 +15,7 @@
  *   npm run shot -- town all         コロニーを、門、通り、施設の前などから。sold は、売った部品を付けた門番と荷運びを、売る前、少し売ったあと、たくさん売ったあとで
  *   npm run shot -- land still       景色だけを試している土地。heat は、凪の原で熱に気づかれて戻っていくまで
  *   npm run shot -- dungeon all      屋内のダンジョンを、入口から奥まで。fight は主の攻撃を順に
+ *                                    後ろに形の名前（a、b）を付けると、その形で撮る。省くと1つめの形
  *   npm run shot -- story tower      話を1言ずつ進めて撮る（tower rest1 rest2 rest3 valley valleyEnd same sameMid sameEnd。戦いは fight spar rescue）。後ろに tate か yoko でスマホの大きさ
  *   npm run shot -- human all        乗り手のお手本を、顔と、前と後ろの全身で。hair は髪型、wear は服をひととおり、turn は顔を水平に、eyes は目と身長をひととおり
  * dev サーバーは自分で立てて、終わると止める
@@ -23,7 +24,7 @@ import { mkdirSync, rmSync, readdirSync, readFileSync, writeFileSync } from 'nod
 import { PNG } from 'pngjs';
 import { createServer } from 'vite';
 import { lens, openBrowser } from './browser.mjs';
-import { readMaps } from './maps.mjs';
+import { groupsOf, readMaps } from './maps.mjs';
 import { turn } from './turn.mjs';
 
 await turn('撮影');
@@ -44,10 +45,32 @@ const loot = (id) => {
   const every = Object.assign({}, read('items.json'), ...readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => read(`loot/${f}`).items));
   return [...new Set([...own, ...strong].flatMap((k) => k.items))].map((id) => [id, every[id]]).filter(([, d]) => d.gear?.includes('@'));
 };
-const names = { enemy: Object.values(readMaps()).flatMap((m) => m.groups.map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).concat('spoils'), rank: Object.entries(readMaps()).filter(([, m]) => m.groups.some((g) => g.leader || g.elite)).map(([id]) => id), land: ['still', 'brine', 'yard', 'heat'], town: ['all', 'sold', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], dungeon: ['all', 'fight', 'boss', 'gap', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight', 'spar', 'rescue'] }[mode];
+const names = { enemy: Object.values(readMaps()).flatMap((m) => groupsOf(m).map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).concat('spoils'), rank: Object.entries(readMaps()).filter(([, m]) => groupsOf(m).some((g) => g.leader || g.elite)).map(([id]) => id), land: ['still', 'brine', 'yard', 'heat'], town: ['all', 'sold', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], dungeon: ['all', 'fight', 'boss', 'gap', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight', 'spar', 'rescue'] }[mode];
 if (!names?.includes(name)) {
   console.error(names ? `${mode} に使える名前：${[...new Set(names)].join(' ')}` : '使い方：npm run shot -- enemy|tree|art|focus|page|town|dungeon|loot|nums 名前');
   process.exit(1);
+}
+
+/** ダンジョンの形の名前。主の部屋でも、ダンジョン全体の物を返す */
+const patternsOf = (map) => {
+  const all = readMaps();
+  const { dungeon } = all[map];
+  return dungeon ? [...new Set(Object.values(all).filter((m) => m.dungeon === dungeon).flatMap((m) => Object.keys(m.patterns ?? {})))] : [];
+};
+/** 撮る形。指定がその土地に無ければ1つめ。入るたびに変わると、撮り比べられないため */
+const patternOf = (map, want = size) => (patternsOf(map).includes(want) ? want : patternsOf(map)[0]);
+/** その敵が居る形。どの形にも居れば undefined */
+const formWith = (map, type) => {
+  const { groups, patterns = {} } = readMaps()[map];
+  return groups.some((g) => g.type === type) ? undefined : Object.keys(patterns).find((k) => patterns[k].groups?.some((g) => g.type === type));
+};
+if (mode === 'dungeon' && size) {
+  const lands = { fight: ['foundry'], boss: ['works'], gap: ['gap'], all: Object.values(ROOMS).map(([map]) => map) }[name] ?? [ROOMS[name][0]];
+  const have = [...new Set(lands.flatMap(patternsOf))];
+  if (!have.includes(size)) {
+    console.error(have.length ? `${name} に使える形：${have.join(' ')}` : `${name} の土地は、形を持っていません`);
+    process.exit(1);
+  }
 }
 
 const server = await createServer({ server: { port: 0, host: '127.0.0.1', hmr: false, watch: null }, logLevel: 'error' });
@@ -81,8 +104,8 @@ async function open(width, height) {
 }
 const snap = async (page, clip) => void shots.push(PNG.sync.read(await (takes.get(page) ?? ((o) => page.screenshot(o)))({ clip })));
 /** 建物から離れた広い所へ移り、相手を1体だけ目の前に置く */
-const stageUp = (page, type, map, gap) => page.evaluate(async ([type, map, gap]) => {
-  game.leaving = { map, at: [0, 4, 0] };
+const stageUp = (page, type, map, gap, pattern = patternOf(map, mode === 'dungeon' ? size : formWith(map, type))) => page.evaluate(async ([type, map, gap, pattern]) => {
+  game.leaving = { map, at: [0, 4, 0], pattern };
   await new Promise((r) => setTimeout(r, 1500));
   // 屋内の主は、その部屋の決まった場所で撮る
   if (game.world.ceiling) {
@@ -113,12 +136,12 @@ const stageUp = (page, type, map, gap) => page.evaluate(async ([type, map, gap])
   Object.assign(e.home, { x: best.x, z: best.z + gap });
   game.lock.enemy = e.id;
   globalThis.foe = e;
-}, [type, map, gap]);
+}, [type, map, gap, pattern]);
 
 if (mode === 'enemy') {
   const { size: bulk } = read(`enemies/${name}.json`);
   const page = await open(720, 520);
-  await stageUp(page, name, Object.entries(readMaps()).find(([, m]) => m.groups.some((g) => g.type === name))[0], { large: 44, small: 17, tiny: 16 }[bulk] ?? 24);
+  await stageUp(page, name, Object.entries(readMaps()).find(([, m]) => groupsOf(m).some((g) => g.type === name))[0], { large: 44, small: 17, tiny: 16 }[bulk] ?? 24);
   for (const yaw of [Math.PI, 0.8, -Math.PI / 2, 0]) {
     await page.evaluate((y) => { Object.assign(foe, { yaw: y, stun: 0.8 }); foe.vel.x = foe.vel.z = 0; }, yaw);
     await page.waitForTimeout(250);
@@ -278,7 +301,7 @@ if (mode === 'enemy') {
   }
 } else if (mode === 'rank') {
   const page = await open(900, 560);
-  for (const type of new Set(readMaps()[name].groups.filter((g) => g.leader || g.elite).map((g) => g.type))) {
+  for (const type of new Set(groupsOf(readMaps()[name]).filter((g) => g.leader || g.elite).map((g) => g.type))) {
     const large = read(`enemies/${type}.json`).size === 'large';
     await stageUp(page, type, name, large ? 52 : 26);
     await page.evaluate(([type, step, gap]) => {
@@ -551,7 +574,7 @@ if (mode === 'enemy') {
   for (const [w, h] of [[1280, 720], [390, 844], [844, 390]]) {
     const page = await open(w, h);
     if (w < 1000) await page.evaluate(() => document.body.classList.add('uses-touch'));
-    await page.evaluate(() => void (game.leaving = { map: 'works', at: [0, 43, 0] }));
+    await page.evaluate((pattern) => void (game.leaving = { map: 'works', at: [0, 43, 0], pattern }), patternOf('works'));
     await page.waitForTimeout(1500);
     await page.evaluate(() => { for (const k of game.enemies) k.stun = 99; Object.assign(player, { hp: 1e7, maxHp: 1e7 }); Object.assign(player.pos, { x: 0, z: 54 }); });
     await page.waitForTimeout(500);
@@ -566,7 +589,7 @@ if (mode === 'enemy') {
 } else if (mode === 'dungeon' && name === 'gap') {
   // 積み残しの入口、部屋、主の間。主は昇る水と、床を払う輪まで
   const page = await open(960, 600);
-  const go = async (map, at) => { await page.evaluate((to) => void (game.leaving = to), { map, at }); await page.waitForTimeout(2500); };
+  const go = async (map, at) => { await page.evaluate((to) => void (game.leaving = to), { map, at, pattern: patternOf(map) }); await page.waitForTimeout(2500); };
   const keep = () => page.evaluate(() => void Object.assign(player, { hp: 1e7, maxHp: 1e7 }));
   for (const [map, at] of [['brine', [-150, 96, -1.5708]], ['gap', [-16, -68, 0]], ['gap', [-46, -40, 0.2]], ['gap', [16, 66, 0]], ['spring', [0, -34, 0]]]) {
     await go(map, at);
@@ -617,7 +640,7 @@ if (mode === 'enemy') {
   let here = '';
   for (const [map, x, z, yaw, pitch, y] of name === 'all' ? Object.values(ROOMS) : [ROOMS[name]]) {
     if (map !== here) {
-      await page.evaluate((map) => void (game.leaving = { map, at: [0, -30, 0] }), map);
+      await page.evaluate((to) => void (game.leaving = to), { map, at: [0, -30, 0], pattern: patternOf(map) });
       await page.waitForTimeout(1800);
       here = map;
     }
@@ -685,7 +708,7 @@ const lay = (file, list) => {
   list.forEach((s, i) => PNG.bitblt(s, sheet, 0, 0, s.width, s.height, (i % cols) * W, Math.floor(i / cols) * H));
   writeFileSync(file, PNG.sync.write(sheet));
 };
-const base = `shots/${mode}-${name}`;
+const base = `shots/${mode}-${name}${mode === 'dungeon' && size ? `-${size}` : ''}`;
 rmSync(base, { recursive: true, force: true });
 mkdirSync(base, { recursive: true });
 lay(`${base}.png`, shots);

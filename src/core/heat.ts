@@ -28,12 +28,12 @@ export const createHeat = (): Heat => ({ level: 0, still: 9, calm: 0, gap: 0, no
 export const feelsHeat = (g: Pick<Game, 'map'>) => !!mapDef(g.map).heat;
 
 /** 初めから持ち場に居る機械か。ほかは、熱に呼ばれて組み上がる */
-const stays = (g: Pick<Game, 'map'>, e: Enemy) => !!mapDef(g.map).groups[e.group]?.stay;
+const stays = (g: Pick<Game, 'map' | 'inv'>, e: Enemy) => !!mapDef(g.map, g.inv.place.pattern).groups[e.group]?.stay;
 /** 持ち場の機械に気づかれる距離の割合。冷えていれば、すぐそばまで寄れる */
 export const quiet = (g: Pick<Game, 'map' | 'heat'>) => (feelsHeat(g) ? cfg.cold + (1 - cfg.cold) * Math.min(1, g.heat.level / cfg.notice) : 1);
 
 /** 土地に入ったとき。片付ける機械は、要るときにしか組み上がらない */
-export function hush(g: Pick<Game, 'map' | 'enemies'>) {
+export function hush(g: Pick<Game, 'map' | 'inv' | 'enemies'>) {
   for (const e of g.enemies) if (!stays(g, e)) Object.assign(e, { mode: 'dead', respawn: Infinity });
 }
 

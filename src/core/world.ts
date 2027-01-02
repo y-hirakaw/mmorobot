@@ -46,6 +46,9 @@ export interface Site {
   cost: number;
 }
 
+/** ダンジョンの形ごとに違う所。同じ土地の共通の中身に足す。主は共通の側に書く */
+export type Pattern = Partial<Pick<MapDef, 'buildings' | 'groups' | 'belts'>>;
+
 export interface MapDef {
   name: string;
   /** 街。敵がいない、撃てない、修理と付け替えができる */
@@ -85,6 +88,8 @@ export interface MapDef {
   portals: Portal[];
   /** 同じ名前のマップどうしで1つのダンジョン。主を倒したことを、出るまで覚えている */
   dungeon?: string;
+  /** ダンジョンの形。外から入るたびに、どれか1つになる。同じダンジョンの土地は、主の部屋を除いて同じ名前の形を持つ */
+  patterns?: Record<string, Pattern>;
   /** 水の塊の中の部屋。壁も天井も水になる */
   hollow?: boolean;
   /** 屋内の天井の高さ */
@@ -101,12 +106,41 @@ export interface MapDef {
   roof?: { base: number; rise: number };
   /** 施設のほかに、決まった場所に置く建物 */
   buildings?: Block[];
+  /** 決まった場所に敷く、動く床の帯。yard の土地では、通りの帯に足す */
+  belts?: Belt[];
   berth?: { at: number[][]; reach: number; size: number };
   /** 街の、建てた帰還ポイントへ飛ぶ場所 */
   hub?: { x: number; z: number };
 }
 
-export const mapDef = (id: MapId): MapDef => (maps as unknown as Record<MapId, MapDef>)[id];
+/** 形を足し終えた土地。毎コマ何度も引くので、1回作った物を使い回す */
+const formed = new WeakMap<Pattern, MapDef>();
+/** 土地の中身。pattern を渡すと、その形の物を足した土地になる。渡さなければ、どの形にも共通の所だけ */
+export function mapDef(id: MapId, pattern?: string): MapDef {
+  const def = (maps as unknown as Record<MapId, MapDef>)[id];
+  const own = pattern ? def.patterns?.[pattern] : undefined;
+  if (!own) return def;
+  let full = formed.get(own);
+  if (!full) {
+    // 共通の群れを先に並べ、群れの番号が形で変わらないようにする
+    const join = <T>(a: T[] = [], b: T[] = []) => [...a, ...b];
+    full = { ...def, groups: join(def.groups, own.groups), buildings: join(def.buildings, own.buildings), belts: join(def.belts, own.belts) };
+    formed.set(own, full);
+  }
+  return full;
+}
+/** その土地が取りうる中身のすべて。形が無ければ1つ */
+export const formsOf = (id: MapId): MapDef[] => {
+  const names = Object.keys(mapDef(id).patterns ?? {});
+  return names.length ? names.map((k) => mapDef(id, k)) : [mapDef(id)];
+};
+/** その土地が入っているダンジョンの、形の名前。形を持たない主の部屋でも、ダンジョン全体の物を返す */
+export function patternsOf(id: MapId): string[] {
+  const { dungeon } = mapDef(id);
+  return dungeon ? [...new Set((Object.keys(maps) as MapId[]).filter((k) => mapDef(k).dungeon === dungeon).flatMap((k) => Object.keys(mapDef(k).patterns ?? {})))] : [];
+}
+/** 同じダンジョンの中か。ダンジョンでない土地は、いつも外 */
+export const sameDungeon = (a: MapId, b: MapId) => !!mapDef(a).dungeon && mapDef(a).dungeon === mapDef(b).dungeon;
 /** ダンジョンの主がいる部屋か */
 export const isLair = (id: MapId) => mapDef(id).groups.some((g) => g.once);
 export const PORTAL_RADIUS = 6;
@@ -127,8 +161,8 @@ export interface World {
   reels?: Enemy[];
 }
 
-export function createWorld(id: MapId): World {
-  const cfg = mapDef(id);
+export function createWorld(id: MapId, pattern?: string): World {
+  const cfg = mapDef(id, pattern);
   // 街は建物を詰めて、通りと広場だけ空ける
   const clear = [
     { x: 0, z: 0, r: cfg.safe ? 19 : 26 },
@@ -173,7 +207,8 @@ export function createWorld(id: MapId): World {
   }
   // 街の建物は壊れない
   blocks.forEach((b, id) => Object.assign(b, { id }, cfg.safe || b.kind ? {} : { hp: ruins.hp.base + ruins.hp.perSize * Math.sqrt(4 * b.hx * b.hz * b.h) }));
-  return { radius: cfg.radius, blocks, safe: cfg.safe, portals: cfg.portals, site: cfg.site, ceiling: cfg.ceiling, ...(cfg.yard ? { belts: belts(cfg.yard, cfg.radius) } : {}) };
+  const moving = [...(cfg.yard ? belts(cfg.yard, cfg.radius) : []), ...(cfg.belts ?? [])];
+  return { radius: cfg.radius, blocks, safe: cfg.safe, portals: cfg.portals, site: cfg.site, ceiling: cfg.ceiling, ...(cfg.yard || moving.length ? { belts: moving } : {}) };
 }
 
 /** 施設の扉の前 */

@@ -5,7 +5,7 @@
  *   npm run balance -- --all        前の答えを使わずに、全部を計算し直す
  * 始めた時点のファイルを読み込んで計算するので、動いている間に続きを書いてよい
  */
-import { readMaps } from '../maps.mjs';
+import { groupsOf, readMaps } from '../maps.mjs';
 import { turn } from '../turn.mjs';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -39,14 +39,14 @@ function stamps() {
   /** 連れて出る仲間と、ファイルの中で名前を呼んでいる敵。主は、その部屋にいる敵も一緒に戦う */
   const near = (t) => [...new Set([
     ...types.filter((k) => k !== t && new RegExp(`['"./]${k}['"]`).test(own[t])),
-    ...Object.values(maps).flatMap((m) => m.groups.filter((g) => g.type === t).flatMap((g) => [...(g.brood ? [g.brood.type] : []), ...(g.once ? m.groups.map((k) => k.type) : [])])),
+    ...Object.values(maps).flatMap((m) => groupsOf(m).filter((g) => g.type === t).flatMap((g) => [...(g.brood ? [g.brood.type] : []), ...(g.once ? m.groups.map((k) => k.type) : [])])),
   ])];
   const family = (list) => { const seen = new Set(list); for (const t of seen) for (const k of near(t)) seen.add(k); return [...seen].sort(); };
   const lairs = (t) => Object.values(maps).filter((m) => m.groups.some((g) => g.type === t && g.once));
   return (id) => {
     const [kind, , a, b] = id.split('|');
     if (kind === 'duel') return sha(common, id, ...family([a]).map((t) => own[t]), JSON.stringify([maps[b], lairs(a)]));
-    const all = family(maps[a].groups.flatMap((g) => [g.type, ...(g.brood ? [g.brood.type] : [])]));
+    const all = family(groupsOf(maps[a]).flatMap((g) => [g.type, ...(g.brood ? [g.brood.type] : [])]));
     return sha(common, id, ...all.map((t) => own[t] + text(`src/data/loot/${t}.json`)), JSON.stringify(maps[a]));
   };
 }
