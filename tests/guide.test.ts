@@ -25,26 +25,29 @@ it('案内どおりに操作すると、腕をもいで持ち帰り、自分に�
     const l = g.loot.find((k) => k.kind === 'part' && k.part.item === guideItem)!;
     expect(l).toBeDefined();
     Object.assign(g.player.pos, l.pos);
-    until(g, 'lift', () => ({}));
-    // 術は押したコマだけ渡す
-    const tap = (art: number) => {
-      stepGame(g, { ...emptyInput(), art }, 1 / 60);
-      return { fire: true };
-    };
-    const foe = g.enemies.find((e) => e.group === -1)!;
-    until(g, 'slam', () => (foe.mode !== 'dead' && g.lock.enemy !== null ? tap(1) : {}));
-    until(g, 'home', () => (foe.air > 3 ? tap(2) : g.lock.enemy !== null ? tap(1) : {}), 60);
+    until(g, 'home', () => ({}));
     expect(g.player.down).toBe(0);
     g.player.pos = { x: 0, y: 0, z: -20 };
     until(g, 'equip', () => ({}));
     expect(wear(g.inv, allParts(g.inv).find((k) => k.part.item === guideItem)!.part, g.stats.capacity)).toBe(true);
-    until(g, null, () => ({}));
-    expect(g.inv.guide).toBe(DONE);
+    until(g, 'lift', () => ({}));
+    // 付けた腕で、外へ出てすぐの練習相手に使う
+    const out = createGame(seed, { ...g.inv, place: guidePlace() });
+    const tap = (art: number) => {
+      // 術は押したコマだけ渡す
+      stepGame(out, { ...emptyInput(), art }, 1 / 60);
+      return { fire: true };
+    };
+    const foe = out.enemies.find((e) => e.group === -1)!;
+    expect(foe).toBeDefined();
+    until(out, 'slam', () => (foe.mode !== 'dead' && out.lock.enemy !== null ? tap(1) : {}));
+    until(out, null, () => (foe.air > 3 ? tap(2) : out.lock.enemy !== null ? tap(1) : {}), 60);
+    expect(out.inv.guide).toBe(DONE);
   }
 });
 it('前からある保存では案内が出ない。途中の段は保存される', () => {
   expect(stepOf(deserialize(serialize(createInventory()))!)).toBeNull();
-  expect(stepOf(deserialize(serialize({ ...createInventory(), guide: 3 }))!)).toBe('lift');
+  expect(stepOf(deserialize(serialize({ ...createInventory(), guide: 3 }))!)).toBe('home');
 });
 it('案内の間は、近くに練習相手しかいない', () => {
   const g = createGame(1, { ...createInventory(), guide: 0, place: guidePlace() });

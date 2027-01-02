@@ -24,6 +24,8 @@ export interface Stagehand {
   cast(list: Enemy[]): void;
   refit(): void;
   shake(power: number): void;
+  /** 止めもスローも無しで畳みかけるか */
+  rush(on: boolean): void;
   /** 機体の横に出す画面 */
   reel: Reel;
 }
@@ -74,6 +76,10 @@ export class Attract {
       s.shake(0.3);
     };
     let worn = 0;
+    /** 突っ込む秒 */
+    const RUSH = 0.62;
+    let trail = 0;
+    let seen = 0;
     let book: ArtBook;
     let taught = -1;
     /** スキルツリーを見せる秒。残りは能力値 */
@@ -87,22 +93,28 @@ export class Attract {
     };
     this.cuts = [
       {
-        // 小さな敵を、剣で続けざまに斬り抜ける
-        time: 1.9, say: '狩る',
+        // ブーストで小さな敵の群れへ突っ込み、そのまま斬りかかる（本人の案）
+        time: 2.2, say: '狩る',
         enter: () => {
           this.dress(SWORD);
-          place(0, YARD);
-          s.cast(Array.from({ length: 12 }, (_, i) => foe(i, i % 4 === 3 ? 'hound' : 'crawler', ((i % 3) - 1) * 6, YARD + 14 + Math.floor(i / 3) * 11, 0.03)));
+          place(0, YARD - 22);
+          s.rush(true);
+          trail = p.pos.z;
+          seen = 0;
+          s.cast(Array.from({ length: 15 }, (_, i) => foe(i, i % 5 === 3 ? 'hound' : 'crawler', ((i % 5) - 2) * 5 + (Math.floor(i / 5) % 2) * 2, YARD + 12 + Math.floor(i / 5) * 10, 0.01)));
           game.lock.enemy = null;
           game.wait = { armR: 0, armL: 9 };
         },
-        tick: (_t, input) => {
+        tick: (t, input) => {
           p.energy = p.maxEnergy;
-          Object.assign(input, { moveY: 1, fire: true });
+          Object.assign(input, { moveY: 1, boost: t < RUSH, fire: t > RUSH - 0.1 });
         },
         film: (t, cam, tall) => {
-          // 倒した敵に隠れないよう、少し上から
-          this.eye.set(p.pos.x + (tall ? 5 : 7), 9.5, p.pos.z - (tall ? 16 : 12) + t);
+          // 走り出しで少し置いていかれ、斬りかかる所で追いつく。倒した敵に隠れないよう、だんだん上から
+          trail += (p.pos.z - trail) * (1 - Math.exp(-5 * (t - seen)));
+          seen = t;
+          const rise = Math.min(1, t / (RUSH + 0.3));
+          this.eye.set(p.pos.x + (tall ? 5 : 7), 4 + 5.5 * rise, trail - (tall ? 16 : 12));
           this.look.set(p.pos.x + (tall ? 0 : -3.5), 4, p.pos.z + 12);
           cam.fov = tall ? 66 : 60;
         },
@@ -317,6 +329,7 @@ export class Attract {
     if (!this.active) return;
     this.active = false;
     muteTrack(false);
+    this.s.rush(false);
     this.s.reel.hide();
     this.swap(this.kept);
   }
@@ -335,6 +348,7 @@ export class Attract {
     const { game } = this.s;
     Object.assign(game, { shots: [], zones: [], loot: [] });
     this.s.reel.hide();
+    this.s.rush(false);
     this.aside = 0;
     this.cuts[this.at].enter();
     this.onSay(this.lines.indexOf(this.cuts[this.at].say));

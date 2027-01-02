@@ -5,7 +5,7 @@ const TEXT: Record<Step, { head: string; touch: string; keys: string }> = {
   move: { head: '前へ進む', touch: '画面の左半分をなぞる', keys: 'W を押す。Shift で加速' },
   tear: { head: '砲の付いた腕をもぐ', touch: '「攻撃」を押し続ける。狙いは自動で合う', keys: 'J かクリックを押し続ける。狙いは自動で合う' },
   pick: { head: 'もいだ腕を拾う', touch: '光の柱まで進む', keys: '光の柱まで進む' },
-  lift: { head: '敵を浮かせる', touch: '敵に近づき「衝天」を押す', keys: '敵に近づき 2 を押す' },
+  lift: { head: '敵を浮かせる', touch: 'コロニーの外で、敵に近づき「衝天」を押す', keys: 'コロニーの外で、敵に近づき 2 を押す' },
   slam: { head: '撃ち込んで、叩き落とす', touch: '浮いた敵を撃ち、落ちる前に「重圧」', keys: '浮いた敵を撃ち、落ちる前に 3 を押す' },
   home: { head: '腕をコロニーへ持ち帰る', touch: '後ろの光の柱「コロニー カスミ」へ入る', keys: '後ろの光の柱「コロニー カスミ」へ入る' },
   equip: { head: '腕を自分に付ける', touch: '「メニューを開く」→ 左腕 → 装備する', keys: 'Tab でメニュー → 左腕 → 装備する' },

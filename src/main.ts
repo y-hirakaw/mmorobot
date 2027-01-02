@@ -250,6 +250,7 @@ const attract = new Attract({
   },
   refit: () => refit(),
   shake: (k) => rig.shake(k),
+  rush: (on) => { clock.rush = on; },
 });
 const showy = !saved && !matchMedia('(prefers-reduced-motion: reduce)').matches;
 if (!showy) loadPlace();

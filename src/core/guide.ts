@@ -4,8 +4,8 @@ import type { GameEvent } from './events';
 import type { Game } from './game';
 import { rollPart, type Inventory } from './inventory';
 
-/** 初めての人への案内。1つできたら次へ進む */
-export const STEPS = ['move', 'tear', 'pick', 'lift', 'slam', 'home', 'equip'] as const;
+/** 初めての人への案内。1つできたら次へ進む。もいだ腕を自分に付ける所までが先で、スキルの練習はその後（本人、2027-01-02） */
+export const STEPS = ['move', 'tear', 'pick', 'home', 'equip', 'lift', 'slam'] as const;
 export type Step = (typeof STEPS)[number];
 /** 終わった、または見ないと決めた */
 export const DONE = STEPS.length;
@@ -16,8 +16,8 @@ const have = (inv: Inventory) => [...inv.parts, ...inv.cargo.parts, ...(inv.carg
 
 /** 案内の間だけ、出口の近くを練習相手1体にする。ほかの敵は遠ざけておく */
 export function guideFoes(inv: Inventory, map: string, list: Enemy[]): Enemy[] {
-  const now = inv.guide ?? DONE;
-  if (map !== cfg.place.map || now >= STEPS.indexOf('home')) return list;
+  const step = stepOf(inv);
+  if (map !== cfg.place.map || !step || step === 'home' || step === 'equip') return list;
   const [x, z] = cfg.place.at;
   const far = list.filter((e) => Math.hypot(e.pos.x - x, e.pos.z - z) > cfg.clear);
   const f = cfg.foe;
