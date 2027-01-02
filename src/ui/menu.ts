@@ -7,7 +7,7 @@ import { armsOf, pilotAt, PILOT_SLOTS, removePilot, renamePilot, swapPilot, type
 import { abilityLeft } from '../core/abilities';
 import { freePoints, pilotType } from '../core/arts';
 import { abilityAct, abilityPanel } from './abilityPanel';
-import { allParts, buySupply, cells, countOf, holder, leftoverPrice, leftovers, other, sellLeftovers, tidy, sellSupply, transfer, transferAll, wear, type Cell, type Kind, type Place } from '../core/storage';
+import { allParts, buySupply, cells, countOf, discard, holder, leftoverPrice, leftovers, other, sellLeftovers, tidy, sellSupply, transfer, transferAll, wear, weightOf, type Cell, type Kind, type Place } from '../core/storage';
 import { SUPPLY_IDS, supplyDef, supplyLine, type SupplyId } from '../core/supplies';
 import { loadEffect } from '../core/weight';
 import { attrName, ATTRS, STATES, stateDef } from '../core/damage';
@@ -59,6 +59,8 @@ function raise(p: Part): string {
 export class Menu {
   onChange = () => {};
   onSell = () => {};
+  /** 狩りの途中で、物を捨てた */
+  onDiscard = () => {};
   /** 強化で1回打つたび */
   onHammer = () => {};
   /** 強化した結果。機体を組み直す */
@@ -104,6 +106,8 @@ export class Menu {
   private sure = -1;
   /** 余りを売ってよいか確かめている側 */
   private clearing: Place | null = null;
+  /** 狩りの途中で、捨てる物を選んでいる間の印。選んでいなければ null */
+  private trash: Set<string> | null = null;
   /** 打っている途中の部品 */
   private forging = 0;
   /** 直前の強化の結果。その部品を見ている間だけ出す */
@@ -175,7 +179,7 @@ export class Menu {
       // 案内から開いたときは、拾ってきたばかりの物を選んでおく
       this.look = Math.max(0, ...allParts(this.inv).filter((k) => itemDef(k.part.item).slot === slot && !isEquipped(this.inv, k.part)).map((k) => k.part.uid));
     }
-    this.pick = this.clearing = null;
+    this.pick = this.clearing = this.trash = null;
     this.sure = -1;
     this.seat = this.inv.slot;
     this.root.hidden = false;
@@ -215,12 +219,29 @@ export class Menu {
     if (what === 'kind') {
       this.buying = arg === 'buy';
       if (!this.buying) this.kind = arg as Kind;
-      this.pick = this.clearing = null;
+      this.pick = this.clearing = this.trash = null;
       return this.draw(true);
     }
     if (what === 'side') {
       this.side = arg as Place;
-      this.pick = this.clearing = null;
+      this.pick = this.clearing = this.trash = null;
+      return this.draw();
+    }
+    if (what === 'cell' && this.trash) {
+      if (!this.trash.delete(arg)) this.trash.add(arg);
+      return this.draw();
+    }
+    if (what === 'sift') {
+      // 性能で負けている余りは、初めから選んでおく
+      this.pick = null;
+      this.trash = this.trash ? null : new Set(this.kind === 'gear' ? leftovers(inv, 'bag').map((p) => `part:${p.uid}`) : []);
+      if (this.trash) tidy(inv, 'bag');
+      return this.draw();
+    }
+    if (what === 'discard') {
+      const n = this.trash ? discard(inv, this.kind, this.trash) : 0;
+      this.trash = null;
+      if (n) this.onDiscard();
       return this.draw();
     }
     if (what === 'cell') {
@@ -489,7 +510,7 @@ export class Menu {
     const sides = both ? `<div class="sides">${(['bag', 'store'] as const).map((p) => `<button data-do="side" data-arg="${p}" aria-pressed="${p === this.side}">${PLACE_NAME[p]}<small>${countOf(inv, p, kind).toLocaleString('ja-JP')}</small></button>`).join('')}</div>` : '';
     return `<div class="tabs">${tabs}</div>${sides}
       <div class="store ${both ? 'two' : ''}" data-side="${both ? this.side : 'bag'}">
-        ${this.pane('bag')}${both ? this.pane('store') : ''}${this.detail()}
+        ${this.pane('bag')}${both ? this.pane('store') : ''}${this.trash ? '' : this.detail()}
       </div>`;
   }
 
@@ -530,22 +551,29 @@ export class Menu {
     // 整理のついでに、性能で負けている余りをまとめて売るか聞く
     const ask = rest.length ? `<div class="clear"><p>同じ装備でもっと良い物があります。余り<b>${rest.length}個</b>を売りますか？</p><p class="fig">${names.join('、')}</p><p class="fig">強化した物、チップを差した物、チップの枠が多い物は残します。</p>
       <div class="acts"><button class="go" data-do="clear" data-arg="${at}">売る +${money(leftoverPrice(rest))}</button><button data-do="keep">売らない</button></div></div>` : '';
-    const sort = kind === 'gear' && list.length > 1 ? `<button data-do="tidy" data-arg="${at}">整理する</button>` : '';
+    const { trash } = this;
+    const bin = trash ? list.filter((c) => trash.has(c.key)) : [];
+    const proud = bin.filter((c) => c.kind === 'part' && (c.part.level > 0 || c.part.chips.length > 0)).length;
+    const after = trash ? Math.max(0, weightOf(bin)) : 0;
+    const sift = trash ? `<div class="clear sift"><p>${bin.length ? `${bin.length}つを捨てると、収納は${Math.max(0, Math.round((1 - (left + after) / cap) * 100))}%になります。` : '捨てる物を選んでください。'}</p>${kind === 'gear' ? '<p class="fig">もっと良い同じ装備がある物は、初めから選んであります。</p>' : ''}${proud ? `<p class="fig">強化したか、チップを差した物が${proud}つ入っています。</p>` : ''}
+      <div class="acts"><button class="go" data-do="discard" ${bin.length ? '' : 'disabled'}>捨てる</button><button data-do="sift">やめる</button></div></div>` : '';
+    const field = !this.inTown && at === 'bag' && list.length > 0 && !trash ? '<button data-do="sift">不要な物を捨てる</button>' : '';
+    const sort = !trash && kind === 'gear' && list.length > 1 ? `<button data-do="tidy" data-arg="${at}">整理する</button>` : '';
     const acts = `<div class="acts">
-      ${sort}${list.length && this.page === 'depot' ? `<button data-do="moveAll" data-arg="${at}">${at === 'bag' ? 'すべて倉庫へ' : '入るだけ所持品へ'}</button>` : ''}
+      ${field}${sort}${list.length && this.page === 'depot' ? `<button data-do="moveAll" data-arg="${at}">${at === 'bag' ? 'すべて倉庫へ' : '入るだけ所持品へ'}</button>` : ''}
       ${value && this.page === 'trade' ? `<button class="go" data-do="sellAll" data-arg="${at}">すべて売る +${money(value)}</button>` : ''}</div>`;
     return `<section class="pane" data-at="${at}">
       <h3>${PLACE_NAME[at]}${at === 'bag' ? `<span>${kind === 'gear' ? `あと ${free}個　` : ''}収納 <b>${full}%</b></span>` : ''}</h3>
       ${at === 'bag' ? `<div class="fill ${full >= 100 ? 'over' : full >= 80 ? 'near' : ''}"><i style="scale:${full / 100} 1"></i></div>` : ''}
-      ${acts}${ask}
-      <div class="grid">${list.map((c) => this.cell(c, at, c.kind === 'part' && rest.includes(c.part))).join('')}${Array.from({ length: blank }, (_, i) => `<i class="blank ${at === 'bag' && kind === 'gear' && i >= free ? 'none' : ''}"></i>`).join('')}</div>
+      ${acts}${ask}${sift}
+      <div class="grid">${list.map((c) => this.cell(c, at, trash ? trash.has(c.key) : c.kind === 'part' && rest.includes(c.part))).join('')}${Array.from({ length: blank }, (_, i) => `<i class="blank ${at === 'bag' && kind === 'gear' && i >= free ? 'none' : ''}"></i>`).join('')}</div>
     </section>`;
   }
 
   private nameOf = (c: Cell) => (c.kind === 'part' ? itemDef(c.part.item).name : c.kind === 'chip' ? chipDef(c.id).name : c.kind === 'mat' ? matName(c.id) : supplyDef(c.id).name);
 
   private cell(c: Cell, at: Place, going = false): string {
-    const on = this.pick?.key === c.key && this.pick.at === at;
+    const on = this.trash ? going : this.pick?.key === c.key && this.pick.at === at;
     const num = c.kind === 'part' ? (c.part.roll > 0 ? `+${Math.round(c.part.roll * 100)}%` : '') : c.n.toLocaleString('ja-JP');
     const tag = c.kind !== 'part' ? '' : c.hand ? '抱え' : c.part.level ? `強${c.part.level}` : '';
     return `<button class="cell ${c.kind} ${going ? 'going' : ''}" data-do="cell" data-body="${at}" data-arg="${c.key}" aria-pressed="${on}" aria-label="${this.nameOf(c)} ${num}"><img alt="" src="${this.icons.of(c)}">${tag ? `<small>${tag}</small>` : ''}${num ? `<b>${num}</b>` : ''}</button>`;

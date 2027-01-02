@@ -65,6 +65,9 @@ export interface Scene {
   /** 前のコマの、視点の向き */
   facing: () => number;
   /** 主の部屋へ入るかを聞く */
+  /** 初めてダンジョンの主を倒した時の案内 */
+  tellLap: (step: number) => void;
+  askLap: (next: number, left: number) => void;
   askGate: (to: { map: MapId; at: number[] }, deadly: boolean) => void;
   /** 乗り手が替わったので、街に立たせ直す */
   board: () => void;

@@ -17,6 +17,7 @@ import { climb, grab, FOOT_RADIUS, nearMech, stepDown, stepFoot, type Foot } fro
 import { createHeat, feelsHeat, hush, quiet, stepHeat, type Heat } from './heat';
 import { berths, swapPilot } from './pilots';
 import { bulky, cargoCount, createInventory, deriveStats, equipped, fits, itemDef, loseCargo, totalMass, townPlace, type Inventory, type ItemId, type Slot, type Stats } from './inventory';
+import { lapGain, mayLap, nextLap } from './streak';
 import { guideFoes, stepGuide } from './guide';
 import { crateAhead, crateAt, crateKey, crateLoot, isCrate } from './crates';
 import { createSwings, mayUse, startSwing, stepSwings, type Swing } from './melee';
@@ -116,11 +117,12 @@ function enter(g: Game, place: Inventory['place']) {
   const [x, z, yaw] = place.at;
   // 主を倒したことは、同じダンジョンの中を行き来する間だけ覚えておく
   const stay = sameDungeon(place.map, g.map);
-  const felled = place.felled ?? (stay && !!g.inv.place.felled);
-  const { pattern: asked, opened: broken, ...spot } = place;
+  const { pattern: asked, opened: broken, laps: run, felled: beat, ...spot } = place;
+  const felled = beat ?? (stay && !!g.inv.place.felled);
+  const laps = run ?? (stay ? g.inv.place.laps : undefined);
   const opened = broken ?? (stay ? g.inv.place.opened : undefined);
   const pattern = pickPattern(g, place.map, asked ?? (stay ? g.inv.place.pattern : undefined));
-  g.inv.place = { ...spot, ...(felled ? { felled } : {}), ...(pattern ? { pattern } : {}), ...(opened?.length ? { opened } : {}) };
+  g.inv.place = { ...spot, ...(felled ? { felled } : {}), ...(pattern ? { pattern } : {}), ...(opened?.length ? { opened } : {}), ...(laps ? { laps } : {}) };
   g.map = place.map;
   g.world = createWorld(place.map, pattern);
   if (opened) g.world.blocks = g.world.blocks.filter((b) => !isCrate(b) || !opened.includes(crateKey(place.map, b)));
@@ -148,12 +150,19 @@ function enter(g: Game, place: Inventory['place']) {
   if (g.duel) Object.assign(p, { pos: vec(g.duel.at.x, 0, g.duel.at.z), yaw: g.duel.at.yaw });
 }
 
+/** もう1周する */
+export function lapAgain(g: Game) {
+  if (mayLap(g.inv)) g.leaving = nextLap(g.inv);
+}
+
 /** 案内つきで始める。練習相手のいる場所に立たせる */
 export const startAt = (g: Game, place: Inventory['place']) => enter(g, place);
 
 export type Action =
   | { do: 'build'; cost: number; ok: boolean }
   | { do: 'home' }
+  /** 主を倒した部屋から、入口へ戻ってもう1周する */
+  | { do: 'again' }
   /** 収納に入らない部品を手で抱える、抱えた物を下ろす */
   | { do: 'carry'; loot: number; item: ItemId; big: boolean }
   | { do: 'putDown'; item: ItemId }
@@ -186,7 +195,7 @@ export function actions(g: Game): Action[] {
   const { site } = g.world;
   const { cargo } = g.inv;
   // 主を倒した部屋からは、そのまま帰れる
-  const out: Action[] = g.enemies.some((e) => e.once && e.mode === 'dead') ? [{ do: 'home' }] : [];
+  const out: Action[] = g.enemies.some((e) => e.once && e.mode === 'dead') ? [{ do: 'home' }, ...(mayLap(g.inv) ? [{ do: 'again' as const }] : [])] : [];
   if (site && Math.hypot(g.player.pos.x - site.x, g.player.pos.z - site.z) <= SITE_RADIUS) {
     out.push(g.inv.sites.includes(g.map) ? { do: 'home' } : { do: 'build', cost: site.cost, ok: g.inv.money >= site.cost });
   }
@@ -212,6 +221,7 @@ export function act(g: Game, a: Action): GameEvent[] {
     grab(g.player, g.foot!);
     return [{ type: 'climb' }];
   }
+  if (now.do === 'again') return [{ type: 'lapAsk', next: lapGain(g.inv).next, left: g.loot.filter((l) => l.kind !== 'mat').length }];
   if (now.do === 'home') g.leaving = townPlace();
   if (now.do === 'warp') {
     const site = mapDef(now.map).site!;

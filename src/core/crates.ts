@@ -7,6 +7,7 @@ import { rollPart, type Inventory, type ItemId } from './inventory';
 import type { LootContent } from './loot';
 import { matOf } from './materials';
 import { distXZ, vec, wrapAngle, type Vec3 } from './math';
+import { lapLuck } from './streak';
 import { SUPPLY_IDS } from './supplies';
 import { wallBetween, type Block, type MapDef } from './world';
 
@@ -38,7 +39,7 @@ export function crateLoot(map: MapDef, inv: Inventory, rng: () => number): LootC
   const out: LootContent[] = [];
   if (types.length) out.push({ kind: 'mat', mat: matOf(pick(types), map.power.grade ?? 0), amount: cfg.mats[0] + Math.floor(rng() * (cfg.mats[1] - cfg.mats[0] + 1)) });
   if (rng() < cfg.supplyRate) out.push({ kind: 'supply', supply: pick(SUPPLY_IDS) });
-  if (rng() < cfg.partRate) {
+  if (rng() < cfg.partRate * lapLuck(inv)) {
     const own = [...new Set(types.flatMap((type) => Object.values(enemyDef({ type }).drops.parts) as ItemId[]))];
     const item = own.length && rng() >= cfg.commonShare ? pick(own) : pick(spoils.common.items as ItemId[]);
     out.push({ kind: 'part', part: rollPart(inv, item, rng, map.power.roll + cfg.roll) });

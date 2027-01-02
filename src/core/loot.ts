@@ -1,3 +1,4 @@
+import { lapLuck } from './streak';
 import drops from '../data/drops.json';
 import spoils from '../data/spoils.json';
 import { alive, enemyDef, ENEMIES, rankOf, type Enemy, type EnemyType, type KinId, type PartId, type Power } from './enemy';
@@ -16,7 +17,7 @@ export function dropFromPart(e: Enemy, part: PartId, inv: Inventory, rng: () => 
   const t = enemyDef(e).drops;
   const out: LootContent[] = [{ kind: 'mat', mat: matOf(e.type, e.power.grade ?? 0), amount: 1 }];
   const item = t.parts[part];
-  if (item && rng() < t.partRate) out.push({ kind: 'part', part: rollPart(inv, item, rng, bonus) });
+  if (item && rng() < t.partRate * lapLuck(inv)) out.push({ kind: 'part', part: rollPart(inv, item, rng, bonus) });
   return out;
 }
 
@@ -48,7 +49,7 @@ export const tornBonus = (n: number) => 1 + drops.torn * n;
 export function dropFromKill(e: Enemy, inv: Inventory, rng: () => number): LootContent[] {
   const t = enemyDef(e).drops;
   const out: LootContent[] = [{ kind: 'mat', mat: matOf(e.type, e.power.grade ?? 0), amount: matCount(e.type) * (rankOf(e)?.mats ?? 1) }];
-  const luck = tornBonus(tornCount(e));
+  const luck = tornBonus(tornCount(e)) * lapLuck(inv);
   if (rng() < drops.chipRate * luck) out.push({ kind: 'chip', chip: t.chips[Math.floor(rng() * t.chips.length)] });
   // 分類ごとに引く。100%を超えた分は、もう1つ出る確率になる
   for (const s of spoilsOf(e)) for (let left = s.rate * luck; left > 0; left--) if (rng() < left) out.push({ kind: 'part', part: rollPart(inv, s.items[Math.floor(rng() * s.items.length)], rng, rankOf(e)?.roll ?? 0) });

@@ -147,6 +147,19 @@ export function leftovers(inv: Inventory, at: Place): Part[] {
   };
   return holder(inv, at).parts.filter((p) => !used(p) && itemDef(p.item).sell > 0 && all.some((k) => k !== p && k.item === p.item && beats(k, p)));
 }
+/** そのマスを捨てると、収納がどれだけ空くか。手で抱えた物とチップは、収納を使っていない */
+export const weightOf = (list: Cell[]) => list.reduce((v, c) => v + (c.kind === 'part' ? (c.hand ? 0 : drops.partWeight) : c.kind === 'mat' ? c.n * drops.matWeight : c.kind === 'supply' ? c.n * supplyDef(c.id).weight : 0), 0);
+/** 持ち歩いている物を、その場に捨てる。同じ物をまとめたマスは、まるごと。捨てたマスの数を返す */
+export function discard(inv: Inventory, kind: Kind, keys: ReadonlySet<string>): number {
+  const list = cells(inv, 'bag', kind).filter((c) => keys.has(c.key));
+  for (const c of list) {
+    if (c.kind === 'part') takePart(inv, c.part);
+    else if (c.kind === 'mat') addMat(inv.cargo.mats, c.id, -c.n);
+    else if (c.kind === 'supply') addSupply(inv.cargo.supplies, c.id, -c.n);
+    else inv.cargo.chips = inv.cargo.chips.filter((id) => id !== c.id);
+  }
+  return list.length;
+}
 export const leftoverPrice = (list: Part[]) => list.reduce((v, p) => v + sellPrice(p), 0);
 export function sellLeftovers(inv: Inventory, at: Place): number {
   const list = leftovers(inv, at);

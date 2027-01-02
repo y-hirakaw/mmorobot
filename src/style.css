@@ -1368,3 +1368,9 @@ body:not(.uses-touch) .acts-bar .first:not(:only-child) { filter: brightness(1.3
 /* スマホの街では、操作の一覧が店の名札を隠すので出さない（ロックも使わない） */
 .uses-touch.in-town .help { display: none; }
 .signs span.plate { width: max-content; padding: 3px 10px; background: #0c1514c8; }
+
+/* 読む文の長い案内。1行の問いより小さくする */
+.ask.long h2 { font-size: 17px; font-weight: 600; line-height: 1.7; text-align: left; text-shadow: none; word-break: auto-phrase; }
+.ask h2 { word-break: auto-phrase; }
+/* 捨てる物を選んでいる間 */
+.garage .clear.sift { background: #33413b; border-left: 3px solid var(--hot); }

@@ -4,6 +4,7 @@ import { STEPS } from '../core/guide';
 import { chipDef, itemDef, type Cargo } from '../core/inventory';
 import { matName, matTotal } from '../core/materials';
 import { outdone } from '../core/storage';
+import { lapGain, laps, mayLap } from '../core/streak';
 import { supplyDef, supplyIds } from '../core/supplies';
 import { mapDef } from '../core/world';
 import { track, trackOnce } from '../track';
@@ -16,6 +17,8 @@ const cargoText = (c: Cargo) =>
 /** 落とし物、荷物、移動、成長の知らせ */
 export function onGoods(s: Scene) {
   const { game, player, fx, sound, hud, nums, lootView, clock } = s;
+  /** 周の数を最後に見せた時の数。開き直した時に、また見せない */
+  let lapShown = laps(game.inv);
   return {
     story(e) {
       s.tell(e.id);
@@ -40,12 +43,24 @@ export function onGoods(s: Scene) {
       track('duel_end', { how: e.how, torn: e.torn, tale: e.id });
       s.tell(e.id, [e.how, ...(e.torn ? ['torn' as const] : []), ...(e.worn ? ['worn' as const] : [])]);
     },
+    lapAsk(e) {
+      s.askLap(e.next, e.left);
+    },
     gateAsk(e) {
       s.askGate(e.to, e.deadly);
     },
     cleared(e) {
       track('dungeon_clear', { map: e.map });
-      clock.after(2.4, () => hud.call(`${mapDef(e.map).name} 制圧`, 'ダンジョンを出るまで、主は戻らない'));
+      if (mayLap(game.inv) && !game.inv.lapTold) {
+        // 落ちた物を見てから読めるよう、少し待つ。その前に部屋を出たら、次に倒した時に出す
+        clock.after(5, () => {
+          if (!mayLap(game.inv) || game.inv.lapTold || player.down > 0) return;
+          game.inv.lapTold = true;
+          s.tellLap(lapGain({ place: { ...game.inv.place, laps: 0 } }).next);
+          s.save();
+        });
+      }
+      clock.after(2.4, () => hud.call(`${mapDef(e.map).name} 制圧`, mayLap(game.inv) ? '帰るか、もう1周するかを選べます' : 'ダンジョンを出るまで、主は戻らない'));
       s.save();
     },
     enterShop(e) {
@@ -168,7 +183,12 @@ export function onGoods(s: Scene) {
       s.enter();
       nums.clear();
       sound.travel();
-      hud.call(mapDef(e.map).name);
+      // もう1周の始まりだけ、上がった率を見せる
+      const lap = laps(game.inv);
+      const fresh = lap > lapShown;
+      lapShown = lap;
+      hud.call(fresh ? `${lap + 1}周目` : mapDef(e.map).name, fresh ? `ドロップ率 +${Math.round(lapGain(game.inv).now * 100)}%` : '');
+      if (fresh) track('dungeon_lap', { map: e.map, lap: lap + 1 });
       s.save();
     },
     supply(e) {

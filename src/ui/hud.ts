@@ -221,7 +221,7 @@ export class Hud {
     this.root.querySelector<HTMLElement>('[data-a=lock]')!.hidden = !!g.world.safe;
     const list = all.filter((a): a is Exclude<Action, { do: 'getOff' }> => a.do !== 'getOff');
     const label = (a: (typeof list)[number]) =>
-      a.do === 'carry' ? `${itemDef(a.item).name}を手で持つ${a.big ? '' : '（収納がいっぱい）'}` : a.do === 'putDown' ? `${itemDef(a.item).name}を下ろす` : a.do === 'home' ? 'コロニーへ帰る' : a.do === 'enter' ? `${shopDef(a.shop).name}に入る` : a.do === 'story' ? (a.id === 'tower' ? 'ストーリーを始める' : '塔守と話す') : a.do === 'getOn' ? 'マガネに乗る' : a.do === 'swap' ? `${a.name}と交代する` : a.do === 'warp' ? `${mapDef(a.map).name}${list.length > 2 ? 'へ' : 'へ飛ぶ'}` : `帰還ポイントを建てる　${money(a.cost)}${a.ok ? '' : '（不足）'}`;
+      a.do === 'carry' ? `${itemDef(a.item).name}を手で持つ${a.big ? '' : '（収納がいっぱい）'}` : a.do === 'putDown' ? `${itemDef(a.item).name}を下ろす` : a.do === 'home' ? 'コロニーへ帰る' : a.do === 'again' ? 'もう1周する' : a.do === 'enter' ? `${shopDef(a.shop).name}に入る` : a.do === 'story' ? (a.id === 'tower' ? 'ストーリーを始める' : '塔守と話す') : a.do === 'getOn' ? 'マガネに乗る' : a.do === 'swap' ? `${a.name}と交代する` : a.do === 'warp' ? `${mapDef(a.map).name}${list.length > 2 ? 'へ' : 'へ飛ぶ'}` : `帰還ポイントを建てる　${money(a.cost)}${a.ok ? '' : '（不足）'}`;
     const key = list.map(label).join('|');
     if (key === this.actsKey) return;
     this.actsKey = key;
@@ -229,7 +229,7 @@ export class Hud {
     this.at = 0;
     this.el.acts.replaceChildren(...list.map((a) => {
       const b = document.createElement('button');
-      b.append(label(a), Object.assign(document.createElement('kbd'), { textContent: list.length > 1 && g.world.safe ? '↑↓ R' : 'R' }));
+      b.append(label(a), Object.assign(document.createElement('kbd'), { textContent: list.length > 1 && this.picks(g) ? '↑↓ R' : 'R' }));
       b.disabled = a.do === 'build' && !a.ok;
       b.addEventListener('click', () => {
         b.blur();
@@ -242,6 +242,8 @@ export class Hud {
     this.choose(0);
   }
 
+  /** 上下の矢印で札を選べる所か。戦っている間は、矢印を部位の切り替えに使う */
+  picks = (g: Game) => !!g.world.safe || actions(g).some((a) => a.do === 'again');
   /** R キーで使う札の番号 */
   private at = 0;
   choose(d: number): boolean {

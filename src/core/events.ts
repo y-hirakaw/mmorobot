@@ -35,6 +35,8 @@ export type GameEvent =
   | { type: 'foeKnown'; enemy: number }
   | { type: 'weakFound'; enemy: number; attr: Attr }
   /** 主の部屋へ続く移動ポイントに入った。入るかどうかを聞く */
+  /** もう1周するかを聞く。next は、次の周で落ちる率の上がり方 */
+  | { type: 'lapAsk'; next: number; /** 床に残っている部品の数 */ left: number }
   | { type: 'gateAsk'; to: { map: MapId; at: number[] }; /** とても強い土地へ入る前 */ deadly: boolean }
   /** ダンジョンの主を倒した */
   | { type: 'cleared'; map: MapId }

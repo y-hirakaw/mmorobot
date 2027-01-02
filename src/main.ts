@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import playerCfg from './data/player.json';
 import { alive, enemyDef, isBig, jamAt, lifeRatio } from './core/enemy';
 import type { GameEvent } from './core/events';
-import { act, applyLoadout, createGame, droneOn, launchDrone, startAt, stepGame, type Action } from './core/game';
+import { act, applyLoadout, createGame, droneOn, lapAgain, launchDrone, startAt, stepGame, type Action } from './core/game';
 import { createInventory, deserialize, dressUp, equipped, giveTrial, picksOf, serialize, starters, startPicks } from './core/inventory';
 import { loadOf } from './core/player';
 import { loadEffect } from './core/weight';
@@ -210,6 +210,8 @@ const scene: Scene = {
   meetSelf: () => void (game.inv.human ? undefined : reflect(game.inv.slot)),
   walker,
   facing: () => wasYaw,
+  tellLap: (step) => ask.open(`${mapDef(game.map).name} 制圧`, `このままコロニーへ帰ることも、続けて周回することもできます。1周ごとに、ドロップ率が${Math.round(step * 100)}%ずつ上がります。外へ出るか大破すると、元に戻ります。`, () => {}, 'わかった', ''),
+  askLap: (next, left) => ask.open(mapDef(game.map).name, (left ? `床に残した物が${left}個あります。` : '') + `次の周回は、ドロップ率が${Math.round(next * 100)}%向上します。もう1周しますか？`, () => lapAgain(game), 'もう1周'),
   askGate: (to, deadly) => ask.open(mapDef(to.map).name, deadly ? '敵がとても強い土地です。入りますか？' : '入りますか？', () => (game.leaving = to)),
   openShop: (id) => {
     if (!settings.isOpen && !maker && !title) garage.visit(id);
@@ -241,7 +243,7 @@ controls.onDrone = hud.onDrone = () => {
   else sound.deny();
 };
 hud.onAction = (a: Action) => act(game, a).forEach(handle);
-controls.onChoose = (d) => !!game.world.safe && hud.choose(d);
+controls.onChoose = (d) => hud.picks(game) && hud.choose(d);
 controls.onAction = () => {
   const a = hud.chosen(game);
   if (!a) return;
@@ -322,8 +324,10 @@ const rateCard = new RateCard(app);
 const RATED: Partial<Record<TaleId, [string, string]>> = { valleyEnd: ['第2話', 'story2'], sameEnd: ['第3話', 'story3'] };
 director.onEnd = (id, next) => {
   const r = RATED[id];
-  if (r) rateCard.open(...r, next);
-  else next();
+  // いまある話の最後まで来た人に、続きがまだ無いことを伝える
+  const then = id !== 'sameEnd' ? next : () => ask.open('第3話 おわり', 'ストーリーは、ここまでです。この先の話は、まだできていません。狩りとダンジョンは、このまま続けられます。', next, 'わかった', '');
+  if (r) rateCard.open(...r, then);
+  else then();
 };
 const settings = new Settings(app, () => ({ style: painter.style, view: rig.mode }));
 let mirror: Mirror | null = null;
@@ -464,6 +468,11 @@ garage.onForge = (how) => {
   sound.forge(how);
   refit();
   dress();
+  save();
+};
+garage.onDiscard = () => {
+  showCarry();
+  sound.tick();
   save();
 };
 garage.onSell = () => {

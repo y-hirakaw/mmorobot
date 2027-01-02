@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { applyLoadout, createGame, stepGame } from '../src/core/game';
 import { emptyInput } from '../src/core/input';
-import { cargoWeight, createInventory, deserialize, equipped, rollPart, sell, serialize } from '../src/core/inventory';
+import { cargoWeight, createInventory, deserialize, equipped, rollPart, sell, serialize, type Part } from '../src/core/inventory';
 import { makeRng } from '../src/core/math';
-import { buySupply, cells, countOf, outdone, sellSupply, transfer, transferAll, wear } from '../src/core/storage';
+import { buySupply, cells, countOf, discard, leftovers, outdone, sellSupply, transfer, transferAll, wear, weightOf } from '../src/core/storage';
 import { supplyDef } from '../src/core/supplies';
 
 const CAP = 30;
@@ -114,5 +114,23 @@ describe('消耗品', () => {
     delete inv.inv.supplies;
     delete inv.inv.cargo.supplies;
     expect(deserialize(JSON.stringify(inv))!.cargo.supplies).toEqual({});
+  });
+});
+
+describe('狩りの途中で捨てる', () => {
+  it('選んだ物だけが無くなり、その分だけ収納が空く。装備中の物は並ばない', () => {
+    const inv = createInventory();
+    const add = (item: string, roll: number) => { const p = { uid: inv.nextUid++, item, roll, level: 0, sockets: 1, chips: [] } as never as Part; inv.cargo.parts.push(p); return p; };
+    const [weak, good] = [add('helm', 0.05), add('helm', 0.2)];
+    inv.cargo.mats = { 'hound.0': 30 } as never;
+    expect(leftovers(inv, 'bag')).toEqual([weak]);
+    const before = cargoWeight(inv.cargo);
+    const list = cells(inv, 'bag', 'gear').filter((c) => c.key === `part:${weak.uid}`);
+    expect(discard(inv, 'gear', new Set(list.map((c) => c.key)))).toBe(1);
+    expect(inv.cargo.parts).toEqual([good]);
+    expect(before - cargoWeight(inv.cargo)).toBeCloseTo(weightOf(list));
+    expect(discard(inv, 'mat', new Set(['mat:hound.0']))).toBe(1);
+    expect(Object.values(inv.cargo.mats).every((n) => !n)).toBe(true);
+    expect(cells(inv, 'bag', 'gear').some((c) => c.kind === 'part' && Object.values(inv.equip).includes(c.part.uid))).toBe(false);
   });
 });

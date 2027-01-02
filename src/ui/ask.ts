@@ -4,6 +4,8 @@ export class Ask {
   onToggle = (_open: boolean) => {};
   private readonly root = document.createElement('div');
   private yes = () => {};
+  /** 読んで閉じるだけの案内か。どう閉じても先へ進む */
+  private only = false;
 
   constructor(app: HTMLElement) {
     this.root.className = 'ask';
@@ -28,11 +30,13 @@ export class Ask {
     }, true);
   }
 
-  open(place: string, text: string, yes: () => void) {
+  open(place: string, text: string, yes: () => void, go = '入る', stop = 'やめる') {
     this.yes = yes;
+    this.only = !stop;
     this.isOpen = true;
     this.root.setAttribute('aria-label', text);
-    this.root.innerHTML = `<div><small>${place}</small><h2>${text.replace(/。(?=.)/g, '。<br>')}</h2><p><button data-no>やめる<kbd>Esc</kbd></button><button data-yes>入る<kbd>R</kbd></button></p></div>`;
+    this.root.innerHTML = `<div><small>${place}</small><h2>${text.replace(/。(?=.)/g, '。<br>')}</h2><p>${stop ? `<button data-no>${stop}<kbd>Esc</kbd></button>` : ''}<button data-yes>${go}<kbd>R</kbd></button></p></div>`;
+    this.root.classList.toggle('long', !stop);
     this.root.hidden = false;
     this.onToggle(true);
   }
@@ -41,6 +45,6 @@ export class Ask {
     this.isOpen = false;
     this.root.hidden = true;
     this.onToggle(false);
-    if (ok) this.yes();
+    if (ok || this.only) this.yes();
   }
 }
