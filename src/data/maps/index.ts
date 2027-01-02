@@ -6,10 +6,12 @@ import valley from './valley.json';
 import graveyard from './graveyard.json';
 import still from './still.json';
 import yard from './yard.json';
+import lane from './lane.json';
+import weave from './weave.json';
 import brine from './brine.json';
 import gap from './gap.json';
 import spring from './spring.json';
 import works from './works.json';
 import foundry from './foundry.json';
 
-export default { town, waste, valley, graveyard, still, yard, brine, gap, spring, works, foundry };
+export default { town, waste, valley, graveyard, still, yard, lane, weave, brine, gap, spring, works, foundry };

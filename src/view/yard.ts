@@ -11,7 +11,8 @@ import type { Still } from './still';
  */
 type Geo = THREE.BufferGeometry;
 const REACH = 620;
-const time = { value: 0 };
+/** 帯の流れの時計。棟の中の部屋（passage.ts）も同じ物を進める */
+export const time = { value: 0 };
 /** 継ぎ目の無い、釉薬のような外皮。棟ごとに明るさだけを変える */
 const SKIN = ['#dcdcc6', '#cbd0b6', '#e6e3d0'];
 const DARK = '#27332c';
@@ -61,7 +62,7 @@ function shed(b: Block, far: boolean, rng: () => number): { hard: Geo[]; lit: Ge
 }
 
 /** 床。棟の下まで続く同じ升目。溝だけが暗い */
-function ground(): THREE.Mesh {
+export function ground(): THREE.Mesh {
   const m = toon({ vertexColors: false, color: '#ffffff' });
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vGround;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = position.xz;');
@@ -87,7 +88,7 @@ function ground(): THREE.Mesh {
 }
 
 /** 動く床の帯。板の継ぎ目と矢羽根が、運ぶ速さのまま流れる */
-function moving(list: ReturnType<typeof belts>): THREE.Mesh {
+export function moving(list: ReturnType<typeof belts>): THREE.Mesh {
   const geos = list.map((b) => {
     const g = new THREE.PlaneGeometry(b.hx * 2, b.hz * 2).rotateX(-Math.PI / 2).toNonIndexed();
     const n = g.getAttribute('position').count;
@@ -125,7 +126,7 @@ function moving(list: ReturnType<typeof belts>): THREE.Mesh {
 }
 
 /** 吊られて流れる、作りかけの体。組みかけ（view/foes/halfling.ts）と同じ胴と4本の脚で、まだ光っていない */
-const husk = (): Geo[] => [
+export const husk = (): Geo[] => [
   ...[-1, 1].flatMap((x) => [-1, 1].map((z) => box('#7f8f76', 0.5, 4.2, 0.5, x * 1.9, 0.4, z * 1.4))),
   ...[-1.7, 2.5].map((y) => armor(BODY, 4.8, 0.8, 3.9, 0, y, 0)),
   armor(BODY, 2.7, 3, 2.4, 0, 0.4, 0), ...[-1, 1].map((z) => armor(BODY, 3.2, 2.2, 0.4, 0, 1, z * 1.75)),

@@ -1,0 +1,3 @@
+# 通し場（鳴り町のダンジョン）
+受け口 = The Intake
+組み通し = The Fitting Run

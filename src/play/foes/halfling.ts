@@ -26,7 +26,17 @@ export function cue(s: Scene, e: Cue) {
     sound.play('latch', { gain: 1.1, rate: 0.7, at: e.pos });
     fx.light(e.pos, 3);
     for (let i = 0; i < 12; i++) fx.sparks.emit({ ...e.pos, vx: rnd(10), vy: rnd(8) + 3, vz: rnd(10), size: 0.5, grow: 0.3, life: 0.3, color: i % 2 ? GLOW : '#fff6d8', gravity: 30 });
-  } else if (e.cue === 'whole') {
+  } else if (e.cue === 'unfit') {
+    half.take(SLOTS[e.to!.x], e.size!);
+    for (const k of [0.05, 0.3]) clock.after(e.size! * k, () => sound.play('latch', { gain: 0.7, rate: 1.3 - k, at: enemy.pos }));
+    for (let i = 0; i < 8; i++) fx.sparks.emit({ ...e.pos, vx: rnd(7), vy: rnd(5) + 2, vz: rnd(7), size: 0.5, grow: 0.3, life: 0.3, color: '#f2a63c', gravity: 30 });
+  } else if (e.cue === 'unfitted') {
+    // 外した部品は、足元の床へ落とす
+    half.shed(SLOTS[e.size!]);
+    sound.play('latch', { gain: 0.9, rate: 0.55, at: e.pos });
+    s.debris.chips({ x: enemy.pos.x + Math.sin(enemy.yaw) * 2.4, y: enemy.pos.y + 1.6, z: enemy.pos.z + Math.cos(enemy.yaw) * 2.4 }, { x: 0, y: -1, z: 0 }, '#e08a34', 5, 1.1);
+  } else if (e.cue === 'keep') half.keep();
+  else if (e.cue === 'whole') {
     // 仕上がった。光が1周する
     fx.ring(enemy.pos, 8, 9, 1.8, GLOW);
     sound.play('charge', { gain: 0.5, rate: 1.4, at: e.pos });

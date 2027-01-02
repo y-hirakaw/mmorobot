@@ -1,0 +1,98 @@
+{
+  "order": 54,
+  "name": "組み通し",
+  "music": "yard",
+  "kin": "haul",
+  "dungeon": "lane",
+  "trial": true,
+  "ceiling": 36,
+  "seed": 151,
+  "radius": 178,
+  "clusters": 0,
+  "blocksPerCluster": [0, 0],
+  "blockHalfSize": [1, 1],
+  "blockHeight": [1, 1],
+  "power": {"grade": 3, "hp": 4.3, "damage": 2.6, "roll": 0.32, "exp": 7},
+  "look": {"haze": "#6f7c60", "sky": "#20322f", "ground": "#59645c", "reach": [70, 340]},
+  "groups": [],
+  "portals": [
+    {"x": 0, "z": -140, "to": "lane", "at": [0, 118, 3.1416]}
+  ],
+  "buildings": [
+    {"kind": "gate", "x": 0, "z": 151, "hx": 14, "hz": 1, "h": 40}
+  ],
+  "patterns": {
+    "a": {
+      "belts": [
+        {"x": 0, "z": -85, "hx": 5, "hz": 21, "vz": 6},
+        {"x": -40, "z": -25, "hx": 5, "hz": 31, "vz": 6},
+        {"x": 0, "z": 83, "hx": 5, "hz": 41, "vz": 6}
+      ],
+      "buildings": [
+        {"kind": "hull", "x": -79, "z": 0, "hx": 25, "hz": 156, "h": 40},
+        {"kind": "hull", "x": -34, "z": -116, "hx": 20, "hz": 40, "h": 40},
+        {"kind": "hull", "x": 45, "z": -153, "hx": 59, "hz": 3, "h": 40},
+        {"kind": "hull", "x": 59, "z": -40, "hx": 45, "hz": 110, "h": 40},
+        {"kind": "hull", "x": -6, "z": -12, "hx": 20, "hz": 36, "h": 40},
+        {"kind": "hull", "x": -40, "z": 104, "hx": 14, "hz": 52, "h": 40},
+        {"kind": "hull", "x": -20, "z": 61, "hx": 6, "hz": 9, "h": 40},
+        {"kind": "hull", "x": 65, "z": 113, "hx": 39, "hz": 43, "h": 40},
+        {"kind": "hull", "x": 0, "z": 153, "hx": 26, "hz": 3, "h": 40},
+        {"kind": "spool", "x": 5, "z": -54, "hx": 7, "hz": 6, "h": 12},
+        {"kind": "jib", "x": -49, "z": -67, "hx": 4, "hz": 4, "h": 20},
+        {"kind": "spill", "x": -46, "z": 46, "hx": 7, "hz": 5.5, "h": 9},
+        {"kind": "jam", "x": 8, "z": 30, "hx": 5.5, "hz": 5.5, "h": 15}
+      ],
+      "groups": [
+        {"type": "halfling", "x": -40, "z": -20, "count": 4, "make": {"fit": 2}},
+        {"type": "reeler", "x": -40, "z": 16, "count": 1},
+        {"type": "halfling", "x": -16, "z": 40, "count": 3, "make": {"fit": 2}},
+        {"type": "halfling", "x": -12, "z": 82, "count": 3, "make": {"fit": 3}},
+        {"type": "reeler", "x": 18, "z": 92, "count": 1},
+        {"type": "warden", "x": 21, "z": 106, "count": 1, "elite": 1},
+        {"type": "howitzer", "x": -21, "z": 104, "count": 1}
+      ]
+    },
+    "b": {
+      "belts": [
+        {"x": 0, "z": -78, "hx": 6, "hz": 30, "vz": -6},
+        {"x": 54, "z": 46, "hx": 6, "hz": 50, "vz": -6}
+      ],
+      "buildings": [
+        {"kind": "hull", "x": -98, "z": 0, "hx": 6, "hz": 156, "h": 40},
+        {"kind": "hull", "x": -86, "z": -53, "hx": 6, "hz": 103, "h": 40},
+        {"kind": "hull", "x": -53, "z": -100.5, "hx": 27, "hz": 55.5, "h": 40},
+        {"kind": "hull", "x": 39, "z": -153, "hx": 65, "hz": 3, "h": 40},
+        {"kind": "hull", "x": 65, "z": -97.5, "hx": 39, "hz": 52.5, "h": 40},
+        {"kind": "hull", "x": 92, "z": 55.5, "hx": 12, "hz": 100.5, "h": 40},
+        {"kind": "hull", "x": -75, "z": 35, "hx": 5, "hz": 15, "h": 40},
+        {"kind": "hull", "x": -27, "z": 35, "hx": 11, "hz": 15, "h": 40},
+        {"kind": "hull", "x": 27, "z": 58, "hx": 11, "hz": 38, "h": 40},
+        {"kind": "hull", "x": 75, "z": 88, "hx": 5, "hz": 68, "h": 40},
+        {"kind": "hull", "x": -25, "z": 103, "hx": 7, "hz": 53, "h": 40},
+        {"kind": "hull", "x": -17, "z": 73, "hx": 1, "hz": 23, "h": 40},
+        {"kind": "hull", "x": 0, "z": 87, "hx": 16, "hz": 9, "h": 40},
+        {"kind": "hull", "x": 28, "z": 106, "hx": 10, "hz": 10, "h": 40},
+        {"kind": "hull", "x": -62, "z": 134, "hx": 30, "hz": 22, "h": 40},
+        {"kind": "hull", "x": 44, "z": 151, "hx": 26, "hz": 5, "h": 40},
+        {"kind": "hull", "x": 0, "z": 153, "hx": 18, "hz": 3, "h": 40},
+        {"kind": "crate", "x": -8, "z": 70, "hx": 1.8, "hz": 1.8, "h": 3.2},
+        {"kind": "crate", "x": 0, "z": 72, "hx": 1.8, "hz": 1.8, "h": 3.2},
+        {"kind": "crate", "x": 8, "z": 70, "hx": 1.8, "hz": 1.8, "h": 3.2},
+        {"kind": "crate", "x": -82, "z": 102, "hx": 1.8, "hz": 1.8, "h": 3.2},
+        {"kind": "crate", "x": -57, "z": 106, "hx": 1.8, "hz": 1.8, "h": 3.2},
+        {"kind": "crate", "x": -47, "z": 105, "hx": 1.8, "hz": 1.8, "h": 3.2}
+      ],
+      "groups": [
+        {"type": "halfling", "x": -26, "z": -14, "count": 5, "make": {"undo": true}},
+        {"type": "halfling", "x": 54, "z": 52, "count": 4, "make": {"undo": true}},
+        {"type": "halfling", "x": 30, "z": 130, "count": 4, "make": {"undo": true}},
+        {"type": "warden", "x": -10, "z": 42, "count": 1, "elite": 1},
+        {"type": "warden", "x": 10, "z": 46, "count": 1},
+        {"type": "reeler", "x": -76, "z": 74, "count": 1},
+        {"type": "halfling", "x": -54, "z": 64, "count": 3, "make": {"undo": true}},
+        {"type": "sniper", "x": -70, "z": -34, "count": 1, "elite": 1}
+      ]
+    }
+  }
+}

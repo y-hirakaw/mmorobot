@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { carryAt } from '../src/core/belts';
 import type { GameEvent } from '../src/core/events';
 import { alive, createEnemy, damagePart, enemyDef, type PartId } from '../src/core/enemy';
-import { createGame, stepGame, type Game } from '../src/core/game';
+import { createGame, startAt, stepGame, type Game } from '../src/core/game';
 import { emptyInput } from '../src/core/input';
 import { createInventory } from '../src/core/inventory';
 import { tornCount } from '../src/core/loot';
@@ -73,6 +73,56 @@ describe('組みかけ', () => {
     });
     expect(stopped).toBe(true);
     expect(count(cues, 'fitted')).toBe(0);
+  });
+});
+
+describe('解く流れの組みかけ', () => {
+  const given = (make: { fit?: number; undo?: boolean }, id = 0) => {
+    const g = duel(id);
+    g.enemies[0] = Object.assign(createEnemy(id, 'halfling', 0, 300, 0, { hp: 1, damage: 1, make }), { id: 0 });
+    return g;
+  };
+  it('群れの設定で、初めに付いている数が決まる', () => {
+    for (const fit of [0, 1, 2, 3]) for (const id of [0, 1, 2]) expect(hands(given({ fit }, id))).toBe(fit);
+    expect(hands(given({ undo: true }))).toBe(3);
+  });
+  it('見つかる前から1つずつ外され、もいだとは数えない。付け直しもしない', () => {
+    const g = given({ undo: true });
+    const cues = run(g, p.loose + p.time + 0.5);
+    expect(g.enemies[0].mode).toBe('idle');
+    expect(hands(g)).toBe(2);
+    expect(count(cues, 'unfitted')).toBe(1);
+    run(g, (p.peel + p.time) * 2 + 1);
+    expect(hands(g)).toBe(0);
+    expect(tornCount(g.enemies[0])).toBe(0);
+    g.enemies[0].pos.z = 20;
+    expect(count(run(g, 20), 'fit')).toBe(0);
+    expect(hands(g)).toBe(0);
+  });
+  it('外している間に止めると、その部位は残る', () => {
+    const g = given({ undo: true });
+    run(g, p.loose + 0.5);
+    expect(g.enemies[0].mem.off).toBeGreaterThan(0);
+    g.enemies[0].stun = 0.3;
+    expect(count(run(g, 1), 'keep')).toBe(1);
+    expect(hands(g)).toBe(3);
+  });
+  it('出直すと、またそろって降りてくる', () => {
+    const g = given({ undo: true });
+    run(g, 70);
+    damagePart(g.enemies[0], 'core', 1e9, vec(0, 0, 1), []);
+    run(g, 32);
+    expect(hands(g)).toBe(3);
+  });
+  it('通し場では、放っておいても持ち場から流されない', () => {
+    for (const map of ['lane', 'weave'] as const) for (const pattern of ['a', 'b']) {
+      const g = createGame(1);
+      startAt(g, { map, at: [0, -118, 0], pattern });
+      g.player.pos.z = -149;
+      const posts = g.enemies.filter((e) => Math.hypot(e.pos.x, e.pos.z + 149) > 64);
+      run(g, 60);
+      for (const e of posts.filter((k) => k.mode === 'idle')) expect(Math.hypot(e.pos.x - e.home.x, e.pos.z - e.home.z), `${map} ${pattern} ${e.type} ${e.home.x},${e.home.z}`).toBeLessThan(26);
+    }
   });
 });
 

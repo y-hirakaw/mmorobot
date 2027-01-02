@@ -8,6 +8,7 @@ import { dispose } from './debris';
 import { buildBrine } from './brine';
 import { buildYard } from './yard';
 import { buildHollow } from './hollow';
+import { buildPassage } from './passage';
 import { Edge } from './edge';
 import { buildStill, type Still } from './still';
 import { buildFactory, hatch, type Factory } from './factory';
@@ -24,6 +25,7 @@ const LIGHT = {
   void: { sun: '#ffffff', power: 3.4, sky: '#7f88b4', floor: '#d0603a', fill: 1.1 },
   kiln: { sun: '#fbffe0', power: 2.3, sky: '#b9c9a0', floor: '#4d5a3a', fill: 1.5 },
   deep: { sun: '#c8fff4', power: 2.1, sky: '#a9dcd6', floor: '#4d6a66', fill: 1.7 },
+  nave: { sun: '#f6ffdc', power: 2, sky: '#b6c6a2', floor: '#4a5638', fill: 1.5 },
   lamp: { sun: '#ffeccb', power: 2, sky: '#c9ccc8', floor: '#8a5a38', fill: 1.5 },
 };
 
@@ -379,7 +381,7 @@ export function createStage(): Stage {
       }
       const { look, seed, lattice, pools, yard } = mapDef(id);
       ruins.reset();
-      colony = world.safe ? buildColony(world, seed + 1, cutaway) : mapDef(id).hollow ? buildHollow(world, seed + 1, cutaway) : world.ceiling ? buildFactory(world, seed + 1, cutaway) : lattice ? buildStill(world, lattice, cutaway, cutTo) : pools ? buildBrine(world, pools, cutaway) : yard ? buildYard(world, yard, cutaway) : null;
+      colony = world.safe ? buildColony(world, seed + 1, cutaway) : mapDef(id).hollow ? buildHollow(world, seed + 1, cutaway) : mapDef(id).dungeon === 'lane' ? buildPassage(world, seed + 1, cutaway) : world.ceiling ? buildFactory(world, seed + 1, cutaway) : lattice ? buildStill(world, lattice, cutaway, cutTo) : pools ? buildBrine(world, pools, cutaway) : yard ? buildYard(world, yard, cutaway) : null;
       floor.visible = !world.ceiling && !lattice && !pools && !yard;
       place = colony?.group ?? buildPlace(world, seed + 1, ruins.ranges);
       dustPoints.visible = !colony;
@@ -399,7 +401,7 @@ export function createStage(): Stage {
       skyMat.uniforms.low.value.set(look.haze);
       skyMat.uniforms.high.value.set(look.sky);
       floorMat.color.set(look.ground);
-      const l = LIGHT[world.safe ? 'veil' : mapDef(id).hollow ? 'deep' : world.ceiling ? 'lamp' : lattice ? 'void' : pools ? 'thin' : yard ? 'kiln' : 'open'];
+      const l = LIGHT[world.safe ? 'veil' : mapDef(id).hollow ? 'deep' : mapDef(id).dungeon === 'lane' ? 'nave' : world.ceiling ? 'lamp' : lattice ? 'void' : pools ? 'thin' : yard ? 'kiln' : 'open'];
       sun.color.set(l.sun);
       sun.intensity = l.power;
       ambient.color.set(l.sky);

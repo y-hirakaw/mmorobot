@@ -8,7 +8,7 @@ import type { MechSpec } from './look';
 import { attack, steer, type Fight, type Reach, type SteerId } from './attacks';
 import { carryAt } from './belts';
 import { holdEnemy } from './cast';
-import { begin } from './foes/halfling';
+import { begin, unmake } from './foes/halfling';
 import { reelAlong } from './foes/reeler';
 import type { Attr } from './damage';
 import type { GameEvent } from './events';
@@ -100,6 +100,8 @@ export interface Power {
   kin?: KinId;
   /** 群れの中の階級。書かなければふつう */
   rank?: RankId;
+  /** 組みかけの作られ方。fit は初めに付いている数、undo は部品を外されていく（core/foes/halfling.ts） */
+  make?: { fit?: number; undo?: boolean };
 }
 
 export interface Enemy {
@@ -388,6 +390,7 @@ export function stepEnemy(
     return { ram: false };
   }
 
+  if (e.power.make?.undo) unmake(e, dt, events);
   const d = distXZ(e.pos, t.pos);
   // 屋内では、壁の向こうの相手には気づかない
   if (e.mode === 'idle' && t.active && !calm(e) && d < def.sense.aggroRange * (t.quiet ?? 1) && !(world.ceiling && blocked(world, place(e, [0, 3, 0]), vec(t.pos.x, t.pos.y + t.height, t.pos.z)))) alert(e, events);

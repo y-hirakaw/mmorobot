@@ -1,8 +1,9 @@
 import type { Fight, Steer } from '../attacks';
-import { alive, partMax, partPos, place, type Enemy, type PartId } from '../enemy';
+import { alive, enemyDef, partMax, partPos, place, type Enemy, type PartId } from '../enemy';
+import type { GameEvent } from '../events';
 import { clamp, vec } from '../math';
 import { velocityTo } from '../shots';
-import type { Special } from './index';
+import type { Params, Special } from './index';
 import { board, handout } from './reeler';
 
 /** 寄る、しゃがんで部品を付ける、槌を引く、止まる、びょうを続けて打つ */
@@ -18,21 +19,56 @@ const turnOf = (e: Enemy) => ORDER.map((_, i) => ORDER[(i + e.id) % 3]);
 /** まだ付けていない部位か。もがれた部位とは分けて数える（core/loot.ts） */
 export const unfit = (e: Enemy, part: PartId) => e.mem[`no_${part}`] === 1;
 
-/** 生まれたときは胴と脚だけ。群れの中で、0〜2個まで付け終えた物が混ざる */
+/** 部品を外されていく群れか。ダンジョンの、解く流れの部屋に居る（W55） */
+const undone = (e: Enemy) => !!e.power.make?.undo;
+
+/** 生まれたときは胴と脚だけ。群れの中で、0〜2個まで付け終えた物が混ざる。群れの設定（make）があれば、そろい方はそちらで決まる */
 export function begin(e: Enemy) {
+  const { fit = undone(e) ? ORDER.length : e.id % 3 } = e.power.make ?? {};
   turnOf(e).forEach((k, i) => {
-    if (i < e.id % 3) return;
+    if (i < fit) return;
     e.parts[k] = 0;
     e.mem[`no_${k}`] = 1;
   });
+}
+
+/**
+ * 解く流れの組みかけ。初めは3つともそろっていて、時間がたつと、付けた時と逆の順に1つずつ外して帯へ戻す。見つかる前から進む。
+ * 早く行くほど手ごわいが、もげる部位は多い。外している間は止まり、止められると途切れる。
+ * mem の中身：loose（次に外すまで）、off（外し終えるまで）、part（外している部位の番号）
+ */
+export function unmake(e: Enemy, dt: number, events: GameEvent[]) {
+  const m = e.mem;
+  const p = enemyDef(e).special as unknown as Params;
+  const cue = (name: string, k: PartId, to?: number, size?: number) => events.push({ type: 'foe', enemy: e.id, cue: name, pos: partPos(e, k), to: to === undefined ? undefined : vec(to), size });
+  // 群れの中で、外れる時をずらす
+  m.loose ??= p.loose + (e.id % 4) * 2.5;
+  if (m.off > 0) {
+    const k = ORDER[m.part];
+    if (m.held || !alive(e, k)) {
+      Object.assign(m, { off: 0, loose: p.peel / 2 });
+      cue('keep', k);
+      return;
+    }
+    e.vel.x = e.vel.z = 0;
+    if ((m.off -= dt) > 0) return;
+    Object.assign(m, { off: 0, loose: p.peel, [`no_${k}`]: 1 });
+    e.parts[k] = 0;
+    cue('unfitted', k, undefined, m.part);
+  } else if ((m.loose -= dt) <= 0 && !m.phase) {
+    const k = turnOf(e).reverse().find((q) => alive(e, q));
+    if (!k) return;
+    Object.assign(m, { off: p.time, part: ORDER.indexOf(k), held: 0 });
+    cue('unfit', k, m.part, p.time);
+  }
 }
 
 /** 槌があれば寄り、びょうだけなら少し離れる。付ける間と打つ間は止まる */
 export const trudge: Steer = (f: Fight) => {
   const { e, def, d } = f;
   const m = e.mem;
-  const ride = board(f, ORDER.filter((k) => !alive(f.e, k)).length > 1);
-  if (m.phase) return { near: 0, side: 0 };
+  const ride = board(f, !undone(e) && ORDER.filter((k) => !alive(f.e, k)).length > 1);
+  if (m.phase || m.off > 0) return { near: 0, side: 0 };
   if (ride) return ride;
   const want = alive(e, 'armR') ? 7.5 : def.move.range;
   return { near: clamp((d - want) / 6, -1, 1), side: e.strafe * 0.45 };
@@ -40,8 +76,8 @@ export const trudge: Steer = (f: Fight) => {
 
 /** 手がまだ何も無ければ、体ごとぶつかりに来る */
 export const shamble: Steer = (f: Fight) => {
-  const ride = board(f, ORDER.filter((k) => !alive(f.e, k)).length > 1);
-  if (f.e.mem.phase) return { near: 0, side: 0 };
+  const ride = board(f, !undone(f.e) && ORDER.filter((k) => !alive(f.e, k)).length > 1);
+  if (f.e.mem.phase || f.e.mem.off > 0) return { near: 0, side: 0 };
   return ride ?? { near: clamp((f.d - f.def.attacks.ram.range + 2) / 12, -1, 1), side: 0 };
 };
 
@@ -66,6 +102,7 @@ export const assemble: Special = (f, p) => {
     go(FREE, 0);
     f.cue('ease', e.pos);
   }
+  if (m.off > 0) return;
   const works = (k: PartId) => alive(e, k) && e.glitch[k] <= 0;
   // 手がそろうほど、動きの間が詰まる
   const done = ORDER.filter((k) => alive(e, k)).length;
@@ -75,7 +112,7 @@ export const assemble: Special = (f, p) => {
     case FREE: {
       m.swing -= dt;
       m.fire -= dt;
-      const next = turnOf(e).find((k) => !alive(e, k));
+      const next = undone(e) ? undefined : turnOf(e).find((k) => !alive(e, k));
       // 帯繰りの帯に乗っていれば、流れてくる部品を、運ばれながらすぐに付ける。自分の部品は減らない
       m.gift = next && handout(f.world, e.pos) ? 1 : 0;
       if (next && (m.gift || (m.stock > 0 && m.fit <= 0))) {

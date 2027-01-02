@@ -40,6 +40,11 @@ const SHOPS = Object.keys(read('shops.json'));
 /** 立つ所 [x, z, 向き, 見上げる角度, 高さ] */
 const SPOTS = { gate: [0, 40, 3.14, 0.12, 0], plaza: [0, 14, 3.14, 0.3, 0], trade: [10, 28, 1.57, 0.12, 0], forge: [-10, 28, -1.57, 0.12, 0], depot: [14, -7, 1.57, 0.16, 0], hangar: [-13, -7, -1.57, 0.16, 0], back: [0, -20, 0, 0.2, 0], sky: [0, 50, 3.14, -0.35, 42] };
 const ROOMS = { hatch: ['waste', 216, -10, 1.57, 0.05, 0], hall: ['works', 0, -48, 0, 0.1, 0], press: ['works', -13, -22, 0, 0.1, 0], deep: ['works', 17, 10, 0, 0.1, 0], gate: ['works', -7, 30, 0.28, 0.1, 0], top: ['works', 0, -5, 0, -0.5, 14], core: ['foundry', 0, -36, 0, 0.18, 0], side: ['foundry', 38, 6, -1.57, 0.15, 0] };
+/** 通し場（鳴り町のダンジョン）。形ごとに見る所が違う。passage で、入った瞬間から奥までと、天井を外した全体図を撮る */
+const PASSAGE = {
+  a: [['lane', 0, -118, 0, 0.02, 0], ['lane', 4, -24, 0, 0.02, 0], ['weave', 0, -118, 0, 0.02, 0], ['weave', -2, -84, 0, 0.02, 0], ['weave', -4, -64, -1.57, 0.02, 0], ['weave', -38, -62, 0, 0.02, 0], ['weave', -38, 8, 0, 0.02, 0], ['weave', -42, 36, 1.57, 0.02, 0], ['weave', -2, 34, 0, 0.02, 0], ['weave', 0, 104, 0, 0.05, 0]],
+  b: [['lane', 0, -118, 0, 0.02, 0], ['lane', 0, 0, 0.5, 0.02, 0], ['lane', 40, 60, 1.2, 0.02, 0], ['weave', 0, -118, 0, 0.02, 0], ['weave', 0, -52, 0, 0.02, 0], ['weave', 0, 0, 0, 0.02, 0], ['weave', -52, -10, 0, 0.02, 0], ['weave', -56, 78, -0.1, 0.02, 0], ['weave', 54, 0, 0, 0.02, 0], ['weave', 58, 128, -1.4, 0.02, 0], ['weave', 4, 108, 0, 0.05, 0]],
+};
 /** 階級や土地の姿で落ちる装備のうち、型の一覧に無い物 */
 const loot = (id) => {
   if (id !== 'spoils') return Object.entries(read(`loot/${id}.json`).items);
@@ -47,7 +52,7 @@ const loot = (id) => {
   const every = Object.assign({}, read('items.json'), ...readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => read(`loot/${f}`).items));
   return [...new Set([...own, ...strong].flatMap((k) => k.items))].map((id) => [id, every[id]]).filter(([, d]) => d.gear?.includes('@'));
 };
-const names = { enemy: Object.values(readMaps()).flatMap((m) => groupsOf(m).map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).concat('spoils'), rank: Object.entries(readMaps()).filter(([, m]) => groupsOf(m).some((g) => g.leader || g.elite)).map(([id]) => id), land: ['still', 'brine', 'yard', 'heat'], town: ['all', 'sold', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], dungeon: ['all', 'fight', 'boss', 'gap', 'crate', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight', 'spar', 'rescue'] }[mode];
+const names = { enemy: Object.values(readMaps()).flatMap((m) => groupsOf(m).map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).concat('spoils'), rank: Object.entries(readMaps()).filter(([, m]) => groupsOf(m).some((g) => g.leader || g.elite)).map(([id]) => id), land: ['still', 'brine', 'yard', 'heat'], town: ['all', 'sold', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], dungeon: ['all', 'fight', 'boss', 'gap', 'passage', 'crate', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight', 'spar', 'rescue'] }[mode];
 if (!names?.includes(name)) {
   console.error(names ? `${mode} に使える名前：${[...new Set(names)].join(' ')}` : '使い方：npm run shot -- enemy|tree|art|focus|page|town|dungeon|loot|nums 名前');
   process.exit(1);
@@ -67,7 +72,7 @@ const formWith = (map, type) => {
   return groups.some((g) => g.type === type) ? undefined : Object.keys(patterns).find((k) => patterns[k].groups?.some((g) => g.type === type));
 };
 if (mode === 'dungeon' && size) {
-  const lands = { fight: ['foundry'], boss: ['works'], gap: ['gap'], crate: ['works'], all: Object.values(ROOMS).map(([map]) => map) }[name] ?? [ROOMS[name][0]];
+  const lands = { fight: ['foundry'], boss: ['works'], gap: ['gap'], passage: ['lane'], crate: ['works'], all: Object.values(ROOMS).map(([map]) => map) }[name] ?? [ROOMS[name][0]];
   const have = [...new Set(lands.flatMap(patternsOf))];
   if (!have.includes(size)) {
     console.error(have.length ? `${name} に使える形：${have.join(' ')}` : `${name} の土地は、形を持っていません`);
@@ -623,6 +628,68 @@ if (mode === 'enemy') {
     await page.waitForFunction(test, null, { timeout: 60000, polling: 30 }).catch((e) => console.error('撮れなかった', String(test), e.message.split('\n')[0]));
     await keep();
     await snap(page);
+  }
+  await page.close();
+} else if (mode === 'dungeon' && name === 'passage') {
+  const page = await open(960, 600);
+  const pattern = patternOf('lane');
+  let here = '';
+  for (const [map, x, z, yaw, pitch, y] of PASSAGE[pattern]) {
+    if (map !== here) {
+      await page.evaluate((to) => void (game.leaving = to), { map, at: [0, -118, 0], pattern });
+      await page.waitForTimeout(3500);
+      here = map;
+    }
+    await page.evaluate(([x, z, yaw, pitch, y]) => {
+      for (const k of game.enemies) k.stun = 4;
+      game.lock.enabled = false;
+      Object.assign(player.pos, { x, z, y });
+      Object.assign(player, { yaw, pitch, hp: 1e7, maxHp: 1e7 });
+      player.vel.x = player.vel.y = player.vel.z = 0;
+    }, [x, z, yaw, pitch, y]);
+    await page.waitForTimeout(500);
+    await snap(page);
+  }
+  // 部品を外している所と、外し終えた所
+  if (pattern === 'b') {
+    await page.evaluate((to) => void (game.leaving = to), { map: 'lane', at: [0, -118, 0], pattern });
+    await page.waitForTimeout(2500);
+    await page.evaluate(() => {
+      const e = (globalThis.foe = game.enemies.find((k) => k.type === 'halfling'));
+      for (const k of game.enemies) if (k !== e) k.stun = 99;
+      for (const k of game.enemies) if (k !== e && k.group === e.group) Object.assign(k, { mode: 'dead', respawn: 999 });
+      Object.assign(e, { mode: 'fight', provoked: 99 });
+      e.mem.loose = 0.3;
+      Object.assign(player.pos, { x: e.pos.x + 5, z: e.pos.z - 13 });
+      Object.assign(player, { yaw: 0, hp: 1e7, maxHp: 1e7 });
+    });
+    for (const test of [() => foe.mem.off > 0 && foe.mem.off < 1.35, () => foe.mem.off > 0 && foe.mem.off < 0.8, () => !foe.mem.off]) {
+      await page.waitForFunction(test, null, { timeout: 30000, polling: 16 });
+      await page.evaluate(() => Object.assign(player.pos, { x: foe.pos.x + 5, z: foe.pos.z - 13 }));
+      await snap(page);
+    }
+  }
+  // 全体図。絵のカメラとは別に、天井より上から見下ろす
+  for (const map of ['lane', 'weave']) {
+    await page.evaluate((to) => void (game.leaving = to), { map, at: [0, -118, 0], pattern });
+    await page.waitForTimeout(2500);
+    await page.evaluate(() => {
+      const draw = painter.render;
+      globalThis.undo = () => void (painter.render = draw);
+      painter.render = (scene, camera) => {
+        const eye = camera.clone();
+        Object.assign(eye, { fov: 60, far: 900 });
+        eye.position.set(0, 305, 0);
+        eye.up.set(1, 0, 0);
+        eye.lookAt(0, 0, 0);
+        eye.updateProjectionMatrix();
+        Object.assign(scene.fog, { near: 800, far: 899 });
+        draw.call(painter, scene, eye);
+      };
+    });
+    await page.waitForTimeout(700);
+    await snap(page);
+    await page.evaluate(() => undo());
   }
   await page.close();
 } else if (mode === 'dungeon' && name === 'fight') {

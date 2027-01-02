@@ -1,0 +1,80 @@
+{
+  "order": 52,
+  "name": "受け口",
+  "music": "yard",
+  "kin": "haul",
+  "dungeon": "lane",
+  "trial": true,
+  "ceiling": 36,
+  "seed": 149,
+  "radius": 178,
+  "clusters": 0,
+  "blocksPerCluster": [0, 0],
+  "blockHalfSize": [1, 1],
+  "blockHeight": [1, 1],
+  "power": {"grade": 3, "hp": 4.1, "damage": 2.5, "roll": 0.32, "exp": 6.5},
+  "look": {"haze": "#6f7c60", "sky": "#20322f", "ground": "#59645c", "reach": [70, 340]},
+  "groups": [],
+  "portals": [
+    {"x": 0, "z": -140, "to": "yard", "at": [90, 80, -1.5708]},
+    {"x": 0, "z": 140, "to": "weave", "at": [0, -118, 0]}
+  ],
+  "patterns": {
+    "a": {
+      "belts": [
+        {"x": 0, "z": 5, "hx": 6, "hz": 110, "vz": 6}
+      ],
+      "buildings": [
+        {"kind": "hull", "x": -71, "z": 0, "hx": 33, "hz": 156, "h": 40},
+        {"kind": "hull", "x": -31, "z": -98, "hx": 7, "hz": 58, "h": 40},
+        {"kind": "hull", "x": 40, "z": -153, "hx": 64, "hz": 3, "h": 40},
+        {"kind": "hull", "x": 64, "z": -112, "hx": 40, "hz": 38, "h": 40},
+        {"kind": "hull", "x": 71, "z": 41, "hx": 33, "hz": 115, "h": 40},
+        {"kind": "hull", "x": 31, "z": -26, "hx": 7, "hz": 18, "h": 40},
+        {"kind": "hull", "x": -31, "z": 10, "hx": 7, "hz": 22, "h": 40},
+        {"kind": "hull", "x": 31, "z": 43, "hx": 7, "hz": 23, "h": 40},
+        {"kind": "hull", "x": -31, "z": 80, "hx": 7, "hz": 20, "h": 40},
+        {"kind": "hull", "x": 31, "z": 126, "hx": 7, "hz": 30, "h": 40},
+        {"kind": "hull", "x": -31, "z": 141, "hx": 7, "hz": 15, "h": 40},
+        {"kind": "hull", "x": 0, "z": 153, "hx": 24, "hz": 3, "h": 40}
+      ],
+      "groups": [
+        {"type": "halfling", "x": 13, "z": -46, "count": 4, "make": {"fit": 0}},
+        {"type": "halfling", "x": -13, "z": 16, "count": 4, "make": {"fit": 1}},
+        {"type": "halfling", "x": 13, "z": 82, "count": 4, "make": {"fit": 1}},
+        {"type": "warden", "x": 31, "z": -58, "count": 1, "elite": 1},
+        {"type": "howitzer", "x": -31, "z": 47, "count": 1},
+        {"type": "mortar", "x": 31, "z": 6, "count": 1, "elite": 1}
+      ]
+    },
+    "b": {
+      "belts": [
+        {"x": -52, "z": 4, "hx": 6, "hz": 108, "vz": -6},
+        {"x": 0, "z": 4, "hx": 6, "hz": 108, "vz": -6},
+        {"x": 52, "z": 4, "hx": 6, "hz": 108, "vz": -6}
+      ],
+      "buildings": [
+        {"kind": "hull", "x": -96, "z": 0, "hx": 8, "hz": 156, "h": 40},
+        {"kind": "hull", "x": 8, "z": -153, "hx": 96, "hz": 3, "h": 40},
+        {"kind": "hull", "x": 96, "z": 3, "hx": 8, "hz": 153, "h": 40},
+        {"kind": "hull", "x": 0, "z": 153, "hx": 88, "hz": 3, "h": 40},
+        {"kind": "heap", "x": -27, "z": -62, "hx": 6, "hz": 4, "h": 5},
+        {"kind": "heap", "x": 28, "z": -14, "hx": 6, "hz": 4, "h": 5},
+        {"kind": "heap", "x": -74, "z": 24, "hx": 5, "hz": 5, "h": 5},
+        {"kind": "heap", "x": 74, "z": 44, "hx": 5, "hz": 5, "h": 5},
+        {"kind": "heap", "x": -26, "z": 62, "hx": 6, "hz": 4, "h": 5}
+      ],
+      "groups": [
+        {"type": "halfling", "x": 24, "z": -44, "count": 4, "make": {"undo": true}},
+        {"type": "halfling", "x": -26, "z": -8, "count": 4, "make": {"undo": true}},
+        {"type": "halfling", "x": 27, "z": 42, "count": 5, "make": {"undo": true}},
+        {"type": "halfling", "x": -74, "z": 66, "count": 3, "make": {"undo": true}},
+        {"type": "reeler", "x": 26, "z": 18, "count": 1},
+        {"type": "reeler", "x": -58, "z": 104, "count": 1},
+        {"type": "howitzer", "x": 76, "z": -36, "count": 1, "elite": 1},
+        {"type": "warden", "x": -76, "z": -34, "count": 1, "elite": 1},
+        {"type": "mortar", "x": 72, "z": 96, "count": 1}
+      ]
+    }
+  }
+}

@@ -1,4 +1,4 @@
-import type { Enemy, KinId } from './enemy';
+import type { Enemy, KinId, Power } from './enemy';
 import maps from '../data/maps';
 import crate from '../data/crate.json';
 import ruins from '../data/ruins.json';
@@ -81,7 +81,7 @@ export interface MapDef {
   /** brood は、その敵（母機）が送り出す仲間。同じ群れになる */
   /** once は、倒したら、同じダンジョンにいる間は出直さない主 */
   /** leader は群れの1体めをリーダーに、elite は続く何体かを精鋭にする */
-  groups: { type: string; x: number; z: number; count: number; leader?: boolean; elite?: number; once?: boolean; /** 熱に反応する土地（heat）で、初めから持ち場に居る。書かないと、熱に呼ばれたときだけ組み上がる */ stay?: boolean; brood?: { type: string; count: number } }[];
+  groups: { type: string; x: number; z: number; count: number; leader?: boolean; elite?: number; once?: boolean; /** 熱に反応する土地（heat）で、初めから持ち場に居る。書かないと、熱に呼ばれたときだけ組み上がる */ stay?: boolean; /** 組みかけの、初めに付いている数と、部品を外されていくか（core/foes/halfling.ts） */ make?: Power['make']; brood?: { type: string; count: number } }[];
   /** 全体の地図での位置。左上からの%。ダンジョンの奥の部屋には書かず、入口の印にまとめる */
   chart?: number[];
   /** BGMの場面。data/music.json の scenes から選ぶ。書かなければ鳴らさない */

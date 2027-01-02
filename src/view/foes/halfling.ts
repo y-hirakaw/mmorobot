@@ -18,9 +18,15 @@ export interface Half {
   /** いま付いている部位 */
   has: Record<Slot, boolean>;
   /** 付け始めてからの秒数と、かかる秒数 */
-  fit: { slot: Slot; t: number; time: number } | null;
+  fit: { slot: Slot; t: number; time: number; /** 付けるのではなく、外している */ off?: boolean } | null;
   /** 抱えている部品を1つ出し、受け口まで運び始める */
   bring(slot: Slot, time: number): void;
+  /** 付いている部位を外し、腹の下へしまい始める。付けるときの逆回し */
+  take(slot: Slot, time: number): void;
+  /** 外すのをやめて、元へ戻す */
+  keep(): void;
+  /** 外し終えた。断面は残らない */
+  shed(slot: Slot): void;
   /** 槌を引く（1）、打ち下ろす（-1）、戻す（0） */
   hammer: number;
   kick: number;
@@ -105,6 +111,21 @@ export function body(spec: MechSpec): Mech {
       half.hammer = 0;
       if (!coming[slot]) k.body.add(coming[slot] = asActor(make(slot, 'core')) as THREE.Group);
     },
+    take(slot, time) {
+      half.bring(slot, time);
+      half.fit!.off = true;
+      mech.parts[slot].visible = false;
+    },
+    keep() {
+      if (half.fit?.off) mech.parts[half.fit.slot].visible = true;
+      half.fit = null;
+    },
+    shed(slot) {
+      half.fit = null;
+      half.has[slot] = false;
+      mech.parts[slot].removeFromParent();
+      mech.parts[slot] = new THREE.Group();
+    },
     grow(s) {
       const old = mech.parts[s];
       old.removeFromParent();
@@ -140,7 +161,7 @@ export function body(spec: MechSpec): Mech {
       if (!o) continue;
       o.visible = !!now;
       if (!now) continue;
-      const u = Math.min(1, now.t / now.time);
+      const u = now.off ? 1 - Math.min(1, now.t / now.time) : Math.min(1, now.t / now.time);
       // 0.75 までに外側へ回し、少し止めてから、一気にはめる
       const out = Math.min(1, u / 0.7);
       const push = Math.max(0, (u - 0.86) / 0.14) ** 2;
@@ -154,7 +175,7 @@ export function body(spec: MechSpec): Mech {
       o.rotation.set(0, (1 - e) * 2.6, (1 - e) * 1.2);
       o.scale.setScalar(0.45 + 0.55 * Math.min(1, out * 1.6));
     }
-    if (half.fit && (half.fit.t += dt) > half.fit.time + 0.3) half.fit = null;
+    if (half.fit && (half.fit.t += dt) > half.fit.time + 0.3) half.keep();
     pull += (half.hammer - pull) * damp(half.hammer < 0 ? 34 : 10, dt);
     m.parts.armR.rotation.x = half.has.armR ? -pull * (pull > 0 ? 1.9 : 0.9) : 0;
     half.kick = Math.max(0, half.kick - dt * 7);

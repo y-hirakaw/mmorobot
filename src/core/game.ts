@@ -325,7 +325,7 @@ function placeEnemies(map: MapId, pattern?: string): Enemy[] {
       // 持ち場の機械は、前後に重なって1つに見えないよう、斜めにずらす
       const a = (i / count) * Math.PI * 2 + (g.stay ? 0.9 : 0);
       const r = count > 1 || near > 5 ? near + (i % 2) * 4 : 0;
-      const e = createEnemy(list.length, type as EnemyType, g.x + Math.sin(a) * r, g.z + Math.cos(a) * r, group, type === g.type ? ranked(power, rankAt(g, i)) : power);
+      const e = createEnemy(list.length, type as EnemyType, g.x + Math.sin(a) * r, g.z + Math.cos(a) * r, group, type === g.type ? ranked(g.make ? { ...power, make: g.make } : power, rankAt(g, i)) : power);
       list.push(e);
       return e;
     });
