@@ -1,3 +1,5 @@
+/** 戦いの最中に、ゆっくりになる時間へ掛ける割合 */
+const BRISK = 0.5;
 /** 手応えのための時間の操り。止める、ゆっくりにする、少しあとに起こす */
 export class Clock {
   private freeze = 0;
@@ -5,7 +7,9 @@ export class Clock {
   private later: { t: number; run: () => void }[] = [];
   /** 当たった瞬間に、ほとんど止める */
   stop(t: number) { this.freeze = Math.max(this.freeze, t); }
-  slow(t: number) { this.slowed = Math.max(this.slowed, t); }
+  /** まだ戦っている敵が近くにいるか。いる間は、ゆっくりになる時間を短くする（本人、2027-01-02） */
+  busy = () => false;
+  slow(t: number) { this.slowed = Math.max(this.slowed, this.busy() ? t * BRISK : t); }
   /** 少しあとに起きること。止まっている間は進まない */
   after(t: number, run: () => void) { this.later.push({ t, run }); }
   clear() { this.later = []; }

@@ -278,3 +278,30 @@ html[lang=en] .art-bar button { font-size: 12px; }
 
 /* エネルギーの棒は、上限が高いほど長い。タッチの画面では、右上のボタンの下へ伸ばさない */
 .uses-touch .status .energy { max-width: 100%; }
+
+/* 最初の画面の見せ場で、機体の横に出す画面。幅300で組み、置く所に合わせて全体を縮める */
+.reel { position: absolute; z-index: 4; pointer-events: none; }
+.reel .reel-card { position: static; display: block; width: 300px; padding: 12px 14px 14px; transform-origin: 0 0; background: #0f1c19ee; border: 1px solid #55786d; opacity: 1; }
+.reel header { margin: 0 0 10px; padding: 0 0 6px; border-bottom: 1px solid #55786d; background: none; }
+.reel h2 { margin: 0; font-size: 23px; line-height: 1.2; }
+.reel .rows { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0 0 10px; padding: 0; list-style: none; text-align: center; }
+.reel .rows li { padding: 4px 0 5px; border: 1px solid #ffffff2b; }
+.reel .rows li.now { border-color: var(--hot); }
+.reel .rows li.lit { background: var(--hot); animation: reel-hit 0.25s ease-out; }
+.reel .rows img, .reel .rows i { display: block; width: 46px; height: 46px; margin: 0 auto; }
+.reel .rows small { font-size: 13px; font-weight: 700; }
+.reel article > img { float: none; display: block; width: 116px; height: 116px; margin: 0 auto 4px; }
+.reel article h3 { margin: 0 0 8px; font-size: 20px; justify-content: center; text-align: center; }
+.reel .acts { margin: 0; }
+.reel .acts button { flex: 1; min-height: 52px; font-size: 20px; font-weight: 800; }
+.reel .acts button.hit { animation: reel-hit 0.25s ease-out; }
+@keyframes reel-hit { from { filter: brightness(2.4); scale: 0.93; } }
+.reel .tree { margin: 0 -8px; }
+.reel .pcb { height: 330px; overflow: hidden; }
+.reel .pcb .print { display: none; }
+.reel .bars { display: grid; gap: 8px; }
+.reel .bars article { padding: 9px 12px 10px; border-left: 4px solid var(--c); }
+.reel .bars h3 { display: flex; align-items: baseline; margin: 0 0 4px; font-size: 19px; }
+.reel .bars h3 b { margin-left: auto; font-size: 27px; color: var(--c); font-variant-numeric: tabular-nums; }
+.reel .bars .fill { height: 11px; margin: 0; }
+.reel .bars article:not(.now) { opacity: 0.8; }

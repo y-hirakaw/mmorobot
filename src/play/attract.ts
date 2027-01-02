@@ -3,14 +3,17 @@ import { createEnemy, type Enemy, type EnemyType } from '../core/enemy';
 import { createGame, type Game } from '../core/game';
 import { DONE } from '../core/guide';
 import { emptyInput, type Input } from '../core/input';
-import { createInventory, type Inventory, type ItemId, type Part } from '../core/inventory';
+import { ABILITY_IDS, noAbilities } from '../core/abilities';
+import { branchesOf, createBook, learn, rootOf, type ArtBook, type ArtId } from '../core/arts';
+import { createInventory, itemDef, type Inventory, type ItemId, type Part, type Slot } from '../core/inventory';
 import { vec } from '../core/math';
 import type { Effects } from '../view/effects';
 import { muteTrack } from '../track';
+import type { Reel } from '../ui/reel';
 
 /**
  * 最初の画面の後ろで流す見せ場。動画ではなく、ゲームをそのまま台本で動かす。
- * 小さな敵を斬り抜ける、もぐ、持ち帰る、付け替える、鍛える、また狩る、の輪を9秒ほどでくり返す（本人の案。テンポよく）
+ * 小さな敵を斬り抜ける、もぐ、持ち帰る、付け替える、鍛える、また狩る、の輪を12秒ほどでくり返す（本人の案。テンポよく）
  */
 export interface Stagehand {
   game: Game;
@@ -21,12 +24,18 @@ export interface Stagehand {
   cast(list: Enemy[]): void;
   refit(): void;
   shake(power: number): void;
+  /** 機体の横に出す画面 */
+  reel: Reel;
 }
 /** 1秒にこれより少ないコマしか描けない端末では、動かない絵にする */
 const SLOW = 16;
 const GUN: ItemId = 'colossusArm';
-/** 着替えの段の数 */
-const STAGES = 3;
+/** 着替えの段。画面で押す順で、もいだ砲から付ける */
+const DRESS: { slot: Slot; item: ItemId }[] = [{ slot: 'armL', item: GUN }, { slot: 'shoulder', item: 'wings' }, { slot: 'legs', item: 'colossusLegs' }];
+const STAGES = DRESS.length;
+/** 1つ付けるのにかける秒と、そのうち「装備する」を押すまで */
+const FIT = 0.68;
+const PUSH = 0.3;
 /** 剣を持った姿の番号 */
 const SWORD = 4;
 /** 見せ場を撮る所の z。移動ポイントの柱が入らない、開けた所 */
@@ -58,14 +67,24 @@ export class Attract {
     const p = game.player;
     const place = (x: number, z: number, yaw = 0) => Object.assign(p, { pos: vec(x, 0, z), vel: vec(), yaw, pitch: 0, hp: 1e6, maxHp: 1e6, energy: p.maxEnergy, overheated: false });
     const aim = (id: number, part: Enemy extends { parts: Record<infer P, number> } ? P : never) => Object.assign(game.lock, { enabled: true, enemy: id, part });
-    const spark = (x: number, y: number, power: number) => {
+    const spark = (x: number, y: number) => {
       const at = { x: p.pos.x + x, y, z: p.pos.z + 1.2 };
-      if (power > 0.2) s.fx.burst(at, { x: x * 0.2, y: 0.5, z: 0.5 }, power);
       for (let i = 0; i < 26; i++) s.fx.sparks.emit({ x: at.x, y: at.y, z: at.z, vx: (Math.random() - 0.5) * 26, vy: Math.random() * 16, vz: (Math.random() - 0.5) * 26, size: 0.5, grow: 0.1, life: 0.35, color: i % 2 ? '#fff3c4' : '#ffb45a', gravity: 30 });
       s.fx.light(at, 4);
       s.shake(0.3);
     };
     let worn = 0;
+    let book: ArtBook;
+    let taught = -1;
+    /** スキルツリーを見せる秒。残りは能力値 */
+    const TREE = 1.44;
+    /** レベルが上がるたびに、機体の足元から光をのぼらせる */
+    const pulse = () => {
+      for (let i = 0; i < 22; i++) {
+        const a = (i / 22) * Math.PI * 2;
+        s.fx.sparks.emit({ x: p.pos.x + Math.sin(a) * 3, y: 0.5 + (i % 4), z: p.pos.z + Math.cos(a) * 3, vx: 0, vy: 12 + (i % 5) * 2, vz: 0, size: 0.55, grow: 0.1, life: 0.6, color: i % 3 ? '#c79bff' : '#fff3c4' });
+      }
+    };
     this.cuts = [
       {
         // 小さな敵を、剣で続けざまに斬り抜ける
@@ -138,55 +157,110 @@ export class Attract {
         },
       },
       {
-        time: 1.45, say: '付け替える',
+        // 装備の画面で「装備する」を押すたびに、横の機体が替わる（本人の案）
+        time: FIT * STAGES + 0.3, say: '付け替える',
         enter: () => {
           game.inv.cargo.hand = null;
           place(0, YARD, 0.2);
           s.cast([]);
-          worn = 0;
+          worn = -1;
+          this.dress(0);
         },
         tick: (t) => {
-          // 脚、肩と胸、砲の順に、ぱっ、ぱっ、と替わる
-          const n = Math.min(STAGES, 1 + Math.floor(t / 0.36));
-          if (n === worn) return;
-          worn = n;
-          this.dress(n);
-          spark(n === 3 ? 2.6 : n === 2 ? -1.6 : 0.8, n === 1 ? 2.2 : 6.4, n === 3 ? 0.24 : 0);
+          // 偶数の段で品物を見せ、奇数の段で付ける
+          const i = Math.min(STAGES - 1, Math.floor(t / FIT));
+          const on = t - i * FIT >= PUSH;
+          const step = i * 2 + Number(on);
+          if (step === worn) return;
+          worn = step;
+          const { slot, item } = DRESS[i];
+          if (on) {
+            this.dress(i + 1);
+            spark(slot === 'armL' ? 2.6 : slot === 'shoulder' ? -1.6 : 0.8, slot === 'legs' ? 2.2 : 6.4);
+          }
+          const rows = (['armR', 'armL', 'shoulder', 'legs'] as Slot[]).map((k): [Slot, ItemId | null] => [k, game.inv.parts.find((p) => p.uid === game.inv.equip[k])?.item ?? null]);
+          s.reel.gear(rows, slot, item, itemDef(item).name, on);
         },
         film: (t, cam, tall) => {
-          const a = 0.95 - t * 0.42;
-          const d = (tall ? 17 : 14) - t * 0.8;
+          const a = 0.85 - t * 0.3;
+          const d = (tall ? 21 : 17) - t * 0.8;
+          this.aside = tall ? 0.28 : -0.03;
           this.eye.set(p.pos.x + Math.sin(a) * d, 3.4, p.pos.z + Math.cos(a) * d);
           this.look.set(p.pos.x + 0.6, 5.6, p.pos.z);
           cam.fov = tall ? 58 : 50;
         },
       },
       {
-        time: 1.5, say: '鍛える',
+        // スキルツリーでレベルを上げ、派生を覚え、能力値を上げる（本人の案）
+        time: 2.5, say: '鍛える',
         enter: () => {
           this.dress(STAGES);
-          place(0, YARD);
-          s.cast(herd());
-          aim(0, 'core');
-          game.casting.wait = {};
+          place(0, YARD, 0.2);
+          s.cast([]);
+          game.lock.enemy = null;
+          book = Object.assign(createBook(game.inv.type), { level: 30 });
+          // 派生はまだ覚えていない所から見せる
+          for (const k of Object.keys(book.learned) as ArtId[]) if (rootOf(k)) delete book.learned[k];
+          taught = -1;
           s.fx.ring(p.pos, 30, 18, 3);
           for (let i = 0; i < 60; i++) {
             const a = (i / 60) * Math.PI * 2;
             s.fx.sparks.emit({ x: p.pos.x + Math.sin(a) * 3, y: 0.5 + (i % 5), z: p.pos.z + Math.cos(a) * 3, vx: 0, vy: 9 + (i % 7) * 2, vz: 0, size: 0.6, grow: 0.1, life: 0.9, color: i % 3 ? '#c79bff' : '#fff3c4' });
           }
         },
-        tick: (t, input) => {
-          p.energy = p.maxEnergy;
-          if (t > 0.3 && !game.casting.wait[game.inv.arts.set[1]!]) input.art = 1;
+        tick: (t) => {
+          const root = book.set.find((k) => k && branchesOf(k).length)!;
+          const kid = branchesOf(root)[0];
+          const need = rootOf(kid)!.need;
+          const n = Math.floor(t / 0.24);
+          if (t < TREE) {
+            if (n === taught) return;
+            taught = n;
+            // 初めの1拍は見せるだけ。あとは1拍に1つずつ上げる
+            let fresh: ArtId | null = null;
+            if (n > 0) {
+              fresh = (book.learned[root] ?? 0) <= need ? root : kid;
+              learn(book, fresh);
+              pulse();
+            }
+            s.reel.type = game.inv.type;
+            s.reel.arts(book, [root, kid], fresh);
+            return;
+          }
+          const k = Math.min(1, (t - TREE) / (this.cuts[this.at].time - TREE - 0.2));
+          const v = noAbilities();
+          // 上から順に伸びる
+          ABILITY_IDS.forEach((id, i) => (v[id] = [46, 38, 30, 24][i] * Math.min(1, Math.max(0, k * 4 - i))));
+          const now = Math.min(3, Math.floor(k * 4));
+          if (now !== taught - 100) pulse();
+          taught = 100 + now;
+          s.reel.abilities(v, ABILITY_IDS[now]);
         },
-        film: (t, cam, tall) => behind(t, cam, tall),
+        film: (t, cam, tall) => {
+          const a = -0.5 + t * 0.2;
+          const d = tall ? 20 : 16;
+          this.aside = tall ? 0.28 : -0.03;
+          this.eye.set(p.pos.x + Math.sin(a) * d, 3.2, p.pos.z + Math.cos(a) * d);
+          this.look.set(p.pos.x, 5.8, p.pos.z);
+          cam.fov = tall ? 58 : 50;
+        },
       },
       {
-        time: 2, say: '狩る',
-        // 浮いた群れを、そのまま砲で吹き飛ばす
-        enter: () => void (game.wait = { armR: 0.1, armL: 0.25 }),
-        tick: (t, input) => Object.assign(input, { fire: t < 1.9 }),
-        film: (t, cam, tall) => behind(t + 1.5, cam, tall),
+        time: 2.7, say: '狩る',
+        // 上げたスキルで群れを浮かせ、付けた砲で吹き飛ばす
+        enter: () => {
+          place(0, YARD);
+          s.cast(herd());
+          aim(0, 'core');
+          game.casting.wait = {};
+          game.wait = { armR: 0.8, armL: 1 };
+        },
+        tick: (t, input) => {
+          p.energy = p.maxEnergy;
+          if (t > 0.1 && !game.casting.wait[game.inv.arts.set[1]!]) input.art = 1;
+          input.fire = t > 0.8 && t < 2.6;
+        },
+        film: (t, cam, tall) => behind(t + 0.4, cam, tall),
       },
     ];
     const herd = () => [foe(0, 'howitzer', 4, YARD + 42, 0.5), ...Array.from({ length: 9 }, (_, i) => foe(i + 1, 'crawler', ((i % 3) - 1) * 8 + 4 + (i > 5 ? 3 : 0), YARD + 35 + Math.floor(i / 3) * 8, 0.6))];
@@ -203,6 +277,8 @@ export class Attract {
   /** 着替えの段ごとの装備 */
   private sets: Inventory['equip'][] = [];
   private worn = -1;
+  /** 機体を画面の横へずらす割合。横に出す画面のために空ける */
+  private aside = 0;
   private dress(n: number) {
     const { game } = this.s;
     const carrying = !!game.inv.cargo.hand;
@@ -224,9 +300,10 @@ export class Attract {
     };
     const base = { ...inv.equip };
     const gun = add(GUN);
-    const legs = { ...base, legs: add('colossusLegs'), waist: add('tails') };
-    const heavy = { ...legs, shoulder: add('wings'), chest: add('prow'), back: add('boosters') };
-    this.sets = [base, legs, heavy, { ...heavy, armL: gun }, { ...base, armR: add('sword') }];
+    const armed = { ...base, armL: gun };
+    const broad = { ...armed, shoulder: add('wings'), chest: add('prow'), back: add('boosters') };
+    this.sets = [base, armed, broad, { ...broad, legs: add('colossusLegs'), waist: add('tails') }, { ...base, armR: add('sword') }];
+    this.s.reel.warm([...new Set(inv.parts.map((k) => k.item))]);
     this.prize = inv.parts.find((k) => k.uid === gun)!;
     inv.arts.level = 30;
     this.swap(inv);
@@ -240,6 +317,7 @@ export class Attract {
     if (!this.active) return;
     this.active = false;
     muteTrack(false);
+    this.s.reel.hide();
     this.swap(this.kept);
   }
   /** player と game は、あちこちが握っているので、入れ物は替えずに中身だけ移す */
@@ -256,6 +334,8 @@ export class Attract {
     this.t = 0;
     const { game } = this.s;
     Object.assign(game, { shots: [], zones: [], loot: [] });
+    this.s.reel.hide();
+    this.aside = 0;
     this.cuts[this.at].enter();
     this.onSay(this.lines.indexOf(this.cuts[this.at].say));
   }
@@ -297,8 +377,8 @@ export class Attract {
     cam.lookAt(this.look);
     cam.rotateZ(shake.z * 0.5);
     cam.aspect = w / h;
-    if (tall) cam.setViewOffset(w, h, 0, h * 0.2, w, h);
-    else cam.setViewOffset(w, h, w * 0.17, 0, w, h);
+    if (tall) cam.setViewOffset(w, h, -w * this.aside, h * 0.2, w, h);
+    else cam.setViewOffset(w, h, this.aside ? -w * this.aside : w * 0.17, 0, w, h);
     cam.updateProjectionMatrix();
   }
 }

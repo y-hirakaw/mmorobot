@@ -3,7 +3,7 @@ import type { ArtBook } from '../core/arts';
 import type { Stats } from '../core/inventory';
 import dmg from '../data/damage.json';
 
-const COLOR: Record<AbilityId, string> = { magic: '#c78bff', handling: '#ffb04a', sense: '#ffd84a', tough: '#8fd08a' };
+export const ABILITY_COLOR: Record<AbilityId, string> = { magic: '#c78bff', handling: '#ffb04a', sense: '#ffd84a', tough: '#8fd08a' };
 const pct = (v: number) => `${Math.round(v * 1000) / 10}%`;
 
 /** 1点振ったときの効き目 */
@@ -25,7 +25,7 @@ export function abilityPanel(b: ArtBook, s: Stats, lock = ''): string {
     <div class="abilities">${ABILITY_IDS.map((id) => {
       const v = b.abilities[id];
       const off = left > 0 && v < ABILITY_MAX ? '' : 'disabled';
-      return `<article style="--c:${COLOR[id]}"><h3>${abilityDef(id).name}<b>${v}</b></h3><p>${abilityDef(id).desc}</p>
+      return `<article style="--c:${ABILITY_COLOR[id]}"><h3>${abilityDef(id).name}<b>${v}</b></h3><p>${abilityDef(id).desc}</p>
         <div class="fill"><i style="scale:${v / ABILITY_MAX} 1;background:var(--c)"></i></div><p class="fig">1点で ${gain(id)}</p>
         <div class="acts"><button data-do="abUp" data-arg="${id}" ${off}>+1</button><button data-do="abUp5" data-arg="${id}" ${off}>+5</button></div></article>`;
     }).join('')}</div>

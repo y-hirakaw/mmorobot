@@ -1,4 +1,5 @@
 import { Attract } from './play/attract';
+import { Reel } from './ui/reel';
 import { pickAt } from './play/pick';
 import './style.css';
 import './skin.css';
@@ -139,6 +140,8 @@ const rig = new CameraRig(stage.scene);
 const fx = new Effects(stage.scene);
 const storyView = new StoryView(app);
 const clock = new Clock();
+/** 自機の近くに、まだ戦っている敵がいる */
+clock.busy = () => player.hp > 0 && game.enemies.some((e) => e.mode === 'fight' && Math.hypot(e.pos.x - player.pos.x, e.pos.z - player.pos.z) < 120);
 const sound = new Sound();
 const painter = new Painter(renderer);
 const drone = new DroneView(stage.scene);
@@ -232,8 +235,10 @@ const director: Director = new Director(scene, storyView, painter, (on) => pause
 const handlers: Handlers = { ...onMove(scene), ...onFight(scene), ...onGoods(scene) };
 const handle = (e: GameEvent) => (handlers[e.type] as (e: GameEvent) => void)(e);
 /** 最初の画面の後ろで流す見せ場。動きを減らす設定の人には流さない */
+const icons = new Icons(renderer);
 const attract = new Attract({
   game, fx,
+  reel: new Reel(app, icons),
   load: () => loadPlace(),
   cast: (list) => {
     debris.clear();
@@ -303,7 +308,6 @@ hud.onPart = (part) => {
     sound.tick();
   }
 };
-const icons = new Icons(renderer);
 hangSkin();
 const tint = () => wearSkin(game.inv.type, pilotType(game.inv.type).color);
 tint();
