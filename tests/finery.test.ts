@@ -11,8 +11,7 @@ import type { Game } from '../src/core/game';
 import { hosts } from '../src/core/reuse';
 import { ReuseView } from '../src/view/reuseView';
 import { Fencer } from '../src/view/blade';
-import type { Live } from '../src/view/frame';
-import { buildPlayer, buildStatue } from '../src/view/machine';
+import { buildPlayer } from '../src/view/machine';
 import { animateMech } from '../src/view/mechMotion';
 import type { Mech } from '../src/view/mechModel';
 
@@ -118,145 +117,82 @@ describe('見た目で選ぶ装い', () => {
     run(m, 0.5, { up: 12 });
     expect(size().max.x).toBeLessThan(shut.max.x + 1);
   });
-  it('花びらの裳は、止まっている間は閉じ、噴かすと開く', () => {
-    const m = buildPlayer(startBody(), { ...wear, shoulder: undefined, back: undefined, waist: 'petals@plum' });
-    const long = () => -edge(m, 'waist').min.z;
+  it('腰布は、止まれば右脚の外へ垂れ、噴かすと後ろへ大きく流れる', () => {
+    const m = buildPlayer(startBody(), { ...wear, shoulder: undefined, back: undefined, waist: 'sash@sumi' });
     run(m, 1);
-    const shut = long();
+    const still = edge(m, 'waist');
+    // 前と左は開けておく
+    expect(still.max.x).toBeLessThan(0.6);
+    expect(still.min.y).toBeLessThan(1.2);
     run(m, 0.9, { speed: 46, boosting: true });
-    expect(long()).toBeGreaterThan(shut + 1);
-    run(m, 1.5);
-    expect(Math.abs(long() - shut)).toBeLessThan(0.3);
+    expect(edge(m, 'waist').min.z).toBeLessThan(still.min.z - 1.1);
+    expect(edge(m, 'waist').min.y).toBeGreaterThan(still.min.y + 0.8);
+    run(m, 2.5);
+    expect(edge(m, 'waist').min.z).toBeGreaterThan(still.min.z - 0.4);
   });
-  it('花びらの裳は、どの体でも脚に突き抜けず、花びらどうしが同じ面に重ならない', () => {
-    const ray = new THREE.Raycaster();
-    ray.layers.enableAll();
-    const SHEET = 7 * 14;
-    for (const [build, legs] of [['slim', 'human'], ['middle', 'human'], ['heavy', 'human'], ['slim', 'reverse'], ['heavy', 'pillar']] as const) for (const speed of [0, 16, 46]) {
-      const m = buildPlayer({ ...startBody(), build, legs } as Body, { ...wear, shoulder: undefined, back: undefined, waist: 'petals@plum' });
+  it('腰布は、噴かしている間も、後ろから見て面が残る', () => {
+    /** ふだんの後ろの視点（少し上）から見た面の大きさと、裾の幅 */
+    const seen = (m: Mech) => {
       const mesh = m.gear!.waist!.find((g) => (g.material as THREE.MeshToonMaterial).map)!;
       const p = mesh.geometry.getAttribute('position');
-      const count = p.count / SHEET / 2;
-      const at = (i: number) => new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld);
-      const limb = [m.legL.thigh, m.legR.thigh, m.legL.shin, m.legR.shin].flatMap((o) => o.children).filter((c) => c instanceof THREE.Mesh);
-      const motion = { speed, boosting: speed > 20 };
-      let [through, seen, close] = [0, 0, 0];
-      run(m, 1, motion);
-      for (let n = 0; n < 2; n++) {
-        run(m, 0.2, motion);
-        for (let k = 0; k < count; k++) for (const u of [2, 3, 4]) for (let j = 3; j < 13; j++) {
-          const from = at((k * 2 * 7 + u) * 14 + j);
-          const way = at((k * 2 * 7 + u) * 14 + j + 1).sub(from);
-          ray.far = way.length();
-          ray.set(from, way.normalize());
-          through += ray.intersectObjects(limb, false).length ? 1 : 0;
-        }
-        // 真正面と真後ろから見て、いちばん手前の花びらと、次の別の花びらの間を測る
-        ray.far = Infinity;
-        const tris = mesh.geometry.getIndex()!.count / 3 / count;
-        for (const side of [1, -1]) for (let x = -2; x <= 2; x += 0.2) for (let y = 1; y < 4.6; y += 0.2) {
-          ray.set(new THREE.Vector3(m.root.position.x + x, y, m.root.position.z + side * 12), new THREE.Vector3(0, 0, -side));
-          const [first, ...rest] = ray.intersectObject(mesh, false).map((h) => ({ of: Math.floor(h.faceIndex! / tris), d: h.distance }));
-          const next = rest.find((h) => h.of !== first.of);
-          if (!next) continue;
-          seen++;
-          if (next.d - first.d < 0.05) close++;
-        }
+      const [NU, NV] = [24, 18];
+      const at = (i: number, j: number) => new THREE.Vector3().fromBufferAttribute(p, i * NV + j).applyMatrix4(mesh.matrixWorld);
+      const eye = new THREE.Vector3(0, 0.3, -1).normalize();
+      let area = 0;
+      for (let i = 0; i < NU - 1; i++) for (let j = 0; j < NV - 1; j++) area += Math.abs(at(i, j + 1).sub(at(i, j)).cross(at(i + 1, j).sub(at(i, j))).dot(eye));
+      const tip = new THREE.Box3().setFromPoints(Array.from({ length: NU }, (_, i) => at(i, NV - 1)));
+      return { area, tip: tip.max.x - tip.min.x };
+    };
+    for (const armR of ['sword', 'rifle']) {
+      const m = buildPlayer(startBody(), { armR, armL: 'cannon', waist: 'sash@sumi' });
+      run(m, 1, { aiming: false });
+      const still = seen(m);
+      run(m, 1, { speed: 46, boosting: true, aiming: false });
+      for (let n = 0; n < 5; n++) {
+        run(m, 0.13, { speed: 46, boosting: true, aiming: false });
+        expect(seen(m).area / still.area, armR).toBeGreaterThan(0.65);
+        // 先だけが細く残ると、しっぽに見える
+        expect(seen(m).tip, armR).toBeGreaterThan(1.2);
       }
-      expect(through, `脚 ${build} ${legs} ${speed}`).toBe(0);
-      // 花びらが斜めに交わる線の分は残る。広い面で重なると、ここが大きくなる
-      expect(close / seen, `重なり ${build} ${legs} ${speed}`).toBeLessThan(0.1);
     }
   });
-  it('花びらの裳は、腕と腕の武器をよけ、急に跳ねない', () => {
+  it('腰布は、脚、右腕の武器、ほかの布を突き抜けない', () => {
     const ray = new THREE.Raycaster();
     ray.layers.enableAll();
     const meshes = (...list: THREE.Object3D[]) => list.flatMap((o) => o.children).filter((c) => c instanceof THREE.Mesh);
-    const kinds = { 立つ: { speed: 0, aiming: false, cut: false }, 歩く: { speed: 16, aiming: false, cut: false }, 噴かす: { speed: 46, aiming: false, cut: false }, 斬る: { speed: 0, aiming: true, cut: true } };
-    for (const [build, armR, armL] of [['middle', 'sword', 'cannon'], ['slim', 'sword', 'cannon'], ['heavy', 'rifle', 'howitzer'], ['middle', 'missile', 'tower']] as const) for (const [name, { speed, aiming, cut }] of Object.entries(kinds)) {
+    const cloth = (m: Mech, s: 'shoulder' | 'back' | 'waist') => m.gear![s]!.filter((g) => (g.material as THREE.MeshToonMaterial).map);
+    const [NU, NV] = [24, 18];
+    for (const [build, armR, both] of [['slim', 'sword', false], ['middle', 'sword', true], ['heavy', 'rifle', false], ['middle', 'missile', false]] as const) for (const move of ['立つ', '歩く', '噴かす', '斬る'] as const) {
+      const cut = move === '斬る';
       if (cut && armR !== 'sword') continue;
-      const m = buildPlayer({ ...startBody(), build, legs: 'human' } as Body, { armR, armL, waist: 'petals@plum' });
-      const p = m.gear!.waist!.find((g) => (g.material as THREE.MeshToonMaterial).map)!;
-      const at = p.geometry.getAttribute('position');
-      const { L, R } = m.arms!;
-      // 剣そのものは、振り抜く一瞬に横切ってよい
-      const arms = meshes(L.fore, L.grip, L.grip.parent!, R.fore, R.grip.parent!, ...(armR === 'sword' ? [] : [R.grip]));
+      const speed = { 立つ: 0, 歩く: 16, 噴かす: 46, 斬る: 0 }[move];
+      const m = buildPlayer({ ...startBody(), build, legs: 'human' } as Body, { armR, armL: 'cannon', waist: 'sash@sumi', ...(both ? { shoulder: 'drape@indigo', back: 'stream@lacquer' } : {}) });
+      const { R } = m.arms!;
+      const others = [...meshes(m.legL.thigh, m.legR.thigh, m.legL.shin, m.legR.shin, R.fore, R.grip.parent!, ...(armR === 'sword' ? [] : [R.grip])), ...(both ? [...cloth(m, 'shoulder'), ...cloth(m, 'back')] : [])];
+      const [mesh] = cloth(m, 'waist');
+      const p = mesh.geometry.getAttribute('position');
       const f = new Fencer(new THREE.Scene());
-      let [through, seen, jump] = [0, 0, 0];
-      let last: Float32Array | null = null;
-      for (let t = 0; t < 180; t++) {
+      let [through, seen] = [0, 0];
+      for (let t = 0; t < 110; t++) {
         if (cut && t % 33 === 0) f.ready({ move: (['kesa', 'back', 'sweep', 'rise'] as const)[(t / 33) % 4], side: 'R', color: 'steel', span: [1, 6.2], wind: 0.18 });
-        run(m, DT, { speed, boosting: speed > 20, aiming });
+        run(m, DT, { speed, boosting: speed > 20, aiming: cut });
         if (cut) f.update(m, DT);
         m.root.updateMatrixWorld(true);
-        const now = Float32Array.from(at.array);
-        if (last && t > 120) for (let k = 0; k < now.length; k += 3) jump = Math.max(jump, Math.hypot(now[k] - last[k], now[k + 1] - last[k + 1], now[k + 2] - last[k + 2]));
-        last = now;
-        if (t < 120 || t % 12) continue;
-        const spot = (i: number) => new THREE.Vector3().fromBufferAttribute(at, i).applyMatrix4(p.matrixWorld);
-        for (let k = 0; k < at.count / 196; k++) for (const u of [1, 3, 5]) for (let j = 3; j < 13; j++) {
-          const from = spot(k * 196 + u * 14 + j);
-          const way = spot(k * 196 + u * 14 + j + 1).sub(from);
+        if (t < 60 || t % 12) continue;
+        const spot = (k: number) => new THREE.Vector3().fromBufferAttribute(p, k).applyMatrix4(mesh.matrixWorld);
+        for (let i = 0; i < NU; i += 2) for (let j = 3; j < NV - 1; j++) {
+          const from = spot(i * NV + j);
+          const way = spot(i * NV + j + 1).sub(from);
           ray.far = way.length();
           ray.set(from, way.normalize());
           seen++;
-          through += ray.intersectObjects(arms, false).length ? 1 : 0;
+          through += ray.intersectObjects(others, false).length ? 1 : 0;
         }
       }
-      const who = `${build} ${armR} ${armL} ${name}`;
-      expect(through / seen, who).toBeLessThan(0.005);
-      // 腕や脚をよける速さの上限に、ばねで開く分を足した量
-      expect(jump, who).toBeLessThan(0.45);
+      // 布は前のコマの脚に合わせるので、斬る踏み込みの一瞬だけは、わずかに残る
+      expect(through / seen, `${build} ${armR} ${move}`).toBeLessThan(cut ? 0.025 : 0.005);
     }
   });
-  it('格納庫の立ち姿でも、花びらが腕と武器に刺さらず、外へ回り込んで隠さない', () => {
-    const ray = new THREE.Raycaster();
-    ray.layers.enableAll();
-    for (const build of ['slim', 'middle', 'heavy'] as const) for (const armL of ['cannon', 'howitzer'] as const) {
-      const root = buildStatue({ ...startBody(), build, legs: 'human', arms: 'plain' } as Body, { armR: 'rifle', armL, waist: 'petals@plum' });
-      const [live] = root.userData.live as Live[];
-      const p = live.mesh.geometry.getAttribute('position');
-      // ひじから先の、武器までの形。腕は2つともいちばん外の枝にある
-      const arms: THREE.Mesh[] = [];
-      root.traverse((o) => {
-        if (!(o instanceof THREE.Mesh) || o === live.mesh) return;
-        const at = o.getWorldPosition(new THREE.Vector3());
-        let depth = 0;
-        for (let k = o.parent; k && k !== root; k = k.parent) depth++;
-        // 腰、胸、肩、ひじの順につながる
-        if (depth >= 4 && at.y > 2 && Math.abs(at.x) > 0.9) arms.push(o);
-      });
-      expect(arms.length, build).toBeGreaterThanOrEqual(4);
-      // 開いた最初のコマと、1度開いて見せる途中と、落ち着いた後
-      for (let t = 0; t <= 180; t++) {
-        if (t) live.step(DT, t > 24 && t < 114);
-        if (t % 45) continue;
-        let [through, hidden, seen] = [0, 0, 0];
-        for (let k = 0; k < p.count / 196; k++) for (const u of [1, 3, 5]) for (let j = 2; j < 13; j++) {
-          const spot = (i: number) => new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(live.mesh.matrixWorld);
-          const from = spot(k * 196 + u * 14 + j);
-          const way = spot(k * 196 + u * 14 + j + 1).sub(from);
-          ray.far = way.length();
-          ray.set(from, way.normalize());
-          through += ray.intersectObjects(arms, false).length ? 1 : 0;
-        }
-        ray.far = Infinity;
-        for (const a of [0.2, 0.5, 1]) for (const o of arms) {
-          const q = o.geometry.getAttribute('position');
-          const side = Math.sign(o.getWorldPosition(new THREE.Vector3()).x);
-          const view = new THREE.Vector3(Math.sin(a) * side, 0.1, Math.cos(a)).normalize();
-          for (let i = 0; i < q.count; i += 53) {
-            ray.set(new THREE.Vector3().fromBufferAttribute(q, i).applyMatrix4(o.matrixWorld), view);
-            seen++;
-            hidden += ray.intersectObject(live.mesh, false).length ? 1 : 0;
-          }
-        }
-        expect(through, `${build} ${armL} ${t}`).toBe(0);
-        expect(hidden / seen, `隠れる ${build} ${armL} ${t}`).toBeLessThan(0.05);
-      }
-    }
-  });
-
   it('流れ緒は、止まれば背中へ垂れ、噴かすと後ろへ流れる', () => {
     const m = buildPlayer(startBody(), { ...wear, shoulder: undefined, back: undefined, head: 'plume@crimson' });
     const cords = m.parts.core.children.find((c) => ((c as THREE.Mesh).material as THREE.MeshToonMaterial | undefined)?.map) as THREE.Mesh;

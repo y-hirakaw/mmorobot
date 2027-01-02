@@ -295,8 +295,8 @@ if (mode === 'enemy') {
   }
 } else if (mode === 'loot' && name === 'finery') {
   const every = { longCloth: 'shoulder', streamers: 'back', kintsugi: 'chest', petalSkirt: 'waist', cordCrown: 'head', silverSaber: 'armR' };
-  /** 1つにつき8枚（格納庫の前と後ろ、外の前と後ろ、動いている時を4枚）で撮る物。布の2つは、揺れを見るために別の撮り方をする */
-  const FORMED = ['kintsugi', 'petalSkirt', 'cordCrown', 'silverSaber'];
+  /** 1つにつき8枚（格納庫の前と後ろ、外の前と後ろ、動いている時を4枚）で撮る物。布の3つは、揺れを見るために別の撮り方をする */
+  const FORMED = ['kintsugi', 'cordCrown', 'silverSaber'];
   const want = process.argv.slice(4).filter((k) => every[k]);
   const all = want.length ? want : Object.keys(every);
   /** 飾りの場所を空けてから、書いた装備だけを着る */
@@ -321,7 +321,7 @@ if (mode === 'enemy') {
     }
   };
   // 格納庫。付ける前、1つずつ、一緒に。続けて、ほかの素体
-  const draped = all.filter((k) => !FORMED.includes(k));
+  const draped = all.filter((k) => !FORMED.includes(k) && k !== 'petalSkirt');
   const sets = draped.length ? [[], ...draped.map((k) => [k]), ...(draped.length > 1 ? [draped] : [])] : [];
   for (const set of sets) {
     await dress(page, set);
@@ -481,13 +481,23 @@ if (mode === 'enemy') {
   }
   await key.up('w');
   await key.up('Shift');
-  // 裳を付けて剣を振る途中を、前と後ろから。続けて、装いを6つとも付けて、立つ姿と噴かす姿
   if (has('petalSkirt')) {
-    await ahead(0);
-    await dress(page, ['petalSkirt'], { build: 'middle', legs: 'human', arms: 'plain', scheme: 'ink' });
-    for (const v of [[1.3, 9], [2.6, 11]]) {
-      await back();
-      await wait(600);
+    // 腰布。後ろ、正面、斜め前、歩き、噴かし（ふだんの視点、真横、後ろの斜め）、斬る途中、格納庫、装いを6つとも付けた姿
+    const ink = { build: 'middle', legs: 'human', arms: 'plain', scheme: 'ink' };
+    const still = async () => { await ahead(0); await back(); await wait(900); await wait(600); };
+    await dress(page, ['petalSkirt'], ink);
+    await still();
+    await view([-2.75, 10], [0, 10], [-0.65, 10]);
+    await key.down('w');
+    await wait(600);
+    await view([-2.5, 10], [-1.5, 10]);
+    await key.down('Shift');
+    await wait(900);
+    await view(null, [-1.57, 12], [-2.6, 11]);
+    await key.up('Shift');
+    await key.up('w');
+    for (const v of [[-1.2, 10], [-2.6, 11]]) {
+      await still();
       await ahead(7);
       await key.down('j');
       await wait(230);
@@ -496,14 +506,17 @@ if (mode === 'enemy') {
       await wait(900);
     }
     await ahead(0);
-    await dress(page, Object.keys(every), { build: 'middle', legs: 'human', arms: 'plain', scheme: 'ink' });
-    await back();
-    await wait(900);
-    await view([0.5, 11]);
+    for (const body of [ink, naked]) {
+      await dress(page, ['petalSkirt'], body);
+      await bay([-0.6, -2.5]);
+    }
+    await dress(page, Object.keys(every), ink);
+    await still();
+    await view([-0.5, 11], [-2.6, 11]);
     await key.down('w');
     await key.down('Shift');
     await wait(700);
-    await view([2.2, 13]);
+    await view([-1.9, 13]);
     await key.up('Shift');
     await key.up('w');
   }

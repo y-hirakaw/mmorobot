@@ -174,6 +174,10 @@ export interface Cut {
   /** 留めた所から下の、列ごとの長さと、段ごと（0〜1）の幅 */
   long: (u: number) => number;
   wide: (v: number) => number;
+  /** 斜めのつながりの強さ。小さくすると、体の横に留めた布も、面のままずれて後ろへ流れる。省くと 1 */
+  shear?: number;
+  /** 布の重さ。大きいほど、細かくはためかず、ゆっくり波打つ。省くと 1 */
+  heavy?: number;
 }
 
 /**
@@ -329,11 +333,16 @@ export class Hang extends Moving {
   private readonly reach = new Float32Array(NX * NY);
   /** 背に別の布があるとき、それより前に保つ。値は、下へ行くほど後ろへ許す傾き */
   wall: number | null = null;
+  /** 裾を引く力。留めた関節から見た向き */
+  readonly gust = new THREE.Vector3();
+  /** 列ごとに変わる、裾を引く力。u が 1 の側ほど強く効き、布を面のまま開く */
+  readonly fan = new THREE.Vector3();
   private readonly base = new THREE.Matrix4();
 
   constructor(protected readonly hold: THREE.Object3D, private readonly cut: Cut, private readonly bones: Bone[]) {
     super();
     this.pins = Array.from({ length: NX * HELD }, (_, n) => cut.pin(Math.floor(n / HELD) / (NX - 1), (n % HELD) / (HELD - 1)));
+    const { shear = 1 } = cut;
     const id = (i: number, j: number) => i * NY + j;
     for (let i = 0; i < NX; i++) for (let j = 0; j < NY; j++) {
       if (j < HELD) continue;
@@ -344,7 +353,7 @@ export class Hang extends Moving {
       const X = Math.hypot(S, down);
       this.links.push([id(i, j - 1), id(i, j), down, 0.6, 1]);
       // 横は、寄せてひだになる分だけ縮みを許す
-      if (i) this.links.push([id(i - 1, j), id(i, j), S, 0.4, 1], [id(i - 1, j - 1), id(i, j), X, 0.2, 1], [id(i, j - 1), id(i - 1, j), X, 0.2, 1]);
+      if (i) this.links.push([id(i - 1, j), id(i, j), S, 0.4, 1], [id(i - 1, j - 1), id(i, j), X, 0.2 * shear, shear], [id(i, j - 1), id(i - 1, j), X, 0.2 * shear, shear]);
       // 1つ飛ばしのつながりで、くしゃくしゃに丸まらず、裾が広がったままになる
       if (i > 1) this.links.push([id(i - 2, j), id(i, j), S * 2 * 0.86, 0.5, 0]);
       if (j > HELD) this.links.push([id(i, j - 2), id(i, j), down * 2 * 0.95, 0.4, 0]);
@@ -382,20 +391,26 @@ export class Hang extends Moving {
     const air = this.air();
     const { run } = air;
     const puff = Math.min(1, Math.abs(speed.y) / 16) * 30;
+    const { heavy = 1 } = this.cut;
+    const turned = mat.extractRotation(this.base);
+    const even = v3.copy(this.gust).applyMatrix4(turned).clone();
+    const fan = v3.copy(this.fan).applyMatrix4(turned).clone();
+    const gust = new THREE.Vector3();
     for (let i = 0; i < NX; i++) for (let j = HELD; j < NY; j++) {
+      if (j === HELD) gust.copy(even).addScaledVector(fan, i / (NX - 1));
       const k = (i * NY + j) * 3;
       const d = (j - HELD + 1) / (NY - HELD);
       const g = (0.45 + 0.5 * d) * 1.25;
       // 振り回されても頭の上まで跳ね上がらないよう、留めた所より上では強く落とす
       const high = p[k + 1] > q[(i * NY + HELD - 1) * 3 + 1] ? 34 : 0;
-      const beat = Math.sin(this.t * (5 + run * 0.13) + i * 0.95 - j * 0.8) * (0.9 + run * 0.34) * d;
+      const beat = (Math.sin((this.t * (5 + run * 0.13)) / heavy + i * 0.95 - j * 0.8) * (0.9 + run * 0.34) * d) / heavy;
       const ox = p[k] - cx;
       const oz = p[k + 2] - cz;
       const l = Math.hypot(ox, oz) || 1;
       const blow = (puff * d + beat) / l;
-      v[k] = v[k] + (g * air.x - DRAG * v[k] + pull.x * d + ox * blow) * h;
-      v[k + 1] = v[k + 1] + (g * air.y - DRAG * v[k + 1] + pull.y * d - GRAVITY - high) * h;
-      v[k + 2] = v[k + 2] + (g * air.z - DRAG * v[k + 2] + pull.z * d + oz * blow) * h;
+      v[k] = v[k] + (g * air.x - DRAG * v[k] + (pull.x + gust.x) * d + ox * blow) * h;
+      v[k + 1] = v[k + 1] + (g * air.y - DRAG * v[k + 1] + (pull.y + gust.y) * d - GRAVITY - high) * h;
+      v[k + 2] = v[k + 2] + (g * air.z - DRAG * v[k + 2] + (pull.z + gust.z) * d + oz * blow) * h;
       q[k] = p[k] + v[k] * h;
       q[k + 1] = p[k + 1] + v[k + 1] * h;
       q[k + 2] = p[k + 2] + v[k + 2] * h;
@@ -466,20 +481,17 @@ export class Hang extends Moving {
     const { nu, nv, at } = sheet;
     const origin = this.place();
     inv.copy(this.local(this.hold, origin)).invert();
+    let table = this.tables.get(fine);
+    if (!table) this.tables.set(fine, (table = Hang.blend(fine)));
+    const { from, weight } = table;
     for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) {
-      const k = (i * nv + j) * 4;
-      const a = fine[k], b = fine[k + 1];
       let x = 0, y = 0, z = 0;
-      for (let m = 0; m < 4; m++) {
-        const ii = Math.max(0, Math.min(NX - 1, a + m - 1));
-        const wi = cubic(m, fine[k + 2]);
-        for (let n = 0; n < 4; n++) {
-          const w = wi * cubic(n, fine[k + 3]);
-          const o = (ii * NY + Math.max(0, Math.min(NY - 1, b + n - 1))) * 3;
-          x += this.p[o] * w;
-          y += this.p[o + 1] * w;
-          z += this.p[o + 2] * w;
-        }
+      for (let n = (i * nv + j) * 16, to = n + 16; n < to; n++) {
+        const w = weight[n];
+        const o = from[n];
+        x += this.p[o] * w;
+        y += this.p[o + 1] * w;
+        z += this.p[o + 2] * w;
       }
       // 粗い点の間で腕や脚に食い込んだ所も、ひだの深さまで見込んで外へ出す
       if (j > 2) {
@@ -491,6 +503,21 @@ export class Hang extends Moving {
       }
       v3.set(x, y, z).applyMatrix4(inv).toArray(at, (i * nv + j) * 3);
     }
+  }
+
+  /** 細かい点ごとに混ぜる、粗い点16個の場所と重み。場所は変わらないので、1回だけ作る */
+  private readonly tables = new Map<Float32Array, { from: Uint16Array; weight: Float32Array }>();
+  private static blend(fine: Float32Array) {
+    const count = fine.length / 4;
+    const from = new Uint16Array(count * 16);
+    const weight = new Float32Array(count * 16);
+    for (let k = 0; k < count; k++) for (let m = 0; m < 4; m++) for (let n = 0; n < 4; n++) {
+      const ii = Math.max(0, Math.min(NX - 1, fine[k * 4] + m - 1));
+      const jj = Math.max(0, Math.min(NY - 1, fine[k * 4 + 1] + n - 1));
+      from[k * 16 + m * 4 + n] = (ii * NY + jj) * 3;
+      weight[k * 16 + m * 4 + n] = cubic(m, fine[k * 4 + 2]) * cubic(n, fine[k * 4 + 3]);
+    }
+    return { from, weight };
   }
 
   /** 細かい格子の点ごとの、粗い格子での場所 */

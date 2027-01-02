@@ -5,8 +5,8 @@
 長さの違う布を左右に4枚ずつ、漆を塗った短い骨に留めて背負う。布は生成りから墨の色。加速や上昇の間だけ骨が開き、布が後ろへ流れる。足が速くなり、エネルギーも少し増える。チップを必ず2つ差せる = Four cloths of different lengths on each side, pinned to short lacquered ribs on your back and dyed from off-white to ink. The ribs open only while you boost or rise, and the cloths stream out behind you. Makes you faster and adds a little energy. Always has 2 chip slots
 継ぎ白磁の胴 = Mended Porcelain
 白い焼き物の壺を、胸にかぶせた装甲。割れ目は金で継いであり、左の脇腹のかけらは失くしたまま。重胸甲より守りは薄いが、軽く、スキルの待ち時間も少し縮む。チップを必ず2つ差せる = A white porcelain jar worn as chest armor. The cracks are mended with gold, and one shard on the left side is still missing. Protects less than Heavy Cuirass but is lighter and shortens skill cooldowns a little. Always has 2 chip slots
-花びらの裳 = Petal Skirt
-漆を塗った11枚の花びらを、腰に重ねて吊る。閉じている間は脚を包み、加速や上昇の間だけ1枚ずつ開く。草摺より守りは少し薄いが、足が速くなる。チップを必ず2つ差せる = Eleven lacquered petals layered around the waist. Closed, they wrap your legs. They open one by one only while you boost or rise. Protects a little less than Tassets but makes you faster. Always has 2 chip slots
+墨の腰布 = Ink Sash
+墨色の厚い布を、腰の金具に留めて右脚の外へ長く垂らす。裾は斜めに断ってあり、縁は金の糸。加速や上昇の間だけ後ろへ大きく流れ、臙脂の裏地が見える。草摺より守りは少し薄いが、足が速くなる。チップを必ず2つ差せる = A thick ink-black cloth clamped at the waist and hanging long outside the right leg, cut on a slant and edged in gold thread. It streams far behind you only while you boost or rise, showing its dark red lining. Protects a little less than Tassets but makes you faster. Always has 2 chip slots
 流れ緒の冠 = Trailing Cord Crown
 額に帯を巻き、後ろへ組紐と細い布の束を流した頭。兜ほど硬くないが、ロックが少し遠くまで届き、エネルギーも少し増える。無線ドローン。チップを必ず2つ差せる = A band tied around the brow, with braided cords and narrow cloths streaming from the back. Not as tough as Kabuto Helm, but locks on a little farther and adds a little energy. Wireless drone. Always has 2 chip slots
 銀の細剣 = Silver Saber

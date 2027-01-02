@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import type { Slot } from '../core/inventory';
 import { clothMesh, clothSkin, girth, Hang, Sheet, Stack, Streams, flow, weave, type Bone, type Strip } from './cloth';
 import type { Live, LiveParts, Rig, Shape } from './frame';
-import { petals } from './finery/petals';
 import { plume } from './finery/plume';
 import { saber } from './finery/saber';
 import { vessel } from './finery/vessel';
+import { sash } from './finery/sash';
 import { cable, disc, join, loft, move, paint, pair, retint, rod, shell, slab, type V } from './sculpt';
 
 /**
@@ -254,4 +254,4 @@ function stream(r: Rig, S: Shape) {
 }
 
 /** 装備の名前ごとの形。gear.ts が取り込む */
-export const FINERY: Partial<Record<Slot, Record<string, (r: Rig, S: Shape) => void>>> = { shoulder: { drape }, back: { stream }, chest: { vessel }, waist: { petals }, head: { plume }, armR: { saber } };
+export const FINERY: Partial<Record<Slot, Record<string, (r: Rig, S: Shape) => void>>> = { shoulder: { drape }, back: { stream }, chest: { vessel }, waist: { sash }, head: { plume }, armR: { saber } };
