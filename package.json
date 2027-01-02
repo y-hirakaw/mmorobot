@@ -11,6 +11,7 @@
     "check": "node tools/check.mjs",
     "opening": "node tools/opening.mjs",
     "promo": "node tools/promo.mjs",
+    "draws": "node tools/draws.mjs",
     "times": "node tools/clock.mjs",
     "tree": "node tools/tree.mjs",
     "join": "node tools/join.mjs",

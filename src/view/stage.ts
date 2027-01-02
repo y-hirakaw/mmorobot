@@ -16,6 +16,7 @@ import { GLOW, MAIN_ONLY, PARTICLE_DEPTH_HEAD, PARTICLE_DEPTH_TEST, particleDept
 import { box, solid, toon } from './shapes';
 import { PANE, Ruins, type Blow, type Pane, type Range } from './ruins';
 import { wreck } from './wreck';
+import { Lots } from './lots';
 
 const HAZE = '#b7a878';
 /** 場所ごとの光。幕を通った光は砂埃の色が抜けて白く、屋内は灯りだけなので少し暗い */
@@ -178,6 +179,8 @@ export interface Stage {
   fall(b: Block, blow?: Blow): void;
   /** 壊れる箱に当たった */
   knock(b: Block): void;
+  /** 描く直前に、見える物だけを選ぶ */
+  sift(camera: THREE.PerspectiveCamera): void;
   /** height は3Dを描く縦の画素数 */
   update(focus: THREE.Vector3, time: number, height: number, player: { x: number; y: number; z: number }): void;
 }
@@ -310,6 +313,7 @@ export function createStage(): Stage {
 
   const offset = new THREE.Vector3(0.55, 0.8, 0.62).normalize().multiplyScalar(90);
   let place: THREE.Group | null = null;
+  let lots: Lots | null = null;
   let colony: Colony | Factory | Still | null = null;
   const ruins = new Ruins(cutaway(toon()));
   scene.add(ruins.group);
@@ -334,6 +338,7 @@ export function createStage(): Stage {
       const { geometry } = place.getObjectByName('walls') as THREE.Mesh;
       ruins.walls = geometry;
       scene.add(place);
+      lots = new Lots(place);
       crates.load(world);
       edge.load(world.radius, !world.safe && !world.ceiling);
       (scene.background as THREE.Color).set(look.haze);
@@ -355,7 +360,12 @@ export function createStage(): Stage {
     },
     scar: (b) => ruins.scar(b),
     dent: (b, at, weak) => ruins.dent(b, at, weak),
-    fall: (b, blow) => (isCrate(b) ? crates.fall(b) : ruins.fall(b, blow)),
+    fall(b, blow) {
+      if (isCrate(b)) return crates.fall(b);
+      lots?.spread(b);
+      ruins.fall(b, blow);
+    },
+    sift: (camera) => lots?.update(camera),
     knock: (b) => crates.hit(b),
     update(focus, time, height, player) {
       const dt = Math.max(0, Math.min(0.05, time - last));

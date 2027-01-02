@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import styles from '../data/styles.json';
-import { ACTOR, GLOW, MAIN_ONLY, maskOf, particleDepth } from './layers';
-import { cutaway } from './stage';
+import { ACTOR, GLOW, MAIN_ONLY, SHADE, maskOf, particleDepth } from './layers';
 
 export type StyleId = keyof typeof styles;
 export const STYLE_IDS = Object.keys(styles) as StyleId[];
@@ -32,12 +31,27 @@ export class Painter {
   private readonly smooth: THREE.WebGLRenderTarget;
   /** 粒だけを描く画面。1マス1画素 */
   private readonly grains: THREE.WebGLRenderTarget;
-  /** 地形の奥行きだけを書く材質 */
-  private readonly hollow = cutaway(new THREE.MeshBasicMaterial({ colorWrite: false }));
+  /** 背景の画面に残った奥行きを、動く物の画面へ写す。地形をもう一度描かずに、建物の陰に入った部分を隠せる */
+  private readonly copy = new THREE.ShaderMaterial({
+    colorWrite: false,
+    depthFunc: THREE.AlwaysDepth,
+    uniforms: { depth: { value: null }, size: { value: new THREE.Vector2() } },
+    vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: `
+      uniform highp sampler2D depth; uniform vec2 size;
+      void main(){
+        ivec2 top = textureSize(depth, 0) - 1;
+        gl_FragDepth = texelFetch(depth, min(ivec2(gl_FragCoord.xy * size), top), 0).r;
+        gl_FragColor = vec4(0.0);
+      }`,
+  });
+  private readonly backdrop = new THREE.Scene();
   private shadowMask: number | null = null;
   /** 影を何コマに1回描き直すか（view/quality.ts） */
   shadowEvery = 1;
   private turn = 0;
+  /** 物の位置が決まり、描き始める直前に呼ぶ */
+  before: (() => void) | null = null;
   private readonly screen = new THREE.Scene();
   private readonly flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly mat: THREE.ShaderMaterial;
@@ -174,6 +188,9 @@ export class Painter {
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.mat);
     quad.frustumCulled = false;
     this.screen.add(quad);
+    const sheet = new THREE.Mesh(quad.geometry, this.copy);
+    sheet.frustumCulled = false;
+    this.backdrop.add(sheet);
   }
 
   /** 背景の縁をなめらかにする回数を変える */
@@ -218,6 +235,7 @@ export class Painter {
     const { matrixWorldAutoUpdate } = scene;
     scene.updateMatrixWorld();
     scene.matrixWorldAutoUpdate = false;
+    this.before?.();
     this.paint(scene, camera);
     scene.matrixWorldAutoUpdate = matrixWorldAutoUpdate;
     this.cellScale = was;
@@ -282,7 +300,7 @@ export class Painter {
     const alpha = renderer.getClearAlpha();
 
     // 背景。影だけは動く物からも落とす
-    this.shadowMask = mask;
+    this.shadowMask = mask | maskOf(SHADE);
     camera.layers.mask = maskOf(0, GLOW);
     renderer.shadowMap.autoUpdate = this.turn++ % this.shadowEvery === 0;
     renderer.setRenderTarget(this.smooth);
@@ -290,14 +308,13 @@ export class Painter {
     this.shadowMask = null;
     renderer.shadowMap.autoUpdate = false;
 
-    // 動く物。先に地形の奥行きだけを書き、建物の陰に入った部分を隠す
+    // 動く物。先に背景の奥行きを写し、建物の陰に入った部分を隠す
     scene.background = null;
     renderer.setClearAlpha(0);
     renderer.setRenderTarget(this.target);
-    camera.layers.mask = maskOf(0);
-    scene.overrideMaterial = this.hollow;
-    renderer.render(scene, camera);
-    scene.overrideMaterial = null;
+    this.copy.uniforms.depth.value = this.smooth.depthTexture;
+    this.copy.uniforms.size.value.set(width / (gw * 2), height / (gh * 2));
+    renderer.render(this.backdrop, this.flat);
     renderer.autoClear = false;
     camera.layers.mask = maskOf(ACTOR);
     renderer.render(scene, camera);

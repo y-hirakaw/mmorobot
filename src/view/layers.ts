@@ -9,6 +9,8 @@ export const MARKS = 1;
 export const MAIN_ONLY = 2;
 export const ACTOR = 3;
 export const GLOW = 4;
+/** 影を落とすだけで、どの画面にも描かない粗い形（view/lump.ts） */
+export const SHADE = 7;
 
 /** 中の部品までまとめて「動く物」にする */
 export function asActor<T extends THREE.Object3D>(o: T): T {

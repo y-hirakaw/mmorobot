@@ -54,6 +54,7 @@ import { Effects } from './view/effects';
 import { EnemyView } from './view/enemyView';
 import { buildCarried } from './view/carried';
 import { asActor } from './view/layers';
+import { Lumps } from './view/lump';
 import { LootView, setRim } from './view/lootView';
 import { blinkTo, paceOf } from './core/cast';
 import { ArtView } from './view/artView';
@@ -196,6 +197,7 @@ const zoneView = new ZoneView(stage.scene);
 const berthView = new BerthView(stage.scene);
 /** 機体を降りて歩いている自分 */
 const walker = new Walker(stage.scene);
+const lumps = new Lumps(stage.scene);
 
 /** いまいる場所の地形、敵、目印を並べる */
 function loadPlace() {
@@ -1007,7 +1009,12 @@ function frame(now: number) {
   spreadMark.update(game, game.enemies.find((e) => e.id === game.lock.enemy) ?? null, rig.camera);
   hud.update(game, game.enemies.find((e) => e.id === game.lock.enemy) ?? null, rig.camera, real);
   fx.layered = painter.layered;
+  painter.before = () => {
+    lumps.sync([mech.root, ...scene.enemies.map((v) => v.mech.root)]);
+    stage.sift(rig.camera);
+  };
   painter.render(stage.scene, rig.camera, foot ? 1.5 : 1);
+  painter.before = null;
 
   const level = game.stats.jamProof || !droneOn(game) ? 0 : jamAt(game.enemies, player.pos);
   if (level >= 1 !== jam >= 1) sound.jam(level >= 1);
