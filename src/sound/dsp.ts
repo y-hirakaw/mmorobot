@@ -202,17 +202,21 @@ export function iron(r: Rng, o: { base: number; top: number; tau: number; sec: n
  * base は響きの中心、tau は余韻
  */
 /**
- * 金床を打つ「カン」。鉄の棒と同じ並びの響き（1、2.76、5.4倍）だけを使い、近い高さを混ぜない。近い高さが並ぶと濁って、不協和音になる。
- * 高さは打つたびに変えない。hit は打つ強さで、強いほど高い響きが増えて明るくなる
+ * 鋼を金床の上で打つ「カーン」。hz は芯の高さ、tau は余韻（秒）、hit は打つ強さ、edge は硬さ（高い響きの量）。
+ * 木や鉄琴の音は、芯だけが残って高い響きがすぐ消える。鋼は高い響きが長く残るので、上の3つも芯に続いて伸ばす。
+ * 使う響きは鉄の棒と同じ並び（1、2.76、5.4、8.93倍）だけで、半音ほどの近い高さは混ぜない。混ぜると濁って、不協和音になる。
+ * 同じ響きを2本、わずかにずらして重ね、鋼の震えを作る。ずれは1秒に数回のうなりになる幅で、濁りには聞こえない
  */
-export function anvil(r: Rng, hz: number, tau: number, hit = 1): Wave {
-  const sec = tau * 7;
-  const w = wave(sec);
-  for (const [k, t, amp] of [[1, 1, 1], [2.76, 0.42, 0.55 * hit], [5.4, 0.16, 0.3 * hit]]) {
-    add(w, wave(sec).map((_, i) => Math.sin((TAU * hz * k * i) / RATE) * Math.min(1, i / 14) * Math.exp(-i / RATE / (tau * t))), 0, amp);
+export function anvil(r: Rng, hz: number, tau: number, hit = 1, edge = 1): Wave {
+  const w = wave(tau * 6);
+  for (const [k, t, amp] of [[1, 1, 0.8], [2.76, 0.72, 0.85 * edge], [5.4, 0.42, 0.6 * edge * hit], [8.93, 0.2, 0.34 * edge * hit]]) {
+    if (hz * k > RATE * 0.45) continue;
+    const beat = 2.2 + k * 0.9;
+    for (const q of [-0.5, 0.5]) add(w, wave(tau * t * 6).map((_, i) => Math.sin((TAU * (hz * k + q * beat) * i) / RATE) * Math.min(1, i / 9) * Math.exp(-i / RATE / (tau * t))), 0, amp * (q > 0 ? 0.62 : 0.38));
   }
   // 槌が当たった瞬間の、硬くて短い接触
-  return add(w, level(filter(decay(noise(0.012, r), 0.0016), 'bp', 4200, 0.6), 0.9 * hit));
+  add(w, level(filter(decay(noise(0.02, r), 0.0022), 'hp', 3200), 1.1 * hit));
+  return add(w, level(filter(decay(noise(0.03, r), 0.005), 'bp', 5200, 0.7), 0.5 * hit));
 }
 
 export function clang(r: Rng, base: number, tau: number, sec = tau * 5): Wave {

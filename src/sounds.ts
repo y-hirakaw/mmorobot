@@ -1,6 +1,8 @@
 import './sounds.css';
 import { RECIPES, SOUND_IDS, type SoundId } from './sound/recipes';
 import { SCENE_IDS, sceneOf, type SceneId } from './sound/music';
+import { makeRng } from './core/math';
+import { TRIALS } from './sound/trials';
 import { Sound } from './view/audio';
 
 /** 効果音を1つずつ鳴らし、BGMを流して確かめるページ */
@@ -25,6 +27,24 @@ const slash3 = (id: SoundId, last: SoundId = id) => async () => {
   }
 };
 const SCENES: [string, () => Promise<void>][] = [
+  ['3回打って、強化に成功する', async () => {
+    for (let i = 0; i < 3; i++) {
+      sound.hammer();
+      await wait(260);
+    }
+    sound.forge('up');
+    await wait(1800);
+  }],
+  ['部品、高%、チップ、ほしい物を順に落とす', async () => {
+    sound.drop('part', { x: 0, y: 0, z: 6 });
+    await wait(1400);
+    sound.better();
+    await wait(2200);
+    sound.drop('chip', { x: 0, y: 0, z: 6 });
+    await wait(2200);
+    sound.wanted();
+    await wait(1800);
+  }],
   ['剣で3回斬る', slash3('clash')],
   ['斧で3回断つ', slash3('chopHit')],
   ['剣で2回、斧で締める', slash3('clash', 'chopHit')],
@@ -114,6 +134,7 @@ app.innerHTML = `
   <section><h2>BGM</h2>
     <p>狩り場は、戦うとキックと低音が入ります。場所ごとに速さと、合間に刺す音が変わります。流したまま下の「場面で聴く」を押すと、戦闘の音との釣り合いを確かめられます。</p>
     <div class="grid">${[...SCENE_IDS.map((id) => [id, `${sceneOf(id).label}（${sceneOf(id).bpm}）`]), ['', '止める']].map(([v, l]) => `<button data-mood="${v}" aria-pressed="${v === ''}">${l}</button>`).join('')}<button data-tense aria-pressed="false">戦闘中にする</button><button data-peak aria-pressed="false">追い込んだときの厚み</button></div></section>
+  ${TRIALS.map((t, n) => `<section><h2>候補：${t.title}</h2><p>${t.note}</p><div class="far" role="radiogroup" aria-label="${t.title}">${t.picks.map((p, i) => `<button role="radio" aria-checked="${!i}" data-trial="${n}" data-pick="${i}">${p.label}</button>`).join('')}</div></section>`).join('')}
   <section><h2>場面で聴く</h2><div class="grid">${SCENES.map(([l], i) => `<button data-scene="${i}">${l}</button>`).join('')}</div></section>
   ${groups.map((g) => `<section><h2>${g}</h2><div class="grid">${SOUND_IDS.filter((id) => RECIPES[id].group === g).map((id) => `<button data-id="${id}" disabled>${RECIPES[id].label}</button>`).join('')}</div></section>`).join('')}`;
 
@@ -155,6 +176,11 @@ app.addEventListener('click', async (e) => {
   } else if (b.dataset.pitch) {
     sound.pitch = Number(b.dataset.pitch);
     app.querySelectorAll('[data-pitch]').forEach((k) => k.setAttribute('aria-checked', String(k === b)));
+  } else if (b.dataset.trial) {
+    const { waves } = TRIALS[Number(b.dataset.trial)].picks[Number(b.dataset.pick)];
+    for (const [id, make] of Object.entries(waves)) sound.swap(id as SoundId, Array.from({ length: RECIPES[id as SoundId].takes }, (_, k) => make(makeRng(97 + k * 1009))));
+    app.querySelectorAll(`[data-trial="${b.dataset.trial}"]`).forEach((k) => k.setAttribute('aria-checked', String(k === b)));
+    if (waves.hammer) sound.hammer();
   } else if (b.dataset.reverb) {
     sound.reverb(b.dataset.reverb === '1');
     app.querySelectorAll('[data-reverb]').forEach((k) => k.setAttribute('aria-checked', String(k === b)));

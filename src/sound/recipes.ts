@@ -192,8 +192,44 @@ const cut = (r: Rng, o: Cut) => {
   return level(drive(out, 1.2), 0.95);
 };
 
+/** 光の音。わずかにずらした2本で、きらめきを作る。めったに出ない物が落ちたときは、どれもこれを使う */
+const gleam = (hz: number, tau: number): Wave => wave(tau * 6).map((_, i) => {
+  const t = i / RATE;
+  const a = Math.PI * 2 * hz * t;
+  return (Math.sin(a) + 0.7 * Math.sin(a * 1.0028) + 0.32 * Math.sin(a * 2.004) * Math.exp(-t / (tau * 0.4)) + 0.2 * Math.sin(a * 2.76) * Math.exp(-t / 0.05)) * Math.exp(-t / tau) * Math.min(1, t / 0.0015);
+});
+/** 素早く駆け上がる「キュ」 */
+const swoop = (from: number, to: number, sec: number): Wave => {
+  let p = 0;
+  return wave(sec).map((_, i) => {
+    const t = i / RATE;
+    p += (Math.PI * 2 * (from + (to - from) * (t / sec) ** 1.7)) / RATE;
+    return (Math.sin(p) + 0.35 * Math.sin(p * 2)) * Math.min(1, t / 0.006) * Math.min(1, (sec - t) / 0.012);
+  });
+};
+
 /** 強化で打つ響きの高さ（シ）。成功の音の和音（ミ、シ）に合わせる */
 export const ANVIL = 988;
+/** 強化で打つ。響きの高さはどの打ちも同じにし、強さだけを変える */
+export const strike = (r: Rng, hz = ANVIL, tau = 0.26, edge = 1): Wave => {
+  const w = wave(tau * 6);
+  add(w, boom(170, 90, 0.018), 0, 0.32);
+  add(w, anvil(r, hz, tau, 0.85 + r() * 0.3, edge), 0, 1);
+  // 打った瞬間だけが飛び出すので、頭を丸めて、響きを前に出す
+  return level(drive(level(w, 1), 1.9), 0.8);
+};
+/** 強化に成功。最後の一打ちが長く響き、その上で鋼の響きが下から上へ3つ伸びる */
+export const forged = (r: Rng, hz = ANVIL, edge = 1): Wave => {
+  const w = wave(3);
+  add(w, boom(140, 66, 0.05), 0, 0.5);
+  add(w, anvil(r, hz, 0.5, 1.1, edge), 0, 1);
+  add(w, gleam(659, 0.2), 0, 0.2);
+  add(w, gleam(988, 0.24), 0.1, 0.26);
+  add(w, gleam(1319, 0.4), 0.2, 0.36);
+  add(w, gleam(1976, 0.3), 0.2, 0.16);
+  add(w, scatter(0.7, r, (t) => 70 * Math.exp(-t / 0.2), () => filter(decay(noise(0.01, r), 0.0015), 'hp', 5000), (t) => Math.exp(-t / 0.25)), 0.04, 0.4);
+  return level(drive(level(w, 1), 2), 0.85);
+};
 const BASE = {
   rifle: { label: '機関砲（標準ライフル）', group: '撃つ', takes: 6, echo: 0.75, make: (r) => level(lower(gun(r, 1.7, { sec: 0.8, snap: 0.8, action: 0.8, body: 1, tail: 0.15 }), 0.92), 0.95) },
   smg: { label: '軽機関銃', group: '撃つ', takes: 6, echo: 0.5, make: (r) => level(lower(gun(r, 1.05, { sec: 0.55, snap: 0.9, action: 1.1, body: 0.8, tail: 0.095 }), 0.94), 0.9) },
@@ -761,57 +797,30 @@ const BASE = {
   jackpot: { label: 'ICチップが出た', group: '操作', takes: 1, echo: 0.55, make: (r) => {
     // キュピーン。素早く駆け上がり、澄んだ高い音が長く光る
     const w = wave(2.2);
-    let p = 0;
-    add(w, wave(0.1).map((_, i) => {
-      const t = i / RATE;
-      p += (Math.PI * 2 * (1250 + 2900 * (t / 0.1) ** 1.7)) / RATE;
-      return (Math.sin(p) + 0.35 * Math.sin(p * 2)) * Math.min(1, t / 0.006) * Math.min(1, (0.1 - t) / 0.012);
-    }), 0, 0.55);
-    const bell = (hz: number, tau: number, at: number, g: number) => {
-      const len = tau * 6;
-      add(w, wave(len).map((_, i) => {
-        const t = i / RATE;
-        const a = Math.PI * 2 * hz * t;
-        // 2本をわずかにずらして、きらめきを作る
-        return (Math.sin(a) + 0.7 * Math.sin(a * 1.0028) + 0.32 * Math.sin(a * 2.004) * Math.exp(-t / (tau * 0.4)) + 0.2 * Math.sin(a * 2.76) * Math.exp(-t / 0.05)) * Math.exp(-t / tau) * Math.min(1, t / 0.0015);
-      }), at, g);
-    };
-    bell(2637, 0.34, 0.095, 0.5);
-    bell(3951, 0.3, 0.098, 0.42);
-    bell(5274, 0.2, 0.15, 0.22);
-    for (let i = 0; i < 9; i++) bell([3951, 4699, 5274, 6272, 7902][Math.floor(r() * 5)], 0.05 + r() * 0.05, 0.2 + i * 0.062 + r() * 0.03, 0.1 * Math.exp(-i / 6));
+    add(w, swoop(1250, 4150, 0.1), 0, 0.55);
+    add(w, gleam(2637, 0.34), 0.095, 0.5);
+    add(w, gleam(3951, 0.3), 0.098, 0.42);
+    add(w, gleam(5274, 0.2), 0.15, 0.22);
+    for (let i = 0; i < 9; i++) add(w, gleam([3951, 4699, 5274, 6272, 7902][Math.floor(r() * 5)], 0.05 + r() * 0.05), 0.2 + i * 0.062 + r() * 0.03, 0.1 * Math.exp(-i / 6));
     add(w, boom(120, 60, 0.05), 0.095, 0.35);
     return level(w, 0.8);
   } },
-  hammer: { label: '強化で打つ（カン）', group: '操作', takes: 3, echo: 0.12, make: (r) => {
-    // カン。熱い鋼を金床の上で打つ。響きの高さはどの打ちも同じにし、強さだけを変える
-    const w = wave(0.75);
-    add(w, boom(190, 95, 0.028), 0, 0.75);
-    add(w, anvil(r, ANVIL, 0.085, 0.85 + r() * 0.3), 0, 1);
-    return level(w, 0.8);
-  } },
-  forgeUp: { label: '強化に成功', group: '操作', takes: 1, echo: 0.5, make: (r) => {
-    // 澄んだ鋼の響きが、下から上へ3つ重なって伸びる
-    const w = wave(1.9);
-    const bell = (hz: number, tau: number, at: number, g: number) => {
-      for (const [k, v] of [[1, 1], [2.01, 0.4], [3.02, 0.16]]) add(w, wave(tau * 5).map((_, i) => Math.sin((i / RATE) * hz * k * Math.PI * 2) * Math.min(1, i / RATE / 0.003) * Math.exp((-i / RATE / tau) * k ** 0.5)), at, g * v);
-    };
-    add(w, anvil(r, ANVIL, 0.12), 0, 0.5);
-    bell(659, 0.2, 0, 0.55);
-    bell(988, 0.24, 0.085, 0.6);
-    bell(1319, 0.34, 0.17, 0.75);
-    bell(1976, 0.2, 0.17, 0.25);
-    add(w, scatter(0.7, r, (t) => 70 * Math.exp(-t / 0.2), () => filter(decay(noise(0.01, r), 0.0015), 'hp', 5000), (t) => Math.exp(-t / 0.25)), 0.17, 0.35);
-    return level(w, 0.8);
-  } },
-  better: { label: '高%装備出現', group: '操作', takes: 1, echo: 0.4, make: (r) => {
-    // カ、キーン。重い物が落ちて、鋼の響きが1段上がる。高さは強化の音とそろえる
-    const w = wave(1.5);
-    add(w, boom(130, 58, 0.09), 0, 1.1);
-    add(w, anvil(r, ANVIL * 0.75, 0.07, 0.8), 0, 0.7);
-    add(w, anvil(r, ANVIL, 0.19, 0.9), 0.14, 1);
-    add(w, anvil(r, ANVIL * 1.5, 0.15, 0.4), 0.14, 0.28);
-    return level(w, 0.8);
+  hammer: { label: '強化で打つ（カーン）', group: '操作', takes: 3, echo: 0.3, make: (r) => strike(r) },
+  forgeUp: { label: '強化に成功', group: '操作', takes: 1, echo: 0.5, make: (r) => forged(r) },
+  better: { label: '高%装備出現', group: '操作', takes: 1, echo: 0.55, make: (r) => {
+    // ピ、ピ、ピーン。レア（jackpot）と同じ澄んだ光の音で、駆け上がる代わりに3段のぼる。緑の輪が重なる間（0.13秒ごと）に合わせる
+    const w = wave(2.4);
+    add(w, boom(150, 62, 0.07), 0, 0.7);
+    add(w, gleam(1319, 0.13), 0, 0.62);
+    add(w, gleam(1976, 0.14), 0.13, 0.62);
+    add(w, swoop(1900, 3000, 0.06), 0.2, 0.3);
+    add(w, gleam(2637, 0.42), 0.26, 0.62);
+    add(w, gleam(1319, 0.34), 0.26, 0.26);
+    add(w, gleam(3951, 0.3), 0.262, 0.3);
+    add(w, boom(130, 60, 0.06), 0.26, 0.45);
+    // 光の粒が、下から上へのぼっていく
+    for (let i = 0; i < 12; i++) add(w, gleam([2637, 3322, 3951, 5274, 6645, 7902][Math.floor(i / 2)], 0.06 + r() * 0.05), 0.34 + i * 0.055 + r() * 0.015, 0.13 * Math.exp(-i / 9));
+    return level(drive(level(w, 1), 1.5), 0.72);
   } },
   forgeStay: { label: '強化に失敗（そのまま）', group: '操作', takes: 1, echo: 0.2, make: (r) => {
     // 鈍くこもった一打ち。響かずに止まり、熱が抜ける

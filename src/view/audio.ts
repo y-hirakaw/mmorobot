@@ -194,6 +194,12 @@ export class Sound {
     return this.ctx?.sampleRate ?? 0;
   }
 
+  /** 波形を差し替える。聴き比べのページで、候補を聴くときに使う */
+  swap(id: SoundId, waves: Float32Array[]) {
+    this.bank_.waves[id] = waves;
+    delete this.bufs[id];
+  }
+
   /** 用意できている音の種類。試聴のページで使う */
   get ready() {
     return SOUND_IDS.filter((id) => this.bank_.waves[id]?.length);
