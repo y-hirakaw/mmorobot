@@ -36,13 +36,14 @@ const kept = (e: Element | null) => !!e?.closest('[translate=no]');
 
 function sweep(n: Node) {
   if (n.nodeType === Node.TEXT_NODE) {
-    if (kept(n.parentElement) || n.parentElement instanceof HTMLStyleElement) return;
+    if (kept(n.parentElement)) return;
     const was = (n as Text).data;
     const now = tr(was);
     if (now !== was) (n as Text).data = now;
     return;
   }
-  if (!(n instanceof Element)) return;
+  // 1ファイル版では、プログラムがまるごと script の中の文として入っている。訳そうとすると固まる
+  if (!(n instanceof Element) || n instanceof HTMLStyleElement || n instanceof HTMLScriptElement) return;
   if (kept(n)) return;
   for (const a of ATTRS) label(n, a);
   n.childNodes.forEach(sweep);

@@ -116,7 +116,14 @@ function save() {
 
 /** 景色を見に来た人の持ち物。機体作りと案内は飛ばす */
 function visitor(map: MapId) {
-  return Object.assign(createInventory(), { created: true, guide: DONE, human: { ...PRESETS[0] }, place: { map, at: [0, -150, 0] } });
+  const { dungeon } = mapDef(map);
+  const inv = Object.assign(createInventory(), { created: true, guide: DONE, human: { ...PRESETS[0] }, place: { map, at: [0, dungeon ? -118 : -150, 0] } });
+  // ダンジョンは戦いを見てもらうので、その土地へ来る頃の強さにする
+  if (dungeon) {
+    inv.arts.level = 30;
+    for (const p of inv.parts) p.level = 7;
+  }
+  return inv;
 }
 const saved = visit ? visitor(visit) : load();
 if (saved) {
