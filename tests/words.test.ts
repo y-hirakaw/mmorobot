@@ -37,7 +37,8 @@ const SKIP = ['の説明がない', '7の7', '7を手で持つ7', '77', '失敗�
 
 it('コードに書いた画面の文も、英語にできる', () => {
   const code = import.meta.glob<string>(['../src/{core,play,ui,input}/**/*.ts', '../src/main.ts'], { eager: true, query: '?raw', import: 'default' });
-  const left = Object.entries(code).flatMap(([f, text]) => {
+  // Xに書く文は、日本語と英語を別々に組み立てる（tests/deeds.test.ts が見る）
+  const left = Object.entries(code).filter(([f]) => !f.endsWith('/draft.ts')).flatMap(([f, text]) => {
     let s = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[\s;{])\/\/.*$/gm, '');
     for (let i = 0; i < 6; i++) s = s.replace(/\$\{[^{}]*\}/g, '7');
     const bits = s.split(/<[^<>]*>|[`'"\n]/).map((b) => b.trim());

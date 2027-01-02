@@ -36,6 +36,8 @@ import { StoryView } from './ui/storyView';
 import type { TaleId } from './core/story';
 import { RateCard } from './ui/rate';
 import { Director } from './play/director';
+import { deedsOf } from './core/deeds';
+import { liveFeedback } from './ui/feedback';
 import { Settings } from './ui/settings';
 import { Clock } from './play/clock';
 import { onFight } from './play/onFight';
@@ -426,6 +428,8 @@ garage.onCreate = (slot) => {
 };
 const ask = new Ask(app);
 const rateCard = new RateCard(app);
+// Xに書く文に、いまの強さと進みを入れる
+liveFeedback(() => deedsOf(game.inv));
 // 話の区切りで感想を聞く。一度答えた人には出ない
 const RATED: Partial<Record<TaleId, [string, string]>> = { valleyEnd: ['第2話', 'story2'], sameEnd: ['第3話', 'story3'] };
 director.onEnd = (id, next) => {
