@@ -100,18 +100,18 @@
   "hurt": 2000
  },
  "kiln": {
-  "win": 0.4666666666666667,
-  "time": 59.8,
-  "hurt": 1402
+  "win": 0,
+  "time": null,
+  "hurt": 1420
  },
  "bailer": {
   "win": 0,
   "time": null,
-  "hurt": 1431
+  "hurt": 1502
  },
  "gauger": {
   "win": 0,
   "time": null,
-  "hurt": 1394
+  "hurt": 1480
  }
 }

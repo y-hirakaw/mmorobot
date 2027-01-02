@@ -120,7 +120,8 @@ describe('検め手の部位と止まる所', () => {
       const e = foe();
       e.parts.core *= ratio;
       let most = 0;
-      run(e, 60, (_, k) => ((most = Math.max(most, (k.mem.s ?? 0) + (k.mem.g ?? 0) + (k.mem.f ?? 0))), vec(15, 0, -8)));
+      run(e, 60, (_, k) => ((most = Math.max(most, // 通り過ぎた枠は数えない
+        (k.mem.s && (k.mem.sz! + 8) * k.mem.sd! <= 0 ? 1 : 0) + (k.mem.g ?? 0) + (k.mem.f ?? 0))), vec(15, 0, -8)));
       return most;
     };
     expect(two(1)).toBe(1);

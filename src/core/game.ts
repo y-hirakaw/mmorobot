@@ -1,4 +1,5 @@
 import { carryAt } from './belts';
+import { createRide, stepRide, unseen, type Ride } from './ride';
 import { reelAlong } from './foes/reeler';
 import drone from '../data/drone.json';
 import drops from '../data/drops.json';
@@ -43,6 +44,7 @@ export interface Game {
   enemies: Enemy[];
   /** 熱に反応する土地での、自機の熱 */
   heat: Heat;
+  ride: Ride;
   /** 水刃銃が当て続けている部位と、切り込みの深さ（0〜1）、途切れてからの秒数 */
   bore: { enemy: number; part: PartId; deep: number; idle: number } | null;
   shots: Shot[];
@@ -89,6 +91,7 @@ export function createGame(seed = 1, inv = createInventory()): Game {
     player: createPlayer(stats.maxHp, stats.speed, stats.energy),
     enemies: [],
     heat: createHeat(),
+    ride: createRide(),
     bore: null,
     shots: [],
     zones: [],
@@ -394,6 +397,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   for (const id of SUPPLY_IDS) g.supplyWait[id] = Math.max(0, (g.supplyWait[id] ?? 0) - dt);
   const supply = SUPPLY_IDS[input.supply];
   if (supply && !useSupply(g, supply, events)) events.push({ type: 'castFail' });
+  stepRide(g, input, dt, events);
   beforeMove(g, dt);
   if (g.foot) {
     if (stepFoot(p, g.foot, input, dt, g.world)) {
@@ -472,7 +476,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   }
 
   // 敵
-  const seen = { pos: p.pos, vel: p.vel, height: playerCfg.bodyHeight, active: p.down <= 0, quiet: quiet(g) };
+  const seen = { pos: p.pos, vel: p.vel, height: playerCfg.bodyHeight, active: p.down <= 0, quiet: unseen(g) ? 0 : quiet(g) };
   for (const e of g.enemies) {
     // 母機のいる仲間は、ひとりでには出直さない
     if (e.nest !== undefined && e.mode === 'dead') e.respawn = Math.max(e.respawn, 1);

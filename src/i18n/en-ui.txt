@@ -694,3 +694,5 @@ GitHubに書く = Write on GitHub
 鍛える = Train
 狩る = Hunt
 もいだ武器は、自分の武器になる。 = Every weapon you tear off becomes yours.
+帯の上で動かなければ、部品に紛れて気づかれない = Stay still on a belt and you pass for spare parts
+気づかれていない = Unseen

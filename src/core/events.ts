@@ -69,6 +69,7 @@ export type GameEvent =
   | { type: 'enemySpawn'; enemy: number }
   /** 熱に気づかれかけている、床に機械が集まり始めた、冷えたので床へ戻っていく */
   | { type: 'heatNotice' }
+  | { type: 'ride'; on: boolean; first: boolean }
   | { type: 'heatGather'; pos: Vec3; time: number }
   /** 床へ戻る。何体同時でも、知らせるのは1体だけ */
   | { type: 'enemySink'; enemy: number; time: number; tell: boolean }

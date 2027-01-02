@@ -16,6 +16,7 @@
   "repair": 0.05,
   "respawn": 28,
   "exp": 16,
+  "tool": true,
   "sense": { "aggroRange": 62, "giveUpRange": 125, "leash": 120 },
   "move": { "armed": "trudge", "unarmed": "shamble", "range": 24, "speed": 15, "speedNoLegs": 2, "turnRate": 3.2, "turnRateNoLegs": 1, "wander": 12 },
   "attacks": { "range": 60, "spread": 0.015, "spreadNoHead": 0.075, "ram": { "range": 5.5, "cooldown": 1.8, "damage": 14 } },

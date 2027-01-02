@@ -20,8 +20,8 @@
   "attacks": { "range": 130, "spread": 0.02, "spreadNoHead": 0.02, "ram": { "range": 9, "cooldown": 2.4, "damage": 40 } },
   "special": {
     "id": "prove", "label": "枠を通す 48、つかむ 52、帯で端まで運ぶ 44", "arms": "armR armL legs",
-    "first": 1.4, "slide": 1.5, "settle": 0.35, "gap": 27, "near": -34, "far": 44, "rest": 2.6, "dry": 4.8, "wild": 0.4, "lag": 1.15,
-    "warn": 1.25, "speed": 32, "out": 5, "size": 48, "push": 320, "low0": -70, "low1": 62,
+    "first": 1.4, "slide": 1.5, "settle": 0.35, "gap": 27, "near": -34, "far": 44, "rest": 1.9, "dry": 3.4, "wild": 0.75, "lag": 1.15,
+    "warn": 1.15, "speed": 32, "out": 5, "size": 48, "push": 320, "low0": -70, "low1": 62,
     "edge": 20.6, "side": 12, "open": 6.8, "head": 15.5, "sill": 7.6, "beam": 11.5, "top": 23, "slim": 0.9, "ease": 0.9, "tall": 9, "low": 0.45,
     "follow": 0.55, "set": 0.75, "grip": 0.55, "chase": 90, "jaw": 5, "reach": 7, "high": 12, "pull": 52,
     "stir": 0.95, "flow": 2.5, "haul": 36, "belt": 7, "away": 0.6, "stop0": -46, "stop1": 54, "wall": 4, "press": 44

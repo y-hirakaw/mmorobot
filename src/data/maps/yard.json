@@ -4,7 +4,7 @@
   "music": "yard", "kin": "haul",
   "seed": 79, "radius": 260,
   "clusters": 0, "blocksPerCluster": [0, 0], "blockHalfSize": [1, 1], "blockHeight": [1, 1],
-  "power": { "grade": 3, "hp": 3.9, "damage": 2.4, "roll": 0.3, "exp": 6 },
+  "power": { "grade": 3, "hp": 3.9, "damage": 2.4, "roll": 0.3, "exp": 6, "truce": true },
   "look": { "haze": "#a3a67c", "sky": "#20322f", "ground": "#59645c", "glow": "#f0dfa0", "reach": [60, 470] },
   "yard": { "pitch": [76, 80], "half": [18, 26], "height": [27, 36], "steps": 4, "belt": 8, "speed": 9 },
   "groups": [

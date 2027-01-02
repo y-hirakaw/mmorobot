@@ -15,6 +15,7 @@
   "repair": 0.08,
   "respawn": 34,
   "exp": 30,
+  "tool": true,
   "sense": { "aggroRange": 70, "giveUpRange": 130, "leash": 120 },
   "move": { "armed": "reel", "unarmed": "close", "range": 40, "speed": 10, "speedNoLegs": 1.5, "turnRate": 2.2, "turnRateNoLegs": 0.8, "wander": 3 },
   "attacks": { "range": 80, "spread": 0.02, "spreadNoHead": 0.02, "ram": { "range": 6, "cooldown": 2, "damage": 18 } },

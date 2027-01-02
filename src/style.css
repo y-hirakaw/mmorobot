@@ -1389,3 +1389,8 @@ body:not(.uses-touch) .acts-bar .first:not(:only-child) { filter: brightness(1.3
 .peril[hidden] { display: none; }
 @keyframes peril { 50% { opacity: calc(var(--k, 0.5) * 0.55); } }
 @media (prefers-reduced-motion: reduce) { .peril { animation: none; } }
+
+/* 動く床で部品に紛れている間の印 */
+.unseen-tag { position: absolute; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); translate: -50% 0; padding: 3px 14px; background: #0c1514d0; color: #7ff2d8; border: 1px solid #7ff2d880; font-size: 14px; font-weight: 700; }
+.uses-touch .unseen-tag { bottom: auto; top: calc(50% + 120px); }
+.unseen-tag[hidden] { display: none; }

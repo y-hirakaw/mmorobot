@@ -400,12 +400,12 @@ export class Sound {
   /** 浮揚器が落ちる、うなりが下がる音 */
   liftOff() { this.play('liftOff', { gain: 0.9 }); }
   liftOn() { this.play('liftOn', { gain: 0.6 }); }
-  heavyStep(hard: boolean) { this.play(hard ? 'stepHard' : 'step', { gain: 1.3, rate: 0.76 }); }
+  heavyStep(hard: boolean) { this.play(hard ? 'stepHard' : 'step', { gain: 1.45, rate: 0.72 }); }
   slam(at?: Vec3) { this.play('slam', { gain: 1.1, at }); }
   scrape() { this.play('tear', { gain: 0.16, rate: 1.1 }); }
   /** 機体を降りて、自分の足で歩く */
-  walk(hard: boolean) { this.play(hard ? 'shoeHard' : 'shoe', { gain: 0.3, rate: 0.94 + Math.random() * 0.12 }); }
-  step(hard = false) { this.play(hard ? 'stepHard' : 'step', { gain: 0.6, rate: 0.95 + Math.random() * 0.1 }); }
+  walk(hard: boolean) { this.play(hard ? 'shoeHard' : 'shoe', { gain: 0.19, rate: 0.94 + Math.random() * 0.12 }); }
+  step(hard = false) { this.play(hard ? 'stepHard' : 'step', { gain: 0.74, rate: 0.9 + Math.random() * 0.1 }); }
   dash() { this.play('dash', { gain: 0.85 }); }
   ignite() { this.play('ignite', { gain: 0.5 }); }
   /** 溜めた分が弾ける */

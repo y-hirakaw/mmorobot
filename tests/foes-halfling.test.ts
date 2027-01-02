@@ -126,15 +126,35 @@ describe('解く流れの組みかけ', () => {
   });
 });
 
-describe('荷役の古い型', () => {
-  it('近くに居ても、撃たれるまでは襲ってこない', () => {
+describe('鳴り町で、襲う敵と襲わない敵', () => {
+  const truce = { grade: 0, hp: 50, damage: 1, truce: true };
+  const meet = (type: 'halfling' | 'howitzer', at = 30) => {
     const g = duel();
-    const e = g.enemies[0] = Object.assign(createEnemy(0, 'warden', 0, 30, 0, { grade: 0, hp: 50, damage: 1, kin: 'haul' }), { id: 0 });
+    const e = g.enemies[0] = Object.assign(createEnemy(0, type, g.player.pos.x, g.player.pos.z + at, 0, truce), { id: 0 });
+    return { g, e };
+  };
+  it('作業の機械は、撃たれるまで襲ってこない。兵器は、見つければ襲ってくる', () => {
+    const { g, e } = meet('halfling');
     run(g, 5);
     expect(e.mode).toBe('idle');
     damagePart(e, 'core', 1, vec(0, 0, 1), []);
     run(g, 0.2);
     expect(e.mode).toBe('fight');
+    const gun = meet('howitzer');
+    run(gun.g, 1);
+    expect(gun.e.mode).toBe('fight');
+  });
+  it('帯の上で動かなければ兵器にも気づかれず、動くと気づかれる', () => {
+    const { g, e } = meet('howitzer', 40);
+    g.world.belts = [{ x: 0, z: 0, hx: 400, hz: 400, vz: 0.01 }];
+    e.mode = 'return';
+    run(g, 3);
+    expect(e.mode).not.toBe('fight');
+    for (let i = 0; i < 60; i++) stepGame(g, { ...emptyInput(), moveX: 1 }, 1 / 60);
+    expect(e.mode).toBe('fight');
+    // 追われていても、撃っていなければ、止まれば見失う
+    run(g, 1);
+    expect(e.mode).not.toBe('fight');
   });
 });
 

@@ -1,3 +1,4 @@
+import { unseen } from '../core/ride';
 import { pilotType, expRatio, LEVEL_CAP } from '../core/arts';
 import { berths } from '../core/pilots';
 import * as THREE from 'three';
@@ -88,6 +89,7 @@ export class Hud {
       <button class="drone" data-a="drone" aria-label="ドローンの映像を拡大"><span data-e="droneText">ドローン</span></button>
       <div class="signs" data-e="signs"></div>
       <div class="peril" data-e="peril" hidden></div>
+      <div class="unseen-tag" data-e="unseen" hidden>気づかれていない</div>
       <div class="wants" data-e="wants"></div>
       <div class="acts-bar" data-e="acts"></div>
       <button class="cargo" data-a="menu" data-e="cargo"></button>
@@ -479,6 +481,7 @@ export class Hud {
     // 残りが少ないほど濃くする。真ん中は空け、狙いを隠さない
     const peril = p.down > 0 || g.world.safe ? 0 : Math.max(0, 1 - p.hp / p.maxHp / PERIL);
     e.peril.hidden = peril <= 0;
+    e.unseen.hidden = !unseen(g);
     e.peril.style.setProperty('--k', (0.45 + 0.55 * peril).toFixed(2));
     this.root.querySelector('[data-a=lock]')!.classList.toggle('off', !g.lock.enabled);
     if (this.callTimer > 0 && (this.callTimer -= dt) <= 0) e.call.classList.remove('show');

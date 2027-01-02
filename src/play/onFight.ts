@@ -425,6 +425,9 @@ export function onFight(s: Scene) {
       sound.play('latch', { gain: 1, rate: 0.45, at: e.pos });
       rig.shake(0.2 * s.near(e.pos));
     },
+    ride(e) {
+      if (e.first) hud.note('帯の上で動かなければ、部品に紛れて気づかれない');
+    },
     enemySink(e) {
       s.enemies[e.enemy].sink(e.time);
       sinkInto(s.enemies[e.enemy].enemy.pos, e.time);

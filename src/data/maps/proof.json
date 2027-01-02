@@ -10,7 +10,7 @@
   "blocksPerCluster": [0, 0],
   "blockHalfSize": [1, 1],
   "blockHeight": [1, 1],
-  "power": {"grade": 3, "hp": 4.3, "damage": 2.6, "roll": 0.35, "exp": 2.6},
+  "power": {"grade": 3, "hp": 15, "damage": 5, "roll": 0.35, "exp": 2.6},
   "look": {"haze": "#6f7c60", "sky": "#20322f", "ground": "#59645c", "reach": [70, 340]},
   "groups": [{"type": "gauger", "x": 0, "z": 20, "count": 1, "once": true}],
   "portals": [

@@ -50,6 +50,8 @@ export interface EnemyDef {
   /** 乗り手が得る経験 */
   exp: number;
   /** 気づく距離、あきらめる距離、持ち場から離れてよい距離 */
+  /** 戦うためではなく、作業のための機械 */
+  tool?: boolean;
   sense: { aggroRange: number; giveUpRange: number; leash: number };
   /** 動き方（attacks.ts の STEERS）と、保つ距離、速さ */
   move: { armed: SteerId; unarmed: SteerId; range: number; speed: number; speedNoLegs: number; turnRate: number; turnRateNoLegs: number; wander: number; /** 飛ぶ高さ（m）。書くと宙に浮いて動く */ hover?: number; /** 前後の区別が無い体。近いほうの面を向け、見つかる前は土地の升目に向きをそろえる */ twoFaced?: boolean };
@@ -98,6 +100,8 @@ export interface Power {
   exp?: number;
   /** その土地の姿。名前と色が変わる（data/kin.json） */
   kin?: KinId;
+  /** 作業をする機械が、手を出されるまで襲わない土地 */
+  truce?: boolean;
   /** 居る土地。その土地だけの落とし物に使う。倒した敵の見分け（foeKey）には入れない */
   land?: string;
   /** 群れの中の階級。書かなければふつう */
@@ -287,8 +291,8 @@ export const chargeTime = (e: Pick<Enemy, 'type'>) => enemyDef(e).attacks.shell?
 /** 1発で大破させてくる相手か */
 export const isDeadly = (e: Enemy, maxHp: number) => (enemyDef(e).attacks.shell?.damage ?? 0) * e.power.damage >= maxHp;
 
-/** 荷を運んでいる古い型は、手を出されるまで片付けに来ない（W44） */
-export const calm = (e: Pick<Enemy, 'power' | 'provoked'>) => !!e.power.kin && 'calm' in kin[e.power.kin] && e.provoked <= 0;
+/** 鳴り町では、作業をする機械は手を出されるまで襲ってこない。兵器は、見つければ襲ってくる（本人、2027-01-02） */
+export const calm = (e: Pick<Enemy, 'type' | 'power' | 'provoked'>) => !!e.power.truce && !!enemyDef(e).tool && e.provoked <= 0;
 
 export function alert(e: Enemy, events: GameEvent[]) {
   if (e.mode === 'idle' || e.mode === 'return') {
@@ -404,7 +408,7 @@ export function stepEnemy(
   if (e.mode === 'idle' && t.active && !calm(e) && d < def.sense.aggroRange * (t.quiet ?? 1) && !(world.ceiling && blocked(world, place(e, [0, 3, 0]), vec(t.pos.x, t.pos.y + t.height, t.pos.z)))) alert(e, events);
   e.provoked = Math.max(0, e.provoked - dt);
   // 撃たれている間は、持ち場を離れても追ってくる。離れた所から一方的に削れないようにする
-  if (e.mode === 'fight' && (!t.active || (e.provoked === 0 && (d > def.sense.giveUpRange || distXZ(e.pos, e.home) > def.sense.leash)))) {
+  if (e.mode === 'fight' && (!t.active || (t.quiet === 0 && e.provoked === 0) || (e.provoked === 0 && (d > def.sense.giveUpRange || distXZ(e.pos, e.home) > def.sense.leash)))) {
     e.mode = 'return';
     events.push({ type: 'enemyGiveUp', enemy: e.id });
     e.charge = e.missilesLeft = 0;

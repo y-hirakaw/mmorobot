@@ -5,7 +5,7 @@ import { storeMax, whyNot } from '../../src/core/cast';
 import type { GameEvent } from '../../src/core/events';
 import { applyLoadout, createGame, stepGame, type Game } from '../../src/core/game';
 import { emptyInput, type Input } from '../../src/core/input';
-import { createInventory, dressUp, itemDef, startBody, startPicks, type ItemId, type Picks } from '../../src/core/inventory';
+import { createInventory, deriveStats, dressUp, itemDef, startBody, startPicks, type ItemId, type Picks } from '../../src/core/inventory';
 import { matPrice, type MatId } from '../../src/core/materials';
 import { distXZ, wrapAngle } from '../../src/core/math';
 import maps from '../../src/data/maps';
@@ -15,7 +15,7 @@ import { mapDef, type MapId } from '../../src/core/world';
  * 画面なしで戦う乗り手。強さの比べっこに使う目安で、人の上手さや気持ちよさは表さない。
  * 狙った距離を保って横へ動き続け、砲撃の溜めが見えたら避け、スキルは「衝天で浮かせて重圧で落とす」か、炎と氷の使える物を順に使う。
  */
-export interface Build { name: string; picks: Partial<Picks>; type?: PilotType; set?: ArtId[]; skills?: number; /** 付けている装備の強化。2人目からの乗り手が、倉庫の装備を借りたときを見る */ forged?: number }
+export interface Build { name: string; picks: Partial<Picks>; type?: PilotType; set?: ArtId[]; skills?: number; /** 付けている装備の強化。2人目からの乗り手が、倉庫の装備を借りたときを見る */ forged?: number; /** 本人が実際に育てた機体（2027-01-02 の画面）に合わせる */ like?: 'owner' }
 export const BUILDS: Build[] = [
   { name: '初期（機関銃＋砲）', picks: {} },
   { name: '剣＋砲', picks: { armR: 'sword' } },
@@ -35,6 +35,7 @@ export const CASTERS: Build[] = [
   { name: 'ユラギ・剣 Lv10', picks: { armR: 'sword' }, type: 'thermal', set: ['blaze', 'cross', 'fireEnchant', 'iceEnchant'], skills: 10 },
   { name: 'シラベ・銃 Lv1', picks: {}, type: 'tuner', set: ['volley', 'scan', 'strip', 'rush'] },
   { name: 'シラベ・剣 Lv10', picks: { armR: 'sword' }, type: 'tuner', set: ['volley', 'scan', 'strip', 'rush'], skills: 10 },
+  { name: '育った人（本人の記録。シラベ・剣 Lv26）', picks: { armR: 'sword' }, type: 'tuner', set: ['rush', 'volley', 'scan', 'feather'], skills: 26, like: 'owner' },
   { name: 'コダマ・銃 Lv1', picks: {}, type: 'bulwark', set: ['brace', 'release', 'onrush', 'ward'] },
   { name: 'コダマ・盾 Lv10', picks: { armL: 'beamShield' }, type: 'bulwark', set: ['brace', 'release', 'onrush', 'fissure'], skills: 10 },
 ];
@@ -54,6 +55,14 @@ export function start(build: Build, seed: number): Game {
   }
   dressUp(inv, startBody(), picks);
   if (build.forged) for (const p of inv.parts) if (Object.values(inv.equip).includes(p.uid)) p.level = build.forged;
+  if (build.like) {
+    inv.arts.learned = { rush: 4, volley: 5, scan: 2, feather: 2, strip: 1, reachOut: 10, aimed: 2 };
+    inv.arts.abilities = { magic: 0, handling: 38, sense: 25, tough: 0 };
+    // 画面の火力（毎秒966）になるまで、剣の当たり値を上げる
+    const sword = inv.parts.find((p) => p.uid === inv.equip.armR)!;
+    sword.level = 10;
+    for (sword.roll = 0; sword.roll < 2 && deriveStats(inv).fire.any < 966; sword.roll += 0.02);
+  }
   const g = createGame(seed, inv);
   applyLoadout(g);
   g.player.hp = g.player.maxHp;

@@ -414,13 +414,15 @@ const BASE = {
   // 前の足音は、中くらいの高さの響き（82→40Hz、150→80Hz）が残り、板張りの床を踏んだように聞こえた（本人、2027-01-02）。
   // 響きを無くし、重さは低い一打、地面は砂利の粒で作る
   step: { label: '足音（土）', group: '機体', takes: 6, echo: 0.05, make: (r) => {
-    const w = wave(0.75);
+    const w = wave(0.95);
     // 何十トンかが乗る。耳より腹に来る高さで、すぐ止まる
-    add(w, boom(62 * vary(r, 0.08), 36, 0.05), 0.01, 0.95);
-    add(w, filter(decay(brown(0.3, r), 0.06, 0.006), 'bp', 170, 0.6), 0.008, 3.4);
+    add(w, boom(58 * vary(r, 0.08), 31, 0.085), 0.01, 1.35);
+    add(w, filter(decay(brown(0.5, r), 0.1, 0.006), 'bp', 140, 0.6), 0.008, 4.4);
     // 足の裏で土と砂利がつぶれる。踏んでから沈むまで、粒が続く
-    add(w, filter(rubble(r, 0.34, 0.085, 0.45), 'lp', 2100), 0.014, 1.5);
+    add(w, filter(rubble(r, 0.34, 0.085, 0.45), 'lp', 1800), 0.014, 2.3);
     add(w, filter(shape(noise(0.3, r), (t) => Math.min(1, t / 0.03) * Math.exp(-t / 0.075)), 'bp', 520 * vary(r, 0.2), 0.6), 0.01, 1.5);
+    // 体の重さが遅れて乗り、地面が沈む
+    add(w, boom(48 * vary(r, 0.06), 29, 0.08), 0.1, 0.8);
     // 装甲がわずかに鳴る。つま先側が少し遅れて着く
     add(w, iron(r, { base: 190 * vary(r, 0.2), top: 1500, tau: 0.018, sec: 0.12, n: 16 }), 0.016, 0.22);
     add(w, filter(decay(noise(0.12, r), 0.028, 0.004), 'lp', 520), 0.085 + r() * 0.02, 1.5);
@@ -428,10 +430,10 @@ const BASE = {
   } },
   stepHard: { label: '足音（工場の床）', group: '機体', takes: 6, echo: 0.16, make: (r) => {
     const w = wave(0.75);
-    add(w, boom(66 * vary(r, 0.08), 38, 0.045), 0.006, 0.95);
+    add(w, boom(60 * vary(r, 0.08), 33, 0.075), 0.006, 1.35);
     // 厚い床に鋼の足が当たる。板のように鳴らさず、硬い一打で止める
     add(w, filter(decay(noise(0.05, r), 0.006, 0.0008), 'bp', 1150 * vary(r, 0.15), 0.6), 0, 2.6);
-    add(w, filter(decay(brown(0.25, r), 0.045, 0.002), 'bp', 210, 0.6), 0.002, 3.2);
+    add(w, filter(decay(brown(0.4, r), 0.08, 0.002), 'bp', 170, 0.6), 0.002, 4.2);
     add(w, iron(r, { base: 240 * vary(r, 0.2), top: 2600, tau: 0.022, sec: 0.16, n: 22 }), 0.002, 0.45);
     add(w, filter(decay(noise(0.06, r), 0.01, 0.001), 'bp', 900, 0.6), 0.09 + r() * 0.02, 1.3);
     return level(weigh(w, 0.9, 0.6), 0.5);
@@ -440,9 +442,9 @@ const BASE = {
     const w = wave(0.28);
     // かかとは鈍く小さく、つま先で砂がこすれる。音の高さは感じさせない
     add(w, filter(decay(noise(0.06, r), 0.011, 0.002), 'lp', 420 * vary(r, 0.15)), 0, 4);
-    add(w, filter(rubble(r, 0.13, 0.03, 0.05), 'bp', 1500, 0.5), 0.004, 0.35);
+    add(w, filter(rubble(r, 0.13, 0.03, 0.05), 'bp', 1300, 0.5), 0.004, 0.16);
     const len = 0.085 + r() * 0.03;
-    add(w, filter(shape(noise(len, r), (t) => Math.sin(Math.PI * Math.min(1, t / len)) ** 1.5 * (0.6 + 0.4 * r())), 'bp', 1700 * vary(r, 0.25), 0.7), 0.055 + r() * 0.015, 0.5);
+    add(w, filter(shape(noise(len, r), (t) => Math.sin(Math.PI * Math.min(1, t / len)) ** 1.5 * (0.6 + 0.4 * r())), 'bp', 1500 * vary(r, 0.25), 0.7), 0.055 + r() * 0.015, 0.24);
     return level(w, 0.5);
   } },
   shoeHard: { label: '人の足音（石畳と床）', group: '機体', takes: 8, echo: 0.07, make: (r) => {
