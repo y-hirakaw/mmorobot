@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import maps from '../src/data/maps';
 import { partMax } from '../src/core/enemy';
 import type { GameEvent } from '../src/core/events';
-import { act, actions, applyLoadout, createGame, droneOn, launchDrone, stepGame, type Game } from '../src/core/game';
+import { act, actions, applyLoadout, createGame, droneOn, dronesLeft, launchDrone, stepGame, type Game } from '../src/core/game';
 import { emptyInput, type Input } from '../src/core/input';
 import { createInventory, equip } from '../src/core/inventory';
 import { vec } from '../src/core/math';
@@ -130,21 +130,27 @@ describe('帰還ポイント', () => {
 });
 
 describe('ドローンの時間', () => {
-  it('飛ばすと1機減り、時間が来ると切れ、街で補充される', () => {
+  it('所持品から1機使い、切れると次へ替わり、無くなると消える。街に居る間は減らない', () => {
     const g = startAt('waste', 0, 4);
     equip(g.inv, g.inv.parts.find((p) => p.item === 'head')!);
     applyLoadout(g);
-    const { stock } = g.drone;
+    g.inv.cargo.supplies.drone = 2;
     expect(droneOn(g)).toBe(false);
     expect(launchDrone(g)).toBe(true);
     expect(launchDrone(g)).toBe(false);
-    expect(g.drone.stock).toBe(stock - 1);
+    expect(dronesLeft(g)).toBe(1);
+    expect(g.drone.left).toBe(180);
+    g.drone.left = 0.05;
+    run(g, 0.2);
     expect(droneOn(g)).toBe(true);
+    expect(dronesLeft(g)).toBe(0);
     g.drone.left = 0.05;
     run(g, 0.2);
     expect(droneOn(g)).toBe(false);
+    expect(launchDrone(g)).toBe(false);
+    g.drone.left = 50;
     g.leaving = { map: 'town', at: [0, 0, 0] };
-    run(g, 0.1);
-    expect(g.drone.stock).toBe(stock);
+    run(g, 1);
+    expect(g.drone.left).toBeGreaterThan(49);
   });
 });

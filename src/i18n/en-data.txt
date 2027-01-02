@@ -684,3 +684,5 @@
 いっぱい = Full
 浮揚が足りない = Not enough lift
 ほとんど動けない = Barely able to move
+無線ドローン = Wireless Drone
+頭上へ飛ばし、上から見た映像を送らせる = Flies overhead and sends back a view from above

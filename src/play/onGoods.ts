@@ -191,6 +191,10 @@ export function onGoods(s: Scene) {
       if (fresh) track('dungeon_lap', { map: e.map, lap: lap + 1 });
       s.save();
     },
+    droneDone(e) {
+      if (e.next) sound.drone();
+      hud.note(e.next ? `次のドローンを飛ばした　残り${e.left}` : 'ドローンが無くなった', e.next ? undefined : 'warn');
+    },
     supply(e) {
       const d = supplyDef(e.id);
       sound.supply(!!d.heal);

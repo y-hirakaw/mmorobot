@@ -27,6 +27,8 @@ export type GameEvent =
   | { type: 'overheat' }
   /** 浮揚が戻った */
   | { type: 'liftBack' }
+  /** 無線ドローンの飛べる時間が切れた。next は、次の1機に替わったか */
+  | { type: 'droneDone'; next: boolean; left: number }
   | { type: 'fire'; arm: 'armR' | 'armL'; kind: ShotKind }
   /** 引き爪（core/arms/hook.ts）。飛ばした、刺さった、壁に当たった、届かなかった、巻き戻り始めた、手に戻った */
   | { type: 'hook'; how: 'throw' | 'bite' | 'clang' | 'short' | 'back' | 'home'; pos: Vec3; enemy?: number; part?: PartId }

@@ -5,7 +5,6 @@ import { stepThread, tie } from './arms/thread';
 import { carryAt } from './belts';
 import { createRide, stepRide, unseen, type Ride } from './ride';
 import { reelAlong } from './foes/reeler';
-import drone from '../data/drone.json';
 import drops from '../data/drops.json';
 import playerCfg from '../data/player.json';
 import weightCfg from '../data/weight.json';
@@ -34,7 +33,7 @@ import { createPlayer, spend, stepPlayer, type Player } from './player';
 import { liftUnder, shut, stepPlates } from './plates';
 import { leadPoint, sweepSphere, velocityTo, type Shot } from './shots';
 import { choose, createLock, enemyBeside, nextPart, partInDirection, turnAbout, updateLock, type Lock } from './targeting';
-import { SUPPLY_IDS, useSupply, type SupplyId } from './supplies';
+import { addSupply, QUICK_IDS, SUPPLY_IDS, supplyDef, useSupply, type SupplyId } from './supplies';
 import { BOUTS, setDuel, stepDuel, taleAt, tower, type Duel, type TaleId } from './story';
 import { blocked, createWorld, isLair, doorOf, towerDoor, roofAt, SHOP_IDS, type ShopId, floorAt, mapDef, patternsOf, sameDungeon, PORTAL_HOLD, PORTAL_RADIUS, SITE_RADIUS, type MapId, type World, hitBlock, wallBetween } from './world';
 
@@ -70,7 +69,7 @@ export interface Game {
   portalReady: boolean;
   /** 移動ポイントの中に立ち続けた秒数 */
   gateStay: number;
-  drone: { left: number; stock: number };
+  drone: { left: number };
   casting: Casting;
   /** 消耗品を続けて使えるまでの残り秒数 */
   supplyWait: Partial<Record<SupplyId, number>>;
@@ -92,7 +91,7 @@ export function createGame(seed = 1, inv = createInventory()): Game {
     foot: null,
     portalReady: false,
     gateStay: 0,
-    drone: { left: 0, stock: drone.stock },
+    drone: { left: 0 },
     world: { radius: 0, blocks: [] },
     player: createPlayer(stats.maxHp, stats.speed, stats.energy),
     enemies: [],
@@ -151,7 +150,6 @@ function enter(g: Game, place: Inventory['place']) {
   g.foot = null;
   g.portalReady = false;
   g.gateStay = 0;
-  if (g.world.safe) g.drone = { left: 0, stock: drone.stock };
   const p = g.player;
   p.pos = vec(x, 0, z);
   p.vel = vec();
@@ -281,11 +279,13 @@ function keepOff(g: Game) {
   }
 }
 
+/** 所持品の無線ドローンの数 */
+export const dronesLeft = (g: Game) => g.inv.cargo.supplies.drone ?? 0;
 /** 無線ドローンを1機飛ばす。有線は飛ばさなくても常に使える */
 export function launchDrone(g: Game): boolean {
-  if (g.stats.wired || g.drone.left > 0 || g.drone.stock <= 0 || g.world.safe) return false;
-  g.drone.stock--;
-  g.drone.left = drone.flight;
+  if (g.stats.wired || g.drone.left > 0 || !dronesLeft(g) || g.world.safe) return false;
+  addSupply(g.inv.cargo.supplies, 'drone', -1);
+  g.drone.left = supplyDef('drone').flight!;
   return true;
 }
 export const droneOn = (g: Game) => !g.world.safe && (g.stats.wired || g.drone.left > 0);
@@ -402,7 +402,7 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   const art = g.inv.arts.set[input.art];
   if (art && !cast(g, art, events)) events.push({ type: 'castFail' });
   for (const id of SUPPLY_IDS) g.supplyWait[id] = Math.max(0, (g.supplyWait[id] ?? 0) - dt);
-  const supply = SUPPLY_IDS[input.supply];
+  const supply = QUICK_IDS[input.supply];
   if (supply && !useSupply(g, supply, events)) events.push({ type: 'castFail' });
   stepRide(g, input, dt, events);
   beforeMove(g, dt);
@@ -439,7 +439,11 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
       events.push({ type: 'repaired' });
     }
   }
-  g.drone.left = Math.max(0, g.drone.left - dt);
+  // 街に居る間は、残り時間を減らさない。切れたら、持っている次の1機へ自動で替わる
+  if (g.drone.left > 0 && !g.world.safe) {
+    g.drone.left = Math.max(0, g.drone.left - dt);
+    if (!g.drone.left) events.push({ type: 'droneDone', next: launchDrone(g), left: dronesLeft(g) });
+  }
 
   stepSwings(g, target, dt, events);
   stepHook(g, dt, events);

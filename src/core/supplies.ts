@@ -18,9 +18,13 @@ export interface SupplyDef {
   heal?: number;
   /** 戻るエネルギーの割合 */
   energy?: number;
+  /** ドローンが飛んでいられる秒数。数字キーではなく、ドローンの枠から使う */
+  flight?: number;
 }
 export const SUPPLY_IDS = Object.keys(data) as SupplyId[];
 export const supplyDef = (id: SupplyId): SupplyDef => (data as Record<SupplyId, SupplyDef>)[id];
+/** 数字キーと画面のボタンで使う物。ドローンは映像の枠から飛ばすので入れない */
+export const QUICK_IDS = SUPPLY_IDS.filter((k) => !supplyDef(k).flight);
 export const supplyIds = (s: Supplies) => SUPPLY_IDS.filter((k) => (s[k] ?? 0) > 0);
 export const supplyWeight = (s: Supplies) => supplyIds(s).reduce((v, k) => v + s[k]! * supplyDef(k).weight, 0);
 export function addSupply(s: Supplies, id: SupplyId, n: number) {
@@ -32,6 +36,7 @@ export const SUPPLY_MOST = drops.supplyMost;
 export const supplyRoom = (bag: Supplies, id: SupplyId) => Math.max(0, SUPPLY_MOST - (bag[id] ?? 0));
 export const supplyLine = (id: SupplyId) => {
   const d = supplyDef(id);
+  if (d.flight) return `1機で${d.flight / 60}分飛ぶ`;
   return d.heal ? `耐久が最大の${Math.round(d.heal * 100)}%戻る` : `エネルギーが${Math.round(d.energy! * 100)}%戻る`;
 };
 

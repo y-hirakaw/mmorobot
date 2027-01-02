@@ -5,7 +5,7 @@ import renames from '../data/renames.json';
  * 形を変えるときは VERSION を1つ上げ、STEPS に「その版から次の版へ」の直し方を足す。古い直し方は消さない。
  * 名前だけを変えるときは、VERSION はそのままで renames.json に「前の名前: 新しい名前」を書く。
  */
-export const VERSION = 3;
+export const VERSION = 4;
 type Raw = Record<string, unknown>;
 const HAIR: Record<string, [string, string]> = { short: ['messy', 'short'], crop: ['up', 'crop'], curl: ['messy', 'curl'], bob: ['even', 'bob'], long: ['mid', 'long'], tail: ['side', 'tail'] };
 /** 番号は直す前の版。例: 1 は、版1の保存を版2の形にする */
@@ -22,6 +22,15 @@ const STEPS: Record<number, (inv: Raw) => Raw> = {
       return { ...p, human: { ...h, front, back, skin, hair: undefined } };
     };
     return { ...(human(inv) as Raw), bench: ((inv.bench ?? []) as (Raw | null)[]).map(human) };
+  },
+  // 街で勝手に補充されていた無線ドローンを、買って持つ消耗品にした。始めの3機を、どの乗り手にも渡す
+  3: (inv) => {
+    const give = (p: Raw | null) => {
+      if (!p) return p;
+      const cargo = (p.cargo ?? {}) as Raw;
+      return { ...p, cargo: { ...cargo, supplies: { ...((cargo.supplies ?? {}) as Raw), drone: 3 } } };
+    };
+    return { ...(give(inv) as Raw), bench: ((inv.bench ?? []) as (Raw | null)[]).map(give) };
   },
 };
 

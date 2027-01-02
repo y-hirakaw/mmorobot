@@ -1,5 +1,5 @@
 import type { Game } from '../core/game';
-import { SUPPLY_IDS, supplyDef } from '../core/supplies';
+import { QUICK_IDS, supplyDef } from '../core/supplies';
 
 /** 消耗品のボタン。持っている物だけを、残りの数と一緒に出す */
 export class SupplyButtons {
@@ -9,7 +9,7 @@ export class SupplyButtons {
 
   constructor(app: HTMLElement) {
     this.root.className = 'hud supply-bar';
-    this.items = SUPPLY_IDS.map((id, i) => {
+    this.items = QUICK_IDS.map((id, i) => {
       const b = document.createElement('button');
       b.innerHTML = `<small>${i + 5}</small><span>${supplyDef(id).name}</span><b></b><u></u><i></i>`;
       b.addEventListener('pointerdown', (e) => {
@@ -23,7 +23,7 @@ export class SupplyButtons {
   }
 
   update(g: Game) {
-    SUPPLY_IDS.forEach((id, i) => {
+    QUICK_IDS.forEach((id, i) => {
       const b = this.items[i];
       const n = g.inv.cargo.supplies[id] ?? 0;
       b.hidden = !n || !!g.world.safe;

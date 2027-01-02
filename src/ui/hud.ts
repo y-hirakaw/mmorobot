@@ -7,7 +7,7 @@ import { enemyDef, isDeadly, lifeRatio, PART_IDS, weakOf, partLabel, partPos, pa
 import { wantedPart } from '../core/atlas';
 import { ATTRS, statesOf, stateDef } from '../core/damage';
 import { attrIcon, unknownIcon } from './attrIcons';
-import { actions, droneOn, type Action, type Game } from '../core/game';
+import { actions, droneOn, dronesLeft, type Action, type Game } from '../core/game';
 import { cargoWeight, itemDef, totalMass } from '../core/inventory';
 import { matTotal, matValue, money } from '../core/materials';
 import { storyOf, tower } from '../core/story';
@@ -316,9 +316,10 @@ export class Hud {
   /** 飛んでいないときは、枠を発進ボタンとして使う */
   setDrone(g: Game, level: number) {
     const on = droneOn(g);
-    const { left, stock } = g.drone;
-    const time = g.stats.wired ? '有線' : `${Math.ceil(left)}秒`;
-    const text = !on ? (stock > 0 ? `ドローン発進 ×${stock}` : '街でドローン補充') : level >= 1 ? 'ジャミング中' : level > 0 ? '電波が弱い' : `ドローン ${time}`;
+    const { left } = g.drone;
+    const stock = dronesLeft(g);
+    const time = g.stats.wired ? '有線' : `${Math.floor(Math.ceil(left) / 60)}:${String(Math.ceil(left) % 60).padStart(2, '0')}`;
+    const text = !on ? (stock > 0 ? `ドローン発進 ×${stock}` : 'ドローンなし') : level >= 1 ? 'ジャミング中' : level > 0 ? '電波が弱い' : `ドローン ${time}`;
     this.drone.hidden = !!g.world.safe;
     this.drone.classList.toggle('off', !on);
     if (!on) this.drone.classList.remove('large');
