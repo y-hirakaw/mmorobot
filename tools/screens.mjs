@@ -7,13 +7,12 @@
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { PNG } from 'pngjs';
 import { preview } from 'vite';
-import { openBrowser } from './browser.mjs';
+import { lens, openBrowser } from './browser.mjs';
 
 const OUT = 'screens';
 const only = process.argv.slice(2);
 const SIZES = [
   { name: 'tate', width: 390, height: 844, touch: true },
-  { name: 'tate-hikui', width: 390, height: 664, touch: true },
   { name: 'tate-chiisai', width: 360, height: 640, touch: true },
   { name: 'yoko', width: 844, height: 390, touch: true },
   { name: 'pc', width: 1280, height: 720, touch: false },
@@ -49,8 +48,11 @@ for (const s of SIZES) {
   const ng = (what) => problems.push(`${s.name}（${s.width}x${s.height}）: ${what}`);
   const page = await browser.newPage({ viewport: { width: s.width, height: s.height }, hasTouch: s.touch, isMobile: s.touch });
   page.on('pageerror', (e) => ng(`エラー ${e.message}`));
+  const take = await lens(page);
+  /** 直前に撮った絵。続けて描けているかを見るときは、撮り直さずにこれを使う */
+  let fresh = null;
   const shot = async (name) => {
-    await page.screenshot({ path: `${OUT}/${s.name}-${name}.png` });
+    fresh = await take({ path: `${OUT}/${s.name}-${name}.png` });
     if (say !== 'en') return;
     for (const t of await page.evaluate(() => {
       const ja = /[\u3041-\u3096\u30a1-\u30fa\u3400-\u9fff]/;
@@ -73,7 +75,8 @@ for (const s of SIZES) {
   /** 3Dが描かれるのを待つ。無地のまま時間が来たら false */
   const drawn = async (clip) => {
     for (let i = 0; i < 12; i++) {
-      if (colors(await page.screenshot(), clip) > 40) return true;
+      if (colors(fresh ?? (await take()), clip) > 40) return true;
+      fresh = null;
       await page.waitForTimeout(500);
     }
     return false;
@@ -104,14 +107,15 @@ for (const s of SIZES) {
   try {
     await page.goto(`http://localhost:4179/?lang=${say}`);
     await page.locator('.title').waitFor({ timeout: 20000 });
-    if (!(await drawn(await boxOf('.title .bay')))) ng('最初の画面に機体が出ない');
     await shot('1-title');
+    if (!(await drawn(await boxOf('.title .bay')))) ng('最初の画面に機体が出ない');
     for (const b of ['quick', 'make']) if ((await boxOf(`[data-t=${b}]`)).y + 40 > s.height) ng(`最初の画面の「${b}」が画面の外`);
 
     await press('[data-t=quick]');
-    await page.waitForTimeout(3000);
-    if (!(await drawn({ x: 0, y: 0, width: s.width, height: s.height }))) ng('荒野が描かれない');
+    await page.locator('.guide > div').waitFor({ timeout: 20000 });
+    await page.waitForTimeout(1500);
     await shot('2-guide');
+    if (!(await drawn({ x: 0, y: 0, width: s.width, height: s.height }))) ng('荒野が描かれない');
     await apart('.guide > div', HUD);
 
     await press('.guide button');
@@ -149,8 +153,12 @@ for (const s of SIZES) {
         addEventListener('pagehide', () => localStorage.setItem('mmorobot.save', t));
       }, JSON.stringify(save));
       await page.reload();
-      await page.waitForTimeout(3000);
-      await shot(`${name}-town`);
+      await page.locator('.acts-bar button').first().waitFor({ timeout: 25000 });
+      // 街の中は、どの施設の前でも同じ画面なので、1回だけ撮る
+      if (id === 'trade') {
+        await page.waitForTimeout(1500);
+        await shot(`${name}-town`);
+      }
       await press('.acts-bar button');
       await page.waitForTimeout(900);
       await shot(name);

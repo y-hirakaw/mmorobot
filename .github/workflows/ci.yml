@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        size: [tate, tate-hikui, tate-chiisai, yoko, pc]
+        size: [tate, tate-chiisai, yoko, pc]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

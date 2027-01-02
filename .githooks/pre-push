@@ -1,5 +1,5 @@
 #!/bin/sh
-# push の前に、型検査とテストを通す（30秒ほど）。急ぐときは git push --no-verify
+# push の前に、型検査とテストを通す（変わった物に関わる分だけ。数秒〜25秒）。急ぐときは git push --no-verify
 npm run check --silent >/tmp/mmorobot-check.log 2>&1 || {
   tail -40 /tmp/mmorobot-check.log
   echo "テストに落ちたので push を止めました"

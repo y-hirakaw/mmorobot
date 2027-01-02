@@ -21,7 +21,7 @@
 import { mkdirSync, rmSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
 import { createServer } from 'vite';
-import { openBrowser } from './browser.mjs';
+import { lens, openBrowser } from './browser.mjs';
 
 const [mode, name, size] = process.argv.slice(2);
 const read = (f) => JSON.parse(readFileSync(new URL(`../src/data/${f}`, import.meta.url), 'utf8'));
@@ -52,9 +52,21 @@ const browser = await openBrowser();
 const save = readFileSync(new URL('./screens-save.json', import.meta.url), 'utf8');
 const shots = [];
 
+/**
+ * 物が動かない画面だけを撮る種類。撮る瞬間だけ3Dを描くので速い。
+ * 動きの途中を狙う種類（戦い、スキル、話）は、いままで通り描き続ける。描かないと、時間の進みが変わって撮れる所がずれる
+ */
+const CALM = ['tree', 'focus', 'page', 'loot', 'town', 'land', 'human', 'rank'].includes(mode) && name !== 'heat';
+const takes = new Map();
 async function open(width, height) {
   const page = await browser.newPage({ viewport: { width, height }, locale: process.env.SAY ?? 'ja' });
   page.on('pageerror', (e) => console.error('エラー', e.message));
+  if (CALM) {
+    takes.set(page, await lens(page));
+    // 長い待ちは、遅い描画のあいだにカメラや姿勢が追いつくのを待つための物。描かなければ、すぐに追いつく
+    const wait = page.waitForTimeout.bind(page);
+    page.waitForTimeout = (ms) => wait(Math.min(ms, 600));
+  }
   await page.addInitScript((t) => localStorage.setItem('mmorobot.save', t), save);
   await page.goto(url);
   await page.waitForFunction(() => globalThis.game?.time > 0.3 || globalThis.player);
@@ -62,7 +74,7 @@ async function open(width, height) {
   await page.addStyleTag({ content: '.help,.keys{display:none!important}' });
   return page;
 }
-const snap = async (page, clip) => void shots.push(PNG.sync.read(await page.screenshot({ clip })));
+const snap = async (page, clip) => void shots.push(PNG.sync.read(await (takes.get(page) ?? ((o) => page.screenshot(o)))({ clip })));
 /** 建物から離れた広い所へ移り、相手を1体だけ目の前に置く */
 const stageUp = (page, type, map, gap) => page.evaluate(async ([type, map, gap]) => {
   game.leaving = { map, at: [0, 4, 0] };

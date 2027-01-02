@@ -854,4 +854,5 @@ function frame(now: number) {
 renderer.setAnimationLoop(frame);
 
 // 開発中だけ、確認用にコンソールから触れるようにする
-if (import.meta.env.DEV) Object.assign(window, { __hit: handle, game, renderer, garage, painter, booth, save, frame, sound, controls, rig, hud, refit, scene, loadPlace, stage, player, fx, halves, fencer, nums, director, rateCard, walker, reflect, HumanView });
+// 確認の道具（tools/）は、先に __tool を置いてから開く
+if (import.meta.env.DEV || '__tool' in window) Object.assign(window, { __hit: handle, game, renderer, garage, painter, booth, save, frame, sound, controls, rig, hud, refit, scene, loadPlace, stage, player, fx, halves, fencer, nums, director, rateCard, walker, reflect, HumanView });

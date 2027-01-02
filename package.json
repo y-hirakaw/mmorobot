@@ -8,7 +8,7 @@
     "dev:lan": "vite --host",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check": "tsc --noEmit && vitest run",
+    "check": "node tools/check.mjs",
     "foes": "node tools/foes.mjs",
     "shot": "node tools/shot.mjs",
     "hooks": "git config core.hooksPath .githooks",

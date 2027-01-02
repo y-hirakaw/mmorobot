@@ -204,7 +204,12 @@ export class Painter {
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, scale = 1) {
     const was = this.cellScale;
     this.cellScale *= scale;
+    // 1コマに何度も描くが、物の位置は変わらないので、計算は初めの1回だけにする
+    const { matrixWorldAutoUpdate } = scene;
+    scene.updateMatrixWorld();
+    scene.matrixWorldAutoUpdate = false;
     this.paint(scene, camera);
+    scene.matrixWorldAutoUpdate = matrixWorldAutoUpdate;
     this.cellScale = was;
   }
 
