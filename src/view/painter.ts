@@ -294,11 +294,12 @@ export class Painter {
 
     // 煙と火花
     particleDepth.map.value = this.target.depthTexture;
+    particleDepth.actors.value = this.target.texture;
     particleDepth.on.value = true;
     renderer.setRenderTarget(this.grains);
     camera.layers.mask = maskOf(MAIN_ONLY);
     renderer.render(scene, camera);
-    particleDepth.map.value = null;
+    particleDepth.map.value = particleDepth.actors.value = null;
     particleDepth.on.value = false;
 
     renderer.setRenderTarget(null);

@@ -240,7 +240,8 @@ export function roofAt(world: World, r: number): number {
   return roof!.base + roof!.rise * Math.sqrt(Math.max(0, 1 - (r / (radius + 7)) ** 2));
 }
 
-const STEP = 0.8;
+/** 乗り上げられる段差 */
+export const STEP = 0.8;
 
 /** 足元の床の高さ。少しの段差は乗り上げる */
 export function floorAt(world: World, p: Vec3): number {
@@ -294,14 +295,14 @@ export function collide(world: World, pos: Vec3, vel: Vec3, radius: number, unde
   }
 }
 
-/** 建物を傷つける。耐久が尽きると崩れ、通れるようになる */
-export function hitBlock(world: World, b: Block, amount: number, pos: Vec3, events: GameEvent[]) {
+/** 建物を傷つける。耐久が尽きると崩れ、通れるようになる。blow は、体当たりで突き破った向き */
+export function hitBlock(world: World, b: Block, amount: number, pos: Vec3, events: GameEvent[], blow?: Vec3) {
   if (b.hp === undefined || b.hp <= 0 || amount <= 0) return;
   b.hp -= amount;
   if (b.plate) return void events.push({ type: 'plate', how: b.hp > 0 ? 'hit' : 'break', plate: b.plate, pos });
   if (b.hp > 0) return void events.push({ type: 'blockHit', block: b, pos, amount });
   world.blocks = world.blocks.filter((k) => k !== b);
-  events.push({ type: 'blockDown', block: b });
+  events.push({ type: 'blockDown', block: b, ...(blow ? { blow: { at: pos, dir: blow } } : {}) });
 }
 
 /** a から b までの間に壁があるか */

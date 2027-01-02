@@ -44,6 +44,10 @@ export interface Scene {
   gain: number;
   bass: number;
   pad: number;
+  /** 低音の動き、唸る低音の刻み、刺す音の置き方。省くと、どの狩り場にも共通の形（beat） */
+  roots?: number[];
+  riffs?: string[];
+  stabs?: string[];
   /** 拍の層ごとの強さ。0 なら鳴らさない */
   drums: Record<LayerId, number>;
 }
@@ -199,9 +203,10 @@ export class Score {
   /** 狩り場。唸る低音をキックの合間に詰める。刺す音は、少しずつ増やし、一度抜いてから頭へ戻る */
   private push(s: Scene, n: number, mood: Mood): Hit[] {
     const { r } = this;
-    const { key, riffs, stabs } = cfg.beat;
+    const { key } = cfg.beat;
+    const { roots = ROOTS, riffs = cfg.beat.riffs, stabs = cfg.beat.stabs } = s;
     const step = stepSec(this.scene);
-    const root = key + ROOTS[n % ROOTS.length];
+    const root = key + roots[n % roots.length];
     const out: Hit[] = [];
     const add = (voice: VoiceId, midi: number, at: number, gain: number, len: number | undefined, hot: boolean, more: Partial<Hit> = {}) => out.push({ layer: voice, ...pick(voice, midi), at: at * step + r() * cfg.tight, gain, len, hot, ...more });
     const one = (layer: LayerId, at: number, gain: number) => s.drums[layer] && out.push({ layer, take: 0, at, gain: gain * layerOf(layer).gain * s.drums[layer], rate: 1, hot: true });

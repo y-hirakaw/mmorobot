@@ -4,6 +4,7 @@
   "missile": 2.2,
   "player": 0.6,
   "ram": 7,
+  "through": { "speed": 20, "damage": 1500, "keep": 0.92, "reach": 2.6, "wait": 0.35 },
   "trample": 1100,
   "patience": 1.8,
   "blindRange": 80,

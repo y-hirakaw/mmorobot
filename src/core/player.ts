@@ -4,6 +4,7 @@ import type { GameEvent } from './events';
 import type { Slot } from './inventory';
 import type { Input } from './input';
 import { clamp, damp, turnToward, vec, wrapAngle, type Vec3 } from './math';
+import { ramBlocks } from './ram';
 import { collide, floorAt, type World } from './world';
 import { loadEffect } from './weight';
 
@@ -40,6 +41,8 @@ export interface Player {
   dashDir: { x: number; z: number };
   /** 0 より大きいと、いつものダッシュの代わりにこの速さで抜ける（迅雷） */
   dashFast: number;
+  /** 建物にぶつかって崩せなかったあと、次に傷つけられるまで */
+  ramWait: number;
   /** 振り向いている途中なら、残り秒数と向かう先 */
   about: { left: number; yaw: number } | null;
 }
@@ -69,6 +72,7 @@ export const createPlayer = (maxHp = cfg.hp, speed = 1, maxEnergy = cfg.energy.m
   dashCooldown: 0,
   dashDir: { x: 0, z: 1 },
   dashFast: 0,
+  ramWait: 0,
   about: null,
 });
 
@@ -164,12 +168,14 @@ export function stepPlayer(
 
   if (p.dive > 0) p.vel.y = -p.dive;
 
+  p.ramWait = Math.max(0, p.ramWait - dt);
   const wasGrounded = p.grounded;
   // 速いときは刻んで進め、薄い壁をすり抜けないようにする
   const cuts = Math.max(1, Math.ceil((Math.hypot(p.vel.x, p.vel.z) * dt) / cfg.radius));
   for (let i = 0; i < cuts; i++) {
     p.pos.x += (p.vel.x * dt) / cuts;
     p.pos.z += (p.vel.z * dt) / cuts;
+    ramBlocks(world, p, events);
     collide(world, p.pos, p.vel, cfg.radius);
   }
   if (p.dashFast && p.dashTime <= 0) {

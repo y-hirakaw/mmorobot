@@ -22,6 +22,8 @@ export const maskOf = (...layers: number[]) => layers.reduce((m, l) => m | (1 <<
 export const particleDepth = {
   map: { value: null as THREE.Texture | null },
   on: { value: false },
+  /** 動く物だけを描いた絵。不透明な所が、機体や敵や弾 */
+  actors: { value: null as THREE.Texture | null },
 };
 /** 粒のシェーダーの main の先頭に入れる */
 export const PARTICLE_DEPTH_HEAD = 'uniform sampler2D sceneDepth; uniform bool useDepth;';

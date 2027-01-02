@@ -1,7 +1,7 @@
 {
   "order": 52,
   "name": "受け口", "area": "通し場", "chart": [53, 87],
-  "music": "yard",
+  "music": "lane",
   "kin": "haul",
   "dungeon": "lane",
   "ceiling": 36,

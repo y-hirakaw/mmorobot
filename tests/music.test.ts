@@ -62,6 +62,22 @@ describe('BGMの波形と部品', () => {
       }
     }
   });
+  it('ダンジョンと主の部屋は、どれも別の曲で、同じ方角の土地と楽器か速さを1つ分け合う', () => {
+    const music = (id: string) => (maps as unknown as Record<string, { music: SceneId }>)[id].music;
+    const own = ['works', 'foundry', 'gap', 'spring', 'lane', 'proof'].map(music);
+    expect(new Set([...own, ...['waste', 'valley', 'graveyard', 'brine', 'yard', 'still'].map(music)]).size).toBe(12);
+    expect(music('weave')).toBe(music('lane'));
+    for (const [room, field, boss] of [['gap', 'brine', 'spring'], ['lane', 'yard', 'proof'], ['works', 'graveyard', 'foundry']]) {
+      const [r, f, b] = [room, field, boss].map((id) => sceneOf(music(id)));
+      expect([r.stab, b.stab], field).toContain(f.stab);
+      // 主の部屋は、手前の部屋より速く、低音が重い
+      expect(b.bpm, boss).toBeGreaterThan(r.bpm);
+      expect(b.growl!, boss).toBeGreaterThan(r.growl!);
+    }
+  });
+  it('場面ごとの低音と刺す音の譜も、長さがそろっている', () => {
+    for (const id of SCENE_IDS) for (const line of [...(sceneOf(id).riffs ?? []), ...(sceneOf(id).stabs ?? [])]) expect(line, id).toMatch(new RegExp(`^[0-9a-c.]{${PART_STEPS}}$`));
+  });
   it('戦っている間は、どの拍の頭でもキックが鳴り、低音はその合間を埋める', () => {
     for (const id of SCENE_IDS.filter((k) => sceneOf(k).stab)) {
       const score = new Score(makeRng(6), id);

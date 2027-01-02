@@ -130,7 +130,10 @@ export type GameEvent =
   | { type: 'climb' }
   /** 建物が傷ついた、崩れた */
   | { type: 'blockHit'; block: Block; pos: Vec3; amount: number }
-  | { type: 'blockDown'; block: Block }
+  /** blow は、自機が体当たりで突き破った所と向き */
+  | { type: 'blockDown'; block: Block; blow?: { at: Vec3; dir: Vec3 } }
+  /** 自機が噴かした勢いで建物にぶつかった。broke は突き破ったとき */
+  | { type: 'through'; block: Block; pos: Vec3; dir: Vec3; broke: boolean; /** 残った建物が、もう1回のブーストで崩れるか */ weak: boolean }
   /** 床の板に印が出た、起きた、撃たれた、びょうで留まった、床へ戻った、崩れた */
   | { type: 'plate'; how: 'mark' | 'rise' | 'hit' | 'pin' | 'fall' | 'break'; plate: Plate; pos?: Vec3 }
   /** 検め手の装備（core/gauge.ts）。つかんだ、枠を送り出した */

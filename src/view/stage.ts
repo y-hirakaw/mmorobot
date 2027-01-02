@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { isCrate } from '../core/crates';
 import { CrateView } from './crateView';
-import { makeRng } from '../core/math';
+import { makeRng, type Vec3 } from '../core/math';
 import { mapDef, type Block, type MapId, type World } from '../core/world';
 import { buildColony, type Colony } from './colony';
 import { dispose } from './debris';
@@ -14,6 +14,7 @@ import { buildStill, type Still } from './still';
 import { buildFactory, hatch, type Factory } from './factory';
 import { GLOW, MAIN_ONLY, PARTICLE_DEPTH_HEAD, PARTICLE_DEPTH_TEST, particleDepth } from './layers';
 import { box, solid, toon } from './shapes';
+import { PANE, Ruins, type Blow, type Pane, type Range } from './ruins';
 import { wreck } from './wreck';
 
 const HAZE = '#b7a878';
@@ -52,10 +53,12 @@ function buildPlace(world: World, seed: number, ruins: Map<number, Range>): THRE
     geos.push(box(c, b.hx * 2, b.h, b.hz * 2, b.x, b.h / 2, b.z));
     geos.push(box('#4d4a40', b.hx * 2 + 0.7, 0.9, b.hz * 2 + 0.7, b.x, 0.45, b.z));
     geos.push(box('#575549', b.hx * 2 + 0.4, 0.5, b.hz * 2 + 0.4, b.x, b.h - 0.1, b.z));
+    const panes = windows(geos, b, rng);
+    const core = geos.slice(from).reduce((v, g) => v + g.getAttribute('position').count, 0);
     ruin(geos, b, c, rng);
     // 崩すときに動かせるよう、1つにまとめた形のどこがこの建物かを覚える
     const n = geos.slice(from).reduce((v, g) => v + g.getAttribute('position').count, 0);
-    if (b.id !== undefined) ruins.set(b.id, { from: count, n });
+    if (b.id !== undefined) ruins.set(b.id, { from: count, n, core, wall: c, panes });
     count += n;
   }
   // 外周の向こうに見える塔。届かない
@@ -91,77 +94,6 @@ function buildPlace(world: World, seed: number, ruins: Map<number, Range>): THRE
   return place;
 }
 
-interface Range { from: number; n: number }
-interface Fall { range: Range; block: Block; t: number; was: Float32Array; to: Float32Array; delay: Float32Array }
-/** 崩れきるまでの秒数 */
-const FALL = 1.7;
-
-/** 建物を、面の一枚ずつがばらけて落ちるように崩す。あとには低い瓦礫の山が残る */
-class Ruins {
-  readonly ranges = new Map<number, Range>();
-  private falls: Fall[] = [];
-  pos: THREE.BufferAttribute | null = null;
-  color: THREE.BufferAttribute | null = null;
-
-  reset() {
-    this.ranges.clear();
-    this.falls = [];
-  }
-  /** 半分まで削れた。壁が煤けてひび割れたように暗くなる */
-  scar(b: Block) {
-    const r = this.ranges.get(b.id ?? -1);
-    if (!r || !this.color) return;
-    for (let i = r.from; i < r.from + r.n; i++) {
-      const k = Math.floor(i / 3) % 4 === 0 ? 0.5 : 0.78;
-      this.color.setXYZ(i, this.color.getX(i) * k, this.color.getY(i) * k, this.color.getZ(i) * k);
-    }
-    this.color.needsUpdate = true;
-  }
-  fall(b: Block) {
-    const range = this.ranges.get(b.id ?? -1);
-    if (!range || !this.pos) return;
-    this.ranges.delete(b.id!);
-    const was = (this.pos.array as Float32Array).slice(range.from * 3, (range.from + range.n) * 3);
-    const to = was.slice();
-    const delay = new Float32Array(range.n);
-    const pile = Math.min(3.2, 0.8 + b.h * 0.1);
-    for (let i = 0; i < range.n; i += 3) {
-      const [cx, cy, cz] = [0, 1, 2].map((k) => (was[i * 3 + k] + was[i * 3 + 3 + k] + was[i * 3 + 6 + k]) / 3);
-      const out = 0.75 + Math.random() * 0.55;
-      const [tx, tz] = [b.x + (cx - b.x) * out + (Math.random() - 0.5) * 4, b.z + (cz - b.z) * out + (Math.random() - 0.5) * 4];
-      const edge = Math.max(Math.abs(tx - b.x) / b.hx, Math.abs(tz - b.z) / b.hz);
-      const ty = Math.max(0.1, pile * (1 - edge * 0.8)) * Math.random();
-      const wait = 0.35 * (1 - cy / b.h) + Math.random() * 0.2;
-      for (let k = 0; k < 3; k++) {
-        const j = (i + k) * 3;
-        // 大きな面は、折れて小さくなりながら寝る
-        to[j] = tx + (was[j] - cx) * 0.5;
-        to[j + 1] = Math.max(0.05, ty + (was[j + 1] - cy) * 0.07);
-        to[j + 2] = tz + (was[j + 2] - cz) * 0.5;
-        delay[i + k] = Math.max(0, wait);
-      }
-    }
-    this.falls.push({ range, block: b, t: 0, was, to, delay });
-  }
-  update(dt: number) {
-    if (!this.falls.length || !this.pos) return;
-    const a = this.pos.array as Float32Array;
-    this.falls = this.falls.filter((f) => {
-      f.t += dt;
-      for (let i = 0; i < f.range.n; i++) {
-        const k = Math.max(0, Math.min(1, (f.t - f.delay[i]) / (FALL - 0.6)));
-        const o = (f.range.from + i) * 3;
-        const j = i * 3;
-        a[o] = f.was[j] + (f.to[j] - f.was[j]) * k;
-        a[o + 1] = f.was[j + 1] + (f.to[j + 1] - f.was[j + 1]) * k * k;
-        a[o + 2] = f.was[j + 2] + (f.to[j + 2] - f.was[j + 2]) * k;
-      }
-      return f.t < FALL;
-    });
-    this.pos.needsUpdate = true;
-  }
-}
-
 /** 自機の位置。建物をくり抜く先 */
 const cutTo = { value: new THREE.Vector3() };
 
@@ -170,32 +102,38 @@ export function cutaway<T extends THREE.Material>(m: T): T {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.cutTo = cutTo;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vAt;')
+      .replace('#include <common>', '#include <common>\n#define NEAR 14.5\nvarying vec3 vAt; varying float loose;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vAt = position;
+        loose = 0.0;
         #ifdef USE_INSTANCING
           vAt = (instanceMatrix * vec4(position, 1.0)).xyz;
+          // 崩れて落ちる板は、カメラのそばへ来たら1枚ごと消して、画面をふさがない
+          loose = distance(instanceMatrix[3].xyz, cameraPosition) < NEAR ? 1.0 : 0.0;
         #endif`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vAt; uniform vec3 cutTo;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vAt; varying float loose; uniform vec3 cutTo;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 way = cutTo - cameraPosition;
         float along = dot(vAt - cameraPosition, way) / dot(way, way);
-        if (along < 0.86 && length(vAt - cameraPosition - way * along) < 7.5) discard;`);
+        if (along < 0.86 && length(vAt - cameraPosition - way * along) < 7.5) discard;
+        if (loose > 0.5) discard;`);
   };
   return m;
 }
 
-/** 廃墟の細部。割れた窓、崩れた屋上、錆びた配管、傾いた看板 */
-function ruin(geos: THREE.BufferGeometry[], b: Block, wall: string, rng: () => number) {
-  for (let y = 3.2; y < b.h - 1.6; y += 3.6) {
+/** 廃墟の階の帯と、割れた窓。崩すときに壁の欠片へ付け直せるよう、窓の場所を返す */
+function windows(geos: THREE.BufferGeometry[], b: Block, rng: () => number): Pane[] {
+  const panes: Pane[] = [];
+  for (let y = PANE.low, row = 0; y < b.h - 1.6; y += PANE.floor, row++) {
     geos.push(box('#4a4a42', b.hx * 2 + 0.24, 0.28, b.hz * 2 + 0.24, b.x, y - 1.5, b.z));
     for (const [n, front] of [[b.hx, true], [b.hz, false]] as const) {
       for (const side of [-1, 1]) {
-        for (let k = -n + 1.5; k < n - 0.9; k += 2.7) {
+        for (let k = -n + PANE.first, col = 0; k < n - PANE.margin; k += PANE.step, col++) {
           if (rng() < 0.22) continue;
           const tall = rng() < 0.2 ? 2.4 : 1.7;
           const dark = rng() < 0.12 ? '#8a6a3c' : '#2a2c2a';
+          panes.push({ front, side, col, row, tall, color: dark });
           geos.push(front
             ? box(dark, 1.5, tall, 0.14, b.x + k, y, b.z + side * (b.hz + 0.02))
             : box(dark, 0.14, tall, 1.5, b.x + side * (b.hx + 0.02), y, b.z + k));
@@ -203,6 +141,11 @@ function ruin(geos: THREE.BufferGeometry[], b: Block, wall: string, rng: () => n
       }
     }
   }
+  return panes;
+}
+
+/** 廃墟の細部。崩れた屋上、錆びた配管、傾いた看板 */
+function ruin(geos: THREE.BufferGeometry[], b: Block, wall: string, rng: () => number) {
   // 屋上に残った壁
   const n = 2 + Math.floor(rng() * 4);
   for (let i = 0; i < n; i++) {
@@ -230,7 +173,9 @@ export interface Stage {
   load(id: MapId, world: World): void;
   /** 建物が半分まで削れた、崩れた */
   scar(b: Block): void;
-  fall(b: Block): void;
+  /** 体当たりで崩せなかった跡。weak は、もう1回で崩れるとき */
+  dent(b: Block, at: Vec3, weak: boolean): void;
+  fall(b: Block, blow?: Blow): void;
   /** 壊れる箱に当たった */
   knock(b: Block): void;
   /** height は3Dを描く縦の画素数 */
@@ -366,7 +311,8 @@ export function createStage(): Stage {
   const offset = new THREE.Vector3(0.55, 0.8, 0.62).normalize().multiplyScalar(90);
   let place: THREE.Group | null = null;
   let colony: Colony | Factory | Still | null = null;
-  const ruins = new Ruins();
+  const ruins = new Ruins(cutaway(toon()));
+  scene.add(ruins.group);
   const crates = new CrateView();
   scene.add(crates.group);
   const edge = new Edge();
@@ -386,8 +332,7 @@ export function createStage(): Stage {
       place = colony?.group ?? buildPlace(world, seed + 1, ruins.ranges);
       dustPoints.visible = !colony;
       const { geometry } = place.getObjectByName('walls') as THREE.Mesh;
-      ruins.pos = geometry.getAttribute('position') as THREE.BufferAttribute;
-      ruins.color = geometry.getAttribute('color') as THREE.BufferAttribute;
+      ruins.walls = geometry;
       scene.add(place);
       crates.load(world);
       edge.load(world.radius, !world.safe && !world.ceiling);
@@ -409,7 +354,8 @@ export function createStage(): Stage {
       ambient.intensity = l.fill;
     },
     scar: (b) => ruins.scar(b),
-    fall: (b) => (isCrate(b) ? crates.fall(b) : ruins.fall(b)),
+    dent: (b, at, weak) => ruins.dent(b, at, weak),
+    fall: (b, blow) => (isCrate(b) ? crates.fall(b) : ruins.fall(b, blow)),
     knock: (b) => crates.hit(b),
     update(focus, time, height, player) {
       const dt = Math.max(0, Math.min(0.05, time - last));

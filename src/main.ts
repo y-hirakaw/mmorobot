@@ -56,6 +56,7 @@ import { asActor } from './view/layers';
 import { LootView, setRim } from './view/lootView';
 import { blinkTo, paceOf } from './core/cast';
 import { ArtView } from './view/artView';
+import { Afterimage } from './view/afterimage';
 import { Fencer } from './view/blade';
 import { HumanView } from './view/human';
 import { Icons } from './view/icons';
@@ -151,6 +152,7 @@ const debris = new Debris(stage.scene, fx, (p) => floorAt(game.world, p));
 const halves = new Halves(stage.scene, fx);
 const crushed = new Crushed(stage.scene, fx);
 const fencer = new Fencer(stage.scene);
+const afterimage = new Afterimage(stage.scene);
 const shotsView = new ShotsView(stage.scene, fx);
 const lootView = new LootView(stage.scene);
 const shieldView = new ShieldView(stage.scene);
@@ -166,6 +168,7 @@ function loadPlace() {
   halves.clear();
   crushed.clear();
   fencer.clear();
+  afterimage.clear();
   fx.smoke.clear();
   fx.sparks.clear();
   drone.clear();
@@ -835,6 +838,7 @@ function frame(now: number) {
     fx.ring(player.pos, 2, 3, 1.4);
   }
   mech.root.updateWorldMatrix(true, true);
+  afterimage.update(dt, game, mech, events, mech.root.visible && !foot);
   if (player.down <= 0 && !foot) thrusters();
   // 雷の乗り手は、板と板の間でときどき放電する
   if (game.inv.type === 'thunder' && rig.mode === 'chase' && player.down <= 0 && Math.random() < dt * 1.6) {
@@ -921,4 +925,4 @@ renderer.setAnimationLoop(frame);
 
 // 開発中だけ、確認用にコンソールから触れるようにする
 // 確認の道具（tools/）は、先に __tool を置いてから開く
-if (import.meta.env.DEV || '__tool' in window) Object.assign(window, { __hit: handle, game, renderer, garage, painter, booth, save, frame, sound, controls, rig, hud, refit, scene, loadPlace, stage, player, fx, halves, fencer, nums, director, rateCard, walker, reflect, HumanView, attract });
+if (import.meta.env.DEV || '__tool' in window) Object.assign(window, { __hit: handle, game, renderer, garage, painter, booth, save, frame, sound, controls, rig, hud, refit, scene, loadPlace, stage, player, fx, halves, fencer, afterimage, nums, director, rateCard, walker, reflect, HumanView, attract });

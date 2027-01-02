@@ -27,6 +27,27 @@ export function onMove(s: Scene) {
       s.mech.crouchVel += 5;
       if (player.grounded) fx.ring(player.pos, 12, 9, 2);
     },
+    through(e) {
+      // 崩れる音と土煙、飛ぶ壁板は blockDown が出す。ここでは、細かい破片を左右と後ろへ流し、前をふさがない
+      if (!e.broke) {
+        s.stage.dent(e.block, e.pos, e.weak);
+        s.debris.chips(e.pos, e.dir, '#7d745c', 5, 0.9);
+        fx.puffs(e.pos, 4, 7, 2.2, '#948b74', 0.9);
+      }
+      for (let i = 0; i < 44; i++) {
+        const side = (i % 2 ? 1 : -1) * (7 + Math.random() * 20);
+        const back = 2 + Math.random() * 12;
+        fx.smoke.emit({
+          x: e.pos.x + e.dir.z * rnd(4), y: e.pos.y + rnd(4.5), z: e.pos.z - e.dir.x * rnd(4),
+          vx: e.dir.z * side - e.dir.x * back, vy: 2 + Math.random() * 12, vz: -e.dir.x * side - e.dir.z * back,
+          size: 0.3 + Math.random() * 0.5, grow: 1, life: 0.45 + Math.random() * 0.5, color: ['#a2957a', '#6f6a58', '#c9bd9c'][i % 3], alpha: 1, gravity: 30,
+        });
+      }
+      sound.thud(true, e.pos);
+      rig.shake(e.broke ? 0.45 : 0.35);
+      rig.punch(e.broke ? 4 : 9);
+      s.mech.crouchVel += e.broke ? 4 : 9;
+    },
     blink(e) {
       artView.blink(e.from, e.to);
       sound.blink();

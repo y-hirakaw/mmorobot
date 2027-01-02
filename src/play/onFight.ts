@@ -209,8 +209,8 @@ export function onFight(s: Scene) {
       fx.puffs(e.pos, 5, 4, 2, '#8d8674', 1.2);
       debris.chips(e.pos, { x: 0, y: 0.4, z: 0 }, '#7d745c', 3, 0.9);
     },
-    blockDown({ block: b }) {
-      s.stage.fall(b);
+    blockDown({ block: b, blow }) {
+      s.stage.fall(b, blow);
       const at = { x: b.x, y: 0, z: b.z };
       if (isCrate(b)) {
         // 桟が四方へはじけ、詰まっていた部品がこぼれる
@@ -229,11 +229,13 @@ export function onFight(s: Scene) {
       rig.shake((0.35 + 0.5 * Math.min(1, b.h / 22)) * near);
       const wide = Math.max(b.hx, b.hz);
       // 土煙が足元から吹き出し、しばらく立ちこめる
-      for (let i = 0; i < 5; i++) clock.after(i * 0.24, () => {
+      // 突き破ったときは、自機とカメラが抜けてから立てる。前が見えなくならないようにする
+      const late = blow ? 0.6 : 0;
+      for (let i = 0; i < 5; i++) clock.after(late + i * 0.24, () => {
         fx.ring(at, 16, wide * 2.4, 5.5, '#a39a80');
-        for (let k = 0; k < 5; k++) fx.puffs({ x: b.x + rnd(b.hx), y: 1 + Math.random() * b.h * (1 - i / 5), z: b.z + rnd(b.hz) }, 2, 4, 4.4, '#948b74', 2.4);
+        for (let k = 0; k < (blow ? 2 : 5); k++) fx.puffs({ x: b.x + rnd(b.hx), y: 1 + Math.random() * b.h * (1 - i / 5), z: b.z + rnd(b.hz) }, 2, 4, blow ? 3 : 4.4, '#948b74', 2.4);
       });
-      for (let i = 0; i < 7; i++) debris.chips({ x: b.x + rnd(b.hx), y: b.h * Math.random(), z: b.z + rnd(b.hz) }, { x: 0, y: 0, z: 0 }, i % 2 ? '#7d745c' : '#5f6257', 1, 2.6);
+      for (let i = 0; i < (blow ? 4 : 7); i++) debris.chips({ x: b.x + rnd(b.hx), y: b.h * Math.random(), z: b.z + rnd(b.hz) }, { x: 0, y: 0, z: 0 }, i % 2 ? '#7d745c' : '#5f6257', 1, blow ? 1.5 : 2.6);
     },
     release(e) {
       artView.release(e.pos, e.radius, e.power);

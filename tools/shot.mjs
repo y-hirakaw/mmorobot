@@ -12,6 +12,7 @@
  *   npm run shot -- nums all         ダメージの数字。小さい当たりから大きなクリティカルまで
  *   npm run shot -- focus tuner      そのタイプの器官と触媒を、後ろから
  *   npm run shot -- crush all        百槌と盾で敵を潰した瞬間から、残骸まで。near は敵の横に寄って写す
+ *   npm run shot -- move ram        建物へ、ブーストとダッシュでぶつかる。trail は、速さが上がるスキルの残像。決まった刻みで進めるので、いつも同じ瞬間が撮れる
  *   npm run shot -- page gear        メニューの画面（bag gear arts）と、街の施設の中（forge trade depot hangar）
  *   npm run shot -- town all         コロニーを、門、通り、施設の前などから。sold は、売った部品を付けた門番と荷運びを、売る前、少し売ったあと、たくさん売ったあとで
  *   npm run shot -- land still       景色だけを試している土地。heat は、凪の原で熱に気づかれて戻っていくまで
@@ -54,7 +55,7 @@ const loot = (id) => {
   const every = Object.assign({}, read('items.json'), ...readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => read(`loot/${f}`).items));
   return [...new Set([...own, ...strong].flatMap((k) => k.items))].map((id) => [id, every[id]]).filter(([, d]) => d.gear?.includes('@'));
 };
-const names = { enemy: Object.values(readMaps()).flatMap((m) => groupsOf(m).map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).concat('spoils', 'finery'), rank: Object.entries(readMaps()).filter(([, m]) => groupsOf(m).some((g) => g.leader || g.elite)).map(([id]) => id), land: ['still', 'brine', 'yard', 'heat'], town: ['all', 'sold', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], dungeon: ['all', 'fight', 'boss', 'gap', 'passage', 'crate', 'proof', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight', 'spar', 'rescue'] }[mode];
+const names = { enemy: Object.values(readMaps()).flatMap((m) => groupsOf(m).map((g) => g.type)), tree: TYPES, art: TYPES, focus: TYPES, page: [...Object.keys(KEYS), ...SHOPS], loot: readdirSync(new URL('../src/data/loot/', import.meta.url)).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).concat('spoils', 'finery'), rank: Object.entries(readMaps()).filter(([, m]) => groupsOf(m).some((g) => g.leader || g.elite)).map(([id]) => id), land: ['still', 'brine', 'yard', 'heat'], town: ['all', 'sold', ...Object.keys(SPOTS)], nums: ['all'], crush: ['all', 'near'], move: ['ram', 'trail'], dungeon: ['all', 'fight', 'boss', 'gap', 'passage', 'crate', 'proof', ...Object.keys(ROOMS)], human: ['all', 'hair', 'wear', 'turn', 'eyes'], story: [...Object.keys(read('story.json').tales), 'fight', 'spar', 'rescue'] }[mode];
 if (!names?.includes(name)) {
   console.error(names ? `${mode} に使える名前：${[...new Set(names)].join(' ')}` : '使い方：npm run shot -- enemy|tree|art|focus|page|town|dungeon|loot|nums 名前');
   process.exit(1);
@@ -508,6 +509,144 @@ if (mode === 'enemy') {
         for (const a of document.getAnimations()) if (a.effect.target.closest?.('.nums')) Object.assign(a, { currentTime: ms }), ms < 900 && a.pause();
       }, ms);
       await snap(page, { x: 230, y: 90, width: 300, height: 230 });
+    }
+  }
+} else if (mode === 'move') {
+  // ふだんの進み方を止め、1コマ 1/60 秒で進める。撮るコマだけ3Dを描く
+  const drive = (page) => page.evaluate(() => {
+    renderer.setAnimationLoop(null);
+    const render = painter.render.bind(painter);
+    const none = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, boost: false, dash: false, rise: false, fire: false, partX: 0, partY: 0, partStep: 0, side: 0, pick: null, lock: false, about: false, art: -1, supply: -1 };
+    let now = performance.now() + 1e5;
+    /** once の操作は、初めの1コマだけ効く */
+    globalThis.go = (n, input = {}, once = {}) => {
+      for (let i = 0; i < n; i++) {
+        controls.read = () => ({ ...none, ...input, ...(i ? {} : once) });
+        painter.render = i === n - 1 ? render : (s, c) => (s.updateMatrixWorld(), c.updateMatrixWorld());
+        frame((now += 1000 / 60));
+      }
+    };
+  });
+  const go = async (page, n, input, once) => {
+    await page.evaluate(([n, input, once]) => go(n, input, once), [n, input, once]);
+    await snap(page);
+  };
+  if (name === 'ram') {
+    for (const [w, h] of [[960, 600], [390, 844]]) {
+      const page = await open(w, h);
+      const visit = async (map) => {
+        await page.evaluate((map) => void (game.leaving = { map, at: [0, 0, 0] }), map);
+        await page.waitForTimeout(1500);
+      };
+      await visit('waste');
+      await drive(page);
+      /** 手前に何も無い建物を、耐久の範囲から選んで、その前に立つ */
+      const face = (low, high, back) => page.evaluate(([low, high, back]) => {
+        const { blocks } = game.world;
+        const free = (b) => blocks.every((k) => k === b || Math.abs(k.x - b.x) > k.hx + 5 || k.z - k.hz > b.z + b.hz + 14 || k.z + k.hz < b.z - b.hz - back - 4);
+        const list = blocks.filter((b) => !b.kind && b.hp > low && b.hp < high && b.h > 4 && Math.hypot(b.x, b.z) < 250);
+        const b = list.find(free) ?? list[0];
+        for (const e of game.enemies) Object.assign(e, { mode: 'dead', respawn: 9999 });
+        game.lock.enabled = false;
+        Object.assign(player.pos, { x: b.x, y: 0, z: b.z - b.hz - back });
+        Object.assign(player, { yaw: 0, pitch: 0, energy: 999, maxEnergy: 999 });
+        player.vel.x = player.vel.y = player.vel.z = 0;
+        globalThis.wall = b;
+      }, [low, high, back]);
+      const until = (input, far) => page.evaluate(([input, far]) => { for (let i = 0; i < 200 && wall.hp > 0 && wall.z - wall.hz - player.pos.z > far; i++) go(1, input); }, [input, far]);
+      await face(1100, 1480, 24);
+      await page.evaluate(() => go(20));
+      await until({ moveY: 1, boost: true }, 7);
+      await go(page, 1, { moveY: 1, boost: true });
+      await until({ moveY: 1, boost: true }, 0);
+      for (const n of [1, 5, 8, 14, 30]) await go(page, n, { moveY: 1, boost: true });
+      if (w < 900) { await page.close(); continue; }
+      // 中くらいの建物へダッシュする
+      await face(1510, 2850, 10);
+      await page.evaluate(() => go(20));
+      await page.evaluate(() => go(4, {}, { dash: true }));
+      for (const n of [1, 6, 14]) await go(page, n, {});
+      // 大きい建物は、傷ついて残る
+      await page.evaluate(() => { game.leaving = { map: 'valley', at: [0, 0, 0] }; go(2); });
+      await face(2500, 9000, 20);
+      await page.evaluate(() => go(20));
+      await until({ moveY: 1, boost: true }, 2.3);
+      for (const n of [2, 10]) await go(page, n, {});
+      // 下がってもう1回ぶつかると、ひびが壁いっぱいに走る
+      await page.evaluate(() => { go(75, { moveY: -1 }); });
+      await until({ moveY: 1, boost: true }, 2.3);
+      await go(page, 7, { moveY: 1, boost: true });
+      await page.close();
+    }
+  } else {
+    for (const [w, h] of [[960, 600], [390, 844]]) {
+      const page = await open(w, h);
+      await stageUp(page, 'howitzer', 'waste', 26);
+      await drive(page);
+      const arm = (right, left = null) => page.evaluate(([right, left]) => {
+        const { inv } = game;
+        Object.assign(inv, { type: 'tuner' });
+        Object.assign(inv.arts, { learned: { feather: 3, volley: 3, rush: 3 }, set: ['feather', 'volley', 'rush', null] });
+        for (const [slot, item] of [['armR', right], ['armL', left]]) if (item) {
+          let p = inv.parts.find((k) => k.item === item);
+          if (!p) inv.parts.push((p = { uid: inv.nextUid++, item, roll: 0, level: 0, sockets: 0, chips: [] }));
+          inv.equip[slot] = p.uid;
+        }
+        refit();
+      }, [right, left]);
+      const stand = (gap) => page.evaluate((gap) => {
+        Object.assign(player, { hp: 1e7, maxHp: 1e7, energy: 999, maxEnergy: 999, yaw: 0, pitch: 0, dashTime: 0, dashCooldown: 0 });
+        Object.assign(player.pos, { x: foe.home.x, y: 0, z: foe.home.z - gap });
+        player.vel.x = player.vel.y = player.vel.z = 0;
+        Object.assign(foe, { mode: 'fight', stun: 99 });
+        Object.assign(foe.pos, { x: foe.home.x, z: foe.home.z });
+        globalThis.whole ??= { ...foe.parts };
+        Object.assign(foe.parts, whole);
+        Object.assign(game.casting, { wait: {}, feather: 0, volley: null });
+        afterimage.clear();
+        go(40);
+      }, gap);
+      await arm('smg');
+      const wide = w > 900;
+      // 軽身：止まっている、走る、噴かす、横へダッシュ、昇る
+      await stand(46);
+      await page.evaluate(() => go(30, {}, { art: 0 }));
+      await go(page, 1, {});
+      await page.evaluate(() => go(20, { moveX: 1 }));
+      await go(page, 1, { moveX: 1 });
+      await page.evaluate(() => go(24, { moveY: 1, boost: true }));
+      await go(page, 1, { moveY: 1, boost: true });
+      await page.evaluate(() => go(8, { moveX: -1 }, { dash: true }));
+      await go(page, 1, { moveX: -1 });
+      await page.evaluate(() => go(26, { rise: true, moveX: 1 }));
+      await go(page, 1, { rise: true, moveX: 1 });
+      // 早業：撃つ
+      await stand(26);
+      await page.evaluate(() => go(20, { fire: true }, { art: 1 }));
+      await go(page, 1, { fire: true });
+      await go(page, 4, { fire: true });
+      // 早業：斬る
+      await arm('sword');
+      await stand(11);
+      await page.evaluate(() => go(10, {}, { art: 1 }));
+      await page.evaluate(() => { for (let i = 0; i < 60 && game.swing.armR.recover <= 0; i++) go(1, { fire: true }); });
+      for (const n of [3, 3]) await go(page, n, { fire: true });
+      // 縮地
+      await stand(46);
+      await page.evaluate(() => go(12, {}, { art: 2 }));
+      await go(page, 1, {});
+      // 迅雷
+      if (wide) {
+        await page.evaluate(() => {
+          Object.assign(game.inv, { type: 'thunder' });
+          Object.assign(game.inv.arts, { learned: { blink: 3 }, set: ['blink', null, null, null] });
+          refit();
+        });
+        await stand(46);
+        await page.evaluate(() => { go(1, { moveX: 1 }, { art: 0 }); for (let i = 0; i < 400 && game.casting.blink; i++) go(1, { moveX: 1 }); go(5, { moveX: 1 }); });
+        await go(page, 1, { moveX: 1 });
+      }
+      await page.close();
     }
   }
 } else if (mode === 'crush') {
