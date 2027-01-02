@@ -1,6 +1,6 @@
 import { canWear, equipped, fits, isEquipped, itemDef, power, room, sell, sellPrice, SLOTS, type Cargo, type ChipId, type Inventory, type Part } from './inventory';
 import { addMat, matIds, type MatId } from './materials';
-import { addSupply, supplyDef, supplyIds, type SupplyId } from './supplies';
+import { addSupply, supplyDef, supplyRoom, supplyIds, type SupplyId } from './supplies';
 import drops from '../data/drops.json';
 
 /** 持ち歩く所持品（bag）と、街の倉庫（store） */
@@ -43,7 +43,7 @@ export function transfer(inv: Inventory, from: Place, c: Cell, capacity: number,
     b.parts.push(c.part);
     return 1;
   }
-  const n = Math.max(0, Math.min(want, c.n, c.kind === 'mat' ? space(drops.matWeight) : c.kind === 'supply' ? space(supplyDef(c.id).weight) : Infinity));
+  const n = Math.max(0, Math.min(want, c.n, c.kind === 'mat' ? space(drops.matWeight) : c.kind === 'supply' ? Math.min(space(supplyDef(c.id).weight), from === 'store' ? supplyRoom(inv.cargo.supplies, c.id) : Infinity) : Infinity));
   if (!n) return 0;
   if (c.kind === 'mat') {
     addMat(a.mats, c.id, -n);
@@ -114,7 +114,7 @@ export function buySupply(inv: Inventory, id: SupplyId, capacity: number): boole
   if (inv.money < d.price) return false;
   inv.money -= d.price;
   // 入らなければ倉庫へ
-  addSupply(room(inv.cargo, capacity) >= d.weight ? inv.cargo.supplies : inv.supplies, id, 1);
+  addSupply(room(inv.cargo, capacity) >= d.weight && supplyRoom(inv.cargo.supplies, id) > 0 ? inv.cargo.supplies : inv.supplies, id, 1);
   return true;
 }
 export function sellSupply(inv: Inventory, at: Place, id: SupplyId, want = Infinity): boolean {

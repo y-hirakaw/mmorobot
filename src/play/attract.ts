@@ -374,6 +374,11 @@ export class Attract {
     this.onSay(this.lines.indexOf(this.cuts[this.at].say));
   }
 
+  /** 文を並べない時（告知の動画）は、機体を画面の真ん中に写す */
+  centered = false;
+  get saying() {
+    return this.cuts[this.at].say;
+  }
   /** 1周の秒数 */
   get length() {
     return this.cuts.reduce((v, c) => v + c.time, 0);
@@ -411,8 +416,8 @@ export class Attract {
     cam.lookAt(this.look);
     cam.rotateZ(shake.z * 0.5);
     cam.aspect = w / h;
-    if (tall) cam.setViewOffset(w, h, -w * this.aside, h * 0.2, w, h);
-    else cam.setViewOffset(w, h, this.aside ? -w * this.aside : w * 0.17, 0, w, h);
+    if (tall) cam.setViewOffset(w, h, -w * this.aside, this.centered ? 0 : h * 0.2, w, h);
+    else cam.setViewOffset(w, h, this.aside ? -w * this.aside : this.centered ? 0 : w * 0.17, 0, w, h);
     cam.updateProjectionMatrix();
   }
 }

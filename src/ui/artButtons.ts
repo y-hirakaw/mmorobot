@@ -1,4 +1,4 @@
-import { artDef, artShort, type ArtId } from '../core/arts';
+import { artDef, artLevel, artShort, type ArtId } from '../core/arts';
 import { storeMax, whyNot } from '../core/cast';
 import { figures } from '../core/tune';
 import type { Game } from '../core/game';
@@ -9,19 +9,19 @@ import { SCHOOL } from '../view/artView';
 export class ArtButtons {
   onPress = (_i: number) => {};
   private readonly root = document.createElement('div');
-  private readonly items: { b: HTMLButtonElement; name: HTMLElement; veil: HTMLElement; id: ArtId | null | undefined }[] = [];
+  private readonly items: { b: HTMLButtonElement; name: HTMLElement; veil: HTMLElement; left: HTMLElement; why: HTMLElement; id: ArtId | null | undefined }[] = [];
 
   constructor(app: HTMLElement) {
     this.root.className = 'hud art-bar';
     for (let i = 0; i < 4; i++) {
       const b = document.createElement('button');
-      b.innerHTML = `<i></i><small>${i + 1}</small><span></span>`;
+      b.innerHTML = `<i></i><small>${i + 1}</small><span></span><u></u><em></em>`;
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         this.onPress(i);
       });
       this.root.append(b);
-      this.items.push({ b, name: b.querySelector('span')!, veil: b.querySelector('i')!, id: undefined });
+      this.items.push({ b, name: b.querySelector('span')!, veil: b.querySelector('i')!, left: b.querySelector('u')!, why: b.querySelector('em')!, id: undefined });
     }
     app.append(this.root);
   }
@@ -42,11 +42,21 @@ export class ArtButtons {
         }
       }
       if (!id) return;
-      k.veil.style.scale = `1 ${Math.min(1, (g.casting.wait[id] ?? 0) / figures(g.stats, id, 1).cooldown)}`;
+      // 待っている間は、暗い幕が時計の針のように減り、残りの秒を真ん中に大きく出す
+      const wait = g.casting.wait[id] ?? 0;
+      k.veil.style.setProperty('--p', `${Math.min(1, wait / figures(g.stats, id, artLevel(g.inv.arts, id) || 1).cooldown) * 360}deg`);
+      const text = wait > 0 ? (wait < 1 ? wait.toFixed(1) : String(Math.ceil(wait))) : '';
+      if (k.left.textContent !== text) k.left.textContent = text;
+      // 使えるようになった瞬間に、1度だけ光らせる
+      if (k.b.classList.contains('cool') && wait <= 0) k.b.animate([{ filter: 'brightness(3)' }, { filter: 'none' }], { duration: 420, easing: 'ease-out' });
+      k.b.classList.toggle('cool', wait > 0);
+      const lack = wait > 0 ? null : whyNot(g, id);
+      const why = lack === 'energy' ? 'EN不足' : lack === 'blade' ? '要 近接' : '';
+      if (k.why.textContent !== why) k.why.textContent = why;
       // 倍返しは、溜まった力をボタンの下の帯で見せる
       if (id === 'release') k.b.style.setProperty('--store', String(Math.min(1, g.casting.store / storeMax(g))));
       k.b.classList.toggle('charged', id === 'release' && g.casting.store > storeMax(g) * 0.95);
-      k.b.classList.toggle('dry', ['energy', 'blade'].includes(whyNot(g, id) ?? ''));
+      k.b.classList.toggle('dry', !!why);
     });
   }
 }

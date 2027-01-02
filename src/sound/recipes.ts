@@ -291,6 +291,17 @@ const BASE = {
     add(w, rubble(r, 0.8, 0.14, 1.6), 0.07, 0.4);
     return level(drive(weigh(w, 0.7, 0.8), 1.6), 0.92);
   } },
+  // ふつうの当たりとは別の形にして、音だけで「急所に入った」と分かるようにする。きらきらさせず、鋼を貫く硬い2連で短く切る
+  critSnap: { label: 'クリティカルの合図', group: '当たる', takes: 4, echo: 0.12, make: (r) => {
+    const w = wave(0.3);
+    for (const [t, g] of [[0, 0.8], [0.034, 1.2]] as const) {
+      add(w, filter(crack(0.0006), 'hp', 1400), t, 1.6 * g);
+      add(w, bite(r, 3000 * vary(r, 0.06), 0.007), t, 2.6 * g);
+      add(w, iron(r, { base: 620 * vary(r, 0.08), top: 6500, tau: 0.022, sec: 0.16, n: 40 }), t, 1.5 * g);
+    }
+    add(w, boom(170, 62, 0.035), 0.034, 1.5);
+    return level(drive(weigh(w, 0.8, 0.4), 1.5), 0.85);
+  } },
   hurt: { label: '自機が撃たれる（中で聞く）', group: '当たる', takes: 4, echo: 0.1, make: (r) => {
     const w = wave(1);
     add(w, blast(0.007), 0, 1.5);
@@ -400,20 +411,46 @@ const BASE = {
     return level(weigh(w), 0.7);
   } },
   jet: { label: '噴射（繰り返し）', group: '機体', takes: 1, echo: 0, make: (r) => level(loop(rocket(r, 3.2, 1), 0.4), 0.6) },
-  step: { label: '足音', group: '機体', takes: 5, echo: 0.08, make: (r) => {
-    const w = wave(0.45);
-    add(w, boom(82 * vary(r, 0.1), 40, 0.045), 0, 1.4);
-    add(w, filter(decay(noise(0.16, r), 0.03, 0.003), 'lp', 1100), 0.004, 0.9);
-    add(w, iron(r, { base: 110 * vary(r, 0.2), top: 1800, tau: 0.035, sec: 0.25, n: 26 }), 0.012, 0.28);
-    // 関節の電動機
-    add(w, shape(turbine(r, 0.2, (t) => 210 - t * 400, 0.5), (t) => Math.sin(Math.PI * Math.min(1, t / 0.2))), 0.12, 0.06);
-    return level(weigh(w, 0.95, 0.7), 0.5);
+  // 前の足音は、中くらいの高さの響き（82→40Hz、150→80Hz）が残り、板張りの床を踏んだように聞こえた（本人、2027-01-02）。
+  // 響きを無くし、重さは低い一打、地面は砂利の粒で作る
+  step: { label: '足音（土）', group: '機体', takes: 6, echo: 0.05, make: (r) => {
+    const w = wave(0.75);
+    // 何十トンかが乗る。耳より腹に来る高さで、すぐ止まる
+    add(w, boom(62 * vary(r, 0.08), 36, 0.05), 0.01, 0.95);
+    add(w, filter(decay(brown(0.3, r), 0.06, 0.006), 'bp', 170, 0.6), 0.008, 3.4);
+    // 足の裏で土と砂利がつぶれる。踏んでから沈むまで、粒が続く
+    add(w, filter(rubble(r, 0.34, 0.085, 0.45), 'lp', 2100), 0.014, 1.5);
+    add(w, filter(shape(noise(0.3, r), (t) => Math.min(1, t / 0.03) * Math.exp(-t / 0.075)), 'bp', 520 * vary(r, 0.2), 0.6), 0.01, 1.5);
+    // 装甲がわずかに鳴る。つま先側が少し遅れて着く
+    add(w, iron(r, { base: 190 * vary(r, 0.2), top: 1500, tau: 0.018, sec: 0.12, n: 16 }), 0.016, 0.22);
+    add(w, filter(decay(noise(0.12, r), 0.028, 0.004), 'lp', 520), 0.085 + r() * 0.02, 1.5);
+    return level(weigh(w, 0.9, 0.6), 0.5);
   } },
-  shoe: { label: '人の足音', group: '機体', takes: 6, echo: 0.05, make: (r) => {
-    const w = wave(0.16);
-    add(w, boom(150 * vary(r, 0.12), 80, 0.014), 0, 0.7);
-    add(w, filter(decay(noise(0.05, r), 0.009, 0.001), 'bp', 900 * vary(r, 0.2), 0.8), 0, 1);
-    add(w, filter(decay(noise(0.05, r), 0.012, 0.004), 'bp', 2600 * vary(r, 0.2), 0.7), 0.022, 0.35);
+  stepHard: { label: '足音（工場の床）', group: '機体', takes: 6, echo: 0.16, make: (r) => {
+    const w = wave(0.75);
+    add(w, boom(66 * vary(r, 0.08), 38, 0.045), 0.006, 0.95);
+    // 厚い床に鋼の足が当たる。板のように鳴らさず、硬い一打で止める
+    add(w, filter(decay(noise(0.05, r), 0.006, 0.0008), 'bp', 1150 * vary(r, 0.15), 0.6), 0, 2.6);
+    add(w, filter(decay(brown(0.25, r), 0.045, 0.002), 'bp', 210, 0.6), 0.002, 3.2);
+    add(w, iron(r, { base: 240 * vary(r, 0.2), top: 2600, tau: 0.022, sec: 0.16, n: 22 }), 0.002, 0.45);
+    add(w, filter(decay(noise(0.06, r), 0.01, 0.001), 'bp', 900, 0.6), 0.09 + r() * 0.02, 1.3);
+    return level(weigh(w, 0.9, 0.6), 0.5);
+  } },
+  shoe: { label: '人の足音（土）', group: '機体', takes: 8, echo: 0.02, make: (r) => {
+    const w = wave(0.28);
+    // かかとは鈍く小さく、つま先で砂がこすれる。音の高さは感じさせない
+    add(w, filter(decay(noise(0.06, r), 0.011, 0.002), 'lp', 420 * vary(r, 0.15)), 0, 4);
+    add(w, filter(rubble(r, 0.13, 0.03, 0.05), 'bp', 1500, 0.5), 0.004, 0.35);
+    const len = 0.085 + r() * 0.03;
+    add(w, filter(shape(noise(len, r), (t) => Math.sin(Math.PI * Math.min(1, t / len)) ** 1.5 * (0.6 + 0.4 * r())), 'bp', 1700 * vary(r, 0.25), 0.7), 0.055 + r() * 0.015, 0.5);
+    return level(w, 0.5);
+  } },
+  shoeHard: { label: '人の足音（石畳と床）', group: '機体', takes: 8, echo: 0.07, make: (r) => {
+    const w = wave(0.22);
+    // ゴム底が硬い床に当たる。短く詰まった一打と、つま先の軽い一打
+    add(w, filter(decay(noise(0.04, r), 0.005, 0.0006), 'bp', 1500 * vary(r, 0.15), 0.5), 0, 1.1);
+    add(w, filter(decay(noise(0.06, r), 0.012, 0.001), 'lp', 380), 0, 3.4);
+    add(w, filter(decay(noise(0.05, r), 0.007, 0.003), 'bp', 2800 * vary(r, 0.2), 0.6), 0.06 + r() * 0.015, 0.45);
     return level(w, 0.5);
   } },
   servo: { label: 'マガネに乗り降りする（綱を巻く）', group: '機体', takes: 2, echo: 0.2, make: (r) => {

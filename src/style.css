@@ -473,10 +473,16 @@ body.in-garage .hud, body.in-garage .touch { visibility: hidden; }
 .art-bar { inset: auto; left: calc(50% + min(150px, 22vw) + 18px); bottom: calc(18px + env(safe-area-inset-bottom)); display: flex; gap: 6px; }
 .art-bar button { position: relative; overflow: hidden; width: 58px; height: 58px; padding: 0; border-radius: 6px; background: rgb(29 34 31 / 0.82); border: 2px solid var(--c, #8a948c); font-size: 15px; font-weight: 700; }
 .art-bar button[hidden] { display: none; }
-.art-bar i { position: absolute; inset: 0; background: rgb(10 12 11 / 0.72); transform-origin: 50% 100%; scale: 1 0; }
+.art-bar i { position: absolute; inset: 0; background: conic-gradient(rgb(6 10 10 / 0.86) var(--p, 0deg), transparent 0); }
+/* 使えない間の見せ方は2つ。待っている：色を抜き、残りの秒を大きく。足りない：理由の札を下に付ける */
+.art-bar u, .supply-bar u { position: absolute; inset: 0; display: grid; place-items: center; text-decoration: none; font-size: 27px; font-weight: 800; font-variant-numeric: tabular-nums; color: #fff; text-shadow: 0 0 4px #000, 0 0 4px #000, 0 2px 3px #000; }
+.art-bar .cool span, .supply-bar .dry span, .supply-bar .dry b { opacity: 0.3; }
+.art-bar .cool { filter: saturate(0.15) brightness(0.8); }
+.art-bar em { position: absolute; left: 0; right: 0; bottom: 0; padding: 1px 0 2px; font-style: normal; font-size: 11px; line-height: 1.2; text-align: center; background: #a13f22; color: #fff; text-shadow: none; }
+.art-bar em:empty { display: none; }
 .art-bar small { position: absolute; left: 5px; top: 2px; font-size: 12px; opacity: 0.8; }
 .art-bar span { position: relative; }
-.art-bar button.dry { opacity: 0.45; }
+.art-bar button.dry span { opacity: 0.45; }
 .uses-touch .art-bar { left: auto; right: calc(14px + env(safe-area-inset-right)); bottom: calc(202px + env(safe-area-inset-bottom)); }
 .uses-touch .art-bar small { display: none; }
 body.in-garage .art-bar { visibility: hidden; }
@@ -693,7 +699,7 @@ body[data-guide='tear'] .fire, .art-bar button.try, body[data-guide='equip'] .ca
 .supply-bar button[hidden] { display: none; }
 .supply-bar small { position: absolute; left: 5px; top: 1px; font-size: 12px; opacity: 0.8; }
 .supply-bar b { display: block; }
-.supply-bar .dry { opacity: 0.45; }
+.supply-bar .dry { filter: saturate(0.3) brightness(0.85); }
 .supply-bar .want:not(.dry) { border-color: #fff; background: #a13f22; }
 .uses-touch .supply-bar small { display: none; }
 .uses-touch .supply-bar button { padding-top: 0; width: 66px; height: 46px; }
@@ -1164,11 +1170,11 @@ html[lang=en] .on-foot .boost::after { content: 'Run'; }
 .goal b .star { margin-right: 6px; }
 .atlas { display: grid; grid-template-columns: minmax(0, 46vh) minmax(0, 1fr) minmax(300px, 380px); gap: 14px 18px; align-items: start; padding-top: 14px; }
 .land { position: relative; aspect-ratio: 1; }
-.land svg:first-child { display: block; width: 100%; height: 100%; }
+.land .sheet-map > svg:first-child { display: block; width: 100%; height: 100%; }
 .land circle { fill: #4b4a3b; stroke: #8a866c; stroke-width: 0.6%; }
 .land path { fill: #2c2f29; }
 .land em { position: absolute; left: 0; top: 0; padding: 1px 8px; background: #e6dfca; color: #1c201b; border-radius: 3px; font: 700 13px/1.6 inherit; font-family: inherit; }
-.garage .land .pin { position: absolute; width: 13%; min-height: 0; aspect-ratio: 1; padding: 0; translate: -50% -50%; background: none; border-radius: 50%; }
+.garage .land .pin { position: absolute; width: calc(13% / var(--z, 1)); min-height: 0; aspect-ratio: 1; padding: 0; translate: -50% -50%; background: none; border-radius: 50%; }
 .pin img { display: block; width: 100%; pointer-events: none; filter: drop-shadow(0 0 1px #000) drop-shadow(0 1px 2px #000a); }
 .pin[aria-pressed='true'] { outline: 3px solid #f4efe0; }
 .garage .land .pin.want { background: #ffd34d66; box-shadow: 0 0 0 2px #ffd34d; }
@@ -1239,9 +1245,13 @@ html[lang=en] .on-foot .boost::after { content: 'Run'; }
 }
 
 /* 全体の地図。背景はドットの粗い絵を、にじませずに広げる */
-.world { position: relative; height: calc(100vh - 210px); min-height: 230px; max-height: 720px; margin: 12px 0 8px; border: 3px solid #141815; border-radius: 6px; overflow: hidden; container-type: size; animation: chart 0.25s ease-out; }
-/* 枠を必ず覆う大きさにし、印の集まる所（左から44%）を中央へ寄せる */
-.world > div { --w: max(100cqw, 200cqh); position: absolute; width: var(--w); aspect-ratio: 2; left: clamp(100cqw - var(--w), 50cqw - var(--w) * 0.44, 0px); top: calc((100cqh - var(--w) / 2) / 2); }
+.world { position: relative; height: calc(100vh - 210px); min-height: 230px; max-height: 720px; margin: 12px 0 8px; border: 3px solid #141815; border-radius: 6px; overflow: hidden; background: #1b2220; animation: chart 0.25s ease-out; }
+/* 中の大きさと位置は ui/mapView.ts が決める */
+.map-frame { overflow: hidden; touch-action: none; cursor: grab; }
+.map-frame:active { cursor: grabbing; }
+.sheet-map { position: absolute; }
+.zoomers { position: absolute; right: 8px; top: 8px; display: flex; gap: 6px; }
+.garage .zoomers button { width: 44px; height: 44px; min-height: 0; padding: 0; font-size: 22px; line-height: 1; }
 .world img { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
 .garage .area { position: absolute; translate: -50% -24px; display: grid; justify-items: center; min-height: 0; padding: 0; background: none; text-align: center; color: #f7f1dd; text-shadow: 0 1px 3px #000, 0 0 6px #000; line-height: 1.2; }
 .area i { position: relative; display: grid; place-items: center; width: 48px; height: 48px; background: #262c28; border: 3px solid #e6dfca; border-radius: 50%; box-shadow: 0 3px 10px #000a; }
@@ -1267,9 +1277,7 @@ html[lang=en] .on-foot .boost::after { content: 'Run'; }
 @keyframes here { from { scale: 0.75; opacity: 1; } to { scale: 1.3; opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .world, .atlas .land, .area.here i::after { animation: none; } }
 @media (max-width: 760px) {
-  .world { height: min(56vh, 88vw); }
-  /* 左の工廠から右の積み潮までが、幅に収まるようにする */
-  .world > div { left: clamp(100cqw - var(--w), 50cqw - var(--w) * 0.505, 0px); }
+  .world { height: min(58vh, 100vw); }
   .area i { width: 38px; height: 38px; border-width: 2px; }
   .area i > svg:first-child { width: 22px; height: 22px; }
   .area.home i { width: 28px; height: 28px; margin-top: 10px; }
@@ -1281,7 +1289,7 @@ html[lang=en] .on-foot .boost::after { content: 'Run'; }
 @media (max-height: 460px) and (min-width: 761px) {
   /* 低い画面では縦が詰まるので、名前を印の横に置く */
   .world { height: calc(100vh - 142px); margin-top: 6px; background: #1b2220; }
-  .world > div { --w: 224cqh; left: calc((100cqw - var(--w)) / 2); }
+  .garage .zoomers button { width: 38px; height: 38px; }
   .garage .area { display: grid; grid-template-columns: auto auto; column-gap: 7px; justify-items: start; align-items: center; translate: -20px -50%; }
   .garage .area.tight { direction: rtl; translate: calc(20px - 100%) -50%; }
   .area i { grid-row: 1 / 3; }
@@ -1375,3 +1383,9 @@ body:not(.uses-touch) .acts-bar .first:not(:only-child) { filter: brightness(1.3
 .ask h2 { word-break: auto-phrase; }
 /* 捨てる物を選んでいる間 */
 .garage .clear.sift { background: #33413b; border-left: 3px solid var(--hot); }
+
+/* 耐久が残り少ない知らせ。端だけを赤く染め、ゆっくり息をするように揺らす */
+.peril { position: absolute; inset: 0; pointer-events: none; opacity: var(--k, 0.5); background: radial-gradient(ellipse 72% 70% at 50% 50%, transparent 68%, #c31d1066 88%, #c31d10b8 104%); animation: peril 1.5s ease-in-out infinite; }
+.peril[hidden] { display: none; }
+@keyframes peril { 50% { opacity: calc(var(--k, 0.5) * 0.55); } }
+@media (prefers-reduced-motion: reduce) { .peril { animation: none; } }

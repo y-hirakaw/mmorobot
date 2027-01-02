@@ -4,6 +4,7 @@
   "startSupplies": { "patch": 2, "cell": 1 },
   "torn": 0.5,
   "supplyRate": 0.05,
+  "supplyMost": 10,
   "trialParts": ["sword", "axe", "ringWide", "ringHeavy", "hornFork", "hornStore", "cooler", "reservoir", "wand", "conduit", "towerShield", "beamShield", "ventHeat", "ventCrack", "greatBlade"],
   "rollMax": 0.3,
   "socketRates": [0.45, 0.4, 0.15],

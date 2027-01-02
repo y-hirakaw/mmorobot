@@ -1,4 +1,5 @@
 import { AREAS, areaOf, chances, chipsOf, dropsOf, foesIn, holders, isBeaten, LANDS, patternAt, ROADS, setWant, type Drop } from '../core/atlas';
+import { ZOOMERS, type Fit } from './mapView';
 import { chipLines } from '../core/describe';
 import { enemyDef, foeKey, rankOf } from '../core/enemy';
 import { might, type Source } from '../core/loot';
@@ -51,8 +52,17 @@ function world(inv: Inventory): string {
     const at = `left:${a.x}%;top:${a.y}%`;
     return types.length ? `<button class="area ${tight ? 'tight' : ''} ${a === now ? 'here' : ''} ${star1 ? 'want' : ''}" style="${at}" data-do="land" data-arg="${a.id}">${body}</button>` : `<span class="area home ${a === now ? 'here' : ''}" style="${at}">${body}</span>`;
   }).join('');
-  return `<div class="world"><div><img alt="" src="${chart(AREAS, ROADS.map(([a, b]) => [[a.x, a.y], [b.x, b.y]]))}">${marks}</div></div>
-    <p class="fig">印を選ぶと、その土地の地図と、敵の落とし物が見られます。</p>`;
+  return `<div class="world map-frame"><div class="sheet-map"><img alt="" src="${chart(AREAS, ROADS.map(([a, b]) => [[a.x, a.y], [b.x, b.y]]))}">${marks}</div>${ZOOMERS}</div>
+    <p class="fig">印を選ぶと、その土地の地図と、敵の落とし物が見られます。地図はなぞると動き、つまむと大きくなります。</p>`;
+}
+const span = (list: number[]) => [Math.min(...list) / 100, Math.max(...list) / 100];
+/** 地図を描き直したあとに呼ぶ。動かす範囲と、初めの大きさを渡す */
+export function atlasFit(): [string, Fit] {
+  const low = innerHeight <= 460 && innerWidth > 760;
+  if (land) return [land, { ratio: 1, box: [0, 0, 1, 1], pad: [0, 0] }];
+  const [[l, r], [t, b]] = [span(AREAS.map((a) => a.x)), span(AREAS.map((a) => a.y))];
+  // 低い画面では名前が横、ほかは下に付く
+  return ['', { ratio: 2, box: [l, t, r, b], pad: low ? [190, 48] : [innerWidth <= 760 ? 80 : 130, innerWidth <= 760 ? 104 : 128] }];
 }
 
 const rateText = (r: number) => (r >= 0.995 ? '必ず' : r >= 0.095 ? `${Math.round(r * 100)}%` : `${(Math.round(r * 1000 + 1e-6) / 10).toFixed(1)}%`);
@@ -109,7 +119,7 @@ export function atlasPanel(inv: Inventory, icons: Icons): string {
   return `${goal(inv, icons)}
     <div class="where"><button data-do="land" data-arg="">‹ 全体の地図</button>${floors}</div>
     <div class="atlas">
-      <div class="land">${ground(here, pattern)}${crates}${gates}${pins}${inv.place.map === here ? '<em>いまここ</em>' : ''}</div>
+      <div class="land map-frame"><div class="sheet-map">${ground(here, pattern)}${crates}${gates}${pins}</div>${inv.place.map === here ? '<em>いまここ</em>' : ''}${ZOOMERS}</div>
       <div class="foes"><p class="fig">影の敵は、まだ倒していません。1回倒すと、落とす物が載ります。</p><div class="grid">${list}</div></div>
       ${foe ? page(inv, icons, foe, here) : '<aside class="foe-page none">敵を選ぶと、落とす物が出ます。</aside>'}
     </div>`;

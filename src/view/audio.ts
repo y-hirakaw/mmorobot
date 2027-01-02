@@ -323,7 +323,16 @@ export class Sound {
     this.play('jackpot', { gain: 1.1 });
     [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => this.tone(0.26, 0.6, f, f, 'triangle'), 120 + i * 95));
   }
-  crit(at: Vec3, k: number) { this.play('crit', { gain: 0.35 + 0.55 * k, rate: 1.3 - 0.35 * k, at }); }
+  /** k は威力。合図は小さなクリティカルでも必ず鳴らし、重い一発だけ、奥が裂ける音を足す */
+  crit(at: Vec3, k: number) {
+    const now = performance.now();
+    if (now - this.critAt > 70) {
+      this.critAt = now;
+      this.play('critSnap', { gain: 0.5 + 0.35 * k, rate: 1.12 - 0.22 * k, at });
+    }
+    if (k > 0.3) this.play('crit', { gain: 0.2 + 0.6 * k, rate: 1.3 - 0.35 * k, at });
+  }
+  private critAt = 0;
   heavyHit(at?: Vec3) { this.play('heavyHit', { gain: 0.9, at }); }
   shed(at?: Vec3) { this.play('tear', { gain: 0.75, at }); }
   breakOff(at?: Vec3) { this.play('breakOff', { gain: 1, at }); }
@@ -391,12 +400,12 @@ export class Sound {
   /** 浮揚器が落ちる、うなりが下がる音 */
   liftOff() { this.play('liftOff', { gain: 0.9 }); }
   liftOn() { this.play('liftOn', { gain: 0.6 }); }
-  heavyStep() { this.play('step', { gain: 1.3, rate: 0.68 }); this.play('thud', { gain: 0.35, rate: 0.7 }); }
+  heavyStep(hard: boolean) { this.play(hard ? 'stepHard' : 'step', { gain: 1.3, rate: 0.76 }); }
   slam(at?: Vec3) { this.play('slam', { gain: 1.1, at }); }
   scrape() { this.play('tear', { gain: 0.16, rate: 1.1 }); }
   /** 機体を降りて、自分の足で歩く */
-  walk() { this.play('shoe', { gain: 0.3 }); }
-  step() { this.play('step', { gain: 0.55 }); }
+  walk(hard: boolean) { this.play(hard ? 'shoeHard' : 'shoe', { gain: 0.3, rate: 0.94 + Math.random() * 0.12 }); }
+  step(hard = false) { this.play(hard ? 'stepHard' : 'step', { gain: 0.6, rate: 0.95 + Math.random() * 0.1 }); }
   dash() { this.play('dash', { gain: 0.85 }); }
   ignite() { this.play('ignite', { gain: 0.5 }); }
   /** 溜めた分が弾ける */

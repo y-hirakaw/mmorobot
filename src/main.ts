@@ -796,7 +796,9 @@ function frame(now: number) {
   if (foot) mech.root.position.set(foot.mech.x, 0, foot.mech.z);
   else mech.root.position.set(player.pos.x, player.pos.y, player.pos.z);
   mech.root.rotation.y = foot ? foot.mech.yaw : player.yaw;
-  if (walker.update(game, dt, time)) sound.walk();
+  // 街、工場の中、動く床の街は硬い床。ほかは土
+  const paved = !!(game.world.safe || game.world.ceiling || game.world.belts);
+  if (walker.update(game, dt, time)) sound.walk(paved);
   const s = Math.sin(player.yaw);
   const c = Math.cos(player.yaw);
   aimLeft = input.fire || game.lock.enemy !== null ? AIM_HOLD : aimLeft - dt;
@@ -825,11 +827,11 @@ function frame(now: number) {
   if (stepped && burden > 0.4) {
     rig.punch(3 + burden * 5);
     rig.shake(0.12 + burden * 0.22);
-    sound.heavyStep();
+    sound.heavyStep(paved);
     fx.ring(player.pos, 9, 8, 2.4);
   } else if (stepped) {
     rig.punch(0.9);
-    sound.step();
+    sound.step(paved);
     fx.ring(player.pos, 2, 3, 1.4);
   }
   mech.root.updateWorldMatrix(true, true);

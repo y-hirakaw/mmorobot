@@ -58,7 +58,7 @@ describe('屋内のダンジョン', () => {
     expect(g.player.pos.y).toBeLessThan(mapDef('works').ceiling!);
     const e = g.enemies[0];
     kill(e);
-    e.respawn = 0.01;
+    Object.assign(e, { respawn: 0.01, slain: false });
     run(g, 0.1);
     expect(e.mode).not.toBe('dead');
     expect(e.pos.y).toBeLessThan(mapDef('works').ceiling!);

@@ -1,3 +1,4 @@
+import melee from '../src/data/melee.json';
 import { describe, expect, it } from 'vitest';
 import enemies from '../src/data/enemies';
 import playerCfg from '../src/data/player.json';
@@ -120,7 +121,11 @@ describe('勝敗', () => {
     const g = duel();
     damagePart(g.enemies[0], 'core', 99999, vec(), []);
     expect(g.enemies[0].mode).toBe('dead');
+    // 近くに居る間は、挟み撃ちにしないよう3倍待つ。離れれば、いつもの時間で戻る
     run(g, def.respawn + 0.2);
+    expect(g.enemies[0].mode).toBe('dead');
+    g.player.pos.z = g.enemies[0].home.z - melee.arrive.far - 5;
+    run(g, 0.1);
     expect(g.enemies[0].mode).not.toBe('dead');
     expect(g.enemies[0].parts.armR).toBe(def.parts.armR.hp);
   });

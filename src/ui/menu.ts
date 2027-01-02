@@ -8,7 +8,7 @@ import { abilityLeft } from '../core/abilities';
 import { freePoints, pilotType } from '../core/arts';
 import { abilityAct, abilityPanel } from './abilityPanel';
 import { allParts, buySupply, cells, countOf, discard, holder, leftoverPrice, leftovers, other, sellLeftovers, tidy, sellSupply, transfer, transferAll, wear, weightOf, type Cell, type Kind, type Place } from '../core/storage';
-import { SUPPLY_IDS, supplyDef, supplyLine, type SupplyId } from '../core/supplies';
+import { SUPPLY_IDS, SUPPLY_MOST, supplyDef, supplyLine, type SupplyId } from '../core/supplies';
 import { loadEffect } from '../core/weight';
 import { attrName, ATTRS, STATES, stateDef } from '../core/damage';
 import { bonusLines, chipLines } from '../core/describe';
@@ -23,7 +23,8 @@ import { ability, focusText, plain, roomText, sheet, SLOT_NAME, title } from './
 import { icon, wearSkin } from './skin';
 import { tr } from '../i18n';
 import { humanOf } from '../core/human';
-import { atlasAct, atlasPanel, openAtlas } from './atlasPanel';
+import { atlasAct, atlasFit, atlasPanel, openAtlas } from './atlasPanel';
+import { MapView } from './mapView';
 import { bodyPicker } from './bodyPicker';
 import dmg from '../data/damage.json';
 import drops from '../data/drops.json';
@@ -115,6 +116,7 @@ export class Menu {
   /** チップの候補を開いている部品 */
   private picking = 0;
   private readonly root = document.createElement('section');
+  private readonly map: MapView;
 
   constructor(app: HTMLElement, private readonly inv: Inventory, private readonly icons: Icons) {
     this.root.className = 'garage menu-screen';
@@ -134,6 +136,7 @@ export class Menu {
       if (e.key === 'Enter' && !e.isComposing && (e.target as HTMLInputElement).name === 'pilot') this.panel.querySelector<HTMLButtonElement>('[data-do=rename]')?.click();
     });
     app.append(this.root);
+    this.map = new MapView(this.panel);
     // 移動や攻撃の操作に渡さない
     for (const t of ['pointerdown', 'pointermove', 'pointerup'] as const) this.root.addEventListener(t, (e) => e.stopPropagation());
     this.root.addEventListener('click', (e) => {
@@ -485,6 +488,8 @@ export class Menu {
       ${room ? `<p class="lead">${shopDef(room).lead}</p>` : ''}
       ${page === 'bag' || page === 'trade' || page === 'depot' ? this.bag() : page === 'gear' || page === 'forge' ? this.gear() : page === 'pilots' ? this.pilots() : page === 'arts' ? this.growth(s, lock) : page === 'atlas' ? atlasPanel(inv, this.icons) : `<p>素体は見た目だけを決めます。性能は変わりません。</p>${bodyPicker(inv.body, lock)}<h3 class="sub">乗る人</h3><div class="acts"><button data-do="mirror" data-arg="${inv.slot}" ${lock}>乗り手の見た目を変える</button></div>`}
       ${this.showsMech ? `<footer>${loadMeter(s.mass, s.lift)}<span>火力 <b>${Math.round(s.fire.any)}</b></span><span>魔導力 <b>${s.magic}</b></span><span>耐久 <b>${s.maxHp}</b></span><span>速さ <b>${Math.round(s.speed * loadEffect('speed', s.mass / s.lift) * 100)}%</b></span><span>積載 部品 <b>${roomText(s.capacity)}</b></span></footer>` : ''}`;
+    const [id, fit] = atlasFit();
+    this.map.attach(id, page === 'atlas' ? this.panel.querySelector('.map-frame') : null, fit);
     if (top) this.panel.scrollTop = 0;
     else if (slid) this.panel.querySelector('.pcb')?.scrollTo({ left: slid });
     if (on?.do) {
@@ -533,7 +538,7 @@ export class Menu {
         <div class="acts"><button class="go" data-do="buyItem" data-arg="${id}" ${short > 0 ? 'disabled' : ''}>買う　${money(price)}</button></div>${short > 0 ? `<p class="why">あと ${money(short)}</p>` : ''}</article>`;
     }).join('');
     return `<h3 class="sub">カスミの織り物</h3><p>乗り手の魔導力を高める装備です。人の手で作る物なので、狩り場では手に入りません。買うと倉庫に届きます。</p><div class="wares">${gear}</div>
-      <h3 class="sub">消耗品</h3><p>買った物は所持品に入ります。</p><div class="shop">${SUPPLY_IDS.map((id) => `<button data-do="buy" data-arg="${id}" ${inv.money < supplyDef(id).price ? 'disabled' : ''}><img alt="" src="${this.icons.of({ kind: 'supply', id, n: 1, key: id })}"><b>${supplyDef(id).name}</b><small>${supplyLine(id)}</small><small>持っている数 ${inv.cargo.supplies[id] ?? 0}</small><em>${money(supplyDef(id).price)}</em></button>`).join('')}</div>`;
+      <h3 class="sub">消耗品</h3><p>買った物は所持品に入ります。1種類${SUPPLY_MOST}個まで持てます。超えた分は倉庫へ入ります。</p><div class="shop">${SUPPLY_IDS.map((id) => `<button data-do="buy" data-arg="${id}" ${inv.money < supplyDef(id).price ? 'disabled' : ''}><img alt="" src="${this.icons.of({ kind: 'supply', id, n: 1, key: id })}"><b>${supplyDef(id).name}</b><small>${supplyLine(id)}</small><small>持っている数 ${inv.cargo.supplies[id] ?? 0} / ${SUPPLY_MOST}</small><em>${money(supplyDef(id).price)}</em></button>`).join('')}</div>`;
   }
 
   private pane(at: Place): string {
@@ -603,7 +608,7 @@ export class Menu {
       const move = !depot ? '' : `<button data-do="move">${c.n > 1 ? 'すべて' : ''}${to}へ</button>${c.n > 1 ? `<button data-do="move" data-arg="1">1つ${to}へ</button>` : ''}`;
       if (c.kind === 'chip') body = `<ul class="lines">${chipLines(c.id).map((t) => `<li>${t}</li>`).join('')}</ul><p>「装備」の画面で、武器などの空き枠に差します。</p>`;
       if (c.kind === 'mat') body = `<p>1個 ${money(matPrice(c.id))}</p>`;
-      if (c.kind === 'supply') body = `<p>${supplyDef(c.id).desc}。${supplyLine(c.id)}</p><p>所持品にある分だけ、狩りの途中で使えます。</p>`;
+      if (c.kind === 'supply') body = `<p>${supplyDef(c.id).desc}。${supplyLine(c.id)}</p><p>所持品にある分だけ、狩りの途中で使えます。持てるのは1種類${SUPPLY_MOST}個までです。</p>`;
       acts = move + (!trade ? '' : c.kind === 'mat' ? `<button class="go" data-do="sellCell">売る +${(c.n * matPrice(c.id)).toLocaleString('ja-JP')}</button>` : c.kind === 'supply' ? `<button data-do="sellCell">1つ売る +${supplyDef(c.id).sell}</button>` : '');
     }
     return `<aside class="detail"><button class="shut" data-do="cell" data-body="${at}" data-arg="${c.key}" aria-label="説明を閉じる">×</button>

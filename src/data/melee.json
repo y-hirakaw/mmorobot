@@ -12,5 +12,5 @@
   "high": 9,
   "leap": { "from": 6, "low": 3, "up": 75, "down": 50, "hang": 7, "blow": { "move": "leap", "rate": 1.1, "tilt": 1.35, "arc": 120 } },
   "slayBrake": 0.12,
-  "arrive": { "time": 1.5, "height": 80, "quiet": 8 }
+  "arrive": { "time": 1.5, "height": 80, "quiet": 8, "far": 110, "patience": 3 }
 }

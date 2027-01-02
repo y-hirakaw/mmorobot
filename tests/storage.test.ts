@@ -4,7 +4,7 @@ import { emptyInput } from '../src/core/input';
 import { cargoWeight, createInventory, deserialize, equipped, rollPart, sell, serialize, type Part } from '../src/core/inventory';
 import { makeRng } from '../src/core/math';
 import { buySupply, cells, countOf, discard, leftovers, outdone, sellSupply, transfer, transferAll, wear, weightOf } from '../src/core/storage';
-import { supplyDef } from '../src/core/supplies';
+import { SUPPLY_MOST, supplyDef } from '../src/core/supplies';
 
 const CAP = 30;
 const bag = () => {
@@ -93,6 +93,20 @@ describe('消耗品', () => {
     expect(inv.cargo.supplies.patch).toBe(n + 1);
     expect(sellSupply(inv, 'bag', 'patch', 1)).toBe(true);
     expect(inv.money).toBe(supplyDef('patch').sell);
+  });
+  it('消耗品は1種類10個まで持てる。超えた分は倉庫へ入り、倉庫からも入る分だけ移る', () => {
+    const inv = createInventory();
+    inv.money = 99999;
+    for (let i = 0; i < 12; i++) buySupply(inv, 'patch', CAP);
+    expect(inv.cargo.supplies.patch).toBe(SUPPLY_MOST);
+    const store = inv.supplies.patch!;
+    expect(store).toBeGreaterThan(0);
+    transferAll(inv, 'store', 'supply', CAP);
+    expect(inv.supplies.patch).toBe(store);
+    sellSupply(inv, 'bag', 'patch', 1);
+    transferAll(inv, 'store', 'supply', CAP);
+    expect(inv.cargo.supplies.patch).toBe(SUPPLY_MOST);
+    expect(inv.supplies.patch).toBe(store - 1);
   });
   it('使うと耐久が戻って1つ減る。続けては使えず、満ちているときは減らない', () => {
     const g = createGame(1, { ...createInventory(), place: { map: 'waste', at: [0, 4, 0] } });

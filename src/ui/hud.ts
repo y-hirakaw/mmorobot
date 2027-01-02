@@ -29,6 +29,8 @@ const KEYS: [string, string][] = [
 const FINGERS: [string, string][] = [['移動', '左半分をなぞる'], ['選んで狙う', '敵や縁の印に触る'], ['狙う所', '右側をはじく'], ['隣の敵', '右側を長くはらう'], ['見回す', 'ロックを切りなぞる'], ['後ろを向く', '下へ倒してロック']];
 /** ほしい物の印を出す距離（m） */
 const WANT_FAR = 230;
+/** 耐久がこの割合を切ったら、画面の端を赤くする（本人、2027-01-02） */
+const PERIL = 0.3;
 const HELP_KEY = 'mmorobot.help';
 
 /** 敵の硬さがこれ以上の土地は、街の門の前で知らせる */
@@ -85,6 +87,7 @@ export class Hud {
       <div class="boss" data-e="boss"><b data-e="bossName"></b><div class="bar"><i class="late" data-e="bossLate"></i><i data-e="bossHp"></i></div></div>
       <button class="drone" data-a="drone" aria-label="ドローンの映像を拡大"><span data-e="droneText">ドローン</span></button>
       <div class="signs" data-e="signs"></div>
+      <div class="peril" data-e="peril" hidden></div>
       <div class="wants" data-e="wants"></div>
       <div class="acts-bar" data-e="acts"></div>
       <button class="cargo" data-a="menu" data-e="cargo"></button>
@@ -473,6 +476,10 @@ export class Hud {
     e.energyBar.classList.toggle('hot', p.overheated);
     e.lift.hidden = !p.overheated;
     gauge(e.hp, p.hp / p.maxHp, 10);
+    // 残りが少ないほど濃くする。真ん中は空け、狙いを隠さない
+    const peril = p.down > 0 || g.world.safe ? 0 : Math.max(0, 1 - p.hp / p.maxHp / PERIL);
+    e.peril.hidden = peril <= 0;
+    e.peril.style.setProperty('--k', (0.45 + 0.55 * peril).toFixed(2));
     this.root.querySelector('[data-a=lock]')!.classList.toggle('off', !g.lock.enabled);
     if (this.callTimer > 0 && (this.callTimer -= dt) <= 0) e.call.classList.remove('show');
 

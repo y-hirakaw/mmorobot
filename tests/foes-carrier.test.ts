@@ -74,6 +74,8 @@ describe('母工廠', () => {
     kill([...brood, e]);
     run(g, 50);
     expect(live(brood)).toBe(0);
+    // 近くに居る間は出直しを待つので、いったん離れたことにする
+    e.slain = false;
     run(g, 14);
     expect(e.mode).not.toBe('dead');
     e.mode = 'fight';

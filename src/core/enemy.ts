@@ -138,6 +138,8 @@ export interface Enemy {
   missileWait: number;
   missilesLeft: number;
   ramWait: number;
+  /** 戦って倒された。話の都合で寝かせた敵は含まない */
+  slain?: boolean;
   respawn: number;
   /** 術で浮いている残り秒数、床からの高さと上下の速さ、落ちたときに受けるダメージ */
   float: number;
@@ -315,6 +317,7 @@ export function damagePart(e: Enemy, part: PartId, amount: number, dir: Vec3, ev
   if (part === 'core') {
     e.mode = 'dead';
     e.respawn = enemyDef(e).respawn;
+    e.slain = true;
     events.push({ type: 'enemyDown', enemy: e.id, pos: partPos(e, 'core') });
     return;
   }
@@ -358,8 +361,11 @@ export function stepEnemy(
   const def = enemyDef(e);
   if (e.mode === 'dead') {
     e.respawn -= dt;
-    if (e.respawn <= 0) {
-      Object.assign(e, createEnemy(e.id, e.type, e.home.x, e.home.z, e.group, e.power), { arrive: melee.arrive.time, fresh: melee.arrive.quiet });
+    // 倒した場所の近くで次の敵と戦っている間は、挟み撃ちにしない。離れるか、3倍の時間がたつまで待つ（本人、2027-01-02）
+    const { far, patience } = melee.arrive;
+    const near = e.slain && e.group >= 0 && e.nest === undefined && Math.hypot(t.pos.x - e.home.x, t.pos.z - e.home.z) < Math.min(far, world.radius * 0.8);
+    if (e.respawn <= (near ? -def.respawn * (patience - 1) : 0)) {
+      Object.assign(e, createEnemy(e.id, e.type, e.home.x, e.home.z, e.group, e.power), { arrive: melee.arrive.time, fresh: melee.arrive.quiet, slain: false });
       events.push({ type: 'enemySpawn', enemy: e.id });
     }
     return { ram: false };

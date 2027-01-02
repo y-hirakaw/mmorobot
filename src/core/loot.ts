@@ -7,7 +7,7 @@ import { cargoWeight, fits, rollPart, type ChipId, type Inventory, type ItemId, 
 import { addMat, matCount, matOf, type MatId } from './materials';
 import { distXZ, type Vec3 } from './math';
 import type { Player } from './player';
-import { addSupply, SUPPLY_IDS, supplyDef, type SupplyId } from './supplies';
+import { addSupply, SUPPLY_IDS, supplyDef, supplyRoom, type SupplyId } from './supplies';
 
 export type LootContent = { kind: 'mat'; mat: MatId; amount: number } | { kind: 'part'; part: Part } | { kind: 'chip'; chip: ChipId } | { kind: 'supply'; supply: SupplyId };
 export type Loot = LootContent & { id: number; pos: Vec3; life: number };
@@ -82,7 +82,7 @@ export function stepLoot(list: Loot[], p: Player, inv: Inventory, capacity: numb
         if (!fits(l.part, cargo, capacity)) return l.life > 0;
         cargo.parts.push(l.part);
       } else if (l.kind === 'supply') {
-        if (room < supplyDef(l.supply).weight) return l.life > 0;
+        if (room < supplyDef(l.supply).weight || !supplyRoom(cargo.supplies, l.supply)) return l.life > 0;
         addSupply(cargo.supplies, l.supply, 1);
       } else {
         cargo.chips.push(l.chip);
@@ -91,7 +91,7 @@ export function stepLoot(list: Loot[], p: Player, inv: Inventory, capacity: numb
       return false;
     }
     // 積めない物は引き寄せない
-    const full = l.kind === 'mat' ? cargoWeight(inv.cargo) > capacity - drops.matWeight : l.kind === 'part' && !fits(l.part, inv.cargo, capacity);
+    const full = l.kind === 'mat' ? cargoWeight(inv.cargo) > capacity - drops.matWeight : l.kind === 'part' ? !fits(l.part, inv.cargo, capacity) : l.kind === 'supply' && !supplyRoom(inv.cargo.supplies, l.supply);
     if (d < drops.magnetRange && !full) {
       const k = Math.min(1, (drops.magnetSpeed * dt) / d);
       l.pos.x += (p.pos.x - l.pos.x) * k;

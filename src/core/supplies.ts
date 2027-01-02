@@ -1,4 +1,5 @@
 import data from '../data/supplies.json';
+import drops from '../data/drops.json';
 import type { GameEvent } from './events';
 import type { Game } from './game';
 
@@ -26,6 +27,9 @@ export function addSupply(s: Supplies, id: SupplyId, n: number) {
   s[id] = (s[id] ?? 0) + n;
   if (s[id]! <= 0) delete s[id];
 }
+/** 所持品に、あと何個入れられるか。1種類ごとに上限がある。前から多く持っていた分は減らさない（本人、2027-01-02） */
+export const SUPPLY_MOST = drops.supplyMost;
+export const supplyRoom = (bag: Supplies, id: SupplyId) => Math.max(0, SUPPLY_MOST - (bag[id] ?? 0));
 export const supplyLine = (id: SupplyId) => {
   const d = supplyDef(id);
   return d.heal ? `耐久が最大の${Math.round(d.heal * 100)}%戻る` : `エネルギーが${Math.round(d.energy! * 100)}%戻る`;
