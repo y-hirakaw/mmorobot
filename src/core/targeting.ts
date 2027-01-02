@@ -12,6 +12,8 @@ export interface Lock {
   wait: number;
   /** ロックできる距離。頭部で変わる */
   range: number;
+  /** 自分で選んだ敵。近くで襲われても、勝手に移らない */
+  chosen?: number | null;
 }
 
 export const createLock = (range: number): Lock => ({ enabled: true, enemy: null, part: 'armR', wait: 0, range });
@@ -44,6 +46,39 @@ export function pickEnemy(p: Player, enemies: Enemy[], world: World, range: numb
   return best;
 }
 
+/** この敵を狙う。画面の外に居れば、後ろへ振り向くのと同じ速さで向き直る */
+export function choose(lock: Lock, p: Player, e: Enemy, part: PartId | null = null): void {
+  const fresh = lock.enemy !== e.id;
+  Object.assign(lock, { enabled: true, enemy: e.id, chosen: e.id, wait: 0 });
+  if (part && alive(e, part)) lock.part = part;
+  else if (fresh) lock.part = defaultPart(e);
+  const yaw = Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
+  if (fresh && Math.abs(wrapAngle(yaw - p.yaw)) > weapons.lock.wide) p.about = { left: playerCfg.about.time * 1.4, yaw };
+}
+
+/**
+ * 横の敵へ移るときの相手。いまの敵から右（+）か左（-）へぐるりと回って、いちばん近い向きの敵。真後ろも通る。
+ * 襲ってきている敵がほかに居れば、その中から選ぶ
+ */
+export function enemyBeside(p: Player, from: Enemy | null, enemies: Enemy[], world: World, side: number, range: number): Enemy | null {
+  const angle = (e: Enemy) => Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
+  const base = from ? angle(from) : p.yaw;
+  const all = enemies.filter((e) => e !== from && e.mode !== 'dead' && e.arrive <= 0 && !e.mem.gone && distXZ(p.pos, e.pos) <= range);
+  const hot = all.filter((e) => e.mode === 'fight');
+  const turn = (e: Enemy) => {
+    const t = -wrapAngle(angle(e) - base) * Math.sign(side);
+    return t > 0 ? t : t + Math.PI * 2;
+  };
+  return (hot.length ? hot : all.filter((e) => !hidden(p, e, world))).sort((a, b) => turn(a) - turn(b))[0] ?? null;
+}
+
+/** 部位を順に替えるときの、次の部位。頭、右腕、胴、左腕、脚の順に回る */
+const ORDER: PartId[] = ['head', 'armR', 'core', 'armL', 'legs'];
+export function nextPart(e: Enemy, from: PartId, step: number): PartId {
+  const left = ORDER.filter((id) => id === from || (enemyDef(e).parts[id] && alive(e, id)));
+  return left[(left.indexOf(from) + Math.sign(step) + left.length) % left.length];
+}
+
 /** 後ろへ振り向く。後ろに敵がいれば、いちばん狙いやすい敵をロックし直す */
 export function turnAbout(lock: Lock, p: Player, enemies: Enemy[], world: World): void {
   const yaw = wrapAngle(p.yaw + Math.PI);
@@ -51,7 +86,7 @@ export function turnAbout(lock: Lock, p: Player, enemies: Enemy[], world: World)
   if (!lock.enabled) return;
   const back = enemies.filter((e) => (e.pos.x - p.pos.x) * Math.sin(yaw) + (e.pos.z - p.pos.z) * Math.cos(yaw) > 0);
   const e = pickEnemy({ ...p, yaw }, back, world, lock.range);
-  lock.enemy = e?.id ?? null;
+  lock.enemy = lock.chosen = e?.id ?? null;
   if (e) lock.part = defaultPart(e);
   // 敵がいなくても、振り向き終わるまでは前の敵へ戻らない
   else lock.wait = playerCfg.about.wait;
@@ -73,7 +108,7 @@ export function updateLock(lock: Lock, p: Player, enemies: Enemy[], world: World
     e = null;
   }
   // まだ気づいていない敵を見ている間に近くで襲われたら、襲ってきた側へ移る
-  if (e && e.mode !== 'fight' && enemies.some((k) => k.mode === 'fight' && distXZ(p.pos, k.pos) < weapons.lock.swarmRange)) {
+  if (e && e.id !== lock.chosen && e.mode !== 'fight' && enemies.some((k) => k.mode === 'fight' && distXZ(p.pos, k.pos) < weapons.lock.swarmRange)) {
     lock.enemy = null;
     e = null;
   }
@@ -82,28 +117,12 @@ export function updateLock(lock: Lock, p: Player, enemies: Enemy[], world: World
     e = pickEnemy(p, enemies, world, lock.range);
     if (e) {
       lock.enemy = e.id;
+      lock.chosen = null;
       lock.part = defaultPart(e);
     }
   }
   if (e && !alive(e, lock.part)) lock.part = defaultPart(e);
   return e;
-}
-
-/** いまの敵から見て、画面の右（+）か左（-）でいちばん近い敵 */
-export function enemyInDirection(p: Player, from: Enemy, enemies: Enemy[], dx: number, range: number): Enemy | null {
-  const angle = (e: Enemy) => Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
-  const base = angle(from);
-  let best: Enemy | null = null;
-  let score = 1.3;
-  for (const e of enemies) {
-    if (e === from || e.mode === 'dead' || e.arrive > 0 || distXZ(p.pos, e.pos) > range) continue;
-    const right = -wrapAngle(angle(e) - base) * Math.sign(dx);
-    if (right > 0 && right < score) {
-      score = right;
-      best = e;
-    }
-  }
-  return best;
 }
 
 /** 自機から見て、いまの部位から (dx, dy) の方向にある部位。右と上が + */

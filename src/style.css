@@ -206,16 +206,28 @@ button { font: inherit; color: inherit; border: 0; touch-action: none; -webkit-t
   @keyframes fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 }
 
+/* 絵より広く、指で触れる */
 .mark {
   position: absolute;
-  left: 0;
-  top: 0;
+  left: -20px;
+  top: -12px;
+  width: 56px;
+  height: 54px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+.mark i {
+  position: absolute;
+  left: 20px;
+  top: 12px;
   width: 16px;
   height: 30px;
   background: var(--hot);
   clip-path: polygon(0 0, 100% 50%, 0 100%, 30% 50%);
 }
-.mark.big { background: #ff2038; height: 52px; }
+.mark.big { height: 64px; }
+.mark.big i { background: #ff2038; height: 40px; }
 
 .drone {
   position: absolute;

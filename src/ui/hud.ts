@@ -23,10 +23,10 @@ const SHAPES: Record<PartId, string> = {
 };
 
 const KEYS: [string, string][] = [
-  ['移動', 'W A S D'], ['加速', 'Shift'], ['上昇', 'Space'], ['攻撃', 'クリック・J'], ['狙う所', 'Q E・矢印'], ['スキル', '1〜4'], ['消耗品', '5 6'],
-  ['ロック', 'F'], ['後ろを向く', 'S のまま F'], ['視点', 'V'], ['ドローン', 'C'], ['メニュー', 'Tab'], ['地図', 'Tab のあと M'], ['拾う・建てる・入る', 'R'], ['絵柄', 'B'], ['設定', 'O'], ['この一覧', 'H'],
+  ['移動', 'W A S D'], ['加速', 'Shift'], ['上昇', 'Space'], ['攻撃', 'クリック・J'], ['狙う所', 'ホイール・矢印'], ['敵を替える', 'Q E'], ['後ろの敵', 'X'], ['選んで狙う', '右クリック'], ['スキル', '1〜4'], ['消耗品', '5 6'],
+  ['ロック', 'F'], ['視点', 'V'], ['ドローン', 'C'], ['メニュー', 'Tab'], ['地図', 'Tab のあと M'], ['拾う・建てる・入る', 'R'], ['絵柄', 'B'], ['設定', 'O'], ['この一覧', 'H'],
 ];
-const FINGERS: [string, string][] = [['移動', '左半分をなぞる'], ['狙う所', '右側をはじく'], ['見回す', '右側をなぞる（ロック切）'], ['後ろを向く', '下へ倒してロック']];
+const FINGERS: [string, string][] = [['移動', '左半分をなぞる'], ['選んで狙う', '敵に触る'], ['狙う所', '右側をはじく'], ['隣の敵', '右側を速く長くはらう'], ['画面の外の敵', '縁の印に触る'], ['見回す', '右側をなぞる（ロック切）'], ['後ろを向く', '下へ倒してロック']];
 /** ほしい物の印を出す距離（m） */
 const WANT_FAR = 230;
 const HELP_KEY = 'mmorobot.help';
@@ -45,6 +45,8 @@ function gauge(bar: HTMLElement, rate: number, n: number) {
   set('--part', left - full > 0.02 ? 1 : 0);
 }
 
+/** 縁の印どうしの間（px） */
+const MARK_GAP = 40;
 /** 部位の札の大きさ（px） */
 const TAG_W = 126;
 const TAG_H = 40;
@@ -56,6 +58,8 @@ export class Hud {
   onSettings = () => {};
   onAction = (_a: Action) => {};
   onPart = (_p: PartId) => {};
+  /** 画面の外の敵の印に触れた */
+  onFoe = (_enemy: number) => {};
   private readonly root = document.createElement('div');
   private readonly el: Record<string, HTMLElement> = {};
   private readonly shapes: Record<string, SVGPathElement> = {};
@@ -373,33 +377,50 @@ export class Hud {
     });
   }
 
-  /** 画面の外から向かってくる敵の方向を、画面の縁に出す */
+  /** 画面の外から向かってくる敵の方向を、画面の縁に出す。触れると、その敵を狙う */
   private pointOut(g: Game) {
     const p = g.player;
-    let n = 0;
-    for (const k of g.enemies) {
-      if (k.mode !== 'fight' || p.down > 0) continue;
-      const c = partPos(k, 'core');
+    const out = p.down > 0 ? [] : g.enemies.flatMap((e) => {
+      if (e.mode !== 'fight') return [];
+      const c = partPos(e, 'core');
       this.v.set(c.x, c.y, c.z).project(this.cam);
-      if (this.v.z < 1 && Math.abs(this.v.x) < 1) continue;
+      if (this.v.z < 1 && Math.abs(this.v.x) < 1) return [];
       // 真後ろまでの角度。右が +
-      const right = -wrapAngle(Math.atan2(k.pos.x - p.pos.x, k.pos.z - p.pos.z) - p.yaw);
-      let m = this.marks[n];
-      if (!m) {
-        m = document.createElement('i');
-        m.className = 'mark';
-        this.root.append(m);
-        this.marks.push(m);
-      }
-      n++;
-      const side = Math.sign(right) || 1;
-      const y = 0.4 + 0.35 * clamp((Math.abs(right) - 0.4) / (Math.PI - 0.4), 0, 1);
-      m.style.display = '';
-      m.classList.toggle('big', isDeadly(k, p.maxHp));
-      m.style.translate = `${side > 0 ? innerWidth - 24 : 8}px ${y * innerHeight}px`;
-      m.style.scale = `${side} 1`;
+      const right = -wrapAngle(Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z) - p.yaw);
+      return [{ e, side: Math.sign(right) || 1, turn: Math.abs(right), far: Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) }];
+    });
+    // 指で触るときは、スティックとボタンより上に収める
+    const [top, end] = document.body.classList.contains('uses-touch') ? [0.38, 0.56] : [0.4, 0.75];
+    let n = 0;
+    for (const side of [-1, 1]) {
+      // 近い順に4つまで。真後ろに近いほど下へ置き、指で押し分けられるだけ離す
+      const list = out.filter((k) => k.side === side).sort((a, b) => a.far - b.far).slice(0, 4).sort((a, b) => a.turn - b.turn);
+      let y = -Infinity;
+      const ys = list.map((k) => (y = Math.max(y + MARK_GAP, innerHeight * (top + (end - top) * clamp((k.turn - 0.4) / (Math.PI - 0.4), 0, 1)))));
+      const over = Math.max(0, y - innerHeight * end);
+      list.forEach(({ e }, i) => {
+        const m = (this.marks[n++] ??= this.newMark());
+        m.style.display = '';
+        m.dataset.foe = String(e.id);
+        m.classList.toggle('big', isDeadly(e, p.maxHp));
+        m.style.translate = `${side > 0 ? innerWidth - 24 : 8}px ${ys[i] - over}px`;
+        m.style.scale = `${side} 1`;
+      });
     }
     for (let i = n; i < this.marks.length; i++) this.marks[i].style.display = 'none';
+  }
+  private newMark(): HTMLElement {
+    const m = document.createElement('button');
+    m.className = 'mark';
+    m.tabIndex = -1;
+    m.setAttribute('aria-label', 'この敵を狙う');
+    m.append(document.createElement('i'));
+    m.addEventListener('pointerdown', (e) => {
+      e.stopPropagation();
+      this.onFoe(Number(m.dataset.foe));
+    });
+    this.root.append(m);
+    return m;
   }
 
   /** 狙っている敵の名前と、見つけた弱点。まだの分は「？」にする */

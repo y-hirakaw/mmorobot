@@ -1,3 +1,4 @@
+import { pickAt } from './play/pick';
 import './style.css';
 import './skin.css';
 import { tr, watchWords } from './i18n';
@@ -263,6 +264,11 @@ controls.onStyle = () => {
   hud.note(`絵柄 ${STYLE_INFO[painter.style].label}`);
 };
 hud.onLock = () => controls.pressLock();
+hud.onFoe = (enemy) => controls.pick({ enemy, part: null });
+controls.onTap = (x, y, slack) => {
+  const to = game.world.safe || game.foot ? null : pickAt(game, rig.camera, x, y, slack);
+  if (to) controls.pick(to);
+};
 hud.onPart = (part) => {
   const e = game.enemies.find((k) => k.id === game.lock.enemy);
   if (e && alive(e, part)) {
@@ -717,10 +723,10 @@ function frame(now: number) {
   time += dt;
 
   controls.locked = game.lock.enemy !== null;
-  const part = game.lock.part;
+  const { part, enemy: foe } = game.lock;
   const input = controls.read(real);
   const events = settings.isOpen || ask.isOpen || rateCard.isOpen ? [] : stepGame(game, input, dt);
-  if (part !== game.lock.part && (input.partX || input.partY)) sound.tick();
+  if ((part !== game.lock.part || foe !== game.lock.enemy) && (input.partX || input.partY || input.partStep || input.side || input.pick)) sound.tick();
   scene.severed = new Set(events.flatMap((e) => (e.type === 'enemyDown' && (e.cut || e.crush) ? [e.enemy] : [])));
   events.forEach(handle);
   artView.aim(game.casting.blink ? blinkTo(game, input) : null, now / 1000);

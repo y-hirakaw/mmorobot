@@ -25,7 +25,7 @@ import { dropFromKill, dropFromPart, stepLoot, type Loot, type LootContent } fro
 import { clamp, dist, distXZ, lerp, makeRng, toWorld, vec, type Vec3 } from './math';
 import { createPlayer, spend, stepPlayer, type Player } from './player';
 import { leadPoint, sweepSphere, velocityTo, type Shot } from './shots';
-import { createLock, defaultPart, enemyInDirection, partInDirection, turnAbout, updateLock, type Lock } from './targeting';
+import { choose, createLock, enemyBeside, nextPart, partInDirection, turnAbout, updateLock, type Lock } from './targeting';
 import { SUPPLY_IDS, useSupply, type SupplyId } from './supplies';
 import { BOUTS, setDuel, stepDuel, taleAt, tower, type Duel, type TaleId } from './story';
 import { blocked, createWorld, isLair, doorOf, towerDoor, roofAt, SHOP_IDS, type ShopId, floorAt, mapDef, patternsOf, sameDungeon, PORTAL_HOLD, PORTAL_RADIUS, SITE_RADIUS, type MapId, type World, hitBlock, wallBetween } from './world';
@@ -351,27 +351,20 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
   }
   const p = g.player;
   const down = p.down > 0;
-  const input = down ? emptyInput() : g.foot ? { ...raw, fire: false, art: -1, supply: -1 } : g.world.safe ? { ...raw, fire: false } : raw;
+  const input = down ? emptyInput() : g.foot ? { ...raw, fire: false, art: -1, supply: -1, pick: null, side: 0 } : g.world.safe ? { ...raw, fire: false } : raw;
 
   if (input.about && !g.foot) {
     turnAbout(g.lock, p, g.enemies, g.world);
     events.push({ type: 'about' });
   }
+  const picked = input.pick && g.enemies.find((e) => e.id === input.pick!.enemy && e.mode !== 'dead');
+  const beside = input.side ? enemyBeside(p, g.enemies.find((e) => e.id === g.lock.enemy) ?? null, g.enemies, g.world, input.side, g.lock.range) : null;
+  if (picked || beside) choose(g.lock, p, (picked || beside)!, picked ? input.pick!.part : null);
   // 照準
   let target = updateLock(g.lock, p, g.enemies, g.world, input.lock, dt);
+  if (target && input.partStep) g.lock.part = nextPart(target, g.lock.part, input.partStep);
   if (target && (input.partX || input.partY)) {
-    const next = partInDirection(p, target, g.lock.part, input.partX, input.partY);
-    if (next !== g.lock.part) {
-      g.lock.part = next;
-    } else if (Math.abs(input.partX) > Math.abs(input.partY)) {
-      // その向きに部位がなければ、隣の敵へ移る
-      const other = enemyInDirection(p, target, g.enemies, input.partX, g.lock.range);
-      if (other) {
-        target = other;
-        g.lock.enemy = other.id;
-        g.lock.part = defaultPart(other);
-      }
-    }
+    g.lock.part = partInDirection(p, target, g.lock.part, input.partX, input.partY);
   }
   let aim = null;
   // 狙う敵が居ないか、壁の向こうなら、撃つと前にある箱へ向く

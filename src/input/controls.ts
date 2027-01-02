@@ -5,13 +5,52 @@ import { emptyInput, type Input } from '../core/input';
 const LOOK = 0.0042;
 /** 部位を切り替えるフリックの長さ（px） */
 const FLICK = 34;
+/** 隣の敵へ移る、速く長いはらい。長さ（px）と、かかる時間（ミリ秒） */
+const SWEEP = { far: 96, time: 190 };
+/** 触って選んだとみなす、指の動き（px）と時間（ミリ秒） */
+const TAP = { move: 12, time: 260 };
+/** ホイールで部位が1つ進む量と、次に進めるまでの時間（ミリ秒） */
+const WHEEL = { step: 30, wait: 110 };
 /** スティックをこれだけ下へ倒していると、後ろへ下がっているとみなす */
 const BACK = 0.4;
+
+/** なぞっている途中。x0、y0、t は触れ始めた所と時刻 */
+interface Drag { x: number; y: number; x0: number; y0: number; t: number; done: boolean }
+const grab = (e: PointerEvent): Drag => ({ x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: e.timeStamp, done: false });
+
+/**
+ * 移動しながらでも、画面のボタンを押せるようにする。
+ * ブラウザは、2本目からの指で押したボタンには click を出さないので、指を離したときに代わりに出す
+ */
+function secondFinger(app: HTMLElement) {
+  const downs = new Map<number, HTMLButtonElement>();
+  let made: { b: HTMLElement; t: number } | null = null;
+  const button = (e: Event) => (e.target as HTMLElement).closest?.('button') ?? null;
+  app.addEventListener('pointerdown', (e) => {
+    const b = button(e);
+    if (b && !e.isPrimary && e.pointerType !== 'mouse') downs.set(e.pointerId, b);
+  }, true);
+  app.addEventListener('pointerup', (e) => {
+    const b = downs.get(e.pointerId);
+    downs.delete(e.pointerId);
+    const r = b?.getBoundingClientRect();
+    if (!b || !r || b.disabled || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
+    made = { b, t: e.timeStamp };
+    b.click();
+  }, true);
+  app.addEventListener('pointercancel', (e) => void downs.delete(e.pointerId), true);
+  // 2本目の指にも click を出すブラウザがあっても、二重に押したことにしない
+  app.addEventListener('click', (e) => {
+    if (e.isTrusted && made && button(e) === made.b && e.timeStamp - made.t < 500) e.stopImmediatePropagation();
+  }, true);
+}
 
 /** キーボード、マウス、タッチを1つの Input にまとめる */
 export class Controls {
   onView = () => {};
   onDrone = () => {};
+  /** 画面に触れた所。slack は、外れていても拾う幅（px） */
+  onTap = (_x: number, _y: number, _slack: number) => {};
   onMenu = (_page: 'bag' | 'gear' | 'arts' | 'atlas' | 'body' | 'pilots') => {};
   /** 開いている画面を閉じる */
   onEscape = () => {};
@@ -31,7 +70,10 @@ export class Controls {
   private readonly keys = new Set<string>();
   private readonly input = emptyInput();
   private stick: { id: number; x: number; y: number } | null = null;
-  private look: { id: number; x: number; y: number } | null = null;
+  private look: ({ id: number } & Drag) | null = null;
+  /** 触れ始めた所と時刻。指ごと */
+  private readonly taps = new Map<number, { x: number; y: number; t: number }>();
+  private rolled = { sum: 0, t: 0 };
   private stickX = 0;
   private stickY = 0;
   private readonly held = { boost: false, rise: false, fire: false };
@@ -72,6 +114,7 @@ export class Controls {
       document.body.classList.toggle('uses-touch', e.pointerType !== 'mouse');
       if ((e.target as HTMLElement).closest('button')) return;
       app.setPointerCapture(e.pointerId);
+      if (e.pointerType !== 'mouse') this.taps.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.timeStamp });
       if (e.pointerType !== 'mouse' && e.clientX < innerWidth * 0.5 && !this.stick) {
         this.stick = { id: e.pointerId, x: e.clientX, y: e.clientY };
         this.base.style.translate = `${e.clientX}px ${e.clientY}px`;
@@ -79,7 +122,7 @@ export class Controls {
         this.base.classList.add('on');
       } else if (!this.look) {
         if (e.pointerType === 'mouse' && e.button === 0) this.held.fire = true;
-        this.look = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        this.look = { id: e.pointerId, ...grab(e) };
       }
     });
     app.addEventListener('pointermove', (e) => {
@@ -104,6 +147,9 @@ export class Controls {
       }
     });
     const up = (e: PointerEvent) => {
+      const from = this.taps.get(e.pointerId);
+      this.taps.delete(e.pointerId);
+      if (from && e.type === 'pointerup' && !this.paused && e.timeStamp - from.t < TAP.time && Math.hypot(e.clientX - from.x, e.clientY - from.y) < TAP.move) this.onTap(e.clientX, e.clientY, 34);
       if (this.stick?.id === e.pointerId) {
         this.stick = null;
         this.stickX = this.stickY = 0;
@@ -116,11 +162,33 @@ export class Controls {
     };
     app.addEventListener('pointerup', up);
     app.addEventListener('pointercancel', up);
+    // 撃ちながらでも届くよう、pointerdown ではなく mousedown で受ける
+    app.addEventListener('mousedown', (e) => {
+      if (e.button === 2 && !this.paused && !(e.target as HTMLElement).closest('button')) this.onTap(e.clientX, e.clientY, 22);
+    });
+    app.addEventListener('wheel', (e) => {
+      if (this.paused || !this.locked || e.ctrlKey) return;
+      if (e.timeStamp - this.rolled.t < WHEEL.wait) return;
+      this.rolled.sum += e.deltaMode ? e.deltaY * WHEEL.step : e.deltaY;
+      if (Math.abs(this.rolled.sum) < WHEEL.step) return;
+      this.input.partStep = Math.sign(this.rolled.sum);
+      this.rolled = { sum: 0, t: e.timeStamp };
+    }, { passive: true });
 
     for (const k of ['boost', 'rise', 'fire'] as const) this.hold(k);
+    secondFinger(app);
   }
 
-  private swipe(from: { x: number; y: number }, e: PointerEvent) {
+  private swipe(from: Drag, e: PointerEvent) {
+    // 速く長くはらったら、隣の敵へ。指を離すまで、ほかの操作にはしない
+    if (from.done) return;
+    const wide = e.clientX - from.x0;
+    if (this.locked && e.timeStamp - from.t < SWEEP.time && Math.abs(wide) > SWEEP.far && Math.abs(wide) > Math.abs(e.clientY - from.y0) * 1.6) {
+      this.input.side = Math.sign(wide);
+      this.input.partX = this.input.partY = 0;
+      from.done = true;
+      return;
+    }
     const dx = e.clientX - from.x;
     const dy = e.clientY - from.y;
     if (this.locked) {
@@ -142,10 +210,10 @@ export class Controls {
       b.classList.add('on');
       this.held[k] = true;
       if (k === 'boost') this.input.dash = true;
-      from = { x: e.clientX, y: e.clientY };
+      from = grab(e);
     });
     // 攻撃ボタンを押したまま指を滑らせても、部位や視点を変えられる
-    let from = { x: 0, y: 0 };
+    let from: Drag = { x: 0, y: 0, x0: 0, y0: 0, t: 0, done: false };
     b.addEventListener('pointermove', (e) => {
       if (k === 'fire' && this.held.fire) this.swipe(from, e);
     });
@@ -180,6 +248,8 @@ export class Controls {
       if (e.code === 'KeyB') this.onStyle();
       if (e.code === 'KeyR') this.onAction();
       if (e.code === 'KeyF') this.pressLock();
+      if (e.code === 'KeyX') this.input.about = true;
+      if (e.code === 'KeyQ' || e.code === 'KeyE') this.input.side = e.code === 'KeyE' ? 1 : -1;
       const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code);
       if (n >= 0) this.input.art = n;
       const m = ['Digit5', 'Digit6'].indexOf(e.code);
@@ -187,8 +257,8 @@ export class Controls {
       if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
         if (this.onChoose(e.code === 'ArrowUp' ? -1 : 1)) return;
       }
-      const dir = { KeyQ: [-1, 0], KeyE: [1, 0], ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.code];
-      if (dir && (this.locked || e.code === 'KeyQ' || e.code === 'KeyE')) [this.input.partX, this.input.partY] = dir;
+      const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.code];
+      if (dir && this.locked) [this.input.partX, this.input.partY] = dir;
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
   }
@@ -201,6 +271,11 @@ export class Controls {
 
   pressSupply(i: number) {
     if (!this.paused) this.input.supply = i;
+  }
+
+  /** 敵を直接選ぶ */
+  pick(to: NonNullable<Input['pick']>) {
+    if (!this.paused) this.input.pick = to;
   }
 
   /** 画面のボタンからスキルを使う */
@@ -221,7 +296,8 @@ export class Controls {
     i.rise = this.held.rise || on('Space') === 1;
     const out = { ...i };
     i.lookX = i.lookY = 0;
-    i.partX = i.partY = 0;
+    i.partX = i.partY = i.partStep = i.side = 0;
+    i.pick = null;
     i.dash = i.lock = i.about = false;
     i.art = i.supply = -1;
     return out;

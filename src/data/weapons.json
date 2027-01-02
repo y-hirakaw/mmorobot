@@ -3,5 +3,5 @@
   "aimedHitScale": 1.55,
   "blastRate": 0.6,
   "heavyDamage": 60,
-  "lock": { "breakScale": 1.55, "coneCos": 0.35, "retargetDelay": 0.8, "swarmDelay": 0.18, "swarmRange": 60 }
+  "lock": { "breakScale": 1.55, "coneCos": 0.35, "retargetDelay": 0.8, "swarmDelay": 0.18, "swarmRange": 60, "wide": 0.8 }
 }

@@ -178,12 +178,12 @@ describe('敵の種類', () => {
     const gaps = pack.flatMap((a, i) => pack.slice(i + 1).map((b) => Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z)));
     expect(Math.min(...gaps)).toBeGreaterThan(1.5);
   });
-  it('横へフリックして部位がなければ、隣の敵へ移る', () => {
+  it('右へ替えると、隣の敵へ移る', () => {
     const g = duel(40, 'crawler');
     g.enemies.push(createEnemy(1, 'crawler', -12, 40)); // 画面の右
     run(g, 0.05);
     g.lock.enemy = 0;
-    stepGame(g, { ...emptyInput(), partX: 1 }, 1 / 60);
+    stepGame(g, { ...emptyInput(), side: 1 }, 1 / 60);
     expect(g.lock.enemy).toBe(1);
   });
   it('待機中の敵を見ている間に襲われたら、襲ってきた敵へロックが移る', () => {
