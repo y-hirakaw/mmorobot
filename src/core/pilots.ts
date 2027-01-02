@@ -1,5 +1,6 @@
 import { createBook, type ArtBook, type PilotType } from './arts';
 import type { Human } from './human';
+import { terraceAt } from './terrace';
 import { mapDef } from './world';
 import { cleanName, freshName } from './names';
 import { createInventory, equipped, itemDef, SLOTS, type Body, type Cargo, type Inventory, type Part, type Picks, type Slot } from './inventory';
@@ -26,13 +27,13 @@ export const emptyBench = (): (Pilot | null)[] => Array.from({ length: PILOT_SLO
 
 /** 街で待つ場所。1人に1つずつ決まっている */
 const berthAt = (slot: number) => mapDef('town').berth!.at[slot];
-export interface Berth { slot: number; pilot: Pilot; x: number; z: number; yaw: number; /** いま出ている人。場所は空いている */ out: boolean }
+export interface Berth { slot: number; pilot: Pilot; x: number; z: number; /** 床の高さ。外の段にある場所だけ 0 でない */ y: number; yaw: number; /** いま出ている人。場所は空いている */ out: boolean }
 /** 乗り手ごとの待つ場所。広場の真ん中を向く */
 export const berths = (inv: Inventory): Berth[] =>
   Array.from({ length: PILOT_SLOTS }, (_, slot) => slot).flatMap((slot) => {
     const pilot = pilotAt(inv, slot);
     const [x, z] = berthAt(slot);
-    return pilot ? [{ slot, pilot, x, z, yaw: Math.atan2(-x, -z), out: slot === inv.slot }] : [];
+    return pilot ? [{ slot, pilot, x, z, y: terraceAt(mapDef('town'), x, z), yaw: Math.atan2(-x, -z), out: slot === inv.slot }] : [];
   });
 
 const worn = (inv: Inventory) => SLOTS.flatMap((s) => equipped(inv, s) ?? []);

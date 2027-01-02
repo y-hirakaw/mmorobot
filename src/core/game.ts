@@ -287,7 +287,7 @@ function keepOff(g: Game) {
   const r = mapDef('town').berth!.size + (g.foot ? FOOT_RADIUS : playerCfg.radius);
   for (const b of berths(g.inv)) {
     const d = Math.hypot(pos.x - b.x, pos.z - b.z);
-    if (b.out || d >= r || d < 0.01 || pos.y > 8) continue;
+    if (b.out || d >= r || d < 0.01 || Math.abs(pos.y - b.y) > 8) continue;
     pos.x = b.x + ((pos.x - b.x) / d) * r;
     pos.z = b.z + ((pos.z - b.z) / d) * r;
   }

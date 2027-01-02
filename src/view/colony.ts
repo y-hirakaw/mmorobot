@@ -4,6 +4,8 @@ import { Person, type Look } from './story/people';
 import { makeRng } from '../core/math';
 import { doorOf, mapDef, SHOP_IDS, shopDef, type Block, type ShopId, type World } from '../core/world';
 import { asActor, MAIN_ONLY, PARTICLE_DEPTH_HEAD, PARTICLE_DEPTH_TEST, particleDepth } from './layers';
+import { terraceAt } from '../core/terrace';
+import { buildTerraces } from './terraces';
 import { armor, box, paint, solid, toon } from './shapes';
 
 /**
@@ -210,12 +212,11 @@ function spire(k: Kit, b: Block, top: number) {
   }
 }
 
-/** 外周の壁と、幕を持ち上げる支え。門の所だけ空ける */
-function rim(k: Kit, R: number, doors: Door[]) {
+/** 外周の壁と、幕を持ち上げる支え */
+function rim(k: Kit, R: number) {
   const n = 44;
   for (let i = 0; i < n; i++) {
     const a = ((i + 0.5) / n) * Math.PI * 2;
-    if (doors.some((d) => Math.cos(a - d.turn) > Math.cos(0.2))) continue;
     const w = ((R + 6) * Math.PI * 2) / n + 0.8;
     k.hard.push(
       armor(i % 2 ? WHITE : PALE, w, 9, 4, 0, 4.5, R + 6, 1, 0.8, 0.8).rotateY(a),
@@ -325,7 +326,7 @@ function stillOf(p: Person): THREE.BufferGeometry {
   return mergeGeometries(list);
 }
 
-interface Walker { r: number; a: number; v: number; x: number; z0: number; z1: number; ring: boolean }
+interface Walker { y?: number; /** 立ち話をしている人の向き */ face?: number; r: number; a: number; v: number; x: number; z0: number; z1: number; ring: boolean }
 
 export interface Colony {
   group: THREE.Group;
@@ -366,7 +367,12 @@ export function buildColony(world: World, seed: number, cutaway: <T extends THRE
       group.add(sign);
     }
   }
-  rim(k, R, doors);
+  // 外周の壁は、いちばん上の段に立つ
+  const top = world.terrace!.steps.at(-1)!.h;
+  const edge: Kit = { hard: [], lit: [] };
+  rim(edge, R);
+  for (const key of ['hard', 'lit'] as const) k[key].push(...edge[key].map((g) => g.translate(0, top, 0)));
+  buildTerraces(k, world, rng, R);
   for (const d of doors) gate(k, d);
   guides(k, gateZ);
   // 塔から町へ渡した管と、通りをまたぐ灯り
@@ -382,14 +388,6 @@ export function buildColony(world: World, seed: number, cutaway: <T extends THRE
     k.hard.push(armor(WHITE, 2.6, 1, 6.4, s * 16, 0.5, z), pole(DEEP, 0.16, 6.4, s * 16, 0, z + 4.4), box(DEEP, 1.6, 0.2, 0.3, s * 15.4, 6.4, z + 4.4));
     k.lit.push(box(WARM, 0.9, 0.22, 0.6, s * 14.9, 6.2, z + 4.4));
     for (let i = 0; i < 4; i++) k.hard.push(bush(rng, 0.9 + rng() * 0.5, s * 16 + (rng() - 0.5), 1.4, z - 2.3 + i * 1.5));
-  }
-  for (let i = 0; i < 26; i++) {
-    // 外周の並木
-    const a = (i / 26) * Math.PI * 2 + 0.12;
-    const [x, z] = [Math.sin(a) * (R - 3), Math.cos(a) * (R - 3)];
-    if (doors.some((d) => Math.cos(a - d.turn) > Math.cos(0.27))) continue;
-    if (world.blocks.some((b) => Math.abs(x - b.x) < b.hx + 2 && Math.abs(z - b.z) < b.hz + 2)) continue;
-    k.hard.push(pole('#6b5a45', 0.35, 3.4, x, 0, z, 0.25, 6), bush(rng, 2, x, 4.4, z), bush(rng, 1.4, x + 1, 5.6, z + 0.6));
   }
 
   const walls = solid(k.hard, cutaway(toon()));
@@ -458,6 +456,14 @@ export function buildColony(world: World, seed: number, cutaway: <T extends THRE
   // 人。機体の足元を避け、通りの端と外周の道を歩く
   const folk = FOLK.map((look) => stillOf(new Person(look)));
   const walkers: Walker[] = Array.from({ length: 54 }, (_, i) => ({ ring: i % 3 === 0, r: 46 + rng() * 3 - (i % 2) * 22, a: rng() * Math.PI * 2, v: (rng() < 0.5 ? -1 : 1) * (1 + rng() * 0.9), x: (i % 2 ? 1 : -1) * (13.4 + rng() * 5), z0: 16, z1: 52 }));
+  for (let i = 0; i < 10; i++) {
+    const s = world.terrace!.steps[i % 2];
+    walkers.push({ ring: true, y: s.h, r: s.from + 1.5 + rng() * 6, a: rng() * Math.PI * 2, v: (rng() < 0.5 ? -1 : 1) * (1 + rng() * 0.9), x: 0, z0: 0, z1: 0 });
+  }
+  // 家の前で立ち話をする2人組。[向き、真ん中からの距離、段の高さ]
+  for (const [a, r, y] of [[0.74, 85.6, 0], [-0.78, 85.6, 0], [1.78, 85.4, 0], [-1.72, 85.4, 0], [0.96, 97.6, 6], [-0.94, 97.4, 6], [1.82, 97.6, 6]]) for (const s of [-1, 1]) {
+    walkers.push({ ring: true, y, r, a: a + (s * 0.75) / r, v: 0, x: 0, z0: 0, z1: 0, face: a - (s * Math.PI) / 2 });
+  }
   const crowds = folk.map((g) => {
     const m = new THREE.InstancedMesh(g, toon(), Math.ceil(walkers.length / folk.length));
     m.castShadow = true;
@@ -486,16 +492,18 @@ export function buildColony(world: World, seed: number, cutaway: <T extends THRE
         if (w.ring) {
           const a = w.a + (time * w.v) / w.r;
           pos.set(Math.sin(a) * w.r, 0, Math.cos(a) * w.r);
-          yaw = a + (w.v > 0 ? Math.PI / 2 : -Math.PI / 2);
+          yaw = w.face ?? a + (w.v > 0 ? Math.PI / 2 : -Math.PI / 2);
         } else {
           const span = w.z1 - w.z0;
           const s = (((w.a * 30 + time * Math.abs(w.v)) % (span * 2)) + span * 2) % (span * 2);
           pos.set(w.x, 0, w.z0 + (s < span ? s : span * 2 - s));
           yaw = s < span ? 0 : Math.PI;
         }
-        pos.y = Math.abs(Math.sin(time * 5 + i)) * 0.08;
+        pos.y = Math.abs(Math.sin(time * 5 + i)) * (w.v ? 0.08 : 0);
+        const held = !w.y || terraceAt(world, pos.x, pos.z) === w.y;
+        pos.y += w.y ?? 0;
         q.setFromAxisAngle(up, yaw);
-        crowds[i % folk.length].setMatrixAt(Math.floor(i / folk.length), m4.compose(pos, q, open(pos.x, pos.z) ? one : one.clone().setScalar(0.001)));
+        crowds[i % folk.length].setMatrixAt(Math.floor(i / folk.length), m4.compose(pos, q, held && open(pos.x, pos.z) ? one : one.clone().setScalar(0.001)));
       });
       for (const m of crowds) m.instanceMatrix.needsUpdate = true;
     },

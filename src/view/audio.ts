@@ -127,6 +127,11 @@ export class Sound {
     return list[i];
   }
 
+  /** 鳴り続けている音をすべて止める。別の画面や話の場面に入るとき */
+  still() {
+    for (const id of Object.keys(this.loops) as SoundId[]) this.hold(id, 0);
+  }
+
   /** 鳴り続ける音。power は 0〜1 の勢いで、強いほど高く明るく鳴る。止めるときは余韻を残す */
   hold(id: SoundId, gain: number, power = 1) {
     const c = this.ctx;
@@ -408,8 +413,9 @@ export class Sound {
   slam(at?: Vec3) { this.play('slam', { gain: 1.1, at }); }
   scrape() { this.play('tear', { gain: 0.16, rate: 1.1 }); }
   /** 機体を降りて、自分の足で歩く */
-  walk(hard: boolean) { this.play(hard ? 'shoeHard' : 'shoe', { gain: 0.19, rate: 0.94 + Math.random() * 0.12 }); }
-  step(hard = false) { this.play(hard ? 'stepHard' : 'step', { gain: 0.74, rate: 0.9 + Math.random() * 0.1 }); }
+  /** span は橋の上。下が空いているぶん、低く詰まる */
+  walk(hard: boolean, span = false) { this.play(hard ? 'shoeHard' : 'shoe', { gain: 0.19, rate: (span ? 0.8 : 0.94) + Math.random() * 0.12 }); }
+  step(hard = false, span = false) { this.play(hard ? 'stepHard' : 'step', { gain: 0.74, rate: (span ? 0.78 : 0.9) + Math.random() * 0.1 }); }
   dash() { this.play('dash', { gain: 0.85 }); }
   ignite() { this.play('ignite', { gain: 0.5 }); }
   /** 溜めた分が弾ける */

@@ -45,7 +45,11 @@ const TYPES = Object.keys(arts.types).filter((t) => arts.types[t].ready);
 const KEYS = { bag: 'i', gear: 'g', arts: 'k', atlas: 'm' };
 const SHOPS = Object.keys(read('shops.json'));
 /** 立つ所 [x, z, 向き, 見上げる角度, 高さ] */
-const SPOTS = { gate: [0, 40, 3.14, 0.12, 0], plaza: [0, 14, 3.14, 0.3, 0], trade: [10, 28, 1.57, 0.12, 0], forge: [-10, 28, -1.57, 0.12, 0], depot: [14, -7, 1.57, 0.16, 0], hangar: [-13, -7, -1.57, 0.16, 0], back: [0, -20, 0, 0.2, 0], sky: [0, 50, 3.14, -0.35, 42] };
+const SPOTS = { gate: [0, 40, 3.14, 0.12, 0], plaza: [0, 14, 3.14, 0.3, 0], trade: [10, 28, 1.57, 0.12, 0], forge: [-10, 28, -1.57, 0.12, 0], depot: [14, -7, 1.57, 0.16, 0], hangar: [-13, -7, -1.57, 0.16, 0], back: [0, -20, 0, 0.2, 0], sky: [0, 50, 3.14, -0.35, 42],
+  // 外の段。真ん中から、見晴らし台、畑、滝、待機場所、門へ向かう所、降りて歩く所（foot）
+  mid: [0, 0, 2.5, 0.1, 0], deck: [87.3, 42.3, -2.02, -0.16, 20], field: [104.9, -14, 2.55, -0.12, 13], fall: [30, -70, 2.35, 0.1, 0], bay: [0, 66, 0.3, 0.14, 0], walk: [58.3, 69.5, 2.22, 0.08, 6, 'foot'], street: [84.6, -8, 2.9, 0.1, 0, 'foot'],
+  // 門の脇と、坂の途中。gate のほかの3つの門、坂、2段目から街を見下ろす所
+  west: [-64, 14, -1.5, 0.12, 0], south: [4, -62, 3.0, 0.12, 0], east: [64, 14, 1.5, 0.12, 0], stairs: [-63, 74.5, -2.3, 0.06, 9, 'foot'], over: [44, -93, -0.5, -0.1, 13] };
 const ROOMS = { hatch: ['waste', 216, -10, 1.57, 0.05, 0], hall: ['works', 0, -48, 0, 0.1, 0], press: ['works', -13, -22, 0, 0.1, 0], deep: ['works', 17, 10, 0, 0.1, 0], gate: ['works', -7, 30, 0.28, 0.1, 0], top: ['works', 0, -5, 0, -0.5, 14], core: ['foundry', 0, -36, 0, 0.18, 0], side: ['foundry', 38, 6, -1.57, 0.15, 0] };
 /** 通し場（鳴り町のダンジョン）。形ごとに見る所が違う。passage で、入った瞬間から奥までと、天井を外した全体図を撮る */
 const PASSAGE = {
@@ -959,15 +963,25 @@ if (mode === 'enemy') {
     ['longRifle', 'ink', 'bulwark'], ['mortarArm', 'ink', 'bulwark'], ['wardPlate', 'ink', 'bulwark'], ['cooler', 'ink', 'bulwark']]);
   await look([...far, cart, near(2, [-9, 4, -5], 1.4), near(2, [-9, 4, -5], 2.75), near(0, [2, 3.5, 10]), near(0, [9, 3, 2]), near(0, [-9, 3, 2]), near(1, [2, 3.5, 10])]);
 } else if (mode === 'town') {
-  const page = await open(960, 600);
-  for (const [x, z, yaw, pitch, y] of name === 'all' ? Object.values(SPOTS) : [SPOTS[name]]) {
+  // 後ろに tate を付けると、スマホ縦で撮る
+  const page = await open(...(size === 'tate' ? [420, 722] : [960, 600]));
+  if (size === 'tate') await page.evaluate(() => document.body.classList.add('uses-touch'));
+  for (const [x, z, yaw, pitch, y, foot] of name === 'all' ? Object.values(SPOTS) : [SPOTS[name]]) {
     await page.evaluate(([x, z, yaw, pitch, y]) => {
       Object.assign(player.pos, { x, z, y });
       Object.assign(player, { yaw, pitch, energy: 999, maxEnergy: 999 });
       player.vel.x = player.vel.y = player.vel.z = 0;
     }, [x, z, yaw, pitch, y]);
-    await page.waitForTimeout(y ? 120 : 900);
+    await page.waitForTimeout(y && y > 30 ? 120 : 900);
+    if (foot) {
+      await page.evaluate(async () => { const { act } = await import('/src/core/game.ts'); act(game, { do: 'getOff' }); });
+      await page.waitForFunction(() => game.foot && !game.foot.hang, null, { timeout: 30000 });
+      // 機体から離れて、家の前に立つ
+      await page.evaluate(([x, z, yaw, y]) => { Object.assign(game.foot.mech, { x: 0, z: 0, y: 0 }); Object.assign(player.pos, { x, z, y }); Object.assign(player, { yaw, pitch: 0.06 }); game.foot.face = yaw; }, [x, z, yaw, y]);
+      await page.waitForTimeout(900);
+    }
     await snap(page);
+    if (foot) await page.evaluate(() => { game.foot = null; });
   }
 } else if (mode === 'land' && name === 'heat') {
   const page = await open(1280, 720);
@@ -1370,7 +1384,7 @@ const lay = (file, list) => {
   list.forEach((s, i) => PNG.bitblt(s, sheet, 0, 0, s.width, s.height, (i % cols) * W, Math.floor(i / cols) * H));
   writeFileSync(file, PNG.sync.write(sheet));
 };
-const base = `shots/${mode}-${name}${mode === 'dungeon' && size ? `-${size}` : ''}`;
+const base = `shots/${mode}-${name}${['dungeon', 'town'].includes(mode) && size ? `-${size}` : ''}`;
 rmSync(base, { recursive: true, force: true });
 mkdirSync(base, { recursive: true });
 lay(`${base}.png`, shots);

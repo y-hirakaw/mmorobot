@@ -1,6 +1,7 @@
 import { unseen } from '../core/ride';
 import { pilotType, expRatio, LEVEL_CAP } from '../core/arts';
 import { berths } from '../core/pilots';
+import { giveWay, textWidth, type Tag } from './giveWay';
 import * as THREE from 'three';
 import cfg from '../data/player.json';
 import { enemyDef, isDeadly, lifeRatio, PART_IDS, weakOf, partLabel, partPos, partRadius, partRatio, type Enemy, type PartId } from '../core/enemy';
@@ -274,6 +275,34 @@ export class Hud {
     return list[this.at] ?? list[0] ?? all[0];
   }
 
+  /** 街の段や宙に居る間。見下ろすと札が同じ高さに並ぶので、重なる物を譲り合わせる */
+  private high = false;
+  private shifts: (number | null)[] = [];
+  /** ボタンなど、札を隠す物の場所。ときどき測り直す */
+  private solid: { left: number; top: number; w: number; h: number }[] = [];
+  private solidIn = 0;
+  private yieldSigns(list: { x: number; z: number; danger?: boolean; plate?: boolean }[], at: Vec3) {
+    if (--this.solidIn < 0) {
+      this.solidIn = 30;
+      this.solid = [this.el.cargo, ...this.root.querySelectorAll<HTMLElement>('button')].map((n) => n.getBoundingClientRect()).filter((r) => r.width && r.height < innerHeight / 3).map((r) => ({ left: r.left, top: r.top, w: r.width, h: r.height }));
+    }
+    const nodes = [...this.el.signs.children] as HTMLElement[];
+    const tags = nodes.map((n, i): Tag | null => {
+      if (n.style.display === 'none' || !list[i]) return null;
+      const [x, y] = n.style.translate.split(' ').map(parseFloat);
+      const wide = textWidth(n.textContent ?? '');
+      const boxed = list[i].danger || list[i].plate;
+      // 枠のある札は左端から、字だけの札は真ん中から広がる（style.css の .signs）
+      return { left: boxed ? x - 80 : x - Math.max(80, wide / 2) + Math.max(0, 80 - wide / 2), top: y, w: boxed ? wide + 23 : wide, h: boxed ? 27 : 20, d: Math.hypot(list[i].x - at.x, list[i].z - at.z), first: list[i].danger };
+    });
+    this.shifts = giveWay(tags, this.solid, this.shifts);
+    nodes.forEach((n, i) => {
+      if (!tags[i]) return;
+      n.style.marginTop = `${this.shifts[i] ?? 0}px`;
+      if (this.shifts[i] === null) n.style.display = 'none';
+    });
+  }
+
   /** 移動ポイントなどの行き先と距離を、光の柱の上に出す */
   private showSigns(g: Game) {
     const list: { x: number; z: number; text: string; more?: string; y?: number; color?: string; tint?: string; danger?: boolean; plate?: boolean }[] = (g.world.portals ?? []).map((p) => ({ x: p.x, z: p.z, text: mapDef(p.to).name + (g.world.safe && mapDef(p.to).deadly ? '（敵がとても強い）' : g.world.safe && mapDef(p.to).power.hp >= TOUGH ? '（敵が強い）' : ''), tint: isLair(p.to) && !g.inv.place.felled ? '#ff8a78' : '', danger: !!(g.world.safe && mapDef(p.to).deadly) }));
@@ -284,7 +313,7 @@ export class Hud {
     // 話の始まる塔
     if (g.world.safe) list.push({ ...towerDoor(), y: 15, text: tower.name, more: storyOf(g.inv) ? '　塔守と話す' : '　ストーリーが始まる', color: tower.color });
     // 街で待っている乗り手は、機体の上に名前を出す
-    if (g.world.safe) for (const b of berths(g.inv)) if (!b.out) list.push({ x: b.x, z: b.z, text: b.pilot.name, more: `　${pilotType(b.pilot.type).name} Lv ${b.pilot.arts.level}` });
+    if (g.world.safe) for (const b of berths(g.inv)) if (!b.out) list.push({ x: b.x, z: b.z, y: b.y + 9.6, text: b.pilot.name, more: `　${pilotType(b.pilot.type).name} Lv ${b.pilot.arts.level}` });
     const hub = mapDef('town').hub!;
     if (g.world.safe && g.inv.sites.length && Math.hypot(hub.x - g.player.pos.x, hub.z - g.player.pos.z) > SITE_RADIUS) list.push({ ...hub, y: 8, text: '帰還ポイント', more: '　建てた土地へ飛ぶ', color: '#8ff5d8', plate: true });
     const { site } = g.world;
@@ -308,6 +337,9 @@ export class Hud {
       }
       if (this.place(node, { x: p.x, y: p.y ?? (p.more ? 9.6 : 13 + d * 0.05), z: p.z }, this.cam)) node.textContent = p.more ? p.text + (d < (p.color ? 34 : 12) ? p.more : '') : `${p.text} ${Math.round(d)} m`;
     });
+    this.high = !!g.world.terrace && g.player.pos.y > (this.high ? 2 : 5);
+    if (this.high) this.yieldSigns(list, g.player.pos);
+    else this.shifts = [];
   }
 
   /** ドローンの映像を出す枠 */

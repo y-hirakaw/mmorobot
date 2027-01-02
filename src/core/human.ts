@@ -3,7 +3,7 @@ import playerCfg from '../data/player.json';
 import type { Input } from './input';
 import { clamp, damp, turnToward, vec, wrapAngle } from './math';
 import type { Player } from './player';
-import { collide, type World } from './world';
+import { collide, floorAt, STEP, type World } from './world';
 
 /** 乗り手の見た目。性能には関わらない */
 export interface Human {
@@ -47,30 +47,30 @@ export const randomHuman = (rng = Math.random): Human => ({
 });
 
 /** マガネを降りて歩いている間。乗り捨てた機体の場所と、体の向き。視点の向きは Player の yaw を使う */
-export interface Foot { mech: { x: number; z: number; yaw: number }; face: number; /** 綱で操縦席と行き来している途中 */ hang: 'down' | 'up' | null }
+export interface Foot { mech: { x: number; z: number; yaw: number; /** 停めた床の高さ。0 なら省く */ y?: number }; face: number; /** 綱で操縦席と行き来している途中 */ hang: 'down' | 'up' | null }
 
 const { walk } = cfg;
 /** 機体の横、少し前へ降りる */
 export function stepDown(p: Player): Foot {
-  const { x, z } = p.pos;
+  const { x, y, z } = p.pos;
   const { yaw } = p;
   const [side, front] = walk.aside;
   const s = Math.sin(yaw);
   const c = Math.cos(yaw);
-  Object.assign(p, { pos: vec(x + s * front + c * side, walk.hatch, z + c * front - s * side), vel: vec(), grounded: false, boosting: false, rising: false, dashTime: 0, pitch: 0 });
-  return { mech: { x, z, yaw }, face: yaw, hang: 'down' };
+  Object.assign(p, { pos: vec(x + s * front + c * side, y + walk.hatch, z + c * front - s * side), vel: vec(), grounded: false, boosting: false, rising: false, dashTime: 0, pitch: 0 });
+  return { mech: { x, z, yaw, ...(y > 0 ? { y } : {}) }, face: yaw, hang: 'down' };
 }
 export const nearMech = (p: Player, f: Foot) => !f.hang && Math.hypot(p.pos.x - f.mech.x, p.pos.z - f.mech.z) < walk.reach;
 /** 機体の正面へ寄り、綱につかまる */
 export function grab(p: Player, f: Foot) {
   const { x, z, yaw } = f.mech;
   const [, front] = walk.aside;
-  Object.assign(p, { pos: vec(x + Math.sin(yaw) * front, 0, z + Math.cos(yaw) * front), vel: vec(), grounded: false });
+  Object.assign(p, { pos: vec(x + Math.sin(yaw) * front, f.mech.y ?? 0, z + Math.cos(yaw) * front), vel: vec(), grounded: false });
   Object.assign(f, { hang: 'up', face: yaw + Math.PI });
 }
 /** 乗り直す。機体は、停めた所から動き出す */
 export function climb(p: Player, f: Foot) {
-  Object.assign(p, { pos: vec(f.mech.x, 0, f.mech.z), vel: vec(), yaw: f.mech.yaw, pitch: 0, grounded: true });
+  Object.assign(p, { pos: vec(f.mech.x, f.mech.y ?? 0, f.mech.z), vel: vec(), yaw: f.mech.yaw, pitch: 0, grounded: true });
 }
 
 /** 自分の足で歩く。飛べず、撃てない。操縦席まで上がりきったら true */
@@ -80,14 +80,18 @@ export function stepFoot(p: Player, f: Foot, input: Input, dt: number, world: Wo
   p.boosting = p.rising = false;
   if (f.hang === 'up') {
     p.pos.y += walk.sink * dt;
-    return p.pos.y >= walk.hatch;
+    return p.pos.y >= (f.mech.y ?? 0) + walk.hatch;
   }
   if (f.hang) {
     // 降りる間に視点が前へ回り込み、自分と機体が並んで見える
     p.yaw = turnToward(p.yaw, f.mech.yaw + Math.PI - 0.32, walk.swing * dt);
-    p.pos.y = Math.max(0, p.pos.y - walk.sink * dt);
+    // 綱の途中の高さではなく、機体の足元の高さで壁に当てる。すぐ横の段の上へ降りないため
+    const y = p.pos.y - walk.sink * dt;
+    p.pos.y = f.mech.y ?? 0;
     collide(world, p.pos, p.vel, walk.radius);
-    p.grounded = p.pos.y <= 0;
+    const floor = floorAt(world, p.pos);
+    p.pos.y = Math.max(floor, y);
+    p.grounded = p.pos.y <= floor;
     if (p.grounded) f.hang = null;
     return false;
   }
@@ -101,10 +105,14 @@ export function stepFoot(p: Player, f: Foot, input: Input, dt: number, world: Wo
   p.vel.x += ((s * my - c * mx) * speed - p.vel.x) * rate;
   p.vel.z += ((c * my + s * mx) * speed - p.vel.z) * rate;
   p.vel.y = 0;
+  const was = { ...p.pos };
   p.pos.x += p.vel.x * dt;
   p.pos.z += p.vel.z * dt;
   collide(world, p.pos, p.vel, walk.radius);
-  p.pos.y = 0;
+  // 段の縁からは落ちない
+  const floor = floorAt(world, p.pos);
+  if (floor < was.y - STEP) Object.assign(p.pos, was);
+  else p.pos.y = floor;
   p.grounded = true;
   // 停めてある自分の機体を、すり抜けない
   const d = Math.hypot(p.pos.x - f.mech.x, p.pos.z - f.mech.z);

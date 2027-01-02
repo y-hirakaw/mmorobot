@@ -414,6 +414,15 @@ const BASE = {
     return level(weigh(w), 0.7);
   } },
   jet: { label: '噴射（繰り返し）', group: '機体', takes: 1, echo: 0, make: (r) => level(loop(rocket(r, 3.2, 1), 0.4), 0.6) },
+  // 水路と滝。高い「サー」を抑え、低い揺れと細かい泡の粒で水にする
+  stream: { label: 'コロニーの水音（繰り返し）', group: '街', takes: 1, echo: 0, make: (r) => {
+    const sec = 4.2;
+    const w = filter(brown(sec, r), 'bp', 420, 0.5);
+    const gurgle = scatter(sec, r, () => 34, () => { const hz = 380 + r() * 700; return boom(hz * 0.8, hz * 1.25, 0.012 + r() * 0.02); }, () => 0.25 + r() * 0.5);
+    add(w, filter(gurgle, 'lp', 1700), 0, 0.3);
+    add(w, filter(noise(sec, r), 'bp', 1500, 0.5), 0, 0.05);
+    return level(loop(w, 0.5), 0.5);
+  } },
   // 前の足音は、中くらいの高さの響き（82→40Hz、150→80Hz）が残り、板張りの床を踏んだように聞こえた（本人、2027-01-02）。
   // 響きを無くし、重さは低い一打、地面は砂利の粒で作る
   step: { label: '足音（土）', group: '機体', takes: 6, echo: 0.05, make: (r) => {

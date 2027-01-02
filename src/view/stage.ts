@@ -22,7 +22,7 @@ const HAZE = '#b7a878';
 /** 場所ごとの光。幕を通った光は砂埃の色が抜けて白く、屋内は灯りだけなので少し暗い */
 const LIGHT = {
   open: { sun: '#ffe9bd', power: 2.6, sky: '#cfd3b0', floor: '#6b5140', fill: 1.5 },
-  veil: { sun: '#fff8ea', power: 2.6, sky: '#d6e6e0', floor: '#7d8a80', fill: 1.5 },
+  veil: { sun: '#fff8ea', power: 2.6, sky: '#d6e6e0', floor: '#a08f78', fill: 1.55 },
   thin: { sun: '#f4fbff', power: 2.9, sky: '#b4cccb', floor: '#8a8474', fill: 1.5 },
   void: { sun: '#ffffff', power: 3.4, sky: '#7f88b4', floor: '#d0603a', fill: 1.1 },
   kiln: { sun: '#fbffe0', power: 2.3, sky: '#b9c9a0', floor: '#4d5a3a', fill: 1.5 },
@@ -97,11 +97,14 @@ function buildPlace(world: World, seed: number, ruins: Map<number, Range>): THRE
 
 /** 自機の位置。建物をくり抜く先 */
 const cutTo = { value: new THREE.Vector3() };
+/** くり抜く筒の太さと、足元の高さ。降りて歩く間は、人の大きさに合わせて細くする */
+const cutWide = { value: 7.5 };
+const cutFeet = { value: 0 };
 
 /** カメラと自機の間に入った部分だけを消す材質 */
 export function cutaway<T extends THREE.Material>(m: T): T {
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.cutTo = cutTo;
+    Object.assign(sh.uniforms, { cutTo, cutWide, cutFeet });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\n#define NEAR 14.5\nvarying vec3 vAt; varying float loose;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -113,11 +116,12 @@ export function cutaway<T extends THREE.Material>(m: T): T {
           loose = distance(instanceMatrix[3].xyz, cameraPosition) < NEAR ? 1.0 : 0.0;
         #endif`);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vAt; varying float loose; uniform vec3 cutTo;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vAt; varying float loose; uniform vec3 cutTo; uniform float cutWide; uniform float cutFeet;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 way = cutTo - cameraPosition;
         float along = dot(vAt - cameraPosition, way) / dot(way, way);
-        if (along < 0.86 && length(vAt - cameraPosition - way * along) < 7.5) discard;
+        // 足元より低い床は、上から見ている限り残す
+        if ((vAt.y > cutFeet + 0.3 || cameraPosition.y < vAt.y) && along < 0.86 && length(vAt - cameraPosition - way * along) < cutWide) discard;
         if (loose > 0.5) discard;`);
   };
   return m;
@@ -182,7 +186,7 @@ export interface Stage {
   /** 描く直前に、見える物だけを選ぶ */
   sift(camera: THREE.PerspectiveCamera): void;
   /** height は3Dを描く縦の画素数 */
-  update(focus: THREE.Vector3, time: number, height: number, player: { x: number; y: number; z: number }): void;
+  update(focus: THREE.Vector3, time: number, height: number, player: { x: number; y: number; z: number }, afoot?: number): void;
 }
 
 export function createStage(): Stage {
@@ -367,14 +371,16 @@ export function createStage(): Stage {
     },
     sift: (camera) => lots?.update(camera),
     knock: (b) => crates.hit(b),
-    update(focus, time, height, player) {
+    update(focus, time, height, player, afoot = 0) {
       const dt = Math.max(0, Math.min(0.05, time - last));
       ruins.update(dt);
       crates.update(dt);
       last = time;
       colony?.update(time, player);
       edge.update(player, time);
-      cutTo.value.set(player.x, player.y + 4.5, player.z);
+      cutTo.value.set(player.x, player.y + 4.5 - 3.2 * afoot, player.z);
+      cutWide.value = 7.5 - 6.4 * afoot;
+      cutFeet.value = player.y;
       // 影の範囲を格子に合わせて動かし、縁のちらつきを抑える
       const g = 96 / 1024 * 8;
       sun.target.position.set(Math.round(focus.x / g) * g, 0, Math.round(focus.z / g) * g);

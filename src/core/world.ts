@@ -9,6 +9,7 @@ import playerCfg from '../data/player.json';
 import { belts, sheds, type Belt, type Yard } from './belts';
 import { plates, pools, prow, salts, type Lattice, type Pools } from './lattice';
 import { clamp, makeRng, type Vec3 } from './math';
+import { keepOnTerrace, terraceAt, type Terrace } from './terrace';
 
 /** 軸に沿った直方体の障害物。上に乗れる */
 export interface Block {
@@ -110,6 +111,8 @@ export interface MapDef {
   reach?: number;
   /** 町を覆う幕。縁の高さと、そこから天井までの高さ */
   roof?: { base: number; rise: number };
+  /** 街の外側の段 */
+  terrace?: Terrace;
   /** 施設のほかに、決まった場所に置く建物 */
   buildings?: Block[];
   /** 決まった場所に敷く、動く床の帯。yard の土地では、通りの帯に足す */
@@ -159,6 +162,7 @@ export interface World {
   blocks: Block[];
   safe?: boolean;
   portals?: Portal[];
+  terrace?: Terrace;
   site?: Site;
   ceiling?: number;
   /** 上に立つ物を運ぶ、動く床 */
@@ -218,7 +222,7 @@ export function createWorld(id: MapId, pattern?: string): World {
   // 街の建物は壊れない
   blocks.forEach((b, id) => Object.assign(b, { id }, b.kind === 'crate' ? { hp: crate.hp } : cfg.safe || b.kind ? {} : { hp: ruins.hp.base + ruins.hp.perSize * Math.sqrt(4 * b.hx * b.hz * b.h) }));
   const moving = [...(cfg.yard ? belts(cfg.yard, cfg.radius) : []), ...(cfg.belts ?? [])];
-  return { radius: cfg.radius, blocks, safe: cfg.safe, portals: cfg.portals, site: cfg.site, ceiling: cfg.ceiling, ...(cfg.yard || moving.length ? { belts: moving } : {}) };
+  return { radius: cfg.radius, blocks, safe: cfg.safe, portals: cfg.portals, ...(cfg.terrace ? { terrace: cfg.terrace } : {}), site: cfg.site, ceiling: cfg.ceiling, ...(cfg.yard || moving.length ? { belts: moving } : {}) };
 }
 
 /** 施設の扉の前 */
@@ -245,7 +249,8 @@ export const STEP = 0.8;
 
 /** 足元の床の高さ。少しの段差は乗り上げる */
 export function floorAt(world: World, p: Vec3): number {
-  let floor = 0;
+  const step = world.terrace ? terraceAt(world, p.x, p.z) : 0;
+  let floor = p.y >= step - STEP ? step : 0;
   for (const b of world.blocks) {
     if (Math.abs(p.x - b.x) < b.hx && Math.abs(p.z - b.z) < b.hz && p.y >= b.h - STEP) {
       floor = Math.max(floor, b.h);
@@ -288,6 +293,7 @@ export function collide(world: World, pos: Vec3, vel: Vec3, radius: number, unde
       vel.z -= dz * into;
     }
   }
+  keepOnTerrace(world, pos, vel, radius, STEP);
   const r = Math.hypot(pos.x, pos.z);
   if (r > world.radius) {
     pos.x *= world.radius / r;

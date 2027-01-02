@@ -55,7 +55,7 @@ export class Walker {
       const s = Math.sin(foot.face);
       const c = Math.cos(foot.face);
       const hand = new THREE.Vector3(x - c * 0.16, y + 1.72, z + s * 0.16);
-      const top = new THREE.Vector3(foot.mech.x + Math.sin(foot.mech.yaw) * 1.3, HATCH, foot.mech.z + Math.cos(foot.mech.yaw) * 1.3);
+      const top = new THREE.Vector3(foot.mech.x + Math.sin(foot.mech.yaw) * 1.3, (foot.mech.y ?? 0) + HATCH, foot.mech.z + Math.cos(foot.mech.yaw) * 1.3);
       this.rope.position.copy(hand);
       this.rope.scale.y = hand.distanceTo(top);
       this.rope.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), top.sub(hand).normalize());

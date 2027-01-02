@@ -14,6 +14,7 @@ import { act, applyLoadout, createGame, droneOn, lapAgain, launchDrone, startAt,
 import { createInventory, deserialize, dressUp, equipped, giveTrial, picksOf, serialize, starters, startPicks, type ItemId } from './core/inventory';
 import { loadOf } from './core/player';
 import { loadEffect } from './core/weight';
+import { surfaceAt, waterNear } from './core/terrace';
 import { floorAt, mapDef, type MapId } from './core/world';
 import { Controls } from './input/controls';
 import { ArtButtons } from './ui/artButtons';
@@ -241,6 +242,7 @@ function loadPlace() {
   clock.clear();
   stage.load(game.map, game.world);
   berthView.load(game);
+  rig.rim = game.world.safe ? game.world.radius + 2.5 : Infinity;
   walker.dress(humanOf(game.inv, game.inv.slot));
   lootView.load(game.world, game.inv.sites.includes(game.map), !!game.inv.place.felled, game.inv.sites.length > 0);
   scene.enemies = game.enemies.map((e) => new EnemyView(stage.scene, fx, debris, e));
@@ -900,8 +902,7 @@ function frame(now: number) {
   const bay = mirror ?? (attract.active ? null : title) ?? maker ?? (garage.isOpen ? garage : null);
   if (bay) {
     sound.music({ on: garage.isOpen, quiet: true });
-    sound.hold('jet', 0);
-    sound.hold('hover', 0);
+    sound.still();
     if (bay !== garage || garage.showsMech) booth.render(renderer, painter, bay.window.getBoundingClientRect());
     return;
   }
@@ -934,12 +935,13 @@ function frame(now: number) {
   const { foot } = game;
   document.body.classList.toggle('on-foot', !!foot);
   mech.root.visible = (rig.mode === 'chase' || !!foot || rig.afoot > 0.02) && player.down <= 0;
-  if (foot) mech.root.position.set(foot.mech.x, 0, foot.mech.z);
+  if (foot) mech.root.position.set(foot.mech.x, foot.mech.y ?? 0, foot.mech.z);
   else mech.root.position.set(player.pos.x, player.pos.y, player.pos.z);
   mech.root.rotation.y = foot ? foot.mech.yaw : player.yaw + (ensemble?.turn(dt) ?? 0);
   // 街、工場の中、動く床の街は硬い床。ほかは土
   const paved = !!(game.world.safe || game.world.ceiling || game.world.belts);
-  if (walker.update(game, dt, time)) sound.walk(paved);
+  const under = surfaceAt(game.world, player.pos.x, player.pos.z);
+  if (walker.update(game, dt, time)) sound.walk(paved && under !== 'soil', under === 'bridge');
   const s = Math.sin(player.yaw);
   const c = Math.cos(player.yaw);
   aimLeft = input.fire || game.lock.enemy !== null ? AIM_HOLD : aimLeft - dt;
@@ -968,11 +970,11 @@ function frame(now: number) {
   if (stepped && burden > 0.4) {
     rig.punch(3 + burden * 5);
     rig.shake(0.12 + burden * 0.22);
-    sound.heavyStep(paved);
+    sound.heavyStep(paved && under !== 'soil');
     fx.ring(player.pos, 9, 8, 2.4);
   } else if (stepped) {
     rig.punch(0.9);
-    sound.step(paved);
+    sound.step(paved && under !== 'soil', under === 'bridge');
     fx.ring(player.pos, 2, 3, 1.4);
   }
   mech.root.updateWorldMatrix(true, true);
@@ -1007,6 +1009,8 @@ function frame(now: number) {
   if (thrust > 0 && thrustWas === 0 && player.dashTime <= 0) sound.ignite();
   thrustWas = thrust;
   sound.hold('jet', thrust * 0.42, thrust);
+  // 水路と滝のそばだけ。街の外では、いつも 0
+  sound.hold('stream', settings.isOpen ? 0 : waterNear(game.world, player.pos) * 0.07, 0.5);
   sound.hold('hover', game.drone.left > 0 && !settings.isOpen ? 0.03 : 0, 0.6);
   const { music } = mapDef(game.map);
   sound.music({ on: !!(game.duel || music), scene: game.duel ? 'duel' : (music as SceneId | undefined), tense: game.enemies.some((e) => e.mode === 'fight'), peak: cornered() });
@@ -1056,7 +1060,7 @@ function frame(now: number) {
   const { gather } = game.heat;
   const up = gather ? undefined : game.enemies.find((e) => (e.under ?? 0) > 0 && e.arrive > 0 && e.mode !== 'dead');
   feelHeat(game.heat.level, gather?.pos ?? up?.pos ?? null, gather ? 1 - gather.left / heatCfg.gather.time : up ? up.arrive / heatCfg.rising : 0, dt);
-  stage.update(rig.camera.position, time, painter.height, player.pos);
+  stage.update(rig.camera.position, time, painter.height, player.pos, rig.afoot);
   const rest = game.world.radius - Math.hypot(player.pos.x, player.pos.z);
   if (rest < 0.5 && !stopped && !game.world.safe && !game.world.ceiling) hud.note('ここから先へは進めない', 'warn');
   stopped = rest < 0.5 || (stopped && rest < 12);

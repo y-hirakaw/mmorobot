@@ -59,7 +59,7 @@ export class BerthView {
         this.people.push(who);
         stand.add(who.root);
       }
-      stand.position.set(b.x, 0, b.z);
+      stand.position.set(b.x, b.y, b.z);
       stand.rotation.y = b.yaw;
       this.group.add(stand);
     }

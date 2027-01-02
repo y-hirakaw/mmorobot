@@ -5,7 +5,7 @@ import type { Slot } from './inventory';
 import type { Input } from './input';
 import { clamp, damp, turnToward, vec, wrapAngle, type Vec3 } from './math';
 import { ramBlocks } from './ram';
-import { collide, floorAt, type World } from './world';
+import { collide, floorAt, STEP, type World } from './world';
 import { loadEffect } from './weight';
 
 export interface Player {
@@ -186,6 +186,8 @@ export function stepPlayer(
   }
   const floor = floorAt(world, p.pos);
   p.pos.y += p.vel.y * dt;
+  // 段の坂を下る間は、床から離れない
+  if (world.terrace && wasGrounded && p.vel.y <= 0 && p.pos.y - floor < STEP) p.pos.y = floor;
   p.grounded = p.pos.y <= floor;
   if (p.grounded) {
     if (!wasGrounded && p.vel.y < -4) {

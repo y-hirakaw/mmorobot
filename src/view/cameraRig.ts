@@ -33,6 +33,8 @@ export class CameraRig {
   /** 自機から離れる距離（m）。技の間だけ引いて、周りを広く見せる */
   back = 0;
   private away = 0;
+  /** 真ん中から、カメラが離れてよい距離 */
+  rim = Infinity;
   /** 0 で機体、1 で歩いている人に合わせた近さ。降りると近づき、乗ると離れる */
   afoot = 0;
   /** 背後の視点を、どれだけ高くするか（m）。機械の向こうに居る味方を見たい戦いで上げる */
@@ -133,6 +135,12 @@ export class CameraRig {
       const want = near(aspect < 1 ? 19 : 15.5, aspect < 1 ? 4.4 : 3.9) + this.away;
       // 建物にさえぎられても距離は変えない。隠す側の建物を stage がくり抜く
       cam.position.set(pivot.x - dir.x * want, pivot.y - dir.y * want, pivot.z - dir.z * want).sub(this.lag);
+      // 街の外周の壁と幕の外へは、下がらない
+      const far = Math.hypot(cam.position.x, cam.position.z);
+      if (far > this.rim) {
+        cam.position.x *= this.rim / far;
+        cam.position.z *= this.rim / far;
+      }
       cam.position.y = Math.max(near(0.8, 0.3), cam.position.y);
     }
     // 揺れだけは、時間が止まっている間も続ける

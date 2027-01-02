@@ -13,7 +13,7 @@ describe('音の波形', () => {
     const w = RECIPES[id].make(makeRng(3));
     expect(w.every((v) => Number.isFinite(v) && Math.abs(v) <= 1.0001)).toBe(true);
     expect(rms(w, 0, w.length / RATE)).toBeGreaterThan(0.01);
-    if (id !== 'jet' && id !== 'hover') expect(Math.abs(w[w.length - 1])).toBeLessThan(0.001);
+    if (id !== 'jet' && id !== 'hover' && id !== 'stream') expect(Math.abs(w[w.length - 1])).toBeLessThan(0.001);
   });
   it('銃声は鳴り始めが最も強く、すぐに落ちる', () => {
     // 大きい砲ほど余韻が長い

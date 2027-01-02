@@ -63,7 +63,7 @@ export class Director {
     track('story_start', { tale: id });
     this.pause(true);
     document.body.classList.add('in-story');
-    for (const k of ['jet', 'hover'] as const) s.sound.hold(k, 0);
+    s.sound.still();
     s.sound.start();
     this.teller = new Teller(id, s.game.inv.type, tags);
     if (s.game.duel && id === BOUTS[s.game.duel.bout].end) {

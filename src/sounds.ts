@@ -15,7 +15,7 @@ setInterval(() => sound.music(scene ? { on: true, scene, tense, peak } : { on: f
 let far = 0;
 const at = (side = 0) => (far ? { x: side * far, y: 0, z: far } : undefined);
 const play = (id: SoundId, gain = 0.9, side = 0) => sound.play(id, { gain, at: at(side), late: true });
-const LOOPS: SoundId[] = ['jet', 'hover'];
+const LOOPS: SoundId[] = ['jet', 'hover', 'stream'];
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** ゲームで続けて起きる場面 */

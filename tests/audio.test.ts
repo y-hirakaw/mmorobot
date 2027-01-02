@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RATE, resample, type Wave } from '../src/sound/dsp';
 import type { Sound } from '../src/view/audio';
+import { waterNear } from '../src/core/terrace';
+import { createWorld } from '../src/core/world';
 
 /** 本物と同じく、サンプルレートの違うバッファを渡すと例外を出す、にせの AudioContext */
 class Buffer {
@@ -11,7 +13,7 @@ class Buffer {
   getChannelData(i: number) { return this.data[i]; }
   copyToChannel(w: Float32Array, i: number) { this.data[i].set(w); }
 }
-const param = () => ({ value: 0, setTargetAtTime: () => {} });
+const param = () => ({ value: 0, setTargetAtTime(v: number) { this.value = v; } });
 const node = () => ({ gain: param(), connect: (to: unknown) => to, threshold: param(), knee: param(), ratio: param(), attack: param(), release: param(), curve: null });
 let hz = RATE;
 let broken = false;
@@ -104,6 +106,41 @@ describe('サンプルレートの変換', () => {
   it('入りきらない高さは、折り返さずに消える', () => {
     const w = resample(tone(RATE, 15000), 16000);
     expect(Math.max(...w.slice(200, -200).map(Math.abs))).toBeLessThan(0.02);
+  });
+});
+
+describe('水路と滝の音', () => {
+  const near = { x: Math.sin(2.9) * 80, y: 0, z: Math.cos(2.9) * 80 };
+  /** 鳴り続ける音だけを入れた Sound */
+  const ready = async () => {
+    vi.stubGlobal('AudioContext', class extends Context {
+      createBiquadFilter() { return { ...node(), type: '', frequency: param() }; }
+      createBufferSource() { return { ...node(), buffer: null, loop: false, playbackRate: param(), start() {} }; }
+    });
+    const s = await make();
+    s.start();
+    (s as unknown as { bank_: { waves: object } }).bank_.waves = { stream: [new Float32Array(100)], jet: [new Float32Array(100)] };
+    const loud = (id: string) => (s as unknown as { loops: Record<string, { vol: { gain: { value: number } } }> }).loops[id]?.vol.gain.value ?? 0;
+    return { s, loud };
+  };
+  it('そばで鳴り、歩いて離れるか街を出ると止まる', async () => {
+    const { s, loud } = await ready();
+    const town = createWorld('town');
+    const at = (w: typeof town, p: typeof near) => { s.hold('stream', waterNear(w, p) * 0.07, 0.5); return loud('stream'); };
+    expect(at(town, near)).toBeGreaterThan(0.05);
+    // 滝から広場へ歩くあいだ、だんだん小さくなる
+    const walk = Array.from({ length: 9 }, (_, i) => at(town, { x: near.x * (1 - i / 8), y: 0, z: near.z * (1 - i / 8) }));
+    walk.slice(1).forEach((v, i) => expect(v).toBeLessThanOrEqual(walk[i]));
+    expect(walk[8]).toBe(0);
+    expect(at(town, near)).toBeGreaterThan(0);
+    expect(at(createWorld('waste'), near)).toBe(0);
+  });
+  it('別の画面や話に入ると、鳴り続ける音がすべて止まる', async () => {
+    const { s, loud } = await ready();
+    s.hold('stream', 0.07);
+    s.hold('jet', 0.4);
+    s.still();
+    expect([loud('stream'), loud('jet')]).toEqual([0, 0]);
   });
 });
 
