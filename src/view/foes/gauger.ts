@@ -264,7 +264,7 @@ export function body(spec: MechSpec): Mech {
     // 台車の車輪、胴の上げ下げ
     for (const w of wheels) w.rotation.x += (s.forward * dt) / (0.62 * SCALE);
     const act = g.phase === 1;
-    drop += ((act ? 0.25 : g.phase === 2 ? -0.55 : 0) - drop) * damp(act ? 9 : 5, dt);
+    drop += ((act ? 0.25 : g.phase === 2 ? (g.lull ? -1.7 : -0.55) : 0) - drop) * damp(act ? 9 : 5, dt);
     hung.position.y = HUNG + drop + Math.sin(mech.breath * 1.3) * 0.03;
     hung.rotation.set(sway.x * 0.7, 0, Math.sin(mech.breath * 1.3) * 0.006 + idle * 0.3 + sway.z * 0.7);
     k.body.position.z = sway.x * 1.3;

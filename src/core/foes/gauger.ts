@@ -58,6 +58,7 @@ function drive(world: World, e: Enemy) {
  * 寸法は、空いた所の違う枠を、床に沿って通す。引きは、両わきの腕を相手の横まで伸ばしてつかむ。流しは、床の帯を急に速くして、端の当て板まで運ぶ。
  * 終わると止まって次を待つ。もいだ部位の番が来ると空振りになり、もっと長く止まる。胴が減ると2つ重ねる。
  * mem の中身：phase と left（段と残り秒数）、to（走る先）、last と hole（前の確かめと枠）、a0〜a2（番が来ていない回数）、got（この番で当たったか）、dry（空振り）、
+ * beat（長い休みからの回数）、lull（長い休みの間か）、
  * s と st（枠が出ているか、出てからの秒数。負の間は待ち）と sz と sd（枠の場所と向き）と sh（通り過ぎたか）、
  * g と gt と gz と gy（腕の、出ているか、秒数、つかむ場所）、f と ft と fd と fh（帯の、速いか、秒数、向き、当たったか）、run（帯の速さ）
  */
@@ -73,7 +74,12 @@ export const prove: Special = (f, p) => {
   const wild = partRatio(e, 'core') < p.wild;
   const clear = () => Object.assign(m, { s: 0, g: 0, f: 0, run: 0 });
   const rest = (k = 1) => {
-    go(REST, (m.dry ? p.dry : m.got ? p.rest * 0.7 : p.rest) * k);
+    // 緩急。短い休みで続けて確かめたあとは、次の体が来るまで長く待つ。ここが攻めどき（本人、2027-01-02）
+    m.beat = (m.beat ?? 0) + 1;
+    const long = m.beat >= p.burst;
+    if (long) m.beat = 0;
+    go(REST, long ? p.breath : (m.dry ? p.dry : m.got ? p.rest * 0.7 : p.rest) * k);
+    m.lull = long ? 1 : 0;
     f.cue('ease', { ...e.pos }, undefined, m.left);
   };
   const slide = () => {

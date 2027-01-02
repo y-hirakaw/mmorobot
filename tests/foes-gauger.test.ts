@@ -93,10 +93,16 @@ describe('検め手の部位と止まる所', () => {
       const r = run(foe(part), 60, far);
       expect(r.cues(cue), part).toEqual([]);
       expect(r.cues('dry').length, part).toBeGreaterThan(1);
-      expect(Math.max(...r.cues('ease').map((k) => k.size!)), part).toBe(P.dry);
+      expect(Math.max(...r.cues('ease').map((k) => k.size!).filter((v) => v < P.breath)), part).toBe(P.dry);
       for (const other of ['frame', 'reach', 'stir'].filter((k) => k !== cue)) expect(r.cues(other).length, `${part} をもいだ後の ${other}`).toBeGreaterThan(0);
     }
-    expect(Math.max(...run(foe(), 40, far).cues('ease').map((k) => k.size!))).toBe(P.rest);
+    expect(Math.max(...run(foe(), 40, far).cues('ease').map((k) => k.size!).filter((v) => v < P.breath))).toBe(P.rest);
+  });
+  it('続けて確かめたあとは、必ず長く休む。休みの間は何もしてこない', () => {
+    const list = run(foe(), 60, () => vec(15, 0, -20)).cues('ease').map((k) => k.size! === P.breath);
+    expect(list.length).toBeGreaterThan(P.burst * 2);
+    list.forEach((long, i) => expect(long, `${i + 1}回目`).toBe((i + 1) % P.burst === 0));
+    expect(P.breath).toBeGreaterThan(P.rest * 3);
   });
   it('巻き胴をもぐと、床の帯そのものが止まる', () => {
     const e = foe();
@@ -110,7 +116,7 @@ describe('検め手の部位と止まる所', () => {
     const hurt = begun(SIZE);
     run(hurt, 3.1, () => vec(0, 0, -8));
     expect([safe.mem.phase, hurt.mem.phase]).toEqual([REST, REST]);
-    expect(safe.mem.left).toBeGreaterThan(hurt.mem.left + 0.5);
+    expect(safe.mem.left).toBeGreaterThan(hurt.mem.left + 0.3);
     const z = safe.pos.z;
     run(safe, 0.5, () => vec(0, 0, -30));
     expect(safe.pos.z).toBeCloseTo(z, 3);

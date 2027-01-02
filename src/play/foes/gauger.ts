@@ -1,3 +1,4 @@
+import gauger from '../../data/enemies/gauger.json';
 import type { GameEvent } from '../../core/events';
 import { gaugeOf, PassView } from '../../view/foes/gauger';
 import { rnd, type Scene } from '../scene';
@@ -116,6 +117,9 @@ export function cue(s: Scene, e: Cue) {
     });
   } else if (e.cue === 'ease') {
     sound.play('thud', { gain: 0.5, rate: 0.9, at: e.pos });
-    for (const q of [-1, 1]) fx.puffs({ x: q * POST, y: 0.8, z }, 2, 3, 1.5, '#a9b39c', 0.6);
+    const long = e.size! >= gauger.special.breath;
+    for (const q of [-1, 1]) fx.puffs({ x: q * POST, y: 0.8, z }, long ? 7 : 2, long ? 6 : 3, long ? 2.4 : 1.5, '#a9b39c', long ? 0.85 : 0.6);
+    // 長い休み。回っていた物が止まり、胴が下りてくる。ここが攻めどきだと、音と姿で分かるようにする
+    if (long) for (const [t, r] of [[0.1, 0.8], [0.45, 0.62], [0.8, 0.5]]) clock.after(t, () => enemy.mode !== 'dead' && sound.play('servo', { gain: 0.8, rate: r, at: e.pos }));
   }
 }
