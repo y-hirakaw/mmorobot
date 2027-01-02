@@ -24,10 +24,10 @@ const ALPHA = { act: 0.95, hold: 0.45 };
 const RUSH = { near: kanade.finale.stand, blade: 9.5, past: 10, run: 0.13, stay: 0.12, fade: 0.2 };
 /** 総奏の4人が立つ向き。前後に重ねず、左右へ開いて、自機と敵に隠れないようにする */
 const SIDES = [1.0, 2.15, -2.15, -1.0];
-/** 残像の姿を写し直す間隔（秒）。1秒に14回。滑らかに動かすより、形が止まって見えるぶん人影と分かり、軽い。総奏だけは細かくする */
-const BEAT = { usual: 1 / 14, finale: 1 / 30 };
+/** 残像の姿を写し直す間隔（秒）。足元は毎コマ動くので、姿も同じ速さで写さないと、早い斬撃が細切れに見える。遅い端末では半分に落とす */
+const BEAT = { usual: 1 / 60, slow: 1 / 30 };
 /** 写しておく姿の数。いちばん遅れる残像の分が要る */
-const KEPT = 8;
+const KEPT = Math.ceil(Math.max(...kanade.echo.delay) / BEAT.usual) + 3;
 /** 1体の面の数の上限（刃の跡も入れる）。ドットの絵柄では、これだけあれば人影と刃が読める */
 const FACES = 800;
 const RINGS = 64;
@@ -201,8 +201,9 @@ export class Ensemble {
     s.pos.set(pos.x, pos.y, pos.z);
     s.yaw = yaw;
     this.steps.unshift(s);
-    if ((this.beat -= dt) > 0) return;
-    this.beat = this.finale ? BEAT.finale : BEAT.usual;
+    // コマの長さのわずかなゆらぎで1コマ飛ばさないよう、少し早めに写す
+    if ((this.beat -= dt) > 0.002) return;
+    this.beat = Math.max(0, this.beat) + (this.pacer.heavy ? BEAT.slow : BEAT.usual);
     const q = this.poses.pop()!;
     this.poses.unshift(q);
     q.t = this.time;
@@ -529,6 +530,10 @@ export class Pacer {
     this.fast = this.mean < LOAD.fast ? this.fast + real : 0;
     if (this.slow > LOAD.down) this.spare = true;
     else if (this.fast > LOAD.up) this.spare = false;
+  }
+  /** 1秒40コマを下回っているか */
+  get heavy() {
+    return this.mean > 1 / 40;
   }
   bodies(n: number) {
     return this.spare ? Math.min(1, n) : n;
