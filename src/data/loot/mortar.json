@@ -16,7 +16,7 @@
         "homing": 0,
         "blast": 9,
         "size": 1.2,
-        "pellets": 3
+        "pellets": 3, "tally": true
       },
       "gear": "mortar"
     },
@@ -50,7 +50,7 @@
         "homing": 0,
         "blast": 9,
         "size": 1.2,
-        "pellets": 5
+        "pellets": 5, "tally": true
       },
       "gear": "mortar@leader"
     }

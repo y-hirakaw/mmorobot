@@ -1,6 +1,6 @@
 /**
  * 作業場所のいまの中身（コミット前の物も）を、本人の Mac mini へ渡す束にする。
- * 使い方：npm run far -- 名前   （../trees/名前 を束にする。Mac では tools/far.sh が受け取る）
+ * 使い方：npm run far -- 名前   （../trees/名前 を束にする。main なら、いまのフォルダ。Mac では tools/far.sh が受け取る）
  * 作業場所の枝、索引、ファイルは変えない
  */
 import { execFileSync } from 'node:child_process';
@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 
 const name = process.argv[2];
 if (!name) throw new Error('作業場所の名前を付けてください：npm run far -- 名前');
-const at = resolve('../trees', name);
+const at = name === 'main' ? resolve('.') : resolve('../trees', name);
 const tmp = mkdtempSync(join(tmpdir(), 'far-'));
 const git = (args, env = {}) => execFileSync('git', args, { cwd: at, encoding: 'utf8', env: { ...process.env, ...env } }).trim();
 try {

@@ -5,6 +5,7 @@ import type { Weapon } from '../inventory';
 import weapons from '../../data/weapons.json';
 import { distXZ, toWorld, vec, wrapAngle, type Vec3 } from '../math';
 import { blocked } from '../world';
+import { useOf } from '../use';
 import playerCfg from '../../data/player.json';
 
 /** 束ね筒。小さい弾を少しずつずらして放ち、見えている敵と部位へ1発ずつ分ける */
@@ -22,7 +23,7 @@ export interface Swarm {
   near: number;
 }
 interface Aim { enemy: number; part: PartId }
-interface Nest { left: number; sent: number; wait: number; w: Weapon; aims: Aim[]; spot: Vec3 | null }
+interface Nest { use?: number; left: number; sent: number; wait: number; w: Weapon; aims: Aim[]; spot: Vec3 | null }
 const nests = new WeakMap<Game['world'], Nest>();
 /** まだ放ち終えていない数 */
 export const nestLeft = (g: Pick<Game, 'world'>) => nests.get(g.world)?.left ?? 0;
@@ -50,7 +51,7 @@ export function share(g: Game, s: Swarm, target: Enemy | null): Aim[] {
 
 /** spot は、敵の代わりに狙う部品の箱 */
 export function openNest(g: Game, w: Weapon, target: Enemy | null, spot: Vec3 | null = null) {
-  nests.set(g.world, { left: w.pellets ?? 1, sent: 0, wait: 0, w, aims: spot ? [] : share(g, w.swarm!, target), spot });
+  nests.set(g.world, { use: useOf(g, w.tally), left: w.pellets ?? 1, sent: 0, wait: 0, w, aims: spot ? [] : share(g, w.swarm!, target), spot });
 }
 
 export function stepSwarm(g: Game, dt: number, events: GameEvent[]) {
@@ -77,7 +78,7 @@ export function stepSwarm(g: Game, dt: number, events: GameEvent[]) {
     }
     const pace = w.speed / (Math.hypot(way.x, way.y, way.z) || 1);
     const vel: Vec3 = vec(way.x * pace, way.y * pace, way.z * pace);
-    g.shots.push({ id: g.nextShot++, kind: w.kind, arm: 'armR', blast: w.blast, pos, vel, life: w.life, damage: w.damage, homing: w.homing, size: w.size, attr: w.attr, look: 'chick', ...(n.spot ? { spot: n.spot } : {}), aim: n.aims.length ? n.aims[i % n.aims.length] : null });
+    g.shots.push({ id: g.nextShot++, kind: w.kind, arm: 'armR', blast: w.blast, pos, vel, life: w.life, damage: w.damage, homing: w.homing, size: w.size, attr: w.attr, look: 'chick', use: n.use, ...(n.spot ? { spot: n.spot } : {}), aim: n.aims.length ? n.aims[i % n.aims.length] : null });
     events.push({ type: 'hatch', pos, n: i });
     if (!n.left) nests.delete(g.world);
   }

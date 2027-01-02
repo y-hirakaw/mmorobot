@@ -10,6 +10,7 @@ import type { Game } from './game';
 import { slash } from './melee';
 import { clamp, distXZ, toWorld, vec, type Vec3 } from './math';
 import { velocityTo } from './shots';
+import { stamp } from './use';
 import { figures } from './tune';
 
 /**
@@ -19,7 +20,7 @@ import { figures } from './tune';
 export type KanadeArt = 'chainRush' | 'rondo' | 'salvo' | 'finale';
 type Source = 'armR' | 'armL' | KanadeArt;
 /** 残像があとから当てる分。同じ部位の分は足してまとめる */
-interface Echo { n: number; from: Source; left: number; age: number; hits: { enemy: number; part: PartId; amount: number; attr: Attr }[] }
+interface Echo { use?: number; n: number; from: Source; left: number; age: number; hits: { enemy: number; part: PartId; amount: number; attr: Attr }[] }
 export interface Kanade {
   /** 調子。0〜100 */
   tempo: number;
@@ -30,9 +31,9 @@ export interface Kanade {
   echoes: Echo[];
   /** 連ね縮地。続けて踏み込んだ数と、最後に踏み込んでからの秒数。open は、もう1回へつないでよいか */
   chain: { n: number; age: number; open: boolean };
-  rondo: { t: number; ring: number; rings: number; level: number; radius: number } | null;
-  salvo: { tick: number; list: { arm: 'armR' | 'armL'; share: number }[]; level: number; enemy: number | null; part: PartId } | null;
-  finale: { t: number; cut: number; level: number; power: number; enemy: number | null; part: PartId; at: Vec3; yaw: number } | null;
+  rondo: { t: number; ring: number; rings: number; level: number; radius: number; use?: number } | null;
+  salvo: { tick: number; list: { arm: 'armR' | 'armL'; share: number }[]; level: number; enemy: number | null; part: PartId; use?: number } | null;
+  finale: { t: number; cut: number; level: number; power: number; enemy: number | null; part: PartId; at: Vec3; yaw: number; use?: number } | null;
 }
 export const createKanade = (): Kanade => ({ tempo: 0, hold: 0, gap: 0, last: null, echoes: [], chain: { n: 0, age: 99, open: false }, rondo: null, salvo: null, finale: null });
 
@@ -78,8 +79,9 @@ export function played(g: Game, source: Source | 'rush', events: GameEvent[], fr
   const k = g.kanade;
   if (!k || source === 'rush') return;
   const list = events.slice(from);
-  const hits = list.flatMap((e) => (e.type === 'damage' && !e.echo && e.attr !== 'wreck' && e.amount > 0 ? [{ enemy: e.enemy, part: e.part, amount: e.amount * cfg.echo.rate, attr: e.attr }] : []));
+  const hits = list.flatMap((e) => (e.type === 'damage' && !e.echo && e.attr !== 'wreck' && e.amount > 0 ? [{ enemy: e.enemy, part: e.part, amount: e.amount * cfg.echo.rate, attr: e.attr, use: e.use }] : []));
   if (!hits.length) return;
+  const { use } = hits[0];
   const n = ghostsOf(k);
   raise(g, k, source, share, events);
   if (source === 'chainRush') linked(g, k, list, events);
@@ -87,13 +89,13 @@ export function played(g: Game, source: Source | 'rush', events: GameEvent[], fr
   if (source === 'rondo') return;
   const arm = source === 'armR' || source === 'armL' ? g.stats[source] : null;
   for (let i = 0; i < n; i++) {
-    let q = k.echoes.find((e) => e.n === i + 1 && e.from === source && e.age < cfg.echo.join);
+    let q = k.echoes.find((e) => e.n === i + 1 && e.from === source && e.use === use && e.age < cfg.echo.join);
     // 連射する武器は、少し溜めてから1回にまとめて当てる
-    if (!q) k.echoes.push((q = { n: i + 1, from: source, left: cfg.echo.delay[i] + (arm && arm.interval < cfg.echo.join ? cfg.echo.join : 0), age: 0, hits: [] }));
+    if (!q) k.echoes.push((q = { use, n: i + 1, from: source, left: cfg.echo.delay[i] + (arm && arm.interval < cfg.echo.join ? cfg.echo.join : 0), age: 0, hits: [] }));
     for (const h of hits) {
       const same = q.hits.find((b) => b.enemy === h.enemy && b.part === h.part);
       if (same) same.amount += h.amount;
-      else q.hits.push({ ...h });
+      else q.hits.push({ enemy: h.enemy, part: h.part, amount: h.amount, attr: h.attr });
     }
   }
 }
@@ -125,7 +127,7 @@ function linked(g: Game, k: Kanade, list: GameEvent[], events: GameEvent[]) {
 const armsOf = (g: Game) => (g.stats.armR.melee?.great || g.inv.cargo.hand ? ['armR' as const] : ['armR' as const, 'armL' as const]);
 
 /** スキルを使った。縮地の踏み込みそのものは cast.ts が進める */
-export function perform(g: Game, id: KanadeArt, level: number, target: Enemy | null, events: GameEvent[]) {
+export function perform(g: Game, id: KanadeArt, level: number, target: Enemy | null, events: GameEvent[], use?: number) {
   const k = g.kanade;
   if (!k) return;
   const part = target ? g.lock.part : 'core';
@@ -135,7 +137,7 @@ export function perform(g: Game, id: KanadeArt, level: number, target: Enemy | n
     const on = k.chain.n > 0 && !k.chain.open && k.chain.age < now.cooldown;
     k.chain = { n: on ? k.chain.n + 1 : 1, age: 0, open: true };
   } else if (id === 'rondo') {
-    k.rondo = { t: cfg.rondo.hit, ring: 0, rings: ghostsOf(k), level, radius: now.radius + stepOf(k) * cfg.rondo.perStep };
+    k.rondo = { t: cfg.rondo.hit, ring: 0, rings: ghostsOf(k), level, radius: now.radius + stepOf(k) * cfg.rondo.perStep, use };
   } else if (id === 'salvo') {
     const arms = armsOf(g);
     const list = arms.flatMap((arm) => {
@@ -143,13 +145,13 @@ export function perform(g: Game, id: KanadeArt, level: number, target: Enemy | n
       const n = w.melee ? cfg.salvo.slashes : clamp(Math.round(0.6 / w.interval), 2, cfg.salvo.beats);
       return Array.from({ length: n }, (_, i) => ({ arm, share: 1 / n / arms.length, at: (i + (arm === 'armL' ? 0.5 : 0)) / n }));
     });
-    k.salvo = { tick: cfg.salvo.wind, list: list.sort((a, b) => a.at - b.at).map(({ arm, share }) => ({ arm, share })), level, enemy: target?.id ?? null, part };
+    k.salvo = { tick: cfg.salvo.wind, list: list.sort((a, b) => a.at - b.at).map(({ arm, share }) => ({ arm, share })), level, enemy: target?.id ?? null, part, use };
     events.push({ type: 'kanade', cue: 'volley', n: 0, pos: { ...g.player.pos } });
   } else {
     const c = cfg.finale;
     const p = g.player;
     const at = target ? { ...target.pos } : vec(p.pos.x + Math.sin(p.yaw) * arts.reach, p.pos.y, p.pos.z + Math.cos(p.yaw) * arts.reach);
-    k.finale = { t: c.wind, cut: 0, level, power: c.least + (1 - c.least) * (k.tempo / cfg.tempo.max), enemy: target?.id ?? null, part, at, yaw: p.yaw };
+    k.finale = { t: c.wind, cut: 0, level, power: c.least + (1 - c.least) * (k.tempo / cfg.tempo.max), enemy: target?.id ?? null, part, at, yaw: p.yaw, use };
     k.echoes = [];
     events.push({ type: 'kanade', cue: 'gather', n: c.cuts, pos: at, enemy: target?.id });
     set(g, k, 0, events);
@@ -176,6 +178,7 @@ function circle(g: Game, r: NonNullable<Kanade['rondo']>, events: GameEvent[]) {
     events.push({ type: 'slash', by: 'rondo', enemy: e.id, pos: partPos(e, part), dir });
     slash(g, e, part, amount, dir, a.tilt, events);
   }
+  stamp(events, from, r.use);
   if (!r.ring) played(g, 'rondo', events, from);
 }
 
@@ -195,7 +198,7 @@ function volley(g: Game, s: NonNullable<Kanade['salvo']>, events: GameEvent[]) {
   g.shots.push({
     id: g.nextShot++, kind: w.melee ? 'blade' : gun ? w.kind : 'rifle', arm: 'art', pos: from, vel: velocityTo(from, to, gun ? Math.max(c.speed, w.speed) : c.speed, e ? 0.03 : 0.01, g.rng),
     life: c.life, damage: figures(g.stats, 'salvo', s.level).hit(a.damage, a.might) * share, homing: c.homing, blast: gun ? w.blast : 0, size: c.size, aim: e ? { enemy: e.id, part } : null,
-    salvo: { share }, ...(w.melee ? { look: 'wave' as const } : {}), ...(gun && w.attr ? { attr: w.attr } : {}),
+    salvo: { share }, use: s.use, ...(w.melee ? { look: 'wave' as const } : {}), ...(gun && w.attr ? { attr: w.attr } : {}),
   });
   events.push({ type: 'kanade', cue: 'volley', n: arm === 'armR' ? 1 : 2, pos: from });
 }
@@ -210,11 +213,13 @@ function cut(g: Game, f: NonNullable<Kanade['finale']>, events: GameEvent[]) {
   const turn = f.yaw + Math.PI / 4 + (f.cut * Math.PI) / 2;
   const dir = vec(-Math.sin(turn), 0, -Math.cos(turn));
   events.push({ type: 'kanade', cue: 'cut', n: f.cut, pos: main ? partPos(main, alive(main, f.part) ? f.part : 'core') : { ...f.at, y: f.at.y + 5 }, radius });
+  const first = events.length;
   for (const e of around(g, f.at, radius)) {
     const part = e === main && alive(e, f.part) ? f.part : 'core';
     alert(e, events);
     slash(g, e, part, amount * (e === main ? 1 : c.side), dir, a.tilt * (f.cut % 2 ? -1 : 1), events);
   }
+  stamp(events, first, f.use);
 }
 
 /** 調子と残像を進める。自機と近接武器が動いたあと、毎コマ呼ぶ */
@@ -236,6 +241,7 @@ export function stepKanade(g: Game, dt: number, events: GameEvent[]) {
     if ((q.left -= dt) > 0) continue;
     const from = events.length;
     for (const h of q.hits) trace(g, h, q.n, events);
+    stamp(events, from, q.use);
     if (q.from === 'chainRush') linked(g, k, events.slice(from), events);
   }
   k.echoes = k.echoes.filter((q) => q.left > 0);

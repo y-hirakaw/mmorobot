@@ -73,6 +73,8 @@ export interface Weapon {
   size: number;
   /** 1回で撃つ弾の数。damage は1発分 */
   pellets?: number;
+  /** 1回の引き金でまとまって当たるので、その1回の合計を画面に出す */
+  tally?: boolean;
   /** 杖の弾が、魔導力の何倍を威力に足すか。属性は乗り手のタイプで決まる */
   magic?: number;
   attr?: Attr;

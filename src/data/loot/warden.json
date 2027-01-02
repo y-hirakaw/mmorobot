@@ -16,7 +16,7 @@
         "homing": 0,
         "blast": 0,
         "size": 0.8,
-        "pellets": 8
+        "pellets": 8, "tally": true
       },
       "gear": "scatter"
     },

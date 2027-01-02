@@ -183,6 +183,8 @@
 /* 区切りは動かさず、1区切りずつ消す。--n は区切りの数、--full は満ちた数、--part は減り始めて暗くなった数（0か1） */
 .status .bar i { --one: calc(100% / var(--n, 10)); background: linear-gradient(#0000 60%, #0003 0), repeating-linear-gradient(90deg, #0000 0 calc(var(--one) - 2px), #0c1514 calc(var(--one) - 2px) var(--one)), linear-gradient(90deg, #0000 calc(var(--one) * var(--full, 10)), #0c1514a6 0 calc(var(--one) * (var(--full, 10) + var(--part, 0))), #0c1514 0), var(--fluid, var(--mint)); }
 .status .hp { --fluid: linear-gradient(90deg, #d8ccb0, #fff8e6); }
+/* エネルギーを増やした機体でも、横のボタンの下まで伸ばさない。増えた分は区切りの数で分かる */
+.status .energy { max-width: 100%; }
 .status .energy.hot { --fluid: var(--hot); }
 .boss .bar { clip-path: polygon(9px 0, calc(100% - 9px) 0, 100% 100%, 0 100%); box-shadow: none; }
 .drone { box-shadow: 0 0 0 1px #0c1413, 0 0 0 2px #bed6cc80; }
@@ -277,7 +279,6 @@ html[lang=en] .art-bar button { font-size: 12px; }
 @media (max-width: 400px) { .menu-screen .tabs button { gap: 5px; padding-inline: 6px; font-size: 16px; min-width: 0; } .menu-screen .tabs small { font-size: 12px; } }
 
 /* エネルギーの棒は、上限が高いほど長い。タッチの画面では、右上のボタンの下へ伸ばさない */
-.uses-touch .status .energy { max-width: 100%; }
 
 /* 最初の画面の見せ場で、機体の横に出す画面。幅300で組み、置く所に合わせて全体を縮める */
 .reel { position: absolute; z-index: 4; pointer-events: none; }

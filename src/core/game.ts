@@ -13,6 +13,7 @@ import { alert, alive, createEnemy, damagePart, enemyDef, PART_IDS, partPos, par
 import { gainExp } from './arts';
 import ranks from '../data/ranks.json';
 import { rankAt, recordFoe } from './atlas';
+import { stamp, useOf } from './use';
 import { knowWeak, absorb, afterMove, beforeMove, stepBlink, cast, burst, createCasting, enchantHit, landed, type Casting } from './cast';
 import { deal, shotAttr } from './damage';
 import type { GameEvent } from './events';
@@ -497,9 +498,10 @@ export function stepGame(g: Game, raw: Input, dt: number): GameEvent[] {
       : toWorld(eye(p), p.yaw, vec(0, Math.sin(p.pitch) * 150, Math.cos(p.pitch) * 150));
     const { pellets = 1 } = w;
     const { spread, life } = choked(w, g.tight);
+    const use = useOf(g, w.tally);
     for (let i = 0; i < pellets; i++) g.shots.push({
       id: g.nextShot++, kind: w.kind, arm, blast: w.blast, pos: from, vel: velocityTo(from, to, w.speed, spread, g.rng),
-      life, damage: w.damage, homing: w.homing, size: w.size, attr: w.attr,
+      life, damage: w.damage, homing: w.homing, size: w.size, attr: w.attr, use,
       aim: target && !box ? { enemy: target.id, part: g.lock.part } : null,
     });
     // 重い一発ほど反動で押し戻され、軽い機体ほど大きく下がる
@@ -676,6 +678,7 @@ function stepShot(g: Game, s: Shot, dt: number, events: GameEvent[]): boolean {
       const { thread } = s.arm === 'art' ? { thread: undefined } : g.stats[s.arm];
       if (thread) tie(g, hit.e, hit.part, thread, events);
       if (s.blast > 0) explode(g, at(hit.t), s.blast, s.damage * weapons.blastRate, hit.e.id, events, s.arm);
+      stamp(events, from, s.use);
       if (s.salvo) played(g, 'salvo', events, from, s.salvo.share);
       else if (s.arm !== 'art') played(g, s.arm, events, from);
       return false;
@@ -693,7 +696,9 @@ function stepShot(g: Game, s: Shot, dt: number, events: GameEvent[]): boolean {
     const t = wall ? wall.t : a.y > 0 ? a.y / (a.y - b.y) : 0;
     events.push({ type: 'spark', pos: at(t), kind: s.kind, arm: s.arm });
     if (wall) hitBlock(g.world, wall.block, s.damage * (s.arm ? ruins.player : s.kind === 'missile' ? ruins.missile : ruins.shell), at(t), events);
+    const from = events.length;
     if (s.blast > 0) explode(g, at(t), s.blast, s.damage * weapons.blastRate, null, events, s.arm);
+    stamp(events, from, s.use);
     return false;
   }
   s.pos = b;

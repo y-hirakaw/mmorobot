@@ -39,7 +39,7 @@ export type GameEvent =
   /** arm は、自機のどちらの腕の弾か。武器ごとの光の色に使う */
   | { type: 'hit'; enemy: number; part: PartId; heavy: boolean; damage: number; pos: Vec3; dir: Vec3; arm?: Shot['arm'] }
   /** 敵に与えたダメージ。rate は掛かった倍率、why はその理由 */
-  | { type: 'damage'; enemy: number; part: PartId; amount: number; attr: Attr; rate: number; why: string[]; crit: boolean; pos: Vec3; /** カナデの残像がなぞった分。数字は元の一撃に足す */ echo?: boolean }
+  | { type: 'damage'; enemy: number; part: PartId; amount: number; attr: Attr; rate: number; why: string[]; crit: boolean; pos: Vec3; /** カナデの残像がなぞった分。数字は小さく出す */ echo?: boolean; /** 何発も当たる技の、1回ごとの番号（core/use.ts） */ use?: number }
   /** 敵の弱点を初めて突いた */
   /** 初めて倒した敵が、地図の手帳に載った */
   | { type: 'foeKnown'; enemy: number }

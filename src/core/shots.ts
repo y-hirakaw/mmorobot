@@ -27,6 +27,8 @@ export interface Shot {
   look?: 'part' | 'chick' | 'wave';
   /** カナデの斉射で出した弾か。share は、全体の何分の1か */
   salvo?: { share: number };
+  /** 何発も当たる技の、1回ごとの番号（core/use.ts） */
+  use?: number;
 }
 
 /** 動く相手へ当てるための、着弾点の先読み */

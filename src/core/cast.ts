@@ -14,6 +14,7 @@ import type { Input } from './input';
 import { heading, spend } from './player';
 import { isKanade, perform, played, short } from './kanade';
 import { figures, tuneOf } from './tune';
+import { artTally, stamp, useOf } from './use';
 
 /** 術の途中経過。時間は残り秒数 */
 export interface Casting {
@@ -21,11 +22,11 @@ export interface Casting {
   ward: number;
   feather: number;
   drop: { rise: number; top: number; level: number } | null;
-  rush: { enemy: number | null; part: PartId; level: number; art: 'rush' | 'chainRush' | 'blaze' | 'onrush' } | null;
+  rush: { enemy: number | null; part: PartId; level: number; art: 'rush' | 'chainRush' | 'blaze' | 'onrush'; use?: number } | null;
   pulls: { pos: Vec3; left: number; level: number }[];
-  pillars: { pos: Vec3; left: number; tick: number; level: number }[];
+  pillars: { pos: Vec3; left: number; tick: number; level: number; use?: number }[];
   /** 轟雷。残りの回数と、次に落ちるまでの秒 */
-  storm: { left: number; tick: number; level: number } | null;
+  storm: { left: number; tick: number; level: number; use?: number } | null;
   /** 迅雷。周りが遅く見えている残り秒数（遊ぶ人の時計で） */
   blink: { left: number } | null;
   /** 氷の壁。yaw は壁の正面 */
@@ -106,6 +107,7 @@ function thunderstorm(g: Game, c: NonNullable<Casting['storm']>, events: GameEve
   const a = cfg.list.storm;
   const { radius, hit, time } = figures(g.stats, 'storm', c.level);
   const last = --c.left <= 0;
+  const first = events.length;
   c.tick += a.tick;
   events.push({ type: 'storm', pos: { ...g.player.pos }, radius, last });
   for (const e of within(g, g.player.pos, radius)) {
@@ -114,6 +116,7 @@ function thunderstorm(g: Game, c: NonNullable<Casting['storm']>, events: GameEve
     if (last) glitch(g, e, part, time(a.time, true), hit, events);
     strike(g, e, 'core', hit(a.damage) * (last ? a.last : 1), events, UP, 'thunder');
   }
+  stamp(events, first, c.use);
 }
 
 /** いまの時間の進み方。迅雷で身構えている間だけ遅い */
@@ -160,6 +163,8 @@ export function cast(g: Game, id: ArtId, events: GameEvent[]): boolean {
   const at = target ? vec(target.pos.x, 0, target.pos.z) : vec(p.pos.x + s * cfg.reach, 0, p.pos.z + z * cfg.reach);
   const { hit, rate, time, count, radius, cooldown, energy } = figures(g.stats, id, level);
   p.dashFast = 0;
+  const use = useOf(g, artTally(id));
+  const first = events.length;
   const ahead = (d: number) => vec(p.pos.x + s * d, p.pos.y, p.pos.z + z * d);
   const own = isKanade(id) || ['storm', 'blink', 'volley', 'brace', 'release', 'onrush', 'fissure', 'dome'].includes(id) || id === 'blaze' || id === 'cross' || id === 'wall' || id === 'fireEnchant' || id === 'iceEnchant' || id === 'drop' || id === 'ward' || id === 'feather' || id === 'shards' || id === 'rush';
   c.wait[id] = cooldown;
@@ -205,7 +210,7 @@ export function cast(g: Game, id: ArtId, events: GameEvent[]): boolean {
     else p.dashDir = { x: s, z };
     p.dashTime = Math.min(cfg.list[id].reach, d + 5) / playerCfg.dash.speed;
     p.vel.y = target ? clamp((target.pos.y - p.pos.y) / p.dashTime, 0, 60) : 0;
-    c.rush = { enemy: target?.id ?? null, part: target ? g.lock.part : 'core', level, art: id };
+    c.rush = { enemy: target?.id ?? null, part: target ? g.lock.part : 'core', level, art: id, use };
   } else if (id === 'shards') {
     const a = cfg.list.shards;
     for (let i = 0; i < count(a.count); i++) {
@@ -215,7 +220,7 @@ export function cast(g: Game, id: ArtId, events: GameEvent[]): boolean {
       const l = Math.hypot(v.x, v.y, v.z) / a.speed;
       g.shots.push({
         id: g.nextShot++, kind: 'shard', arm: 'art', pos: from, vel: vec(v.x / l, v.y / l, v.z / l), life: 2.4, damage: hit(a.damage),
-        homing: target ? a.homing : 0, blast: 0, size: 1, aim: target ? { enemy: target.id, part: g.lock.part } : null,
+        homing: target ? a.homing : 0, blast: 0, size: 1, use, aim: target ? { enemy: target.id, part: g.lock.part } : null,
       });
     }
   } else if (id === 'bolt') {
@@ -279,9 +284,9 @@ export function cast(g: Game, id: ArtId, events: GameEvent[]): boolean {
       strike(g, e, part, hit(cfg.list[id].damage) * (main || id === 'freeze' ? 1 : cfg.list.flare.side), events, UP, attr);
     }
   } else if (id === 'pillar') {
-    c.pillars.push({ pos: at, left: time(cfg.list.pillar.time, true), tick: 0, level });
+    c.pillars.push({ pos: at, left: time(cfg.list.pillar.time, true), tick: 0, level, use });
   } else if (id === 'storm') {
-    c.storm = { left: count(cfg.list.storm.count), tick: 0.12, level };
+    c.storm = { left: count(cfg.list.storm.count), tick: 0.12, level, use };
   } else if (id === 'wall') {
     c.wall = { pos: ahead(cfg.list.wall.ahead), yaw: p.yaw, left: time(cfg.list.wall.time, true), half: radius };
     events.push({ type: 'temper', attr: 'ice', how: 'sweep', pos: c.wall.pos, radius: radius * 0.6 });
@@ -368,7 +373,8 @@ export function cast(g: Game, id: ArtId, events: GameEvent[]): boolean {
   } else if (id === 'feather') {
     c.feather = time(cfg.list.feather.time);
   }
-  if (isKanade(id)) perform(g, id, level, target, events);
+  if (isKanade(id)) perform(g, id, level, target, events, use);
+  stamp(events, first, use);
   spend(p, energy, events);
   return true;
 }
@@ -436,6 +442,7 @@ export function afterMove(g: Game, dt: number, events: GameEvent[]) {
         const from = events.length;
         events.push({ type: 'slash', by: art, enemy: e.id, pos: partPos(e, part), dir });
         slash(g, e, part, hit(cfg.list[art].damage, cfg.list[art].might), dir, cfg.list[art].tilt, events);
+        stamp(events, from, c.rush.use);
         played(g, art, events, from);
       } else if (art === 'onrush') {
         const a = cfg.list.onrush;
@@ -473,11 +480,13 @@ export function afterMove(g: Game, dt: number, events: GameEvent[]) {
     const a = cfg.list.pillar;
     const { radius: r, hit } = figures(g.stats, 'pillar', f.level);
     f.tick += a.tick;
+    const first = events.length;
     events.push({ type: 'temper', attr: 'fire', how: 'tick', pos: f.pos, radius: r });
     for (const e of within(g, f.pos, r)) {
       temper(g, e, 'core', 'fire', a.tick * 3, events);
       strike(g, e, 'core', hit(a.damage), events, UP, 'fire');
     }
+    stamp(events, first, f.use);
   }
   c.pillars = c.pillars.filter((f) => f.left > 0);
   if (c.storm && (c.storm.tick -= dt) <= 0) thunderstorm(g, c.storm, events);
