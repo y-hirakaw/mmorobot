@@ -210,8 +210,8 @@ const swoop = (from: number, to: number, sec: number): Wave => {
 
 /** 強化で打つ響きの高さ（シ）。成功の音の和音（ミ、シ）に合わせる */
 export const ANVIL = 988;
-/** 強化で打つ。響きの高さはどの打ちも同じにし、強さだけを変える */
-export const strike = (r: Rng, hz = ANVIL, tau = 0.26, edge = 1): Wave => {
+/** 強化で打つ「カン」。鋼の響きのまま、短く止める。響きの高さはどの打ちも同じにし、強さだけを変える */
+export const strike = (r: Rng, hz = ANVIL, tau = 0.1, edge = 1): Wave => {
   const w = wave(tau * 6);
   add(w, boom(170, 90, 0.018), 0, 0.32);
   add(w, anvil(r, hz, tau, 0.85 + r() * 0.3, edge), 0, 1);
@@ -805,7 +805,7 @@ const BASE = {
     add(w, boom(120, 60, 0.05), 0.095, 0.35);
     return level(w, 0.8);
   } },
-  hammer: { label: '強化で打つ（カーン）', group: '操作', takes: 3, echo: 0.3, make: (r) => strike(r) },
+  hammer: { label: '強化で打つ（カン）', group: '操作', takes: 3, echo: 0.3, make: (r) => strike(r) },
   forgeUp: { label: '強化に成功', group: '操作', takes: 1, echo: 0.5, make: (r) => forged(r) },
   better: { label: '高%装備出現', group: '操作', takes: 1, echo: 0.55, make: (r) => {
     // ピ、ピ、ピーン。レア（jackpot）と同じ澄んだ光の音で、駆け上がる代わりに3段のぼる。緑の輪が重なる間（0.13秒ごと）に合わせる

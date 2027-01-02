@@ -36,9 +36,8 @@ describe('音の波形', () => {
       const top = power(w, ANVIL);
       // 半音から短3度まで、濁りのもとになる所に、別の響きが立っていない
       for (const k of [0.84, 0.89, 0.944, 1.06, 1.12, 1.19]) expect(power(w, ANVIL * k) / top, `${seed} の ${k}倍`).toBeLessThan(0.2);
-      // カーン：打った瞬間が最も強く、そのあと長く響く。高い響きも芯と一緒に残る（芯だけが残ると、木琴の音になる）
-      expect(rms(w, 0, 0.03)).toBeGreaterThan(rms(w, 0.3, 0.33) * 2);
-      expect(rms(w, 0.3, 0.33)).toBeGreaterThan(rms(w, 0, 0.03) * 0.08);
+      // カン：打った瞬間が最も強く、次の一打ち（0.26秒後）までにほぼ止まる。高い響きも芯と一緒に残る（芯だけが残ると、木琴の音になる）
+      expect(rms(w, 0, 0.03)).toBeGreaterThan(rms(w, 0.24, 0.27) * 6);
       expect(power(w, ANVIL * 2.76) / top).toBeGreaterThan(0.5);
     }
   });

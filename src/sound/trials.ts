@@ -7,9 +7,8 @@ export const TRIALS: { title: string; note: string; picks: { label: string; wave
     title: '強化で打つ音',
     note: '選んでから「3回打って、強化に成功する」を押すと、ゲームと同じ間で鳴ります。',
     picks: [
-      { label: 'いまの音（中くらい）', waves: { hammer: (r) => strike(r), forgeUp: (r) => forged(r) } },
-      { label: '高く鋭い', waves: { hammer: (r) => strike(r, 1319, 0.24, 1.25), forgeUp: (r) => forged(r, 1319, 1.25) } },
-      { label: '低く重い', waves: { hammer: (r) => strike(r, 659, 0.34, 1.15), forgeUp: (r) => forged(r, 659, 1.15) } },
+      { label: 'いまの高さで短く', waves: { hammer: (r) => strike(r), forgeUp: (r) => forged(r) } },
+      { label: '低めで短く', waves: { hammer: (r) => strike(r, 659, 0.12, 1.15), forgeUp: (r) => forged(r, 659, 1.15) } },
     ],
   },
 ];
